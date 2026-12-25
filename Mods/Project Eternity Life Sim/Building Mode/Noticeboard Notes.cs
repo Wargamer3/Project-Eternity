@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             string PathToBoard = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Model);
             if (File.Exists(PathToBoard))
             {
-                foreach (PieceTriangle Face in WallCatalog.ReadDefaultWallFaces(ModelRoot.Load(PathToBoard)))
+                foreach (PieceTriangle Face in WallCatalog.ReadDefaultWallFaces(ModelShapeReader.Read(PathToBoard)))
                 {
                     if (MathF.Max(Face.A.Z, MathF.Max(Face.B.Z, Face.C.Z)) > FaceDepth + FaceClearance)
                     {

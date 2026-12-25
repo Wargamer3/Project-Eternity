@@ -153,6 +153,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public BoardLighting Lighting;
         public BoardCardReward CardReward;
         private readonly SceneLighting BoardModelLighting;
+        private readonly BoardDaylight Daylight;
+        private readonly BoardWeather ShownWeather;
+        public readonly MatchWeather Weather;
         public List<Checkpoints> ListCheckpoint;
         public bool HasCastle;
         public bool HasPathSwitch;
@@ -233,6 +236,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int NormalDiceCount;//Dice rolled by a player without an effect on the dice.
         public bool HasFatigueRule;//Placed and commanded creatures become fatigued, and the lands of the others can all be commanded.
         public WorldEnchant ActiveWorldEnchant;
+        public WeatherAbility ActiveWeatherAbility;//Chosen at the start of each player's turn
         private readonly List<SpellCreatureResult> ListPendingCreatureHPChange;
 
         public TerritoryAbilitySource PendingTerritoryAbility;
@@ -277,6 +281,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Lighting = new BoardLighting();
             CardReward = new BoardCardReward();
             BoardModelLighting = new SceneLighting();
+            Daylight = new BoardDaylight();
+            ShownWeather = new BoardWeather(this);
+            Weather = new MatchWeather();
             UpdateModelLighting();
             BoardMusicSlot = 0;
             sndSecondBoardThemePath = "";
@@ -400,7 +407,40 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void UpdateModelLighting()
         {
-            Lighting.UpdateSceneLighting(BoardModelLighting);
+            Lighting.UpdateSceneLighting(BoardModelLighting, Daylight.Tint);
+        }
+
+        private void UpdateWeather(GameTime gameTime)
+        {
+            if (IsCinematicCoveringBoard())
+            {
+                ShownWeather.StopSounds();
+                return;
+            }
+
+            ShownWeather.Update(gameTime, Weather.GetWeather(MapEnvironment.GetFullZone().GetCurrentTimePeriod()));
+        }
+
+        private void UpdateDaylight()
+        {
+            Vector3 CurrentTint = ShownWeather.GetLight(BoardDaylight.GetTint(MapEnvironment.GetFullZone().TimeOfDayColor));
+            if (CurrentTint == Daylight.Tint)
+            {
+                return;
+            }
+
+            ShowDaylight(CurrentTint);
+            foreach (BoardPlatform LitPlatform in ListBoardPlatform)
+            {
+                LitPlatform.PlatformMap.ShowDaylight(CurrentTint);
+            }
+        }
+
+        private void ShowDaylight(Vector3 CurrentTint)
+        {
+            Daylight.Tint = CurrentTint;
+            UpdateModelLighting();
+            LayerManager.UpdateTileLighting();
         }
 
         public override SceneLighting GetModelLighting()
@@ -474,6 +514,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (!IsServer && !IsEditor)
             {
                 PreloadTerrainContent();
+                PreloadWeatherSounds();
             }
             foreach (Player PreloadingPlayer in ListPlayer)
             {
@@ -486,6 +527,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 DicCutsceneScript.Add(ConquestScript.Name, ConquestScript);
             }
+        }
+
+        public void PreloadWeatherSounds()
+        {
+            ShownWeather.PreloadSounds(Weather.GetPossibleWeathers(MapEnvironment.GetFullZone()));
         }
 
         private void PreloadTerrainContent()
@@ -961,6 +1007,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             GameTurn++;
             SpeakNewRound = true;
             PathSwitches.StartRound();
+            //The first round starts at the hour chosen for the board.
+            if (GameTurn > 1)
+            {
+                MapEnvironment.OnNewTurn();
+                Weather.StartRound();
+            }
 
             UpdateMapEvent(EventTypeTurn, 0);
         }
@@ -977,7 +1029,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public GlobalCreatureAbilities GetGlobalCreatureAbilities()
         {
-            return GlobalCreatureAbilities.GetAllActiveGlobalAbilities(ListSummonedCreature, ActiveWorldEnchant);
+            return GlobalCreatureAbilities.GetAllActiveGlobalAbilities(ListSummonedCreature, ActiveWorldEnchant, ActiveWeatherAbility);
         }
 
         public bool UpdateMapEventUntilPanelOpens(string EventType, List<int> ListOutputIndex)
@@ -1306,6 +1358,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (ShowUnits)
                 {
                     MapEnvironment.Update(gameTime);
+                    // A platform takes the light and the weather of its board.
+                    if (!IsAPlatform)
+                    {
+                        UpdateWeather(gameTime);
+                        UpdateDaylight();
+                    }
                 }
 
                 if (Show3DObjects)
@@ -2050,6 +2108,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 g.Begin();
+                Daylight.DrawLight(g, Daylight.Tint);
             }
 
             LayerManager.Draw(g);
@@ -2058,6 +2117,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 ActivePlatform.Draw(g, Camera3D, Camera3DOverride);
             }
+
+            DrawWeather(g);
 
             if (ListForeground.Count > 0)
             {
@@ -2074,6 +2135,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 ActiveMutator.DrawBoard(g);
             }
+        }
+
+        private void DrawWeather(CustomSpriteBatch g)
+        {
+            if (!LayerManager.IsBoardShownIn3D())
+            {
+                // A flat 2D board already has the color of the hour, only the clouds and the lightning are missing.
+                Daylight.DrawLight(g, ShownWeather.GetLight(Vector3.One));
+            }
+
+            ShownWeather.Draw(g, GetShownCamera(), Daylight.Tint);
+        }
+
+        public void DrawWeatherBehindSquares(GraphicsDevice g)
+        {
+            ShownWeather.DrawBehindSquares(g, GetShownCamera(), Daylight.Tint);
+        }
+
+        private Camera3D GetShownCamera()
+        {
+            if (Camera3DOverride != null)
+            {
+                return Camera3DOverride;
+            }
+
+            return Camera3D;
         }
 
         private bool IsCinematicCoveringBoard()
@@ -2206,6 +2293,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             OnNewTurn();
+            MapEnvironment.OnNewPlayerPhase();
             SorcererStreetAudio.PlayBoardMusic(this);
             SorcererStreetAudio.PlayTurnStart(this);
             UpdateMapEvent(EventTypeMatchStart, 0);
@@ -2675,6 +2763,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             HasFatigueRule = false;
             NormalDiceCount = 1;
             NeutralMorphElement = TerrainSorcererStreet.NeutralElement;
+            Weather.WeatherChoice = MatchWeather.WeatherChoices.Board;
             foreach (SorcererStreetMutator SelectedMutator in ListMutator)
             {
                 SelectedMutator.AddToMap(this);
@@ -3193,6 +3282,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ShakingRenderTraget.Dispose();
             }
             LayerManager.Unload();
+            ShownWeather.Unload();
 
             foreach (Player BoardPlayer in ListPlayer)
             {

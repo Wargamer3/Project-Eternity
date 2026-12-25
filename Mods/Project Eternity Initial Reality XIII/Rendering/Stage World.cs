@@ -532,7 +532,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 ListVisiblePart.Clear();
                 foreach (StageModelPart ModelPart in DrawnModel.ListPart)
                 {
-                    if (ModelPart.DrawMaterial.Coverage == Coverage && (DrawnModel.IsSkinned || ViewedSpace.Intersects(DrawnModel.GetPlacedBounds(ModelPart))))
+                    if (ModelPart.DrawMaterial.Coverage == Coverage && !ModelPart.IsOnlyInEffects
+                        && (DrawnModel.IsSkinned || ViewedSpace.Intersects(DrawnModel.GetPlacedBounds(ModelPart))))
                     {
                         ListVisiblePart.Add(ModelPart);
                     }

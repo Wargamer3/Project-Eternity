@@ -97,10 +97,13 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 CastingModel.ApplyPose(ShadowEffect);
                 foreach (StageModelPart CastingPart in CastingModel.ListPart)
                 {
-                    AlphaPictureSetting.SetValue(CastingPart.DrawMaterial.AlphaPicture);
-                    ShadowEffect.SetValue("AlphaChannel", CastingPart.DrawMaterial.AlphaChannel);
-                    ShadowEffect.ApplyTechnique("Shadow");
-                    CastingPart.Draw();
+                    if (!CastingPart.IsOnlyInEffects)
+                    {
+                        AlphaPictureSetting.SetValue(CastingPart.DrawMaterial.AlphaPicture);
+                        ShadowEffect.SetValue("AlphaChannel", CastingPart.DrawMaterial.AlphaChannel);
+                        ShadowEffect.ApplyTechnique("Shadow");
+                        CastingPart.Draw();
+                    }
                 }
             }
         }

@@ -18,9 +18,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly SceneLightRow AmbientRow;
         private readonly Button ReadyButton;
         private readonly ContextMenuStrip ReadyMenu;
-        private readonly CheckBox SameHoursBox;
-        private readonly RadioButton DayButton;
-        private readonly RadioButton NightButton;
+        public readonly SceneHourChoice HourChoice;
         private readonly Label Hint;
         private SceneLight Light;
         private ScenePointLight PointLight;
@@ -39,11 +37,6 @@ namespace ProjectEternity.Editors.SceneEditor
         // Raised at each step of the mouse, then once when it lets go.
         public event EventHandler LightEdited;
         public event EventHandler LightPlaced;
-        // Asked for a light of its own at night, for the same one at every hour again, or for the one of ChosenHour.
-        public event EventHandler HoursSplit;
-        public event EventHandler HoursJoined;
-        public event EventHandler HourChosen;
-        public SceneLight.Hours ChosenHour { get; private set; }
 
         public SceneLightPanel()
         {
@@ -71,30 +64,10 @@ namespace ProjectEternity.Editors.SceneEditor
             Hint.Size = new Size(Width - 12, 34);
             Hint.Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right;
             Controls.Add(Hint);
-            SameHoursBox = new CheckBox();
-            SameHoursBox.Text = "Same light at every hour";
-            SameHoursBox.AutoSize = true;
-            SameHoursBox.AutoCheck = false;
-            SameHoursBox.Location = new Point(10, 176);
-            SameHoursBox.Click += ChangeSameHours;
-            Controls.Add(SameHoursBox);
-            DayButton = AddHourButton("Day", RowLeft);
-            NightButton = AddHourButton("Night", RowLeft + 62);
+            HourChoice = new SceneHourChoice("Same light at every hour", RowLeft - 8);
+            HourChoice.Location = new Point(8, 173);
+            Controls.Add(HourChoice);
             ReadyMenu = new ContextMenuStrip();
-        }
-
-        private RadioButton AddHourButton(string Caption, int Left)
-        {
-            RadioButton HourButton = new RadioButton();
-            HourButton.Text = Caption;
-            HourButton.Appearance = Appearance.Button;
-            HourButton.TextAlign = ContentAlignment.MiddleCenter;
-            HourButton.AutoCheck = false;
-            HourButton.Location = new Point(Left, 173);
-            HourButton.Size = new Size(58, 24);
-            HourButton.Click += ChooseHour;
-            Controls.Add(HourButton);
-            return HourButton;
         }
 
         private SceneLightRow AddRow(string Caption, int Left, int Top)
@@ -126,7 +99,7 @@ namespace ProjectEternity.Editors.SceneEditor
             SecondRow.Visible = Light != null;
             AmbientRow.Visible = Light != null;
             ReadyButton.Visible = Light != null;
-            SameHoursBox.Visible = Light != null;
+            HourChoice.Visible = Light != null;
             if (PointLight != null)
             {
                 MainRow.Left = 8;
@@ -167,11 +140,7 @@ namespace ProjectEternity.Editors.SceneEditor
 
                 MainRow.Rename(MainCaption);
                 AmbientRow.Rename(AmbientCaption);
-                SameHoursBox.Checked = Light.Hour == SceneLight.Hours.Always;
-                DayButton.Visible = !SameHoursBox.Checked;
-                NightButton.Visible = !SameHoursBox.Checked;
-                DayButton.Checked = Light.Hour == SceneLight.Hours.Day;
-                NightButton.Checked = Light.Hour == SceneLight.Hours.Night;
+                HourChoice.ShowHour(Light.Hour);
                 MainRow.ShowLight(CinematicScene.ReadVector(Light.Color, Vector3.Zero));
                 SecondRow.ShowLight(CinematicScene.ReadVector(Light.FillColor, Vector3.Zero));
                 AmbientRow.ShowLight(CinematicScene.ReadVector(Light.Ambient, Vector3.One));
@@ -236,29 +205,6 @@ namespace ProjectEternity.Editors.SceneEditor
         private void PlaceLight(object sender, EventArgs e)
         {
             LightPlaced(this, EventArgs.Empty);
-        }
-
-        private void ChangeSameHours(object sender, EventArgs e)
-        {
-            if (SameHoursBox.Checked)
-            {
-                HoursSplit(this, EventArgs.Empty);
-            }
-            else
-            {
-                HoursJoined(this, EventArgs.Empty);
-            }
-        }
-
-        private void ChooseHour(object sender, EventArgs e)
-        {
-            ChosenHour = SceneLight.Hours.Day;
-            if (sender == NightButton)
-            {
-                ChosenHour = SceneLight.Hours.Night;
-            }
-
-            HourChosen(this, EventArgs.Empty);
         }
 
         private void OpenReadyLights(object sender, EventArgs e)

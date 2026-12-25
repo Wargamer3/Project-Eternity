@@ -12,6 +12,52 @@ sampler ColorSampler = sampler_state
     AddressV = Wrap;
 };
 
+// It moves the picture of the aura around.
+texture PushPicture;
+sampler PushSampler = sampler_state
+{
+    Texture = <PushPicture>;
+    MinFilter = Linear;
+    MagFilter = Linear;
+    MipFilter = Linear;
+    AddressU = Wrap;
+    AddressV = Wrap;
+};
+
+// What the glass is made of: the scene behind it, a picture inside it, and its surroundings.
+texture ScenePicture;
+sampler SceneSampler = sampler_state
+{
+    Texture = <ScenePicture>;
+    MinFilter = Linear;
+    MagFilter = Linear;
+    MipFilter = Linear;
+    AddressU = Wrap;
+    AddressV = Wrap;
+};
+
+texture SeenPicture;
+sampler SeenSampler = sampler_state
+{
+    Texture = <SeenPicture>;
+    MinFilter = Linear;
+    MagFilter = Linear;
+    MipFilter = Linear;
+    AddressU = Wrap;
+    AddressV = Wrap;
+};
+
+texture SurroundingsPicture;
+sampler SurroundingsSampler = sampler_state
+{
+    Texture = <SurroundingsPicture>;
+    MinFilter = Linear;
+    MagFilter = Linear;
+    MipFilter = Linear;
+    AddressU = Wrap;
+    AddressV = Wrap;
+};
+
 cbuffer Aura
 {
     float4 AuraColor;
@@ -25,12 +71,29 @@ cbuffer Aura
     float4 AuraUv;
 };
 
+cbuffer Coat
+{
+    // The same for the picture that pushes the other one, or for the scene in the edges of the glass.
+    float4 PushStart;
+    float4 PushUv;
+    // How far the picture is pushed, then its size and its place after that.
+    float4 Push;
+    float4 PushSize;
+    float4 PushMove;
+    // How far the scene pushes the picture inside the glass, how deep it is, how suddenly it whitens where it turns away, and how much of its colour is left.
+    float4 IceShape;
+    float4 IceContrast;
+    // How much of the glass is seen over what is in its edges.
+    float4 IceMix;
+};
+
 struct AuraPixel
 {
     float4 Position : SV_POSITION;
     float3 Normal : TEXCOORD0;
     float3 ToCamera : TEXCOORD1;
     float2 Uv : TEXCOORD2;
+    float2 PushUv : TEXCOORD3;
 };
 
 AuraPixel AuraVS(VertexInput Input)
@@ -49,25 +112,70 @@ AuraPixel AuraVS(VertexInput Input)
     }
 
     Output.Uv = Input.FirstUv.x * AuraUv.xy + Input.FirstUv.y * AuraUv.zw + AuraShape.zw;
+    Output.PushUv = Input.FirstUv.x * PushUv.xy + Input.FirstUv.y * PushUv.zw + PushStart.xy;
     return Output;
 }
 
-float4 AuraPS(AuraPixel Input) : SV_TARGET0
+// Stronger or in another colour where it turns away from the camera.
+float4 GetTurnedColor(AuraPixel Input)
 {
     float Facing = abs(dot(normalize(Input.Normal), normalize(Input.ToCamera)));
     float Outline = min(abs(AuraRim.z - Facing), 1);
     Outline = saturate(AuraRim.x + (1 - AuraRim.x) * pow(max(Outline, 0.0001), AuraRim.y));
     float4 Color = lerp(AuraOuterColor, AuraInnerColor, abs(AuraRim.z - Outline));
     Color.a *= 1 + AuraRim.w * (Outline - 1);
-    Color *= AuraColor * tex2D(ColorSampler, Input.Uv);
+    return Color * AuraColor;
+}
+
+float4 FinishAura(float4 Color)
+{
     return float4(clamp(Color.rgb, 0, BrightestColor) * DrawnLight.x, saturate(Color.a));
 }
 
-technique Aura
+float4 AuraPS(AuraPixel Input) : SV_TARGET0
 {
-    pass P0
-    {
-        VertexShader = compile vs_4_0 AuraVS();
-        PixelShader = compile ps_4_0 AuraPS();
-    }
+    return FinishAura(GetTurnedColor(Input) * tex2D(ColorSampler, Input.Uv));
 }
+
+float4 AuraWarpPS(AuraPixel Input) : SV_TARGET0
+{
+    float PushedBy = tex2D(PushSampler, Input.PushUv).a * Push.x;
+    return FinishAura(GetTurnedColor(Input) * tex2D(ColorSampler, (Input.Uv + PushedBy) * PushSize.xy + PushMove.xy));
+}
+
+// The scene as the game keeps it, where nothing is brighter than white.
+float3 ReadScene(float2 Uv)
+{
+    return tex2D(SceneSampler, Uv).rgb / BrightestColor;
+}
+
+// A glass that shows the scene in pieces, black and white where it faces the camera, with all its colours in the edges.
+float4 AuraIcePS(AuraPixel Input) : SV_TARGET0
+{
+    float3 Normal = normalize(Input.Normal);
+    float3 FromCamera = -normalize(Input.ToCamera);
+    float Turning = 1 - pow(clamp(-dot(FromCamera, Normal), 0.0001, 1), IceShape.z);
+
+    // What is inside slides behind the surface when the camera moves. The game has the same direction for its pictures everywhere.
+    float3 PictureWay = 0.57735;
+    float2 DeepShift = float2(dot(cross(PictureWay, Normal), FromCamera), dot(PictureWay, FromCamera)) * IceShape.y;
+    float3 Inner = tex2D(SeenSampler, Input.Uv + ReadScene(Input.Uv).xy * IceShape.x + DeepShift).rgb;
+    float4 Ice = (float4(ReadScene(Input.Uv) * lerp(Turning, 1, Inner), 1) - 0.5) * IceContrast + 0.5;
+    Ice = lerp(dot(Ice.rgb, float3(0.3, 0.589, 0.109)), Ice, IceShape.w);
+    float4 Edges = float4((ReadScene(Input.PushUv) + tex2D(SurroundingsSampler, FromCamera.xy).rgb) * Turning, 2);
+    return FinishAura(lerp(Edges, Ice, IceMix) * AuraColor);
+}
+
+#define AuraTechnique(TechniqueName, PixelFunction) \
+technique TechniqueName \
+{ \
+    pass P0 \
+    { \
+        VertexShader = compile vs_4_0 AuraVS(); \
+        PixelShader = compile ps_4_0 PixelFunction(); \
+    } \
+}
+
+AuraTechnique(Aura, AuraPS)
+AuraTechnique(AuraWarp, AuraWarpPS)
+AuraTechnique(AuraIce, AuraIcePS)

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 using ProjectEternity.Core.Graphics;
 using SharpGLTF.Runtime;
 using SharpGLTF.Schema2;
@@ -14,6 +15,9 @@ namespace ProjectEternity.Core.Rendering
     /// </summary>
     public sealed class ModelFile
     {
+        // Decoding a large picture takes most of the time of a file, and several at once would fill the memory.
+        private const int PicturesDecodedAtOnce = 4;
+
         public readonly string FilePath;
         private readonly DateTime WriteTime;
         private readonly object DiskLock;
@@ -87,26 +91,37 @@ namespace ProjectEternity.Core.Rendering
 
             Template = Scene.CreateSceneTemplate(true);
             Definition = VisualEffectAnimation.FromModel(Scene, NeutralEffectMetadata.Instance);
-            GltfImage.ColorProcessings ColorProcessing = GltfImage.ColorProcessings.Premultiplied;
-            if (Definition.UsesStraightImages())
-            {
-                ColorProcessing = GltfImage.ColorProcessings.Straight;
-            }
-
             foreach (Mesh ModelMesh in Scene.Root.LogicalMeshes)
             {
                 DicGeometryByMesh.Add(ModelMesh.LogicalIndex, new GltfMeshGeometry(Scene, ModelMesh));
             }
 
             ArrayImage = new GltfPreparedImage[Definition.Images.Count];
+            HashSet<int> SetImageIndex = new HashSet<int>();
+            List<Texture> ListTexture = new List<Texture>();
             foreach (Texture ModelTexture in Scene.Root.LogicalTextures)
             {
-                int ImageIndex = Definition.TextureToImage[ModelTexture.LogicalIndex];
-                if (ArrayImage[ImageIndex] == null)
+                if (SetImageIndex.Add(Definition.TextureToImage[ModelTexture.LogicalIndex]))
                 {
-                    ArrayImage[ImageIndex] = new GltfPreparedImage(string.Empty, Definition.Images[ImageIndex].Name, ModelTexture.PrimaryImage.Content.Content, ColorProcessing, 0f, false);
+                    ListTexture.Add(ModelTexture);
                 }
             }
+
+            ParallelOptions DecodeOptions = new ParallelOptions();
+            DecodeOptions.MaxDegreeOfParallelism = PicturesDecodedAtOnce;
+            Parallel.ForEach(ListTexture, DecodeOptions, PrepareImage);
+        }
+
+        private void PrepareImage(Texture ModelTexture)
+        {
+            GltfImage.ColorProcessings ColorProcessing = GltfImage.ColorProcessings.Premultiplied;
+            if (Definition.UsesStraightImages())
+            {
+                ColorProcessing = GltfImage.ColorProcessings.Straight;
+            }
+
+            int ImageIndex = Definition.TextureToImage[ModelTexture.LogicalIndex];
+            ArrayImage[ImageIndex] = new GltfPreparedImage(string.Empty, Definition.Images[ImageIndex].Name, ModelTexture.PrimaryImage.Content.Content, ColorProcessing, 0f, false);
         }
 
         /// <summary>

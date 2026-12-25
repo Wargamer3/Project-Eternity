@@ -12,6 +12,8 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
     public sealed class SorcererSimLoadScreen : GameScreen
     {
         private const string PieceModelFolder = "Content/Sorcerer Sim/Models";
+        // The samples of each pixel with the MSAA option.
+        private const int SampleCount = 4;
 
         private readonly SorcererSimTitleScreen TitleScreen;
         private readonly string SorcererName;
@@ -67,10 +69,11 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                 PlayedSorcerer = new Sorcerer(SorcererName);
             }
 
-            OpenDisplay();
             LifeSimCharacterParams.Init();
             PieceModel.AddFolder(PieceModelFolder);
             World = new SorcererSimWorld(WorldSlot.ReadFolder(PlayedSorcerer.GetWorldFolder()), PlayedSorcerer);
+            // The world chose its picture options.
+            OpenDisplay();
             PushScreen(World);
             World.EnterSorcerer();
             World.PrepareNearestMatch();
@@ -88,8 +91,22 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             Constants.graphics.PreferredBackBufferWidth = Constants.Width;
             Constants.graphics.PreferredBackBufferHeight = Constants.Height;
             Constants.graphics.PreferMultiSampling = PictureOptions.Msaa;
+            Constants.graphics.PreparingDeviceSettings -= ChooseSampleCount;
+            Constants.graphics.PreparingDeviceSettings += ChooseSampleCount;
             Constants.graphics.ApplyChanges();
             Constants.graphics.GraphicsDevice.Viewport = new Viewport(0, 0, Constants.Width, Constants.Height);
+        }
+
+        private static void ChooseSampleCount(object Sender, PreparingDeviceSettingsEventArgs DeviceSettings)
+        {
+            if (PictureOptions.Msaa)
+            {
+                DeviceSettings.GraphicsDeviceInformation.PresentationParameters.MultiSampleCount = SampleCount;
+            }
+            else
+            {
+                DeviceSettings.GraphicsDeviceInformation.PresentationParameters.MultiSampleCount = 0;
+            }
         }
 
         public override void Draw(CustomSpriteBatch g)

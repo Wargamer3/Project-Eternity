@@ -23,6 +23,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Stages Stage;
         private EncounterWatcherReactions OpeningReactions;
         private StrikeContact Contact;
+        private readonly string ManeuverName;
+        // How far the target stood as the motion started.
+        private float StartingDistance;
 
         public EncounterManeuverStart(OverworldEncounter Encounter, PlayerCharacter ManeuverUser, CharacterCapability Capability, EncounterManeuver Maneuver, PlayerCharacter Target,
             int ActivityAttackCount, CreatureAction StartedAction)
@@ -30,6 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Encounter = Encounter;
             this.ManeuverUser = ManeuverUser;
             this.Maneuver = Maneuver;
+            ManeuverName = Capability.Name;
             this.Target = Target;
             this.ActivityAttackCount = ActivityAttackCount;
             this.StartedAction = StartedAction;
@@ -76,6 +80,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Stage == Stages.StartMotion)
             {
+                if (HasCreatureTarget())
+                {
+                    StartingDistance = CombatFrame.Distance(ManeuverUser, Target);
+                }
+
                 Contact = Encounter.StartManeuverMotion(ManeuverUser, Maneuver.Motion, Target);
                 Stage = Stages.WaitForContact;
             }
@@ -84,6 +93,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (!Contact.IsReached())
                 {
+                    return;
+                }
+
+                if (IsManeuverLost())
+                {
+                    IsComplete = true;
                     return;
                 }
 
@@ -101,6 +116,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ManeuverUser.Combat.ActivityAttackCount = -1;
             Encounter.FollowManeuverResult(ManeuverUser, Maneuver.Motion, Target);
             IsComplete = true;
+        }
+
+        private bool HasCreatureTarget()
+        {
+            return Target != null && Target != ManeuverUser && !Maneuver.TargetsCorpse;
+        }
+
+        // What the maneuver was reaching for is gone (OverworldEncounter.GetLostBlowReason): it ends there.
+        private bool IsManeuverLost()
+        {
+            if (!HasCreatureTarget())
+            {
+                return false;
+            }
+
+            string LostBlowReason = Encounter.GetLostBlowReason(ManeuverUser, Target, null, false, StartingDistance);
+            if (LostBlowReason.Length == 0)
+            {
+                return false;
+            }
+
+            Encounter.Fight.Report(OverworldEncounter.CreateLostBlowLine(ManeuverUser, ManeuverName, Target, LostBlowReason));
+            return true;
         }
     }
 }

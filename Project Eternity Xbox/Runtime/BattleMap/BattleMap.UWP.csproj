@@ -37,6 +37,7 @@
     <Compile Include="$(RuntimeSource)Environment\Environment Manager.cs"><Link>Shared\Environment\Environment Manager.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Environment\Map Zone.cs"><Link>Shared\Environment\Map Zone.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Environment\Volatile Substance.cs"><Link>Shared\Environment\Volatile Substance.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Environment\Passive Skill Source.cs"><Link>Shared\Environment\Passive Skill Source.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Environment\Zone Shape.cs"><Link>Shared\Environment\Zone Shape.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Events\Weapon Picked Up Map Event.cs"><Link>Shared\Events\Weapon Picked Up Map Event.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)IGameRule.cs"><Link>Shared\IGameRule.cs</Link></Compile>

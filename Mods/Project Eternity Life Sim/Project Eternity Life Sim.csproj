@@ -412,6 +412,7 @@
     <Compile Include="Building Mode\Wall Plan.cs" />
     <Compile Include="Building Mode\Wall Catalog.cs" />
     <Compile Include="Building Mode\Model Socket.cs" />
+    <Compile Include="Building Mode\Model Shape Reader.cs" />
     <Compile Include="Building Mode\Model Sockets.cs" />
     <Compile Include="Runtime\Input\Map Cursor.cs" />
     <Compile Include="Runtime\Play Session.cs" />
@@ -1011,6 +1012,7 @@
     <Compile Include="Pathfinding\Nav Source Geometry.cs" />
     <Compile Include="Pathfinding\Grid Nav Geometry.cs" />
     <Compile Include="Pathfinding\Traversal.cs" />
+    <Compile Include="Pathfinding\Walkable Mesh Builder.cs" />
     <Compile Include="Pathfinding\Ground Gait.cs" />
     <Compile Include="Pathfinding\Road Travel.cs" />
     <Compile Include="Pathfinding\Road Trip.cs" />
@@ -1197,7 +1199,9 @@
     <Compile Include="Fight\Encounter Spell User Flight.cs" />
     <Compile Include="Fight\Encounter Paired Movement.cs" />
     <Compile Include="Fight\Unarmed Strike Pair Playback.cs" />
+    <Compile Include="Fight\Encounter Act.cs" />
     <Compile Include="Fight\Encounter Activity.cs" />
+    <Compile Include="Fight\Encounter Air Endpoint.cs" />
     <Compile Include="Fight\Encounter Jump Step.cs" />
     <Compile Include="Fight\Encounter Wall Run Step.cs" />
     <Compile Include="Fight\Encounter Surface Stride.cs" />
@@ -1460,6 +1464,8 @@
     <Compile Include="Rules\Attribute Names.cs" />
     <Compile Include="Rules\Content Replacement.cs" />
     <Compile Include="Rules\Rule Content.cs" />
+    <Compile Include="Rules\Feat Catalog.cs" />
+    <Compile Include="Rules\Spell Catalog.cs" />
     <Compile Include="Fight\Resisted Incapacitation.cs" />
     <Compile Include="Fight\Cover Place.cs" />
     <Compile Include="Fight\Encounter Cover.cs" />

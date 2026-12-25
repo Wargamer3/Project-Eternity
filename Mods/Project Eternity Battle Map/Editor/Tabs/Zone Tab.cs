@@ -201,7 +201,12 @@ namespace ProjectEternity.Editors.MapEditor
         {
             if (lsZones.SelectedIndex >= 0)
             {
-                new ZoneEditor(ActiveMap.MapEnvironment.ListMapZone[lsZones.SelectedIndex]).ShowDialog();
+                ZoneEditor SelectedZoneEditor = new ZoneEditor(ActiveMap.MapEnvironment.ListMapZone[lsZones.SelectedIndex]);
+                if (SelectedZoneEditor.ShowDialog() == DialogResult.OK)
+                {
+                    ActiveMap.MapEnvironment.ListMapZone[lsZones.SelectedIndex] = SelectedZoneEditor.ZoneToEdit;
+                    pgZoneProperties.SelectedObject = SelectedZoneEditor.ZoneToEdit;
+                }
             }
         }
 

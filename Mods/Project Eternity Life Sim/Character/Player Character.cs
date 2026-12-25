@@ -140,6 +140,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<Trait> ListGrantedLevelUpTrait;
         private readonly List<LevelUpChoice> ListLevelUpChoice;
         private readonly List<string> ListAppliedLevelUpChoiceName;
+        // An update checks what the character chose. It lists what a feat or a spell choice could be only for that choice or for every choice, when something asks for it:
+        // each is among thousands.
+        private string ListedLevelUpChoiceName = string.Empty;
+        private bool ListsEveryLevelUpChoice;
+        private bool AreLevelUpOptionsListed;
         private readonly List<CharacterCapability> ListTraitCapability;
         private readonly List<StatsToAsign> ListTraitStatBoost;
         // Attributes that received one boost at +4 or more: the next boost to the same attribute raises it.
@@ -647,6 +652,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void UpdateStats()
         {
+            AreLevelUpOptionsListed = false;
             if (DicProficiencyLevelByName == null)
             {
                 DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>();
@@ -786,10 +792,49 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SharedMapContex.ActivationContext.ActivatedAction = PreviousActivatedAction;
         }
 
-        // The choices the traits of the character offered the last time its stats were updated.
-        public List<LevelUpChoice> GetLevelUpChoices()
+        // The choices the traits of the character offered the last time its stats were updated. A feat or a spell choice has no option but the chosen one.
+        public List<LevelUpChoice> GetOfferedLevelUpChoices()
         {
             return new List<LevelUpChoice>(ListLevelUpChoice);
+        }
+
+        // The choices with every option of each, from another update that lists them.
+        public List<LevelUpChoice> GetLevelUpChoices()
+        {
+            if (!AreLevelUpOptionsListed)
+            {
+                ListsEveryLevelUpChoice = true;
+                UpdateStats();
+                Companions.ListCreatureOptions();
+                ListsEveryLevelUpChoice = false;
+                AreLevelUpOptionsListed = true;
+            }
+
+            return GetOfferedLevelUpChoices();
+        }
+
+        // The choice with every option of it, from another update that lists them. Null when the character has no such choice.
+        public LevelUpChoice GetLevelUpChoice(string ChoiceName)
+        {
+            ListedLevelUpChoiceName = ChoiceName;
+            UpdateStats();
+            Companions.ListCreatureOptions();
+            ListedLevelUpChoiceName = string.Empty;
+            foreach (LevelUpChoice OfferedChoice in ListLevelUpChoice)
+            {
+                if (OfferedChoice.Name == ChoiceName)
+                {
+                    return OfferedChoice;
+                }
+            }
+
+            return null;
+        }
+
+        // Whether the update under way lists every option of the choice.
+        public bool ListsLevelUpOptions(string ChoiceName)
+        {
+            return ListsEveryLevelUpChoice || ListedLevelUpChoiceName == ChoiceName;
         }
 
         // A trait offers its choice each time it is read: the latest offer replaces the one of the same name.

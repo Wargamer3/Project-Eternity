@@ -108,9 +108,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The spell of the catalog at the path, or whose name is the given one. Null when there is none.
         public static Spell FindSpell(string SpellPathOrName)
         {
-            foreach (Spell CatalogSpell in LifeSimCharacterParams.ListSpell)
+            Spell SpellAtPath = LifeSimCharacterParams.SpellCatalog.GetSpell(SpellPathOrName);
+            if (SpellAtPath != null)
             {
-                if (string.Equals(CatalogSpell.RelativePath, SpellPathOrName, StringComparison.OrdinalIgnoreCase) || string.Equals(CatalogSpell.Name, SpellPathOrName, StringComparison.OrdinalIgnoreCase))
+                return SpellAtPath;
+            }
+
+            foreach (Spell CatalogSpell in LifeSimCharacterParams.SpellCatalog.GetSpells())
+            {
+                if (string.Equals(CatalogSpell.Name, SpellPathOrName, StringComparison.OrdinalIgnoreCase))
                 {
                     return CatalogSpell;
                 }
@@ -123,7 +129,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static List<Spell> GetHoldableSpells(Item HoldingItem)
         {
             List<Spell> ListHoldableSpell = new List<Spell>();
-            foreach (Spell CatalogSpell in LifeSimCharacterParams.ListSpell)
+            foreach (Spell CatalogSpell in LifeSimCharacterParams.SpellCatalog.GetSpells())
             {
                 if (HoldingItem.CanHoldSpell(CatalogSpell))
                 {

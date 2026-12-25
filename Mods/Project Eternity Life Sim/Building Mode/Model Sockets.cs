@@ -33,7 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool IsGltf = string.Equals(Extension, ".gltf", StringComparison.OrdinalIgnoreCase) || string.Equals(Extension, ".glb", StringComparison.OrdinalIgnoreCase);
             if (IsGltf && File.Exists(PathToModel))
             {
-                ModelRoot Root = ModelRoot.Load(PathToModel);
+                ModelRoot Root = ModelShapeReader.Read(PathToModel);
                 foreach (Node ActiveNode in Root.LogicalNodes)
                 {
                     if (!string.IsNullOrEmpty(ActiveNode.Name) && ActiveNode.Name.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))

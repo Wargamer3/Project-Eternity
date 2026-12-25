@@ -71,6 +71,8 @@ namespace ProjectEternity.Core.Rendering
         internal List<MeshPart> ListPart;
         private Vector3 Center;
         private float Radius = 1;
+        // Height of the highest vertex, before any animation.
+        public float Top { get; private set; }
         private ModelPreviewCamera _Camera;
         // The file of an effect whose preview camera nobody asked for yet; null once it is framed.
         private string UnframedEffectPath;
@@ -374,10 +376,15 @@ namespace ProjectEternity.Core.Rendering
         /// Makes a model from a file read in the background, waiting for it if needed.
         /// </summary>
         public Animated3DModel(GraphicsDevice GraphicsDevice, ContentManager Content, ModelFile File)
+            : this(GraphicsDevice, Content, File, SceneLighting.Unlit)
+        {
+        }
+
+        public Animated3DModel(GraphicsDevice GraphicsDevice, ContentManager Content, ModelFile File, SceneLighting Lighting)
             : this(GraphicsDevice, Content)
         {
             EnableGpu = true;
-            CurrentLighting = SceneLighting.Unlit;
+            CurrentLighting = Lighting;
             if (File.WaitUntilRead())
             {
                 Init(GraphicsDevice, File.Scene, File, File.FilePath);
@@ -655,6 +662,7 @@ namespace ProjectEternity.Core.Rendering
         internal void FinishLoading(GraphicsDevice Device, Vector3 Minimum, Vector3 Maximum)
         {
             Center = Minimum * 0.5f + Maximum * 0.5f;
+            Top = Maximum.Y;
             float Radius = Vector3.Distance(Center, Maximum);
 
             if (!FloatingPoint.IsFinite(Radius))
@@ -665,9 +673,30 @@ namespace ProjectEternity.Core.Rendering
             this.Radius = Math.Max(Radius, 0.001f);
             _Camera = new ModelPreviewCamera(Center, this.Radius);
             BuildGpuGeometry(Device);
+            if (!UsesGpuMesh)
+            {
+                BuildCpuBuffers(Device);
+            }
             if (ListAnimationName.Count > 0)
             {
                 PlayAnimation(DefaultAnimationIndex);
+            }
+        }
+
+        // The model whose vertices are posed and lit here instead of on the GPU.
+        private void BuildCpuBuffers(GraphicsDevice Device)
+        {
+            foreach (AnimatedPart Part in ListAnimatedPart)
+            {
+                ApplyLighting(Part, GetPartTransform(Part));
+                if (Part.SourceUV != null)
+                {
+                    ApplyUVTransform(Part);
+                }
+
+                Part.Buffer = new DynamicVertexBuffer(Device, typeof(VertexPositionColorTexture), Part.Vertices.Length, BufferUsage.WriteOnly);
+                Part.Buffer.SetData(Part.Vertices);
+                Part.Part.Vertices = Part.Buffer;
             }
         }
 
@@ -1519,6 +1548,22 @@ namespace ProjectEternity.Core.Rendering
             }
         }
 
+        /// <summary>
+        /// Tells if the whole model turns to the camera, like a sprite.
+        /// </summary>
+        public bool IsSprite()
+        {
+            foreach (AnimatedPart Part in ListAnimatedPart)
+            {
+                if (Part.BillboardRoot == null)
+                {
+                    return false;
+                }
+            }
+
+            return ListAnimatedPart.Count > 0;
+        }
+
         private void ApplyBillboardPose(Matrix BillboardView)
         {
             if (!BillboardView.Decompose(out _, out Quaternion ViewRotation, out _))
@@ -1868,10 +1913,6 @@ namespace ProjectEternity.Core.Rendering
                     MeshPart NewMeshPart = new MeshPart { TriangleCount = ListVertexIndex.Count / 3, OwnsTexture = false };
 
                     ListPart.Add(NewMeshPart);
-                    DynamicVertexBuffer VertexBuffer = new DynamicVertexBuffer(GraphicsDevice, typeof(VertexPositionColorTexture), ArrayVertex.Length, BufferUsage.WriteOnly);
-                    NewMeshPart.Vertices = VertexBuffer;
-
-                    NewMeshPart.Vertices.SetData(ArrayVertex);
                     int MaterialIndex = -1;
                     RawOpacityTrack MaterialRawOpacity = null;
                     bool HasAnimatedColor = false;
@@ -1896,7 +1937,6 @@ namespace ProjectEternity.Core.Rendering
                     AnimatedPart NewAnimatedPart = new AnimatedPart(MaterialData)
                     {
                         Part = NewMeshPart,
-                        Buffer = VertexBuffer,
                         Drawable = Drawable.Template,
                         BillboardRoot = BillboardRoot,
                         Geometry = PrimitiveGeometry,
@@ -1926,8 +1966,6 @@ namespace ProjectEternity.Core.Rendering
                     {
                         NewAnimatedPart.IsShadowDecal = false;
                     }
-                    ApplyLighting(NewAnimatedPart, Transform);
-                    VertexBuffer.SetData(ArrayVertex);
                     if (KeepsPosedPositions(NewAnimatedPart))
                     {
                         ComputeBounds(NewAnimatedPart);
@@ -1945,9 +1983,6 @@ namespace ProjectEternity.Core.Rendering
                         NewAnimatedPart.UVOffset = MaterialData.UvOffset;
                         NewAnimatedPart.UVScale = MaterialData.UvScale;
                         NewAnimatedPart.UVRotation = MaterialData.UvRotation;
-
-                        ApplyUVTransform(NewAnimatedPart);
-                        VertexBuffer.SetData(ArrayVertex);
                     }
 
                     if (MaterialTexture != null)
@@ -2725,6 +2760,11 @@ namespace ProjectEternity.Core.Rendering
                 Binding.SortedIndices = new int[TriangleCount * 3];
             }
 
+            if (Binding.Vertices == null)
+            {
+                AddSortPositions(Binding);
+            }
+
             VertexPositionColorTexture[] ArrayVertices = Binding.Vertices;
             for (int T = 0; T < TriangleCount; T++)
             {
@@ -2755,6 +2795,14 @@ namespace ProjectEternity.Core.Rendering
                 Binding.SortedIndices[T * 3 + 2] = First + 2;
             }
 
+            if (UsesGpuMesh)
+            {
+                for (int C = 0; C < Binding.SortedIndices.Length; C++)
+                {
+                    Binding.SortedIndices[C] = Binding.Gpu.ArrayCornerVertex[Binding.SortedIndices[C]];
+                }
+            }
+
 
             if (ActivePart.Indices == null || ActivePart.Indices.GraphicsDevice != GraphicsDevice)
             {
@@ -2770,7 +2818,6 @@ namespace ProjectEternity.Core.Rendering
             if (UsesGpuMesh)
             {
                 DrawGpuPart(GraphicsDevice, ModelEffect, Binding, true);
-                GraphicsDevice.Indices = null;
                 return;
             }
 

@@ -98,40 +98,67 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The spells the slot can hold: those of its list for a slot kept for a list, otherwise the spells on the spell list of the source or the spells the character knows
-        // from it, of the rank of the slot or lower. A cantrip slot holds cantrips. A source that prepares the spells it knows, such as a spellbook, also needs to know
-        // the spells of a list, such as the curriculum spells of a wizard's school.
+        // The spells the slot can hold, in the order of the catalog.
         public List<Spell> GetPreparableSpells(PreparedSpellSlot ActiveSlot)
         {
-            CharacterCombat Combat = Character.Combat;
-            SpellcastingSource SlotSource = Combat.GetSpellcastingSource(Combat.SlotSpellcastingSourceName);
             List<Spell> ListPreparableSpell = new List<Spell>();
-            foreach (Spell CatalogSpell in LifeSimCharacterParams.ListSpell)
+            foreach (Spell CatalogSpell in GetSourceSpells())
             {
-                if (!FitsSlotRank(CatalogSpell, ActiveSlot.Rank))
-                {
-                    continue;
-                }
-
-                if (ActiveSlot.SpellListName.Length > 0)
-                {
-                    if (Combat.IsInSpellList(ActiveSlot.SpellListName, CatalogSpell.RelativePath)
-                        && (SlotSource.Preparation != SpellcastingSource.Preparations.FromKnownSpells || IsKnownFromSlotSource(CatalogSpell.RelativePath)))
-                    {
-                        ListPreparableSpell.Add(CatalogSpell);
-                    }
-                }
-                else if (IsKnownFromSlotSource(CatalogSpell.RelativePath))
-                {
-                    ListPreparableSpell.Add(CatalogSpell);
-                }
-                else if (SlotSource.Preparation == SpellcastingSource.Preparations.FromTraditionList && IsPreparedFromSpellList(CatalogSpell, SlotSource))
+                if (CanHold(ActiveSlot, CatalogSpell))
                 {
                     ListPreparableSpell.Add(CatalogSpell);
                 }
             }
 
             return ListPreparableSpell;
+        }
+
+        // True when any spell of a tradition can be prepared, so the choice goes through the whole catalog. A spellbook has only the spells the character knows.
+        public bool PreparesWholeTradition()
+        {
+            return Character.Combat.GetSpellcastingSource(Character.Combat.SlotSpellcastingSourceName).Preparation != SpellcastingSource.Preparations.FromKnownSpells;
+        }
+
+        private List<Spell> GetSourceSpells()
+        {
+            if (PreparesWholeTradition())
+            {
+                return LifeSimCharacterParams.SpellCatalog.GetSpells();
+            }
+
+            List<string> ListKnownPath = new List<string>();
+            foreach (KnownSpell OwnedSpell in Character.Spells.GetSpells())
+            {
+                ListKnownPath.Add(OwnedSpell.LearnedSpell.RelativePath);
+            }
+
+            return LifeSimCharacterParams.SpellCatalog.GetSpellsAt(ListKnownPath);
+        }
+
+        // A slot holds the spells of its list for a slot kept for a list, otherwise the spells on the spell list of the source or the spells the character knows
+        // from it, of the rank of the slot or lower. A cantrip slot holds cantrips. A source that prepares the spells it knows, such as a spellbook, also needs to know
+        // the spells of a list, such as the curriculum spells of a wizard's school.
+        private bool CanHold(PreparedSpellSlot ActiveSlot, Spell CatalogSpell)
+        {
+            if (!FitsSlotRank(CatalogSpell, ActiveSlot.Rank))
+            {
+                return false;
+            }
+
+            CharacterCombat Combat = Character.Combat;
+            SpellcastingSource SlotSource = Combat.GetSpellcastingSource(Combat.SlotSpellcastingSourceName);
+            if (ActiveSlot.SpellListName.Length > 0)
+            {
+                return Combat.IsInSpellList(ActiveSlot.SpellListName, CatalogSpell.RelativePath)
+                    && (SlotSource.Preparation != SpellcastingSource.Preparations.FromKnownSpells || IsKnownFromSlotSource(CatalogSpell.RelativePath));
+            }
+
+            if (IsKnownFromSlotSource(CatalogSpell.RelativePath))
+            {
+                return true;
+            }
+
+            return SlotSource.Preparation == SpellcastingSource.Preparations.FromTraditionList && IsPreparedFromSpellList(CatalogSpell, SlotSource);
         }
 
         private static bool FitsSlotRank(Spell CatalogSpell, int SlotRank)
@@ -184,20 +211,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private bool IsPreparable(PreparedSpellSlot ActiveSlot, string SpellPath)
         {
-            if (SpellPath.Length == 0)
-            {
-                return false;
-            }
-
-            foreach (Spell PreparableSpell in GetPreparableSpells(ActiveSlot))
-            {
-                if (string.Equals(PreparableSpell.RelativePath, SpellPath, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            Spell PlannedSpell = LifeSimCharacterParams.SpellCatalog.GetSpell(SpellPath);
+            return PlannedSpell != null && CanHold(ActiveSlot, PlannedSpell);
         }
 
         // The spell prepared in a slot nobody chose for: a spell whose skills do something before one that has none, a spell no other slot holds,
@@ -209,7 +224,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (Spell PreparableSpell in GetPreparableSpells(ActiveSlot))
             {
                 int Score = PreparableSpell.Rank;
-                if (PreparableSpell.ListActiveSkill.Count > 0)
+                if (PreparableSpell.HasSkills())
                 {
                     Score += 100;
                 }

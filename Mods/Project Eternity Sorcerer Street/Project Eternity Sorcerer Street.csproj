@@ -374,6 +374,7 @@
     <Compile Include="Team.cs" />
     <Compile Include="Player Character.cs" />
     <Compile Include="Effects\Enchant.cs" />
+    <Compile Include="Effects\Weather Ability.cs" />
     <Compile Include="Effects\World Enchant.cs" />
     <Compile Include="Effects\Sorceret Street Manual Skill Target.cs" />
     <Compile Include="Lobby\Battle Tester.cs" />
@@ -489,6 +490,17 @@
     <Compile Include="Rendering\Sorcerer Street Gltf.cs" />
 
     <Compile Include="Rendering\Board Directional Light.cs" />
+    <Compile Include="Rendering\Board Daylight.cs" />
+    <Compile Include="Rendering\Weather\Board Cloud Layers.cs" />
+    <Compile Include="Rendering\Weather\Board Lightning.cs" />
+    <Compile Include="Rendering\Weather\Board Precipitation.cs" />
+    <Compile Include="Rendering\Weather\Board Weather Quads.cs" />
+    <Compile Include="Rendering\Weather\Board Weather Shader.cs" />
+    <Compile Include="Rendering\Weather\Board Weather Sounds.cs" />
+    <Compile Include="Rendering\Weather\Board Weather Squares.cs" />
+    <Compile Include="Rendering\Weather\Board Weather Values.cs" />
+    <Compile Include="Rendering\Weather\Board Weather Vertex.cs" />
+    <Compile Include="Rendering\Weather\Board Weather.cs" />
     <Compile Include="Rendering\Board Lighting.cs" />
     <Compile Include="Rendering\Sorcerer Street Model Lighting.cs" />
 
@@ -498,6 +510,7 @@
     <Compile Include="Terrain\Elemental Terrain.cs" />
     <Compile Include="Terrain\Terrain Sorcerer Street.cs" />
     <Compile Include="Environment\Map Zone.cs" />
+    <Compile Include="Environment\Match Weather.cs" />
     <Compile Include="Layers\Sub Map Layer.cs" />
   </ItemGroup>
 

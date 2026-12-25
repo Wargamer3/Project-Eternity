@@ -30,6 +30,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private readonly PlayerCharacter Character;
         private string CombatMotionClip;
+        // The clip of the last recoil from a blow: a flinch, a stagger or a blow taken on the shield.
+        private string RecoilClip;
         // When the playing combat motion gives the body back, which is before the end of a clip with a long recovery.
         private double CombatMotionEndSeconds;
         // The pose the body left when its motion last changed in a fight or a scene ended, eased into the new one. Null when there is none to ease.
@@ -593,12 +595,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayCombatMotion(Clip, BodyModel.AnimationDuration(Clip));
         }
 
-        // EndSeconds: when the body goes back to what it was doing, in seconds of the clip.
+        // EndSeconds: when the body goes back to what it was doing, in seconds of the clip. The clip can be shorter on some bodies, as on those of the creatures: it ends the motion.
         private void PlayCombatMotion(string Clip, double EndSeconds)
         {
             StartCombatTransition();
             CombatMotionClip = Clip;
-            CombatMotionEndSeconds = EndSeconds;
+            CombatMotionEndSeconds = Math.Min(EndSeconds, BodyModel.AnimationDuration(Clip));
             CombatMotionPaused = false;
             SecondWeapon.EndMotion();
             BodyModel.IsLooping = false;
@@ -667,9 +669,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Flinch();
         }
 
+        // True while the body makes a motion of its own in a fight, as a swing, rather than recoiling from a blow.
+        public bool IsMakingCombatMotion()
+        {
+            return CombatMotionPlaying && CombatMotionClip != RecoilClip;
+        }
+
+        private bool IsInRealTimeFight()
+        {
+            return Character.Combat.CombatEncounter != null && Character.Combat.CombatEncounter.RealTime;
+        }
+
+        // In real time the blows of several creatures cross: one that lands doesn't stop the motion the body it hits is making.
+        private bool KeepsOwnMotion()
+        {
+            return IsInRealTimeFight() && IsMakingCombatMotion();
+        }
+
+        private void PlayRecoil(string Clip)
+        {
+            RecoilClip = Clip;
+            PlayCombatMotion(Clip);
+        }
+
         // The body recoils from damage, as that of a spell, or from what takes it by surprise.
         public void Flinch()
         {
+            if (KeepsOwnMotion())
+            {
+                return;
+            }
+
             // A hit that drops the body plays its fall instead of a flinch, and one a shield blocks already shook the body.
             if (Character.Combat.Incapacitated || (CombatMotionPlaying && CombatMotionClip.StartsWith(ShieldBlockClipPrefix, StringComparison.Ordinal)))
             {
@@ -688,14 +718,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
-                PlayCombatMotion(Clip);
+                PlayRecoil(Clip);
             }
         }
 
         // The body is thrown off its balance and steps back. One on the ground is only shaken.
         public void Stagger()
         {
-            if (Character.Combat.Incapacitated)
+            if (Character.Combat.Incapacitated || KeepsOwnMotion())
             {
                 return;
             }
@@ -707,19 +737,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            PlayCombatMotion(Clip);
+            PlayRecoil(Clip);
         }
 
         // The shield takes a blow: the body braces and gives way behind it.
         public void BlockWithShield()
         {
             string Clip = FindClip(BodyModel, ShieldBlockClipPrefix + GetHandsName());
-            if (Clip == null || Character.Combat.Incapacitated || ProneBody.IsOnGround())
+            if (Clip == null || Character.Combat.Incapacitated || ProneBody.IsOnGround() || KeepsOwnMotion())
             {
                 return;
             }
 
-            PlayCombatMotion(Clip);
+            PlayRecoil(Clip);
         }
 
         // The body was moved by force from the place given, in the world, and staggers from there to where it stands now.
@@ -1037,13 +1067,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void PlayRangedClip(RangedStrikeMotion Motion, string Clip)
         {
-            double EndSeconds = BodyModel.AnimationDuration(Clip);
-            if (!ProneBody.IsOnGround())
+            if (ProneBody.IsOnGround())
             {
-                EndSeconds = Math.Min(EndSeconds, Motion.EndSeconds);
+                PlayCombatMotion(Clip);
+                return;
             }
 
-            PlayCombatMotion(Clip, EndSeconds);
+            PlayCombatMotion(Clip, Motion.EndSeconds);
         }
 
         // Throws a weapon that comes back later, or sends it on from where its last Strike left it, and returns the seconds until it reaches the target.
@@ -1513,7 +1543,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (ReactionDelaySeconds <= 0f && DelayedReactionClip != null)
                 {
-                    PlayCombatMotion(DelayedReactionClip);
+                    if (!KeepsOwnMotion())
+                    {
+                        PlayRecoil(DelayedReactionClip);
+                    }
+
                     DelayedReactionClip = null;
                 }
             }
@@ -1524,12 +1558,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            // In real time, a body struck down drops at once too: its own blow is lost.
+            bool IsStruckDown = Character.Combat.Incapacitated && ReactionDelaySeconds <= 0f;
+            if (IsStruckDown && IsInRealTimeFight())
+            {
+                PlayDowned();
+                return;
+            }
+
             if (CombatMotionPlaying || Character.RealTimeAction.StrikeAnimationPlaying)
             {
                 return;
             }
 
-            if (Character.Combat.Incapacitated && ReactionDelaySeconds <= 0f)
+            if (IsStruckDown)
             {
                 PlayDowned();
                 return;

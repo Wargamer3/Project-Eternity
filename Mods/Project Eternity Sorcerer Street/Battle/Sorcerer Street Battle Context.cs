@@ -31,6 +31,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Dictionary<CreatureCard.ElementalAffinity, byte> DicCreatureCountByElementType;
         public List<TerrainSorcererStreet> ListSummonedCreature;
         public WorldEnchant ActiveWorldEnchant;
+        public WeatherAbility ActiveWeatherAbility;
         public List<TerrainSorcererStreet> ListBoostCreatureTerritory;
         public SorcererStreetTerrainHolder TerrainHolder;
         public TerrainSorcererStreet ActiveTerrain;
@@ -132,6 +133,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TerrainHolder = Source.TerrainHolder;
             ListSummonedCreature = Source.ListSummonedCreature;
             ActiveWorldEnchant = Source.ActiveWorldEnchant;
+            ActiveWeatherAbility = Source.ActiveWeatherAbility;
             DicCreatureCountByElementType = Source.DicCreatureCountByElementType;
             TotalCreaturesDestroyed = Source.TotalCreaturesDestroyed;
             CurrentTurn = Source.CurrentTurn;
@@ -139,7 +141,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public GlobalCreatureAbilities GetGlobalAbilities()
         {
-            return GlobalCreatureAbilities.GetAllActiveGlobalAbilities(ListSummonedCreature, ActiveWorldEnchant);
+            return GlobalCreatureAbilities.GetAllActiveGlobalAbilities(ListSummonedCreature, ActiveWorldEnchant, ActiveWeatherAbility);
         }
 
         public void Reset()
@@ -193,6 +195,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicCreatureCountByElementType = Map.DicCreatureCountByElementType;
             ListSummonedCreature = Map.ListSummonedCreature;
             ActiveWorldEnchant = Map.ActiveWorldEnchant;
+            ActiveWeatherAbility = Map.ActiveWeatherAbility;
             TotalCreaturesDestroyed = Map.TotalCreaturesDestroyed;
             CurrentTurn = Map.GameTurn;
             SetBattleTerritory(Destination);
@@ -363,6 +366,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.DicCreatureCountByElementType = Map.DicCreatureCountByElementType;
             this.ListSummonedCreature = Map.ListSummonedCreature;
             ActiveWorldEnchant = Map.ActiveWorldEnchant;
+            ActiveWeatherAbility = Map.ActiveWeatherAbility;
             this.TotalCreaturesDestroyed = Map.TotalCreaturesDestroyed;
             this.CurrentTurn = Map.GameTurn;
             this.ActiveTerrain = ActiveTerrain;

@@ -11,6 +11,7 @@
     <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
     <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Input\Input.UWP.csproj"><Name>Input.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Rendering\Rendering.UWP.csproj"><Name>Rendering.UWP</Name></ProjectReference>
     <Compile Include="$(RuntimeSource)Scene Event.cs"><Link>Shared\Scene Event.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cinematic Scene.cs"><Link>Shared\Cinematic Scene.cs</Link></Compile>

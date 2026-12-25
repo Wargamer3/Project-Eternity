@@ -80,7 +80,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
-                if (StrikeRolls.IsStrikeLost)
+                if (StrikeRolls.IsStrikeLost || IsBlowLost())
                 {
                     LandThrownWeapon();
                     IsComplete = true;
@@ -103,6 +103,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LandThrownWeapon();
                 IsComplete = true;
             }
+        }
+
+        // The blow that was on its way reaches nobody (OverworldEncounter.GetLostBlowReason): the Strike ends there.
+        private bool IsBlowLost()
+        {
+            OverworldEncounter Encounter = Context.Attacker.Combat.CombatEncounter;
+            if (Contact == null || Encounter == null)
+            {
+                return false;
+            }
+
+            string LostBlowReason = Encounter.GetLostBlowReason(Context.Attacker, Context.Target, Context.Attack, Context.Ranged, Context.Distance);
+            if (LostBlowReason.Length == 0)
+            {
+                return false;
+            }
+
+            StrikeRolls.IsStrikeLost = true;
+            Fight.Strikes.LoseBlow(Context, LostBlowReason);
+            return true;
         }
 
         private void LandThrownWeapon()

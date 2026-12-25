@@ -46,7 +46,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Encounter.OfferDirectedCombatPush(Thrower, ThrownCreature, MaximumSteps, PracticeMath.ToUnits(StepFeet), new ThrowLandingRule(Thrower, DistanceFeet, DieFaces, FeetPerDie));
             }
 
-            IsComplete = !Encounter.HasPendingDisplacement() && !Encounter.IsMoving(ThrownCreature);
+            IsComplete = !Encounter.HasPendingDisplacement() && !Encounter.IsBeingMoved(ThrownCreature);
         }
 
         private sealed class ThrowLandingRule : CombatPushRule

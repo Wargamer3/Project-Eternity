@@ -1,4 +1,4 @@
-// The scenery of a place where it rains: the light of the weather is painted in a picture of its own, water makes rings and puddles on what is flat, runs down the walls and
+// The scenery of FF13-2, dry or in the rain: the light of the weather is painted in a picture of its own, water makes rings and puddles on what is flat, runs down the walls and
 // reflects the surroundings.
 #include "Stage Common.fxh"
 
@@ -60,6 +60,8 @@ cbuffer Material
 {
     float4 BakedScale;
     float4 BakedUv;
+    // 1 when the colour of the vertices is the light of the place.
+    float4 BakedVertexShare;
     float4 BaseColor;
     float4 DetailNormalPower;
     // How strong the lights of the effects are on it beside the others.
@@ -167,7 +169,7 @@ float4 RainPS(RainPixelInput PixelData) : SV_TARGET0
     float LitShare = 1 - max(StandingShadow, Shadow);
 
     // The light adds up in its own scale, then comes back to the one of the pictures.
-    float3 Baked = tex2D(BakedSampler, ReadUv(Input, BakedUv.x)).rgb * BakedScale.x;
+    float3 Baked = tex2D(BakedSampler, ReadUv(Input, BakedUv.x)).rgb * BakedScale.x * lerp(1, Input.Light.rgb, BakedVertexShare.x);
     float3 Light = Baked * Baked + AmbientColor.rgb * AmbientColor.rgb;
     Light += PixelData.EffectLight * LitShare;
     for (int L = 0; L < SceneryLightCount; L++)
@@ -175,7 +177,7 @@ float4 RainPS(RainPixelInput PixelData) : SV_TARGET0
         Light += LightColors[L].rgb * saturate(dot(Normal, LightDirections[L].xyz)) * LitShare;
     }
 
-    Color = sqrt(max(Color * Color * Light, 0.000001)) * Input.Light.rgb;
+    Color = sqrt(max(Color * Color * Light, 0.000001)) * lerp(Input.Light.rgb, 1, BakedVertexShare.x);
 
     float Outline = pow(max(1 - abs(dot(View, Normal)), 0.0001), 5);
     float Fresnel = saturate(lerp(FresnelBias.x, 1, Outline));

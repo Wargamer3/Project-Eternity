@@ -52,25 +52,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 string Tradition = SpellOwner.Combat.GetSpellcastingSource(_SourceName).Tradition;
-                List<string> ListHeldPath = GetHeldSpellPaths(SpellOwner);
-                Spell SelectedSpell = null;
-                foreach (Spell OfferedSpell in LifeSimCharacterParams.ListSpell)
+                Spell SelectedSpell = LifeSimCharacterParams.SpellCatalog.GetSpell(Selection);
+                if (SelectedSpell != null && (!IsOffered(SpellOwner, SelectedSpell, Tradition) || ListChosenPath.Contains(SelectedSpell.RelativePath)))
                 {
-                    if (!IsOffered(SpellOwner, OfferedSpell, Tradition) || ListChosenPath.Contains(OfferedSpell.RelativePath))
-                    {
-                        continue;
-                    }
+                    SelectedSpell = null;
+                }
 
-                    if (OfferedSpell.RelativePath != Selection && ListHeldPath.Contains(OfferedSpell.RelativePath))
+                if (SpellOwner.ListsLevelUpOptions(ChoiceName))
+                {
+                    List<string> ListHeldPath = GetHeldSpellPaths(SpellOwner);
+                    foreach (Spell OfferedSpell in LifeSimCharacterParams.SpellCatalog.GetSpells())
                     {
-                        continue;
-                    }
+                        if (!IsOffered(SpellOwner, OfferedSpell, Tradition) || ListChosenPath.Contains(OfferedSpell.RelativePath))
+                        {
+                            continue;
+                        }
 
-                    SpellChoice.ListOption.Add(new LevelUpChoiceOption(OfferedSpell.RelativePath, GetOptionText(OfferedSpell)));
-                    if (OfferedSpell.RelativePath == Selection)
-                    {
-                        SelectedSpell = OfferedSpell;
+                        if (OfferedSpell.RelativePath == Selection || !ListHeldPath.Contains(OfferedSpell.RelativePath))
+                        {
+                            SpellChoice.ListOption.Add(new LevelUpChoiceOption(OfferedSpell.RelativePath, GetOptionText(OfferedSpell)));
+                        }
                     }
+                }
+                else if (SelectedSpell != null)
+                {
+                    SpellChoice.ListOption.Add(new LevelUpChoiceOption(SelectedSpell.RelativePath, GetOptionText(SelectedSpell)));
                 }
 
                 SpellOwner.OfferLevelUpChoice(SpellChoice);

@@ -16,8 +16,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
     {
         // Warp: its picture is pushed around by another one. Glass: it shows a picture, or the scene, bent. Streak: a spark. Screen: a colour over the screen.
         // Blur: the screen blurred from a point. Lamp: it only lights the characters. Aura: the outline of the one who carries the effect. Ice: a picture seen through another one.
-        // Trail: the ribbon that the one who carries the effect leaves behind.
-        public enum Kinds { Plain, Warp, WarpByAlpha, Glass, Streak, Screen, Blur, Lamp, PlaceLamp, Aura, Ice, Trail }
+        // Trail: the ribbon that the one who carries the effect leaves behind. Masked: a picture that another one, that moves its own way, cuts out.
+        public enum Kinds { Plain, Warp, WarpByAlpha, Glass, Streak, Screen, Blur, Lamp, PlaceLamp, Aura, Ice, Trail, Masked }
 
         private readonly float Start;
         // 0 when it never ends.
@@ -104,6 +104,10 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public readonly Vector4 AuraInnerColor;
         public readonly Vector4 AuraOuterColor;
         public readonly float AuraSwell;
+        // How an aura draws the one who carries it; null for the other kinds.
+        public readonly StageVfxCoat Coat;
+        // It stands on the screen, that is 1280 wide and 720 high for it, and not in the scene.
+        public readonly bool IsOnScreen;
 
         public readonly StageVfxVertex[] ArrayVertex;
         public readonly int[] ArrayIndex;
@@ -168,12 +172,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 CopyFacing = Enum.Parse<StageVfxView.Facings>(Settings["CopyFacing"].GetValue<string>());
             }
 
-            Blending = StageVfxPainter.Over;
-            if (Settings["Blend"] != null && Settings["Blend"].GetValue<string>() == "Add")
-            {
-                Blending = StageVfxPainter.Added;
-            }
-
+            Blending = ReadBlending(Settings["Blend"]);
+            IsOnScreen = Settings["IsOnScreen"] != null;
             Side = ReadSide(ReadNumber(Settings, "Side"));
             IsHiddenByScene = ReadNumber(Settings, "IsHidden") > 0;
             Nearer = ReadNumber(Settings, "Nearer");
@@ -208,6 +208,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             if (ColorPicture == null)
             {
                 ColorPicture = Pictures.GetPlainPicture("Color");
+            }
+
+            if (Kind == Kinds.Aura)
+            {
+                Coat = new StageVfxCoat(Settings, ReadPicture(Textures, "Surroundings", FolderPath, Pictures));
             }
 
             ColorWrap = SamplerState.LinearWrap;
@@ -293,6 +298,29 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             float[] ArrayNumber = StageVfxCurve.ReadNumbers(Settings[Name]);
             Array.Resize(ref ArrayNumber, 4);
             return new Vector4(ArrayNumber[0], ArrayNumber[1], ArrayNumber[2], ArrayNumber[3]);
+        }
+
+        private static BlendState ReadBlending(JsonNode Blend)
+        {
+            if (Blend == null)
+            {
+                return StageVfxPainter.Over;
+            }
+
+            switch (Blend.GetValue<string>())
+            {
+                case "Add":
+                    return StageVfxPainter.Added;
+
+                case "Subtract":
+                    return StageVfxPainter.Subtracted;
+
+                case "SubtractOver":
+                    return StageVfxPainter.SubtractedOver;
+
+                default:
+                    return StageVfxPainter.Over;
+            }
         }
 
         private static RasterizerState ReadSide(float SideNumber)
@@ -788,6 +816,15 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         {
             PicturePlace.Read(LayerTime);
             return PicturePlace.Move(Uv);
+        }
+
+        /// <summary>
+        /// The same for the picture that pushes the one of an aura, or that is seen in its glass.
+        /// </summary>
+        public Vector2 MovePushUv(float LayerTime, Vector2 Uv)
+        {
+            PushPlace.Read(LayerTime);
+            return PushPlace.Move(MoveUv(LayerTime, Uv));
         }
     }
 }

@@ -112,12 +112,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 || ProtectTerritoryElement || BattleRegeneration;
         }
 
-        public static GlobalCreatureAbilities GetAllActiveGlobalAbilities(List<TerrainSorcererStreet> ListSummonedCreature, WorldEnchant ActiveWorldEnchant)
+        public static GlobalCreatureAbilities GetAllActiveGlobalAbilities(List<TerrainSorcererStreet> ListSummonedCreature, WorldEnchant ActiveWorldEnchant, WeatherAbility ActiveWeatherAbility)
         {
             GlobalCreatureAbilities AllGlobalAbilities = new GlobalCreatureAbilities();
             if (ActiveWorldEnchant != null)
             {
                 AllGlobalAbilities.Add(ActiveWorldEnchant.Abilities);
+            }
+            if (ActiveWeatherAbility != null)
+            {
+                AllGlobalAbilities.Add(ActiveWeatherAbility.GlobalAbilities);
             }
 
             if (ListSummonedCreature == null)

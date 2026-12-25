@@ -350,6 +350,7 @@
     <Compile Include="$(RuntimeSource)Team.cs"><Link>Shared\Team.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Player Character.cs"><Link>Shared\Player Character.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Enchant.cs"><Link>Shared\Effects\Enchant.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Weather Ability.cs"><Link>Shared\Effects\Weather Ability.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\World Enchant.cs"><Link>Shared\Effects\World Enchant.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Sorceret Street Manual Skill Target.cs"><Link>Shared\Effects\Sorceret Street Manual Skill Target.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Battle Tester.cs"><Link>Shared\Lobby\Battle Tester.cs</Link></Compile>
@@ -470,6 +471,17 @@
     <Compile Include="$(RuntimeSource)Rendering\Player Spell Reaction.cs"><Link>Shared\Rendering\Player Spell Reaction.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Sorcerer Street Gltf.cs"><Link>Shared\Rendering\Sorcerer Street Gltf.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Board Directional Light.cs"><Link>Shared\Rendering\Board Directional Light.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Board Daylight.cs"><Link>Shared\Rendering\Board Daylight.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Weather\Board Cloud Layers.cs"><Link>Shared\Rendering\Weather\Board Cloud Layers.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Weather\Board Lightning.cs"><Link>Shared\Rendering\Weather\Board Lightning.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Weather\Board Precipitation.cs"><Link>Shared\Rendering\Weather\Board Precipitation.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Weather\Board Weather Quads.cs"><Link>Shared\Rendering\Weather\Board Weather Quads.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Weather\Board Weather Shader.cs"><Link>Shared\Rendering\Weather\Board Weather Shader.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Weather\Board Weather Sounds.cs"><Link>Shared\Rendering\Weather\Board Weather Sounds.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Weather\Board Weather Squares.cs"><Link>Shared\Rendering\Weather\Board Weather Squares.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Weather\Board Weather Values.cs"><Link>Shared\Rendering\Weather\Board Weather Values.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Weather\Board Weather Vertex.cs"><Link>Shared\Rendering\Weather\Board Weather Vertex.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Weather\Board Weather.cs"><Link>Shared\Rendering\Weather\Board Weather.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Board Lighting.cs"><Link>Shared\Rendering\Board Lighting.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Sorcerer Street Model Lighting.cs"><Link>Shared\Rendering\Sorcerer Street Model Lighting.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Battle Background.cs"><Link>Shared\Rendering\Battle Background.cs</Link></Compile>
@@ -477,6 +489,7 @@
     <Compile Include="$(RuntimeSource)Terrain\Elemental Terrain.cs"><Link>Shared\Terrain\Elemental Terrain.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Terrain Sorcerer Street.cs"><Link>Shared\Terrain\Terrain Sorcerer Street.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Environment\Map Zone.cs"><Link>Shared\Environment\Map Zone.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Environment\Match Weather.cs"><Link>Shared\Environment\Match Weather.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Layers\Sub Map Layer.cs"><Link>Shared\Layers\Sub Map Layer.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cards\Global Creature Abilities.cs"><Link>Shared\Cards\Global Creature Abilities.cs</Link></Compile>
   </ItemGroup>

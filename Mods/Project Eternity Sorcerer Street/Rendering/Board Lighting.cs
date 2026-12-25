@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
             }
         }
 
-        public void UpdateSceneLighting(SceneLighting BoardSceneLighting)
+        public void UpdateSceneLighting(SceneLighting BoardSceneLighting, Vector3 DaylightTint)
         {
             Vector4[] ArrayLightDirection = new Vector4[ListDirectionalLight.Count];
             Vector3[] ArrayLightColor = new Vector3[ListDirectionalLight.Count];
@@ -61,10 +61,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
             {
                 BoardDirectionalLight ActiveDirectionalLight = ListDirectionalLight[L];
                 ArrayLightDirection[L] = new Vector4(SorcererStreetModelLighting.GetLightDirection(ActiveDirectionalLight.Pitch, ActiveDirectionalLight.Yaw, 1f), 1f);
-                ArrayLightColor[L] = ActiveDirectionalLight.Color;
+                ArrayLightColor[L] = ActiveDirectionalLight.Color * DaylightTint;
             }
 
-            BoardSceneLighting.Ambient = Ambient;
+            BoardSceneLighting.Ambient = Ambient * DaylightTint;
             BoardSceneLighting.LightDirections = ArrayLightDirection;
             BoardSceneLighting.LightColors = ArrayLightColor;
         }

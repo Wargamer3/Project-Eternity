@@ -75,7 +75,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
-                    if (Encounter.HasPendingDisplacement() || Encounter.IsMoving(ListTarget[NextTargetIndex]))
+                    if (Encounter.HasPendingDisplacement() || Encounter.IsBeingMoved(ListTarget[NextTargetIndex]))
                     {
                         return;
                     }

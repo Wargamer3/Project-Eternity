@@ -33,6 +33,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 SuspendedBoard.Save(BW, Map);
+                Map.MapEnvironment.SaveClock(BW);
             }
         }
 
@@ -53,6 +54,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 ListGameScreen.Insert(0, ResumedMap);
                 ResumedMap.TogglePreview(true);
+                // Showing the board starts its clock again.
+                ResumedMap.MapEnvironment.LoadClock(BR);
+                ResumedMap.MapEnvironment.OnNewPlayerPhase();
             }
 
             File.Delete(SavePath);

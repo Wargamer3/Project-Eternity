@@ -44,7 +44,9 @@
     <Compile Include="Scene Camera Drag.cs" />
     <Compile Include="Scene Camera Menu.cs" />
     <Compile Include="Scene Camera Outline.cs" />
+    <Compile Include="Scene Display Menu.cs" />
     <Compile Include="Scene Film Panel.cs" />
+    <Compile Include="Scene Hour Choice.cs" />
     <Compile Include="Scene Light Ball.cs" />
     <Compile Include="Scene Light Color.cs" />
     <Compile Include="Scene Light Edit.cs" />

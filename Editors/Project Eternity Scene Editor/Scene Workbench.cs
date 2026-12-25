@@ -48,6 +48,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly Button DeleteEntryButton;
         private readonly Button BrowseEntryButton;
         private readonly SceneDialoguePanel DialoguePanel;
+        private readonly SceneDisplayMenu DisplayMenu;
         private readonly SceneLightPanel LightPanel;
         private readonly SceneFilmPanel FilmPanel;
         private readonly SceneStageTab StageTab;
@@ -72,6 +73,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly Button UndoButton;
         private readonly Button RedoButton;
         private readonly Button ChooseNameButton;
+        private readonly Button DisplayButton;
         private readonly Button LookAtButton;
         private readonly Button FreeViewButton;
         private readonly Button GameButton;
@@ -188,6 +190,7 @@ namespace ProjectEternity.Editors.SceneEditor
             SelectionCommands.Visible = false;
             BrowseEntryButton = SceneWorkbenchControls.AddButton(SelectionCommands, "Browse asset", BrowseInspectorAsset);
             ChooseNameButton = SceneWorkbenchControls.AddButton(SelectionCommands, "Choose name", ShowNameMenu);
+            DisplayButton = SceneWorkbenchControls.AddButton(SelectionCommands, "Text shown as", OpenDisplayMenu);
             LookAtButton = SceneWorkbenchControls.AddButton(SelectionCommands, "Click what to look at", StartLook);
             OpenClipButton = SceneWorkbenchControls.AddButton(SelectionCommands, "Open clip tab", OpenSelectedClipTab);
             DeleteEntryButton = SceneWorkbenchControls.AddButton(SelectionCommands, "Delete entry", DeleteEntry);
@@ -201,16 +204,21 @@ namespace ProjectEternity.Editors.SceneEditor
             DialoguePanel.PagesEdited += MarkPagesEdited;
             DialoguePanel.TextTyped += MarkTextTyped;
             DialoguePanel.PagePropertyChanged += ChangeProperty;
+            DisplayMenu = new SceneDisplayMenu();
+            DisplayMenu.DisplayChosen += ShowChosenDisplay;
 
             LightPanel = new SceneLightPanel();
             LightPanel.LightEdited += ShowEditedLight;
             LightPanel.LightPlaced += RecordPanelEdit;
-            LightPanel.HoursSplit += SplitLightHours;
-            LightPanel.HoursJoined += JoinLightHours;
-            LightPanel.HourChosen += ChooseLightHour;
+            LightPanel.HourChoice.HoursSplit += SplitLightHours;
+            LightPanel.HourChoice.HoursJoined += JoinLightHours;
+            LightPanel.HourChoice.HourChosen += ChooseLightHour;
             FilmPanel = new SceneFilmPanel();
             FilmPanel.LookEdited += ShowEditedLook;
             FilmPanel.LookPlaced += RecordPanelEdit;
+            FilmPanel.HourChoice.HoursSplit += SplitLookHours;
+            FilmPanel.HourChoice.HoursJoined += JoinLookHours;
+            FilmPanel.HourChoice.HourChosen += ChooseLookHour;
 
             SplitContainer Workspace = new SplitContainer();
             Workspace.Dock = DockStyle.Fill;
@@ -1260,6 +1268,7 @@ namespace ProjectEternity.Editors.SceneEditor
             ChooseNameButton.Visible = NamesFace || NamesCameraObject || NamesAnimation || Entry is SceneLight || Entry is ScenePointLight || Entry is SceneModel || Entry is SceneWorldModel || Entry is SceneAttachment
                 || Entry is SceneFace;
             LookAtButton.Visible = Entry is SceneFace;
+            DisplayButton.Visible = Entry is SceneDialogue;
             DialoguePanel.HideDialogue();
             LightPanel.ShowEntry(Entry);
             FilmPanel.ShowEntry(Entry);
@@ -1441,7 +1450,8 @@ namespace ProjectEternity.Editors.SceneEditor
             foreach (SceneFilmLook OtherLook in LookTrack.ListEntry)
             {
                 int OtherFrame = LookTrack.GetFrame(OtherLook);
-                if (OtherFrame > LookFrame && OtherFrame <= SelectedTimeline.Frame)
+                bool SharesHour = OtherLook.Hour == Look.Hour || OtherLook.Hour == SceneLight.Hours.Always || Look.Hour == SceneLight.Hours.Always;
+                if (SharesHour && OtherFrame > LookFrame && OtherFrame <= SelectedTimeline.Frame)
                 {
                     IsShown = false;
                 }
@@ -1547,20 +1557,84 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             SceneLight ShownLight = (SceneLight)Inspector.SelectedObject;
             SceneLight OtherLight = SceneLightEdit.GetOtherHour(SelectedTimeline.SelectedTrack, ShownLight);
-            if (ShownLight.Hour != LightPanel.ChosenHour && OtherLight != null)
+            if (ShownLight.Hour != LightPanel.HourChoice.ChosenHour && OtherLight != null)
             {
                 SelectedTimeline.SelectEntry(OtherLight);
             }
         }
 
         /// <summary>
-        /// Shows the scene by day while a light for the day is selected, and at night for one of the night.
+        /// Keeps the selected film look for the day, and puts the same one beside it to change for the night.
+        /// </summary>
+        private void SplitLookHours(object sender, EventArgs e)
+        {
+            SceneFilmLook DayLook = (SceneFilmLook)Inspector.SelectedObject;
+            SceneWorkbenchTrack LookTrack = SelectedTimeline.SelectedTrack;
+            ShowEntryFrame(DayLook);
+            DayLook.Hour = SceneLight.Hours.Day;
+            SceneFilmLook NightLook = (SceneFilmLook)LookTrack.AddEntry(LookTrack.GetFrame(DayLook));
+            NightLook.TakeLook(DayLook);
+            NightLook.BlendFrames = DayLook.BlendFrames;
+            NightLook.Hour = SceneLight.Hours.Night;
+            MarkEdited();
+            SelectedTimeline.SelectEntry(NightLook);
+            PlaybackStatus.Text = "This look is for the night. The game goes from the one of the day to it as its sun sets.";
+        }
+
+        /// <summary>
+        /// Keeps the selected film look for every hour, without the one for the other part of the day.
+        /// </summary>
+        private void JoinLookHours(object sender, EventArgs e)
+        {
+            SceneFilmLook KeptLook = (SceneFilmLook)Inspector.SelectedObject;
+            SceneWorkbenchTrack LookTrack = SelectedTimeline.SelectedTrack;
+            SceneFilmLook OtherLook = GetOtherHour(LookTrack, KeptLook);
+            if (OtherLook != null)
+            {
+                LookTrack.DeleteEntries(new HashSet<object> { OtherLook });
+            }
+
+            KeptLook.Hour = SceneLight.Hours.Always;
+            MarkEdited();
+            SelectedTimeline.SelectEntry(KeptLook);
+        }
+
+        private void ChooseLookHour(object sender, EventArgs e)
+        {
+            SceneFilmLook ShownLook = (SceneFilmLook)Inspector.SelectedObject;
+            SceneFilmLook OtherLook = GetOtherHour(SelectedTimeline.SelectedTrack, ShownLook);
+            if (ShownLook.Hour != FilmPanel.HourChoice.ChosenHour && OtherLook != null)
+            {
+                SelectedTimeline.SelectEntry(OtherLook);
+            }
+        }
+
+        /// <summary>
+        /// The film look for the other part of the day beside this one, on the same frame. Null for a look without one.
+        /// </summary>
+        private static SceneFilmLook GetOtherHour(SceneWorkbenchTrack LookTrack, SceneFilmLook Look)
+        {
+            foreach (SceneFilmLook OtherLook in LookTrack.ListEntry)
+            {
+                bool IsTimed = OtherLook.Hour != SceneLight.Hours.Always && Look.Hour != SceneLight.Hours.Always;
+                if (IsTimed && OtherLook.Hour != Look.Hour && LookTrack.GetFrame(OtherLook) == LookTrack.GetFrame(Look))
+                {
+                    return OtherLook;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Shows the scene by day while a light or a film look for the day is selected, and at night for one of the night.
         /// </summary>
         private void ShowLightHour()
         {
             SceneLight.Hours ShownHour = SceneLight.Hours.Always;
             SceneLight ShownLight = Inspector.SelectedObject as SceneLight;
             ScenePointLight ShownPointLight = Inspector.SelectedObject as ScenePointLight;
+            SceneFilmLook ShownLook = Inspector.SelectedObject as SceneFilmLook;
             if (ShownLight != null)
             {
                 ShownHour = ShownLight.Hour;
@@ -1568,6 +1642,10 @@ namespace ProjectEternity.Editors.SceneEditor
             else if (ShownPointLight != null)
             {
                 ShownHour = ShownPointLight.Hour;
+            }
+            else if (ShownLook != null)
+            {
+                ShownHour = ShownLook.Hour;
             }
 
             Preview.ShowHour(ShownHour);
@@ -2356,6 +2434,17 @@ namespace ProjectEternity.Editors.SceneEditor
         private void BrowseInspectorAsset(object sender, EventArgs e)
         {
             BrowseAsset(Inspector);
+        }
+
+        private void OpenDisplayMenu(object sender, EventArgs e)
+        {
+            DisplayMenu.Show(Place.Scene, (SceneDialogue)Inspector.SelectedObject, DisplayButton);
+        }
+
+        private void ShowChosenDisplay(object sender, EventArgs e)
+        {
+            Inspector.Refresh();
+            MarkEdited();
         }
 
         private void BrowsePageAsset(object sender, EventArgs e)

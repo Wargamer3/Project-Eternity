@@ -24,6 +24,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int DiscCorners = DiscCells * DiscCells * 6;
         // How far a disc's corners sit above the ground under them.
         const float DiscLift = 10f;
+        // A tree's impostor fades away from its mesh until the tree covers this many times the pixels where the mesh starts.
+        const float ImpostorFadeReach = 1.4f;
 
         readonly Dictionary<MapInfo, ChunkTrees> Cache;
         readonly List<MapInfo> One;
@@ -128,7 +130,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public float DetailPixels;
             // The pixels of radius from which a tree draws its first lighter level rather than its second.
             public float MiddlePixels;
-            public uint Pad2;
+            // The pixels of radius up to which a tree that draws a mesh still draws its impostor over it, fading: 0 for a sudden change.
+            public float FadePixels;
         }
 
         // One tree model of a pass, as the cull reads it.
@@ -498,6 +501,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Set.MeshRadiusPixels *= TriangleBudget.ImpostorScale;
                 Set.DetailPixels = Math.Max(Set.DetailPixels * TriangleBudget.Scale, Set.MeshRadiusPixels);
                 Set.MiddlePixels = MathHelper.Clamp(Set.MiddlePixels * TriangleBudget.Scale, Set.MeshRadiusPixels, Set.DetailPixels);
+                if (Counts.ImpostorReady)
+                {
+                    Set.FadePixels = Set.MeshRadiusPixels * ImpostorFadeReach;
+                }
             }
 
             if (CullEntryCount == ListCullEntry.Count)

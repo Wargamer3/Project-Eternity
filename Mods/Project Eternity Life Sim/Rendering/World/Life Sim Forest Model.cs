@@ -1693,7 +1693,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
-                LeafTechnique = FindTechnique(Effect, "LeafVisible");
+                if (PictureOptions.Msaa)
+                {
+                    LeafTechnique = FindTechnique(Effect, "LeafSmoothVisible");
+                }
+                else
+                {
+                    LeafTechnique = FindTechnique(Effect, "LeafVisible");
+                }
+
                 BarkTechnique = FindTechnique(Effect, "BarkVisible");
             }
 
@@ -1702,7 +1710,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EffectTechnique FacingTechnique = null;
             if (FacingLeaves)
             {
-                FacingTechnique = FindTechnique(Effect, "LeafFacingVisible");
+                if (PictureOptions.Msaa)
+                {
+                    FacingTechnique = FindTechnique(Effect, "LeafFacingSmoothVisible");
+                }
+                else
+                {
+                    FacingTechnique = FindTechnique(Effect, "LeafFacingVisible");
+                }
             }
 
             int PartIndex = 0;

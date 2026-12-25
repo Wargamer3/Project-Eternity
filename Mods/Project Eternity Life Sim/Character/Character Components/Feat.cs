@@ -10,13 +10,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class Feat
     {
         public readonly string RelativePath;
+        // Null until the skills are read.
+        private List<BaseAutomaticSkill> ListReadSkill;
         public string Name;
         public string Description;
         public byte Level = 1;
         public List<string> ListTraitsRelativePath;
         public List<UnlockRequirementEvaluator> ListPrerequisite;
         public string SkillChainName;
-        public List<BaseAutomaticSkill> ListActiveSkill;
         public List<Unlockable> ListUnlockable;
         // A repeatable feat can be taken again for another subject, such as Additional Lore for another Lore.
         public bool IsRepeatable;
@@ -32,6 +33,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The subject this feat was taken for, empty for a feat without subjects.
         public readonly string Subject;
 
+        public List<BaseAutomaticSkill> ListActiveSkill
+        {
+            get
+            {
+                if (ListReadSkill == null)
+                {
+                    LoadSkillChain();
+                }
+
+                return ListReadSkill;
+            }
+        }
+
         public Feat()
         {
             RelativePath = string.Empty;
@@ -45,7 +59,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListTraitsRelativePath = new List<string>();
             ListPrerequisite = new List<UnlockRequirementEvaluator>();
             SkillChainName = string.Empty;
-            ListActiveSkill = new List<BaseAutomaticSkill>();
+            ListReadSkill = new List<BaseAutomaticSkill>();
             ListUnlockable = new List<Unlockable>();
         }
 
@@ -55,7 +69,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Subject = Subject;
         }
 
+        // A feat that is about to be used, read with its skills.
         public Feat(string FilePath)
+            : this(FilePath, true)
+        {
+        }
+
+        // The catalog leaves the skills of its thousands of feats for when they are asked for: most are only offered.
+        public Feat(string FilePath, bool ReadsSkills)
         {
             RelativePath = FilePath.Replace('\\', '/');
             Subject = string.Empty;
@@ -82,11 +103,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             SkillChainName = BR.ReadString();
-            ListActiveSkill = new List<BaseAutomaticSkill>();
-            if (!string.IsNullOrEmpty(SkillChainName))
-            {
-                LoadSkillChain();
-            }
 
             byte ListUnlockableCount = BR.ReadByte();
             ListUnlockable = new List<Unlockable>(ListUnlockableCount);
@@ -128,6 +144,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             BR.Close();
             FS.Close();
+
+            if (ReadsSkills)
+            {
+                LoadSkillChain();
+            }
+        }
+
+        // Without reading them.
+        public bool HasSkills()
+        {
+            if (ListReadSkill == null)
+            {
+                return !string.IsNullOrEmpty(SkillChainName);
+            }
+
+            return ListReadSkill.Count > 0;
         }
 
         // The name of a subject, without the mark that sets its file apart from another one of the same name: Fire for the domain Fire [0099cb4006].
@@ -166,13 +198,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void LoadSkillChain()
         {
+            ListReadSkill = new List<BaseAutomaticSkill>();
+            if (string.IsNullOrEmpty(SkillChainName))
+            {
+                return;
+            }
+
             FileStream FS = new FileStream("Content/Life Sim/Effect Chains/" + SkillChainName + ".pesc", FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
             int SkillCount = BR.ReadInt32();
             for (int S = 0; S < SkillCount; ++S)
             {
                 BaseAutomaticSkill LoadedSkill = new BaseAutomaticSkill(BR, LifeSimCharacterParams.DicRequirement, LifeSimCharacterParams.DicEffect, LifeSimCharacterParams.DicAutomaticSkillTarget);
-                ListActiveSkill.Add(LoadedSkill);
+                ListReadSkill.Add(LoadedSkill);
             }
 
             BR.Close();

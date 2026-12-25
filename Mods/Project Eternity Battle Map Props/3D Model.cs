@@ -117,7 +117,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             if (_ModelPath.EndsWith(".glb", StringComparison.OrdinalIgnoreCase))
             {
-                GltfModelToDraw = new Animated3DModel(GameScreen.GraphicsDevice, Map.Content, ContentPaths.GetReadPath("Content/" + _ModelPath), null, Map.GetModelLighting());
+                ModelFile File = new ModelFile(ContentPaths.GetReadPath("Content/" + _ModelPath), new object());
+                GltfModelToDraw = new Animated3DModel(GameScreen.GraphicsDevice, Map.Content, File, Map.GetModelLighting());
                 GltfModelToDraw.IsLooping = true;
                 if (GltfModelToDraw.AnimationNames.Count > 0)
                 {

@@ -255,6 +255,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     EditorFocus = Camera.LookAtTarget;
                 }
                 Structures.GatherBuildingView(ListTerrain, WorldAnchor.Absolute(Look), WorldStream.BuildingReleaseReach, ListDrawnStructure, EditorFocus);
+                if (HorizonSheet.Ready && !UndergroundView.IsInDungeon)
+                {
+                    LeaveDeepStructuresToHorizon(Camera);
+                }
             }
             if (Visibility != null)
             {
@@ -432,6 +436,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PassTimings.EndPass();
             PassTimings.EndFrame();
             g.Begin();
+        }
+
+        // The scene's view ends at a set depth and would cut a structure that reaches past it. The horizon draws such a structure whole.
+        void LeaveDeepStructuresToHorizon(Camera3D Camera)
+        {
+            Vector3 Forward = Matrix.Invert(Camera.View).Forward;
+            Vector3 Eye = Camera.CameraPosition3D;
+            for (int S = ListDrawnStructure.Count - 1; S >= 0; S--)
+            {
+                // A structure keeps its height in Z.
+                BoundingBox StructureBounds = ListDrawnStructure[S].Bounds;
+                Vector3 Center = (StructureBounds.Min + StructureBounds.Max) * 0.5f;
+                Vector3 Half = (StructureBounds.Max - StructureBounds.Min) * 0.5f;
+                float Middle = Vector3.Dot(new Vector3(Center.X, Center.Z, Center.Y) - Eye, Forward);
+                float Reach = Half.X * Math.Abs(Forward.X) + Half.Z * Math.Abs(Forward.Y) + Half.Y * Math.Abs(Forward.Z);
+                if (Middle + Reach > ForestCanopy.SceneDepth)
+                {
+                    ListDrawnStructure.RemoveAt(S);
+                }
+            }
         }
 
         static bool StreamingGround(MapInfo Info)

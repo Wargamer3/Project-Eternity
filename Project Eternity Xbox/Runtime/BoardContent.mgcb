@@ -1755,6 +1755,7 @@
 /build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Soul Hunt.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Soul Hunt
 /build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Spirit Walk.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Spirit Walk
 /build:Sorcerer Street/Ressources/Cross.png;Sorcerer Street/Ressources/Cross
+/build:Sorcerer Street/Ressources/Weather/Clouds.png;Sorcerer Street/Ressources/Weather/Clouds
 /build:Sorcerer Street/Ressources/Land/Air Tile.png;Sorcerer Street/Ressources/Land/Air Tile
 /build:Sorcerer Street/Ressources/Land/Castle.png;Sorcerer Street/Ressources/Land/Castle
 /build:Sorcerer Street/Ressources/Land/Earth Tile.png;Sorcerer Street/Ressources/Land/Earth Tile
@@ -1937,6 +1938,7 @@
 /build:Shaders/Squad shader 3D.fx;Shaders/Squad shader 3D
 /build:Shaders/Outline.fx;Shaders/Outline
 /build:Shaders/Grayscale.fx;Shaders/Grayscale
+/build:Shaders/Board Weather.fx;Shaders/Board Weather
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /build:../../Project Eternity Xbox/Content/Fonts/Arial30.spritefont;Fonts/Arial30

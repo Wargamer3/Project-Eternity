@@ -37,6 +37,8 @@
     <Compile Include="World Sprite Batch.cs" />
     <Compile Include="World Particle Emitter Timeline.cs" />
     <Compile Include="Damage Timeline.cs" />
+    <Compile Include="Dialogue Subtitle.cs" />
+    <Compile Include="Dialogue Subtitle Timeline.cs" />
     <Compile Include="Dialogue Text Speed Timeline.cs" />
     <Compile Include="Lightning Spawner Helper.cs" />
     <Compile Include="Lightning Spawner Helper.Designer.cs" DependentUpon="Lightning Spawner Helper.cs" />

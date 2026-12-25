@@ -22,6 +22,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The spell as it is cast. The moves that come before what it does can give its area other points.
         private CastableSpell SpellToCast;
         private readonly List<PlayerCharacter> ListTarget;
+        // The hostile targets that stood as the spell was cast. A spell cast at a place or at its user alone can have a null target.
+        private readonly List<PlayerCharacter> ListStandingFoe;
         private readonly int ActionsSpent;
         private readonly int Natural;
         // What triggered the spell when it is a reaction, null for a cast with actions.
@@ -51,6 +53,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Fight = Fight;
             this.SpellToCast = SpellToCast;
             this.ListTarget = new List<PlayerCharacter>(ListTarget);
+            ListStandingFoe = new List<PlayerCharacter>();
+            foreach (PlayerCharacter Target in ListTarget)
+            {
+                if (Target != null && Target.CurrentHP > 0 && Fight.Relations.IsHostile(SpellToCast.SpellUser, Target))
+                {
+                    ListStandingFoe.Add(Target);
+                }
+            }
+
             this.ActionsSpent = ActionsSpent;
             this.Natural = Natural;
             this.Trigger = Trigger;
@@ -151,6 +162,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
+                if (!SpareFallenFoes())
+                {
+                    return;
+                }
+
                 EarlierMoves = SpellToCast.CreateCastMoves(ListTarget, GetReachedCreatures(), SpellCastContext, true, null);
                 Stage = Stages.MoveBeforeEffects;
             }
@@ -241,6 +257,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             IsComplete = true;
             SpellToCast.OfferUserReactions(SpellCastContext.Outcome.CastingSpell);
+        }
+
+        // In real time, a foe that fell to another blow while the spell was on its way is spared. False when nobody is left to target: the spell does nothing.
+        private bool SpareFallenFoes()
+        {
+            OverworldEncounter Encounter = SpellToCast.SpellUser.Combat.CombatEncounter;
+            if (!Encounter.RealTime)
+            {
+                return true;
+            }
+
+            foreach (PlayerCharacter Foe in ListStandingFoe)
+            {
+                if (Foe.CurrentHP <= 0)
+                {
+                    ListTarget.Remove(Foe);
+                    if (ListTarget.Count == 0)
+                    {
+                        string LostBlowReason = Encounter.GetLostBlowReason(SpellToCast.SpellUser, Foe, null, true, 0f);
+                        Fight.Report(OverworldEncounter.CreateLostBlowLine(SpellToCast.SpellUser, SpellToCast.CastSpell.Name, Foe, LostBlowReason));
+                        LoseSpell(Fight.LastResult);
+                        return false;
+                    }
+                }
+            }
+
+            return true;
         }
 
         // A spell user that casts steadily keeps the spell on a flat check, unless it fell.

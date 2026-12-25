@@ -135,6 +135,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return HasChanges;
         }
 
+        // Once the master's unlockables were all read: what the choices of its companions can be, for those whose options are listed.
+        public void ListCreatureOptions()
+        {
+            foreach (CharacterCompanion LiveCompanion in ListCompanion)
+            {
+                LiveCompanion.ListCreatureOptions(Master);
+            }
+        }
+
         // The companion of this name an earlier pass left out, or null.
         private CharacterCompanion ClaimCompanion(string CompanionName)
         {

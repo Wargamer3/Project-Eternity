@@ -26,6 +26,8 @@
     <Compile Include="$(RuntimeSource)World Sprite Batch.cs"><Link>Shared\World Sprite Batch.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)World Particle Emitter Timeline.cs"><Link>Shared\World Particle Emitter Timeline.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Damage Timeline.cs"><Link>Shared\Damage Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Dialogue Subtitle.cs"><Link>Shared\Dialogue Subtitle.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Dialogue Subtitle Timeline.cs"><Link>Shared\Dialogue Subtitle Timeline.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Dialogue Text Speed Timeline.cs"><Link>Shared\Dialogue Text Speed Timeline.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lightning Timeline.cs"><Link>Shared\Lightning Timeline.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Particle Emitter.cs"><Link>Shared\Particle Emitter.cs</Link></Compile>

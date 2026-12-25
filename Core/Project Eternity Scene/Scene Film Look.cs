@@ -11,6 +11,7 @@ namespace ProjectEternity.Core.Scene
     {
         private int _Frame;
         private int _BlendFrames;
+        private SceneLight.Hours _Hour = SceneLight.Hours.Always;
         private float _Glow;
         private float _GlowFrom = 0.6f;
         private float _GlowSize = 0.5f;
@@ -36,6 +37,7 @@ namespace ProjectEternity.Core.Scene
             VignetteSize = BR.ReadSingle();
             Grain = BR.ReadSingle();
             GrainSize = BR.ReadSingle();
+            Hour = Enum.Parse<SceneLight.Hours>(BR.ReadString());
         }
 
         public override void Save(BinaryWriter BW)
@@ -49,6 +51,7 @@ namespace ProjectEternity.Core.Scene
             BW.Write(VignetteSize);
             BW.Write(Grain);
             BW.Write(GrainSize);
+            BW.Write(Hour.ToString());
         }
 
         /// <summary>
@@ -59,6 +62,7 @@ namespace ProjectEternity.Core.Scene
             SceneFilmLook MovedCue = new SceneFilmLook();
             MovedCue.Frame = NewFrame;
             MovedCue.BlendFrames = BlendFrames;
+            MovedCue.Hour = Hour;
             MovedCue.TakeLook(this);
             return MovedCue;
         }
@@ -117,6 +121,21 @@ namespace ProjectEternity.Core.Scene
             set
             {
                 _BlendFrames = Math.Max(0, value);
+            }
+        }
+
+        [Category("Scene")]
+        [Description("Part of the day the look is for, by the clock of the game world. The game goes from the one of the day to the one of the night as its sun sets.")]
+        [DefaultValue(SceneLight.Hours.Always)]
+        public SceneLight.Hours Hour
+        {
+            get
+            {
+                return _Hour;
+            }
+            set
+            {
+                _Hour = value;
             }
         }
 

@@ -7,6 +7,7 @@ using System.Drawing.Design;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.AI;
+using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.BattleMapScreen
@@ -15,11 +16,10 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
     {
         public string _Name;
         public ZoneShape Shape;
+        public readonly PassiveSkillSource PassiveSkills;
 
         public List<TimePeriod> ListTimePeriod;
         protected TimePeriod CurrentTimePeriod;
-        private TimePeriod NextTimePeriod;
-        private int NextTimePeriodIndex;
 
         public Color TimeOfDayColor;
         public Vector3 SunPosition;
@@ -33,7 +33,13 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public AIContainer ZoneAI;
 
         public MapZone(ZoneShape.ZoneShapeTypes ZoneShapeType)
+            : this(ZoneShapeType, PassiveSkillSource.CharacterSkills)
         {
+        }
+
+        public MapZone(ZoneShape.ZoneShapeTypes ZoneShapeType, PassiveSkillSource PassiveSkills)
+        {
+            this.PassiveSkills = PassiveSkills;
             _Name = string.Empty;
             _AIPath = string.Empty;
 
@@ -46,7 +52,13 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         }
 
         public MapZone(BinaryReader BR)
+            : this(BR, PassiveSkillSource.CharacterSkills)
         {
+        }
+
+        public MapZone(BinaryReader BR, PassiveSkillSource PassiveSkills)
+        {
+            this.PassiveSkills = PassiveSkills;
             _Name = BR.ReadString();
             Shape = new ZoneShape(BR);
             _AIPath = BR.ReadString();
@@ -59,16 +71,11 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             }
 
             CurrentTimePeriod = ListTimePeriod[0];
-
-            if (ListTimePeriod.Count > 1)
-            {
-                NextTimePeriod = ListTimePeriod[1];
-                NextTimePeriodIndex = 1;
-            }
         }
 
         public MapZone(MapZone Copy)
         {
+            PassiveSkills = Copy.PassiveSkills;
             _Name = Copy._Name;
             Shape = new ZoneShape(Copy.Shape.ZoneShapeType, Copy.Shape.Position, Copy.Shape.Size, Copy.Shape.Radius);
             _AIPath = Copy.AIPath;
@@ -80,12 +87,6 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             }
 
             CurrentTimePeriod = ListTimePeriod[0];
-
-            if (ListTimePeriod.Count > 1)
-            {
-                NextTimePeriod = ListTimePeriod[1];
-                NextTimePeriodIndex = 1;
-            }
         }
 
         public void Save(BinaryWriter BW)
@@ -98,6 +99,18 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             for (int P = 0; P < ListTimePeriod.Count; P++)
             {
                 ListTimePeriod[P].Save(BW);
+            }
+        }
+
+        protected void LoadCharacterSkills()
+        {
+            foreach (TimePeriod ActiveTimePeriod in ListTimePeriod)
+            {
+                string SkillPath = ActiveTimePeriod.PassiveSkillPath;
+                if (SkillPath != PassiveSkillSource.NoSkill)
+                {
+                    ActiveTimePeriod.PassiveSkill = new BaseAutomaticSkill(PassiveSkills.GetFilePath(SkillPath), SkillPath, BaseSkillRequirement.DicDefaultRequirement, BaseEffect.DicDefaultEffect, AutomaticSkillTargetType.DicDefaultTarget);
+                }
             }
         }
 
@@ -117,7 +130,23 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             }
         }
 
-        public void Update(GameTime gameTime, double CurrentHour)
+        public int GetLastDay()
+        {
+            double LastDay = 0;
+            foreach (TimePeriod ActiveTimePeriod in ListTimePeriod)
+            {
+                LastDay = Math.Max(LastDay, ActiveTimePeriod.DayStart);
+            }
+
+            return Convert.ToInt32(LastDay);
+        }
+
+        public TimePeriod GetCurrentTimePeriod()
+        {
+            return CurrentTimePeriod;
+        }
+
+        public void Update(GameTime gameTime, int CurrentDay, double CurrentHour)
         {
             if (OverlayWeather != null)
             {
@@ -132,7 +161,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 OverlayVisibility.Update(gameTime);
             }
 
-            UpdateNextTimePeriod(CurrentHour);
+            UpdateTimePeriod(CurrentDay, CurrentHour);
         }
 
         public abstract void OnNewPlayerPhase();
@@ -145,27 +174,24 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public abstract MapZone Copy();
 
-        private void UpdateNextTimePeriod(double CurrentHour)
+        public void UpdateTimePeriod(int CurrentDay, double CurrentHour)
         {
-            if (NextTimePeriod != null)
+            // Before the first one starts, the last one of the day before still runs.
+            TimePeriod StartedTimePeriod = ListTimePeriod[ListTimePeriod.Count - 1];
+            foreach (TimePeriod ActiveTimePeriod in ListTimePeriod)
             {
-                if (CurrentHour >= NextTimePeriod.TimeStart)
+                if (ActiveTimePeriod.DayStart < CurrentDay || (ActiveTimePeriod.DayStart == CurrentDay && ActiveTimePeriod.TimeStart <= CurrentHour))
                 {
-                    CurrentTimePeriod = NextTimePeriod;
-
-                    if (++NextTimePeriodIndex < ListTimePeriod.Count)
-                    {
-                        NextTimePeriod = ListTimePeriod[NextTimePeriodIndex];
-                    }
-                    else
-                    {
-                        NextTimePeriod = null;
-                    }
-
-                    UpdateOverlayTypeOfSky();
-                    UpdateOverlayWeater();
-                    UpdateOverlayVisibility();
+                    StartedTimePeriod = ActiveTimePeriod;
                 }
+            }
+
+            if (StartedTimePeriod != CurrentTimePeriod)
+            {
+                CurrentTimePeriod = StartedTimePeriod;
+                UpdateOverlayTypeOfSky();
+                UpdateOverlayWeater();
+                UpdateOverlayVisibility();
             }
         }
 

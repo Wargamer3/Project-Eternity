@@ -260,15 +260,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return "-";
             }
 
-            foreach (Spell CatalogSpell in LifeSimCharacterParams.ListSpell)
+            Spell NamedSpell = LifeSimCharacterParams.SpellCatalog.GetSpell(SpellPath);
+            if (NamedSpell == null)
             {
-                if (CatalogSpell.RelativePath == SpellPath)
-                {
-                    return CatalogSpell.Name;
-                }
+                return SpellPath;
             }
 
-            return SpellPath;
+            return NamedSpell.Name;
         }
     }
 }

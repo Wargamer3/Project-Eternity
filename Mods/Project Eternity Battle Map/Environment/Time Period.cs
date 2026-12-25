@@ -70,6 +70,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         // Lightning strikes a minute.
         public float LightningRate;
         public string PassiveSkillPath;
+        // Set by the zones of the games that use the skills of the characters.
         public BaseAutomaticSkill PassiveSkill;
 
         public TimePeriod(string Name)
@@ -79,7 +80,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             TimeStart = 0;
             DayStart = 0;
 
-            PassiveSkillPath = "None";
+            PassiveSkillPath = PassiveSkillSource.NoSkill;
 
             WeatherType = WeatherTypes.Regular;
             SkyType = SkyTypes.Regular;
@@ -109,10 +110,6 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             DayStart = Copy.DayStart;
 
             PassiveSkillPath = Copy.PassiveSkillPath;
-            if (PassiveSkillPath != "None")
-            {
-                PassiveSkill = new BaseAutomaticSkill("Content/Characters/Skills/" + PassiveSkillPath + ".pecs", PassiveSkillPath, BaseSkillRequirement.DicDefaultRequirement, BaseEffect.DicDefaultEffect, AutomaticSkillTargetType.DicDefaultTarget);
-            }
 
             WeatherType = Copy.WeatherType;
             WeatherUsage = Copy.WeatherUsage;
@@ -230,10 +227,6 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             DayStart = BR.ReadSingle();
 
             PassiveSkillPath = BR.ReadString();
-            if (PassiveSkillPath != "None")
-            {
-                PassiveSkill = new BaseAutomaticSkill("Content/Characters/Skills/" + PassiveSkillPath + ".pecs", PassiveSkillPath, BaseSkillRequirement.DicDefaultRequirement, BaseEffect.DicDefaultEffect, AutomaticSkillTargetType.DicDefaultTarget);
-            }
 
             WeatherType = (WeatherTypes)BR.ReadByte();
             WeatherUsage = (ZoneUsages)BR.ReadByte();

@@ -2435,23 +2435,38 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// How much the stage looks like a film. Each cue takes over from the look the cues before it give.
+        /// How much the stage looks like a film, between the looks of the night and those of the day.
         /// </summary>
         private SceneFilm GetFilm(float SampleFrame)
         {
-            float StoryFrame = GetStoryFrame(SampleFrame);
             SceneFilm Film = new SceneFilm();
             if (EditedLook != null)
             {
-                Film.BlendTo(EditedLook, 1);
-                return Film;
+                Film.TakeLook(EditedLook);
+            }
+            else if (Stage.ListFilmLook.Count > 0)
+            {
+                float StoryFrame = GetStoryFrame(SampleFrame);
+                Film = GetHourFilm(SceneLight.Hours.Night, StoryFrame);
+                Film.BlendTo(GetHourFilm(SceneLight.Hours.Day, StoryFrame), GetDayShare());
             }
 
+            return Film;
+        }
+
+        /// <summary>
+        /// The film of one part of the day. Each cue takes over from the look the cues before it give.
+        /// </summary>
+        private SceneFilm GetHourFilm(SceneLight.Hours Hour, float StoryFrame)
+        {
+            SceneFilm Film = new SceneFilm();
+            SceneFilm CueFilm = new SceneFilm();
             foreach (SceneFilmLook LookCue in Stage.ListFilmLook)
             {
-                if (LookCue.Frame <= StoryFrame)
+                if (LookCue.Frame <= StoryFrame && (LookCue.Hour == Hour || LookCue.Hour == SceneLight.Hours.Always))
                 {
-                    Film.BlendTo(LookCue, GetBlendProgress(StoryFrame - LookCue.Frame, LookCue.BlendFrames));
+                    CueFilm.TakeLook(LookCue);
+                    Film.BlendTo(CueFilm, GetBlendProgress(StoryFrame - LookCue.Frame, LookCue.BlendFrames));
                 }
             }
 
@@ -2459,14 +2474,20 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// The last film cue on the frame on screen; null before the first one. For an editor.
+        /// The last film cue on the frame on screen, for the hour it is; null before the first one. For an editor.
         /// </summary>
         public SceneFilmLook GetShownLook()
         {
             SceneFilmLook ShownLook = null;
+            SceneLight.Hours OtherHour = SceneLight.Hours.Day;
+            if (GetDayShare() >= 0.5f)
+            {
+                OtherHour = SceneLight.Hours.Night;
+            }
+
             foreach (SceneFilmLook LookCue in Stage.ListFilmLook)
             {
-                if (LookCue.Frame <= GetStoryFrame(Frame))
+                if (LookCue.Frame <= GetStoryFrame(Frame) && LookCue.Hour != OtherHour)
                 {
                     ShownLook = LookCue;
                 }

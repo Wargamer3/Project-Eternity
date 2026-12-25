@@ -14,43 +14,51 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private string _CompanionName = "";
         private string _ClassPath = "";
         private string _AncestryPaths = "";
-        private readonly List<CharacterAncestry> ListOfferedAncestry;
+        // The names of the types listed so far, read once each.
+        private readonly Dictionary<string, string> DicAncestryNameByPath;
 
         public UnlockableCompanion()
             : base(UnlockableTypeName)
         {
-            ListOfferedAncestry = new List<CharacterAncestry>();
+            DicAncestryNameByPath = new Dictionary<string, string>();
         }
 
         public override void Unlock()
         {
             PlayerCharacter CompanionMaster = Params.Owner;
-            if (ListOfferedAncestry.Count == 0)
+            string[] ArrayAncestryPath = _AncestryPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            if (ArrayAncestryPath.Length == 1)
             {
-                foreach (string AncestryPath in _AncestryPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-                {
-                    ListOfferedAncestry.Add(new CharacterAncestry(AncestryPath, null));
-                }
-            }
-
-            if (ListOfferedAncestry.Count == 1)
-            {
-                CompanionMaster.Companions.DefineCompanion(_CompanionName, _ClassPath, ListOfferedAncestry[0].RelativePath);
+                CompanionMaster.Companions.DefineCompanion(_CompanionName, _ClassPath, ArrayAncestryPath[0]);
                 return;
             }
 
             LevelUpChoice AncestryChoice = new LevelUpChoice(_CompanionName);
             string Selection = CompanionMaster.GetLevelUpSelection(_CompanionName);
-            foreach (CharacterAncestry OfferedAncestry in ListOfferedAncestry)
+            foreach (string OfferedAncestryPath in ArrayAncestryPath)
             {
-                AncestryChoice.ListOption.Add(new LevelUpChoiceOption(OfferedAncestry.RelativePath, OfferedAncestry.Name));
-                if (OfferedAncestry.RelativePath == Selection)
+                if (OfferedAncestryPath == Selection)
                 {
-                    CompanionMaster.Companions.DefineCompanion(_CompanionName, _ClassPath, OfferedAncestry.RelativePath);
+                    CompanionMaster.Companions.DefineCompanion(_CompanionName, _ClassPath, OfferedAncestryPath);
+                }
+
+                if (OfferedAncestryPath == Selection || CompanionMaster.ListsLevelUpOptions(_CompanionName))
+                {
+                    AncestryChoice.ListOption.Add(new LevelUpChoiceOption(OfferedAncestryPath, GetAncestryName(OfferedAncestryPath)));
                 }
             }
 
             CompanionMaster.OfferLevelUpChoice(AncestryChoice);
+        }
+
+        private string GetAncestryName(string AncestryPath)
+        {
+            if (!DicAncestryNameByPath.ContainsKey(AncestryPath))
+            {
+                DicAncestryNameByPath.Add(AncestryPath, CharacterAncestry.ReadName(AncestryPath));
+            }
+
+            return DicAncestryNameByPath[AncestryPath];
         }
 
         public override void DoWrite(BinaryWriter BW)
@@ -117,7 +125,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _AncestryPaths = value;
-                ListOfferedAncestry.Clear();
             }
         }
 

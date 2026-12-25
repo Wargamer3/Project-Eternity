@@ -926,13 +926,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Use(DungeonStairs.UpName, ApproachSide.Front, 1, 0, false);
             Use(DungeonStairs.DownName, ApproachSide.Back, 1, 0, false);
             Use("Crypt Fountain", ApproachSide.Front, 1, 0, false);
-            AnimatedLight("Crypt Fountain", "Fountain Water");
+            AnimatedLight("Crypt Fountain", "Crypt Fountain Water");
             Use("Cavern Fountain", ApproachSide.Front, 1, 0, false);
-            AnimatedLight("Cavern Fountain", "Fountain Water");
+            AnimatedLight("Cavern Fountain", "Cavern Fountain Water");
             Use("Temple Fountain", ApproachSide.Front, 1, 0, false);
-            AnimatedLight("Temple Fountain", "Fountain Water");
+            AnimatedLight("Temple Fountain", "Temple Fountain Water");
             Use("Fortress Fountain", ApproachSide.Front, 1, 0, false);
-            AnimatedLight("Fortress Fountain", "Fountain Water");
+            AnimatedLight("Fortress Fountain", "Fortress Fountain Water");
             Use("Iron Gate", ApproachSide.Front, 1, 0, false);
             Use("Wide Iron Gate", ApproachSide.Front, 1, 0, false);
             Use("Great Iron Gate", ApproachSide.Front, 1, 0, false);
@@ -1360,7 +1360,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             string PathToModel = Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, Card.Model);
             if (File.Exists(PathToModel))
             {
-                ModelRoot Root = ModelRoot.Load(PathToModel);
+                ModelRoot Root = ModelShapeReader.Read(PathToModel);
                 DicPlacementSurface.Add(Card.Model, WallCatalog.ReadTriangleScene(Root, "Placement Surface"));
                 if (PickMesh)
                 {
@@ -1402,7 +1402,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             string PathToModel = Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, Model);
             if (File.Exists(PathToModel))
             {
-                ModelRoot Root = ModelRoot.Load(PathToModel);
+                ModelRoot Root = ModelShapeReader.Read(PathToModel);
                 List<float> ListYaw = null;
                 if (UseNodeRotation)
                 {

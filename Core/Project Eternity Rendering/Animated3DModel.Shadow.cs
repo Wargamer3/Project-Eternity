@@ -69,7 +69,7 @@ namespace ProjectEternity.Core.Rendering
                 {
                     DicVertexByPosition.Add(ArrayPosition[V], V);
                 }
-                else if (ArrayWeight[FirstVertex].Equals(ArrayWeight[V]))
+                else if (ArrayWeight == null || ArrayWeight[FirstVertex].Equals(ArrayWeight[V]))
                 {
                     ArrayMergedVertex[V] = FirstVertex;
                 }

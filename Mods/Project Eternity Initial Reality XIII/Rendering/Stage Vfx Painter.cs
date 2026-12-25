@@ -40,6 +40,28 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             AlphaDestinationBlend = Blend.InverseSourceAlpha,
         };
 
+        // They take their colour away from what is behind them; the second kind hides it too.
+        public static readonly BlendState Subtracted = new BlendState()
+        {
+            ColorBlendFunction = BlendFunction.ReverseSubtract,
+            ColorSourceBlend = Blend.SourceAlpha,
+            ColorDestinationBlend = Blend.One,
+            AlphaSourceBlend = Blend.Zero,
+            AlphaDestinationBlend = Blend.One,
+        };
+
+        public static readonly BlendState SubtractedOver = new BlendState()
+        {
+            ColorBlendFunction = BlendFunction.ReverseSubtract,
+            ColorSourceBlend = Blend.SourceAlpha,
+            ColorDestinationBlend = Blend.InverseSourceAlpha,
+            AlphaSourceBlend = Blend.Zero,
+            AlphaDestinationBlend = Blend.One,
+        };
+
+        // Where the layers of the screen stand.
+        private static readonly Matrix ScreenProjection = Matrix.CreateOrthographic(1280, 720, -10000, 10000);
+
         public static readonly SamplerState ClampedAcross = new SamplerState()
         {
             Filter = TextureFilter.Linear,
@@ -71,6 +93,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly List<int> ListEffectTime;
         // The scene as it is before a layer that shows it bent or blurred; made the first time one does.
         private RenderTarget2D SceneCopy;
+        // The same with its smaller sizes, for the glass that shows it many times on a model.
+        private RenderTarget2D SizedSceneCopy;
 
         // The first lights of the effects: where they are, then how fast they fade; their colour, then how far they reach.
         private readonly Vector4[] ArrayLightPlace;
@@ -367,13 +391,29 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                     break;
 
                 default:
-                    Layer.Fill(View, EffectTime, LayerTime, EffectModel.GetLayerWorld(), Opacity);
-                    if (Layer.Kind != StageVfxLayer.Kinds.Glass || PrepareGlass(EffectModel, Layer, LayerTime))
-                    {
-                        DrawTriangles(Layer, LayerTime);
-                    }
-
+                    DrawPlaced(EffectModel, Layer, EffectTime, LayerTime, Opacity);
                     break;
+            }
+        }
+
+        private void DrawPlaced(StageModel EffectModel, StageVfxLayer Layer, int EffectTime, float LayerTime, float Opacity)
+        {
+            Matrix EffectWorld = EffectModel.GetLayerWorld();
+            if (Layer.IsOnScreen)
+            {
+                EffectWorld = Matrix.Identity;
+                VfxEffect.SetValue("ViewProjection", ScreenProjection);
+            }
+
+            Layer.Fill(View, EffectTime, LayerTime, EffectWorld, Opacity);
+            if (Layer.Kind != StageVfxLayer.Kinds.Glass || PrepareGlass(EffectModel, Layer, LayerTime))
+            {
+                DrawTriangles(Layer, LayerTime);
+            }
+
+            if (Layer.IsOnScreen)
+            {
+                VfxEffect.SetValue("ViewProjection", View.ViewProjection);
             }
         }
 
@@ -384,6 +424,13 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 VfxEffect.SetValue("Push", Layer.GetPush(LayerTime));
                 VfxEffect.SetValue("PushSize", Layer.GetPushSize(LayerTime));
                 VfxEffect.SetValue("PushMove", Layer.GetPushMove(LayerTime));
+                VfxEffect.SetPicture("PushPicture", Layer.PushPicture);
+                Device.SamplerStates[PushSlot] = Layer.PushWrap;
+            }
+
+            if (Layer.Kind == StageVfxLayer.Kinds.Masked)
+            {
+                VfxEffect.SetValue("Push", Layer.GetPush(LayerTime));
                 VfxEffect.SetPicture("PushPicture", Layer.PushPicture);
                 Device.SamplerStates[PushSlot] = Layer.PushWrap;
             }
@@ -528,6 +575,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 return;
             }
 
+            if (Layer.Coat.ShowsScene && !CopySizedScene())
+            {
+                return;
+            }
+
             Vector4 AuraColor = Layer.GetColor(EffectTime, LayerTime);
             AuraColor.W *= Opacity;
             Vector2 UvStart = Layer.MoveUv(LayerTime, Vector2.Zero);
@@ -543,14 +595,24 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             AuraEffect.SetValue("AuraShape", new Vector4(Layer.AuraSwell, Layer.Nearer, UvStart.X, UvStart.Y));
             AuraEffect.SetValue("AuraUv", new Vector4(UvAcross, UvDown.X, UvDown.Y));
             AuraEffect.SetPicture("ColorPicture", Layer.ColorPicture);
+            if (Layer.Coat.IsPushed)
+            {
+                Vector2 PushStart = Layer.MovePushUv(LayerTime, Vector2.Zero);
+                Vector2 PushAcross = Layer.MovePushUv(LayerTime, Vector2.UnitX) - PushStart;
+                Vector2 PushDown = Layer.MovePushUv(LayerTime, Vector2.UnitY) - PushStart;
+                AuraEffect.SetValue("PushStart", new Vector4(PushStart, 0, 0));
+                AuraEffect.SetValue("PushUv", new Vector4(PushAcross, PushDown.X, PushDown.Y));
+                Layer.Coat.Apply(AuraEffect, Layer, LayerTime);
+            }
+
             Device.BlendState = Layer.Blending;
             Device.RasterizerState = Layer.Side;
             Device.DepthStencilState = DepthStencilState.DepthRead;
             foreach (StageModelPart CarrierPart in Carrier.ListPart)
             {
-                if (Carrier.GetOpacity(CarrierPart.DrawMaterial) > 0)
+                if (Layer.Coat.Covers(CarrierPart) && Carrier.GetOpacity(CarrierPart.DrawMaterial) > 0)
                 {
-                    AuraEffect.ApplyTechnique("Aura");
+                    AuraEffect.ApplyTechnique(Layer.Coat.TechniqueName);
                     CarrierPart.Draw();
                 }
             }
@@ -561,6 +623,29 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// </summary>
         private bool CopyScene()
         {
+            if (!CopyScene(ref SceneCopy, false))
+            {
+                return false;
+            }
+
+            VfxEffect.SetPicture("SeenPicture", SceneCopy);
+            return true;
+        }
+
+        private bool CopySizedScene()
+        {
+            AuraEffect.SetPicture("ScenePicture", null);
+            if (!CopyScene(ref SizedSceneCopy, true))
+            {
+                return false;
+            }
+
+            AuraEffect.SetPicture("ScenePicture", SizedSceneCopy);
+            return true;
+        }
+
+        private bool CopyScene(ref RenderTarget2D Copy, bool HasSizes)
+        {
             RenderTargetBinding[] ArrayStageTarget = Device.GetRenderTargets();
             if (ArrayStageTarget.Length == 0)
             {
@@ -569,15 +654,23 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
             Viewport StageViewport = Device.Viewport;
             RenderTarget2D StageTarget = (RenderTarget2D)ArrayStageTarget[0].RenderTarget;
-            if (SceneCopy == null || SceneCopy.Width != StageTarget.Width || SceneCopy.Height != StageTarget.Height)
+            if (Copy == null || Copy.Width != StageTarget.Width || Copy.Height != StageTarget.Height)
             {
-                DisposeSceneCopy();
-                SceneCopy = new RenderTarget2D(Device, StageTarget.Width, StageTarget.Height, false, SurfaceFormat.HalfVector4, DepthFormat.None);
+                if (Copy != null)
+                {
+                    Copy.Dispose();
+                }
+
+                Copy = new RenderTarget2D(Device, StageTarget.Width, StageTarget.Height, HasSizes, SurfaceFormat.HalfVector4, DepthFormat.None);
             }
 
             VfxEffect.SetPicture("SeenPicture", null);
-            Device.Textures[SeenSlot] = null;
-            Device.SetRenderTarget(SceneCopy);
+            for (int S = 0; S < SlotCount; S++)
+            {
+                Device.Textures[S] = null;
+            }
+
+            Device.SetRenderTarget(Copy);
             Device.BlendState = BlendState.Opaque;
             Device.RasterizerState = RasterizerState.CullNone;
             Device.DepthStencilState = DepthStencilState.None;
@@ -587,7 +680,6 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             Device.Textures[SeenSlot] = null;
             Device.SetRenderTargets(ArrayStageTarget);
             Device.Viewport = StageViewport;
-            VfxEffect.SetPicture("SeenPicture", SceneCopy);
             return true;
         }
 
@@ -597,17 +689,22 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             Device.DrawUserPrimitives(PrimitiveType.TriangleStrip, ArrayCorner, 0, 2);
         }
 
-        private void DisposeSceneCopy()
+        private void DisposeSceneCopies()
         {
             if (SceneCopy != null)
             {
                 SceneCopy.Dispose();
             }
+
+            if (SizedSceneCopy != null)
+            {
+                SizedSceneCopy.Dispose();
+            }
         }
 
         public void Dispose()
         {
-            DisposeSceneCopy();
+            DisposeSceneCopies();
             VfxEffect.Dispose();
             AuraEffect.Dispose();
         }

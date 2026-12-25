@@ -53,6 +53,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Partner.Movement.CurrentPose = Pose.MidAir;
         }
 
+        public bool IsMoving(PlayerCharacter Character)
+        {
+            return Character == Mover || Character == Partner;
+        }
+
         internal static bool HasClearPath(PlayerCharacter Mover, PlayerCharacter Partner, Vector3 Offset)
         {
             return HasClearPath(Mover, Partner, Offset, Offset);

@@ -44,7 +44,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ChooseSpace();
             }
 
-            if (Stage == Stages.WaitForLanding && Flight.IsComplete && !Encounter.IsMoving(ThrownCreature))
+            if (Stage == Stages.WaitForLanding && Flight.IsComplete && !Encounter.IsBeingMoved(ThrownCreature))
             {
                 Land();
             }

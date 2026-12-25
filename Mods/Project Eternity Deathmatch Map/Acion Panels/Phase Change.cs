@@ -196,6 +196,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         /// </summary>
         public static void OnNewTurn(DeathmatchMap Map)
         {
+            Map.MapEnvironment.OnNewTurn();
+
             for (int P = 0; P < Map.ListPlayer.Count; P++)
             {
                 for (int S = 0; S < Map.ListPlayer[P].ListSquad.Count; S++)

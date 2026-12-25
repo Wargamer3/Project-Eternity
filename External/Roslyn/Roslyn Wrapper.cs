@@ -63,10 +63,16 @@ namespace Roslyn
         public static List<Assembly> GetCompiledAssembliesFromFolder(string FolderPath, string SearchPattern, SearchOption SearchOption)
         {
             List<Assembly> ListAssembly = new List<Assembly>();
+            string[] Files = Directory.GetFiles(FolderPath, SearchPattern, SearchOption);
+            // The references are every library of the game, which takes time to read.
+            if (Files.Length == 0)
+            {
+                return ListAssembly;
+            }
+
             string RandomAssemblyName = Path.GetRandomFileName();
             List<MetadataReference> ListReferences = LoadAppReferences();
 
-            string[] Files = Directory.GetFiles(FolderPath, SearchPattern, SearchOption);
             for (int F = 0; F < Files.Length; F++)
             {
                 SyntaxTree ActiveSyntaxTree = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.GetFullPath(Files[F])));

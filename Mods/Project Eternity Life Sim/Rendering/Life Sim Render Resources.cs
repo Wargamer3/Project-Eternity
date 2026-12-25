@@ -82,7 +82,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicForestModel = new Dictionary<string, LifeSimForestModel>(StringComparer.OrdinalIgnoreCase);
             DicForestFbxModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
             DicPlacedModel = new Dictionary<string, GltfModel>(StringComparer.OrdinalIgnoreCase);
-            PlacedModelOptions = new GltfModelImportOptions { UseRigidLighting = true, UseAuthoredLods = true, SkinnedEffectAsset = LifeSimModelLighting.ShaderAsset, SharedImages = new GltfImageCache(Device), ColorProcessing = GltfImage.ColorProcessings.ClearTransparent };
+            PlacedModelOptions = new GltfModelImportOptions { UseRigidLighting = true, UseAuthoredLods = true, LoadNormalMaps = true, SkinnedEffectAsset = LifeSimModelLighting.ShaderAsset, SharedImages = new GltfImageCache(Device), ColorProcessing = GltfImage.ColorProcessings.ClearTransparent };
             CharacterImages = new GltfImageCache(Device);
             DicPlacedFbxModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
             UnreadablePlacedModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -160,12 +160,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 CachedResources.Forest.Forget(Chunk);
             }
-        }
-
-        // Whether the models placed in the world read their normal maps. A world whose pieces are made with them turns it on before it draws any.
-        public void ReadPlacedNormalMaps(bool ReadsNormalMaps)
-        {
-            PlacedModelOptions.LoadNormalMaps = ReadsNormalMaps;
         }
 
         internal Texture2D GetSurfaceTexture(string Name, Color FallbackColor)

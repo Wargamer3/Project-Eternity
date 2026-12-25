@@ -40,6 +40,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public readonly string RelativePath;
+        // Null until the skills are read.
+        private List<BaseAutomaticSkill> ListReadSkill;
         public string Name;
         public string Description;
         public byte Rank = 1;
@@ -76,8 +78,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The ranks with their own heightened entry, such as 4th and 7th.
         public List<byte> ListHeightenedRank;
         public string SkillChainName;
-        public List<BaseAutomaticSkill> ListActiveSkill;
         public List<Unlockable> ListUnlockable;
+
+        public List<BaseAutomaticSkill> ListActiveSkill
+        {
+            get
+            {
+                if (ListReadSkill == null)
+                {
+                    LoadSkillChain();
+                }
+
+                return ListReadSkill;
+            }
+        }
 
         public Spell()
         {
@@ -89,11 +103,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TargetDescription = string.Empty;
             ListHeightenedRank = new List<byte>();
             SkillChainName = string.Empty;
-            ListActiveSkill = new List<BaseAutomaticSkill>();
+            ListReadSkill = new List<BaseAutomaticSkill>();
             ListUnlockable = new List<Unlockable>();
         }
 
+        // A spell that is about to be used, read with its skills.
         public Spell(string FilePath)
+            : this(FilePath, true)
+        {
+        }
+
+        // The catalog leaves the skills of its thousands of spells for when they are asked for: most are only offered.
+        public Spell(string FilePath, bool ReadsSkills)
         {
             RelativePath = FilePath.Replace('\\', '/');
             FileStream FS = new FileStream(WorldRules.ContentFolderPath + LifeSimCharacterParams.Rules.GetReadPath("Spells/" + FilePath) + ".pesp", FileMode.Open, FileAccess.Read);
@@ -147,11 +168,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             SkillChainName = BR.ReadString();
-            ListActiveSkill = new List<BaseAutomaticSkill>();
-            if (!string.IsNullOrEmpty(SkillChainName))
-            {
-                LoadSkillChain();
-            }
 
             byte ListUnlockableCount = BR.ReadByte();
             ListUnlockable = new List<Unlockable>(ListUnlockableCount);
@@ -162,6 +178,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             BR.Close();
             FS.Close();
+
+            if (ReadsSkills)
+            {
+                LoadSkillChain();
+            }
+        }
+
+        // Without reading them.
+        public bool HasSkills()
+        {
+            if (ListReadSkill == null)
+            {
+                return !string.IsNullOrEmpty(SkillChainName);
+            }
+
+            return ListReadSkill.Count > 0;
         }
 
         // TraitPath is the trait's path under Life Sim/Traits, without the extension.
@@ -204,13 +236,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void LoadSkillChain()
         {
+            ListReadSkill = new List<BaseAutomaticSkill>();
+            if (string.IsNullOrEmpty(SkillChainName))
+            {
+                return;
+            }
+
             FileStream FS = new FileStream("Content/Life Sim/Effect Chains/" + SkillChainName + ".pesc", FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
             int SkillCount = BR.ReadInt32();
             for (int S = 0; S < SkillCount; ++S)
             {
                 BaseAutomaticSkill LoadedSkill = new BaseAutomaticSkill(BR, LifeSimCharacterParams.DicRequirement, LifeSimCharacterParams.DicEffect, LifeSimCharacterParams.DicAutomaticSkillTarget);
-                ListActiveSkill.Add(LoadedSkill);
+                ListReadSkill.Add(LoadedSkill);
             }
 
             BR.Close();

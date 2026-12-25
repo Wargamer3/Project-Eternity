@@ -29,15 +29,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Stage == Stages.BeginReaction)
             {
-                WasInReaction = Fight.InReaction;
-                Fight.InReaction = true;
+                WasInReaction = Fight.PlayedAct.InReaction;
+                Fight.PlayedAct.InReaction = true;
                 Stage = Stages.PlayStrike;
             }
 
             ReactionStrike.PlayStages();
             if (ReactionStrike.IsComplete)
             {
-                Fight.InReaction = WasInReaction;
+                Fight.PlayedAct.InReaction = WasInReaction;
                 IsComplete = true;
             }
         }

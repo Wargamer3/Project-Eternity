@@ -151,6 +151,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Kind == GearCatalog.GearKinds.Item && new Item(GearPath, null).HoldsChosenSpell())
             {
+                LifeSimCharacterParams.SpellCatalog.Prepare();
+                if (!LifeSimCharacterParams.SpellCatalog.IsRead())
+                {
+                    return LifeSimCharacterParams.SpellCatalog.GetReadingText() + ". Click the item again in a moment.";
+                }
+
                 SpellHoldingGearPath = GearPath;
                 return "Click the spell the item holds. Type to search, such as Fireball.";
             }

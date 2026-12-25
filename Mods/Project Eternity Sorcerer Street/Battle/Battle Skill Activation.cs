@@ -7,7 +7,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class BattleSkillActivation
     {
-        public enum AbilitySources { Creature, CreatureEnchant, PlayerEnchant, Item, World }
+        public enum AbilitySources { Creature, CreatureEnchant, PlayerEnchant, Item, World, Weather }
 
         private readonly SorcererStreetBattleContext Context;
 
@@ -192,7 +192,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Enchant CreatureEnchant = Context.SelfCreature.Creature.Enchant;
                     if ((BattleAbilitiesAllowed || RequirementName == ActionPanelBattleEndPhase.RequirementName) && CreatureEnchant != null && CreatureEnchant.Skill != null)
                     {
-                        AddEnchantActivation(ListSkillActivation, CreatureEnchant, RequirementName);
+                        AddSharedSkillActivation(ListSkillActivation, CreatureEnchant.Skill, RequirementName);
                     }
                     break;
 
@@ -200,7 +200,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Player CreatureOwner = Context.SelfCreature.Owner;
                     if (BattleAbilitiesAllowed && CreatureOwner != null && CreatureOwner.Enchant != null && CreatureOwner.Enchant.Skill != null)
                     {
-                        AddEnchantActivation(ListSkillActivation, CreatureOwner.Enchant, RequirementName);
+                        AddSharedSkillActivation(ListSkillActivation, CreatureOwner.Enchant.Skill, RequirementName);
                     }
                     break;
 
@@ -218,7 +218,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case AbilitySources.World:
                     if (BattleAbilitiesAllowed && Context.ActiveWorldEnchant != null && Context.ActiveWorldEnchant.BattleEnchant != null)
                     {
-                        AddEnchantActivation(ListSkillActivation, Context.ActiveWorldEnchant.BattleEnchant, RequirementName);
+                        AddSharedSkillActivation(ListSkillActivation, Context.ActiveWorldEnchant.BattleEnchant.Skill, RequirementName);
+                    }
+                    break;
+
+                case AbilitySources.Weather:
+                    if (BattleAbilitiesAllowed && Context.ActiveWeatherAbility != null)
+                    {
+                        foreach (BaseAutomaticSkill WeatherSkill in Context.ActiveWeatherAbility.ListActiveSkill)
+                        {
+                            AddSharedSkillActivation(ListSkillActivation, WeatherSkill, RequirementName);
+                        }
                     }
                     break;
             }
@@ -243,16 +253,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AddSourceActivation(ListSkillActivation, SupportCreature.GetAvailableActivation(RequirementName), SupportCreature, true, RequirementName);
         }
 
-        private static void AddEnchantActivation(List<SkillActivationContext> ListSkillActivation, Enchant SourceEnchant, string RequirementName)
+        private static void AddSharedSkillActivation(List<SkillActivationContext> ListSkillActivation, BaseAutomaticSkill SharedSkill, string RequirementName)
         {
-            List<BaseSkillActivation> ListActivation = SourceEnchant.Skill.GetAvailableActivation(RequirementName);
+            List<BaseSkillActivation> ListActivation = SharedSkill.GetAvailableActivation(RequirementName);
             if (ListActivation == null || ListActivation.Count == 0)
             {
                 return;
             }
 
             Dictionary<BaseAutomaticSkill, List<BaseSkillActivation>> DicSkillActivation = new Dictionary<BaseAutomaticSkill, List<BaseSkillActivation>>();
-            DicSkillActivation.Add(SourceEnchant.Skill, ListActivation);
+            DicSkillActivation.Add(SharedSkill, ListActivation);
             AddSourceActivation(ListSkillActivation, DicSkillActivation, null, false, RequirementName);
         }
 

@@ -603,7 +603,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public PlayerOverseer User;
+        // The player given to the character itself (CharacterAI.TakeControl). Null for one the game plays.
+        private PlayerOverseer AssignedUser;
+        // Who plays the character. A minion is played by whoever plays its master.
+        public PlayerOverseer User
+        {
+            get
+            {
+                if (Owner != null && Owner.Combat.Owner != null)
+                {
+                    return Owner.Combat.Owner.SharedMapContex.User;
+                }
+
+                return AssignedUser;
+            }
+
+            set
+            {
+                AssignedUser = value;
+            }
+        }
+
         public LifeSimMap ActiveMap => CurrentMapInfo.MapMapContainer.ActiveMap;
         public NavMapGameManager RootMapContainer;
         public MapInfo CurrentMapInfo;
@@ -666,12 +686,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private const string LifeCapabilityPathPrefix = "Life Actions/";
         private const string ExplorationCapabilityPathPrefix = "Exploration Actions/";
-        // The folder of each ruleset under Life Sim/Spells for the actions of its creatures. No character learns or prepares one: each is read with the creature that has it.
-        private const string CreatureActionFolder = "Creature Abilities";
-        // Every feat under Life Sim/Feats. A feat slot offers the ones that fit it.
-        public static readonly List<Feat> ListFeat = new List<Feat>();
-        // Every spell under Life Sim/Spells. A spell repertoire offers the ones of its tradition and rank.
-        public static readonly List<Spell> ListSpell = new List<Spell>();
         // Reads every bestiary entry under Life Sim/Bestiary behind the game. Null until the first need for them.
         private static Task<List<BestiaryEntry>> BestiaryReading;
         // Every condition under Life Sim/Conditions, by its name: the rules a condition given by name follows.
@@ -685,6 +699,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static readonly Dictionary<string, UnlockRequirementEvaluator> DicRequirementByName;
         // The rules of the world in play. Outside a world, as in an editor, the printed ones.
         public static WorldRules Rules = new WorldRules();
+        // The feats of these rules. A feat slot offers the ones that fit it.
+        public static FeatCatalog FeatCatalog = new FeatCatalog(Rules);
+        // The spells of these rules. A spell repertoire offers the ones of its tradition and rank.
+        public static SpellCatalog SpellCatalog = new SpellCatalog(Rules);
 
         static LifeSimCharacterParams()
         {
@@ -768,7 +786,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Rules = new WorldRules(RulesPath);
             }
 
-            RuleContent.Refresh(PreviousRules, Rules);
+            if (RuleContent.ChangesContent(PreviousRules) || RuleContent.ChangesContent(Rules))
+            {
+                FeatCatalog.Replace();
+                SpellCatalog.Replace();
+                FeatCatalog = new FeatCatalog(Rules);
+                SpellCatalog = new SpellCatalog(Rules);
+            }
         }
 
         public static void Init()
@@ -798,10 +822,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LoadExplorationCapabilities();
                 LifeSimLoadScreen.Report("Loading proficiencies");
                 LoadProficiencies();
-                LifeSimLoadScreen.Report("Loading feats");
-                LoadFeats();
-                LifeSimLoadScreen.Report("Loading spells");
-                LoadSpells();
                 LifeSimLoadScreen.Report("Loading conditions");
                 LoadConditions();
                 LoadAfflictions();
@@ -962,59 +982,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        protected static void LoadFeats()
-        {
-            const string FeatFolder = "Content/Life Sim/Feats";
-            if (!Directory.Exists(FeatFolder))
-            {
-                return;
-            }
-
-            List<string> ListFeatPath = new List<string>(Directory.EnumerateFiles(FeatFolder, "*.peft", SearchOption.AllDirectories));
-            ListFeatPath.Sort(StringComparer.Ordinal);
-            foreach (string ActivePath in ListFeatPath)
-            {
-                string RelativePath = Path.ChangeExtension(Path.GetRelativePath(FeatFolder, ActivePath), null);
-                if (!RuleContent.IsRuleContent(RelativePath))
-                {
-                    ListFeat.Add(new Feat(RelativePath));
-                }
-            }
-        }
-
-        protected static void LoadSpells()
-        {
-            const string SpellFolder = "Content/Life Sim/Spells";
-            if (!Directory.Exists(SpellFolder))
-            {
-                return;
-            }
-
-            List<string> ListSpellPath = new List<string>(Directory.EnumerateFiles(SpellFolder, "*.pesp"));
-            foreach (string RulesetFolder in Directory.EnumerateDirectories(SpellFolder))
-            {
-                if (Path.GetFileName(RulesetFolder) == RuleContent.FolderName)
-                {
-                    continue;
-                }
-
-                ListSpellPath.AddRange(Directory.EnumerateFiles(RulesetFolder, "*.pesp"));
-                foreach (string RulesetSubfolder in Directory.EnumerateDirectories(RulesetFolder))
-                {
-                    if (Path.GetFileName(RulesetSubfolder) != CreatureActionFolder)
-                    {
-                        ListSpellPath.AddRange(Directory.EnumerateFiles(RulesetSubfolder, "*.pesp", SearchOption.AllDirectories));
-                    }
-                }
-            }
-
-            ListSpellPath.Sort(StringComparer.Ordinal);
-            foreach (string ActivePath in ListSpellPath)
-            {
-                ListSpell.Add(new Spell(Path.ChangeExtension(Path.GetRelativePath(SpellFolder, ActivePath), null)));
-            }
-        }
-
         protected static void LoadConditions()
         {
             const string ConditionFolder = "Content/Life Sim/Conditions";
@@ -1079,6 +1046,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return ListCategoryPath;
+        }
+
+        // Everything read behind the game, once the world is open.
+        public static void PrepareCatalogs()
+        {
+            PrepareBestiary();
+            PrepareChoices();
+        }
+
+        // The feats and spells a level-up choice goes through.
+        public static void PrepareChoices()
+        {
+            SpellCatalog.Prepare();
+            FeatCatalog.Prepare();
+        }
+
+        public static bool AreChoicesRead()
+        {
+            return FeatCatalog.IsRead() && SpellCatalog.IsRead();
         }
 
         // There are thousands of files: started early, their reading is over when a summoning or a dungeon needs them.

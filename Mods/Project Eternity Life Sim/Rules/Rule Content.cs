@@ -42,52 +42,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListFolder;
         }
 
-        // The world changed its rules: the feats and spells either rules replace are read again, and those of its own folders take the place of the others'.
-        public static void Refresh(WorldRules PreviousRules, WorldRules CurrentRules)
+        // The feats and spells of a folder of rules are offered in the worlds whose rules name it, and the others everywhere.
+        public static bool IsOffered(string RelativePath, WorldRules Rules)
         {
-            List<Feat> ListFeat = LifeSimCharacterParams.ListFeat;
-            for (int F = ListFeat.Count - 1; F >= 0; F--)
+            if (!IsRuleContent(RelativePath))
             {
-                string FeatPath = ListFeat[F].RelativePath;
-                if (IsRuleContent(FeatPath))
+                return true;
+            }
+
+            foreach (string ContentFolder in Rules.ListContentFolder)
+            {
+                if (RelativePath.Replace('\\', '/').StartsWith(FolderName + "/" + ContentFolder + "/", StringComparison.OrdinalIgnoreCase))
                 {
-                    ListFeat.RemoveAt(F);
-                }
-                else if (PreviousRules.Replaces(FeatFolder + FeatPath) || CurrentRules.Replaces(FeatFolder + FeatPath))
-                {
-                    ListFeat[F] = new Feat(FeatPath);
+                    return true;
                 }
             }
 
-            List<Spell> ListSpell = LifeSimCharacterParams.ListSpell;
-            for (int S = ListSpell.Count - 1; S >= 0; S--)
-            {
-                string SpellPath = ListSpell[S].RelativePath;
-                if (IsRuleContent(SpellPath))
-                {
-                    ListSpell.RemoveAt(S);
-                }
-                else if (PreviousRules.Replaces(SpellFolder + SpellPath) || CurrentRules.Replaces(SpellFolder + SpellPath))
-                {
-                    ListSpell[S] = new Spell(SpellPath);
-                }
-            }
-
-            foreach (string ContentFolder in CurrentRules.ListContentFolder)
-            {
-                foreach (string FeatPath in GetFiles(FeatFolder, ContentFolder, ".peft"))
-                {
-                    ListFeat.Add(new Feat(FeatPath));
-                }
-
-                foreach (string SpellPath in GetFiles(SpellFolder, ContentFolder, ".pesp"))
-                {
-                    ListSpell.Add(new Spell(SpellPath));
-                }
-            }
+            return false;
         }
 
-        private static List<string> GetFiles(string KindFolder, string ContentFolder, string FileExtension)
+        // Rules without folders nor replacements of their own offer the printed feats and spells.
+        public static bool ChangesContent(WorldRules Rules)
+        {
+            return Rules.ListContentFolder.Count > 0 || Rules.ListContentReplacement.Count > 0;
+        }
+
+        // The files of a folder of rules, by their path under the folder of their kind.
+        public static List<string> GetFiles(string KindFolder, string ContentFolder, string FileExtension)
         {
             List<string> ListRelativePath = new List<string>();
             string RootFolder = WorldRules.ContentFolderPath + KindFolder;

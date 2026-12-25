@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static string GetLabel(Feat OfferedFeat)
         {
-            bool HasOwnEffect = OfferedFeat.ListActiveSkill.Count > 0 || OfferedFeat.ListUnlockable.Count > 0;
+            bool HasOwnEffect = OfferedFeat.HasSkills() || OfferedFeat.ListUnlockable.Count > 0;
             if (!HasOwnEffect && OfferedFeat.Description.StartsWith(UnfilledDescription, StringComparison.Ordinal))
             {
                 return OfferedFeat.Name + " (placeholder)";

@@ -231,22 +231,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The creature's own choices, offered to the master under the companion's name.
         public void OfferCreatureChoices(PlayerCharacter Master)
         {
-            foreach (LevelUpChoice CreatureChoice in Creature.GetLevelUpChoices())
+            foreach (LevelUpChoice CreatureChoice in Creature.GetOfferedLevelUpChoices())
             {
-                LevelUpChoice MasterChoice;
-                if (CreatureChoice.UsesText)
-                {
-                    MasterChoice = new LevelUpChoice(GetChoicePrefix() + CreatureChoice.Name, CreatureChoice.ListReservedText);
-                }
-                else
-                {
-                    MasterChoice = new LevelUpChoice(GetChoicePrefix() + CreatureChoice.Name);
-                }
-
-                MasterChoice.ListOption.AddRange(CreatureChoice.ListOption);
-                MasterChoice.Instruction = CreatureChoice.Instruction;
-                Master.OfferLevelUpChoice(MasterChoice);
+                OfferCreatureChoice(Master, CreatureChoice);
             }
+        }
+
+        // The choices of the creature whose options the master's update lists.
+        public void ListCreatureOptions(PlayerCharacter Master)
+        {
+            foreach (LevelUpChoice CreatureChoice in Creature.GetOfferedLevelUpChoices())
+            {
+                if (Master.ListsLevelUpOptions(GetChoicePrefix() + CreatureChoice.Name))
+                {
+                    OfferCreatureChoice(Master, Creature.GetLevelUpChoice(CreatureChoice.Name));
+                }
+            }
+        }
+
+        private void OfferCreatureChoice(PlayerCharacter Master, LevelUpChoice CreatureChoice)
+        {
+            LevelUpChoice MasterChoice;
+            if (CreatureChoice.UsesText)
+            {
+                MasterChoice = new LevelUpChoice(GetChoicePrefix() + CreatureChoice.Name, CreatureChoice.ListReservedText);
+            }
+            else
+            {
+                MasterChoice = new LevelUpChoice(GetChoicePrefix() + CreatureChoice.Name);
+            }
+
+            MasterChoice.ListOption.AddRange(CreatureChoice.ListOption);
+            MasterChoice.Instruction = CreatureChoice.Instruction;
+            Master.OfferLevelUpChoice(MasterChoice);
         }
     }
 }

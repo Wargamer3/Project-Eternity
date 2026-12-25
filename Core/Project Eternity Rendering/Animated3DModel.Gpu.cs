@@ -158,6 +158,9 @@ namespace ProjectEternity.Core.Rendering
         internal sealed class GpuGeometry : IDisposable
         {
             public VertexBuffer Buffer;
+            public IndexBuffer Indices;
+            // The vertex of the buffer at each corner of the triangles.
+            public int[] ArrayCornerVertex;
             public readonly Effect PartEffect;
             public readonly GpuShaderParameters Parameters;
             public bool PoseParametersDirty = true;
@@ -172,7 +175,9 @@ namespace ProjectEternity.Core.Rendering
             public Vector3[] BasePositions;
             // Parts sorted on the CPU keep the position fractions of every target, three per vertex, in the texture's order.
             public ushort[] ArraySortMorphPosition;
+            // Null for a part without bones.
             public SparseWeight8[] SkinWeights;
+            // Null for a part that is not drawn back to front.
             public Vector3[] SortPositions;
             public Matrix[] Bones;
             public readonly Vector4[] MorphIndices;
@@ -199,6 +204,10 @@ namespace ProjectEternity.Core.Rendering
                 if (Buffer != null)
                 {
                     Buffer.Dispose();
+                }
+                if (Indices != null)
+                {
+                    Indices.Dispose();
                 }
                 if (Morph != null)
                 {
@@ -371,6 +380,12 @@ namespace ProjectEternity.Core.Rendering
                 foreach (AnimatedPart Part in ListAnimatedPart)
                 {
                     Part.Geometry = null;
+                    Part.SourceColors = null;
+                    Part.SourceUV = null;
+                    if (!KeepsPosedPositions(Part))
+                    {
+                        Part.Vertices = null;
+                    }
                 }
                 DicGeometryByMesh.Clear();
             }
@@ -396,8 +411,14 @@ namespace ProjectEternity.Core.Rendering
             int Count = Part.Geometry.ArrayPosition.Length;
             Gpu.TargetCount = Part.Geometry.MorphTargetCount;
             Gpu.BasePositions = new Vector3[Count];
-            Gpu.SkinWeights = Part.Geometry.ArraySkinWeight;
-            Gpu.SortPositions = new Vector3[Count];
+            if (GetPartTransform(Part) is SkinnedTransform)
+            {
+                Gpu.SkinWeights = Part.Geometry.ArraySkinWeight;
+            }
+            if (KeepsPosedPositions(Part))
+            {
+                Gpu.SortPositions = new Vector3[Count];
+            }
             Vector3[] ArrayBaseNormals = new Vector3[Count];
             for (int V = 0; V < Count; V++)
             {
@@ -417,19 +438,18 @@ namespace ProjectEternity.Core.Rendering
                 BuildMorphTargets(Device, Part.Geometry, Gpu, KeepsPosedPositions(Part));
             }
 
-            GpuVertex[] ArrayVertices = new GpuVertex[Part.Vertices.Length];
+            int[] ArrayFirstCorner = ShareVertices(Part, Count);
+            GpuVertex[] ArrayVertices = new GpuVertex[ArrayFirstCorner.Length];
+            SparseWeight8 OneBoneWeights = SparseWeight8.Create((0, 1f));
             float Cos = MathF.Cos(Part.UVRotation), Sin = MathF.Sin(Part.UVRotation);
-            for (int I = 0; I < ArrayVertices.Length; I++)
+            for (int S = 0; S < ArrayVertices.Length; S++)
             {
+                int I = ArrayFirstCorner[S];
                 int V = Part.Indices[I];
-                SparseWeight8 Weights;
-                if (GetPartTransform(Part) is SkinnedTransform)
+                SparseWeight8 Weights = OneBoneWeights;
+                if (Gpu.SkinWeights != null)
                 {
                     Weights = Gpu.SkinWeights[V];
-                }
-                else
-                {
-                    Weights = SparseWeight8.Create((0, 1f));
                 }
                 Vector2 Uv;
                 if (Part.SourceUV == null)
@@ -441,7 +461,7 @@ namespace ProjectEternity.Core.Rendering
                     Uv = Part.SourceUV[I] * Part.UVScale;
                 }
                 System.Numerics.Vector4 Color = Part.SourceColors[I];
-                ArrayVertices[I] = new GpuVertex
+                ArrayVertices[S] = new GpuVertex
                 {
                     Position = Gpu.BasePositions[V], Normal = ArrayBaseNormals[V],
                     Uv = new Vector2(Cos * Uv.X + Sin * Uv.Y, -Sin * Uv.X + Cos * Uv.Y), VertexIndex = V,
@@ -455,7 +475,42 @@ namespace ProjectEternity.Core.Rendering
 
             Gpu.Buffer = new VertexBuffer(Device, GpuVertex.Declaration, ArrayVertices.Length, BufferUsage.WriteOnly);
             Gpu.Buffer.SetData(ArrayVertices);
+            Gpu.Indices = new IndexBuffer(Device, IndexElementSize.ThirtyTwoBits, Gpu.ArrayCornerVertex.Length, BufferUsage.WriteOnly);
+            Gpu.Indices.SetData(Gpu.ArrayCornerVertex);
             SetFixedParameters(Part);
+        }
+
+        // The triangles around a vertex share it. The buffer only has the vertices that this part uses, each with the first corner that shows it.
+        private static int[] ShareVertices(AnimatedPart Part, int SourceVertexCount)
+        {
+            int[] ArraySharedVertex = new int[SourceVertexCount];
+            Array.Fill(ArraySharedVertex, -1);
+            List<int> ListFirstCorner = new List<int>();
+            int[] ArrayCornerVertex = new int[Part.Indices.Length];
+            for (int C = 0; C < ArrayCornerVertex.Length; C++)
+            {
+                int SourceVertex = Part.Indices[C];
+                if (ArraySharedVertex[SourceVertex] == -1)
+                {
+                    ArraySharedVertex[SourceVertex] = ListFirstCorner.Count;
+                    ListFirstCorner.Add(C);
+                }
+
+                ArrayCornerVertex[C] = ArraySharedVertex[SourceVertex];
+            }
+
+            Part.Gpu.ArrayCornerVertex = ArrayCornerVertex;
+            return ListFirstCorner.ToArray();
+        }
+
+        // An opaque part is only drawn back to front while it fades.
+        private void AddSortPositions(AnimatedPart Part)
+        {
+            GpuGeometry Gpu = Part.Gpu;
+            Part.Vertices = new VertexPositionColorTexture[Part.Indices.Length];
+            Gpu.SortPositions = new Vector3[Gpu.BasePositions.Length];
+            Array.Copy(Gpu.BasePositions, Gpu.SortPositions, Gpu.BasePositions.Length);
+            PoseSortPositions(Part);
         }
 
         // What the part keeps all its life.
@@ -671,17 +726,22 @@ namespace ProjectEternity.Core.Rendering
 
                 // Keep exact posed triangle sorting, but only evaluate unique positions, never colours/normals.
                 MorphSortPositions(Gpu, MorphPose != null && MorphPose.AbsoluteMorphTargets);
-                if (Transform is SkinnedTransform)
-                {
-                    SkinSortPositions(Gpu);
-                }
-                else
-                {
-                    TransformSortPositions(Gpu.SortPositions, Gpu.Bones[0]);
-                }
-
-                SetSortedPartPositions(Part, Gpu.SortPositions);
+                PoseSortPositions(Part);
             }
+        }
+
+        private static void PoseSortPositions(AnimatedPart Part)
+        {
+            if (Part.Gpu.SkinWeights != null)
+            {
+                SkinSortPositions(Part.Gpu);
+            }
+            else
+            {
+                TransformSortPositions(Part.Gpu.SortPositions, Part.Gpu.Bones[0]);
+            }
+
+            SetSortedPartPositions(Part, Part.Gpu.SortPositions);
         }
 
         // The sort position loops run for every vertex of every animated creature, so they work on plain numbers instead of vector operators.
@@ -1023,21 +1083,16 @@ namespace ProjectEternity.Core.Rendering
             }
             else
             {
-                Device.Indices = null;
+                Device.Indices = Gpu.Indices;
             }
             foreach (EffectPass Pass in Gpu.PartEffect.CurrentTechnique.Passes)
             {
                 Pass.Apply();
                 Device.SamplerStates[0] = Part.TextureSampler;
-                if (Sorted)
-                {
-                    Device.DrawIndexedPrimitives(Microsoft.Xna.Framework.Graphics.PrimitiveType.TriangleList, 0, 0, Part.Part.TriangleCount);
-                }
-                else
-                {
-                    Device.DrawPrimitives(Microsoft.Xna.Framework.Graphics.PrimitiveType.TriangleList, 0, Part.Part.TriangleCount);
-                }
+                Device.DrawIndexedPrimitives(Microsoft.Xna.Framework.Graphics.PrimitiveType.TriangleList, 0, 0, Part.Part.TriangleCount);
             }
+
+            Device.Indices = null;
         }
 
         private void DisposeGpuGeometry()

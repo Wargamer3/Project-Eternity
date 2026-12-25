@@ -429,6 +429,11 @@
             // txtHoursInDay
             // 
             this.txtHoursInDay.Location = new System.Drawing.Point(133, 41);
+            this.txtHoursInDay.Minimum = new decimal(new int[] {
+            1,
+            0,
+            0,
+            0});
             this.txtHoursInDay.Name = "txtHoursInDay";
             this.txtHoursInDay.Size = new System.Drawing.Size(56, 20);
             this.txtHoursInDay.TabIndex = 7;

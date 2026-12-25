@@ -50,25 +50,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             LevelUpChoice FeatChoice = new LevelUpChoice(_ChoiceName);
-            string Selection = FeatOwner.GetLevelUpSelection(_ChoiceName);
-            Feat SelectedFeat = null;
-            foreach (Feat OfferedFeat in LifeSimCharacterParams.ListFeat)
+            Feat SelectedFeat = LifeSimCharacterParams.FeatCatalog.GetFeat(FeatOwner.GetLevelUpSelection(_ChoiceName));
+            if (SelectedFeat != null && !IsOffered(FeatOwner, SelectedFeat, ListSlotTraitPath, ListSkillAttribute))
             {
-                if (OfferedFeat.Level > _MaximumFeatLevel || !HasSlotTrait(OfferedFeat, ListSlotTraitPath) || !HasRequiredTraits(OfferedFeat) || !IsForSkillAttribute(OfferedFeat, ListSkillAttribute))
-                {
-                    continue;
-                }
+                SelectedFeat = null;
+            }
 
-                if (!FeatSubjectChoice.CanTakeFeat(FeatOwner, OfferedFeat, GetOfferedSubjects(OfferedFeat, ListSkillAttribute)) || !ArePrerequisitesMet(OfferedFeat))
+            if (FeatOwner.ListsLevelUpOptions(_ChoiceName))
+            {
+                foreach (Feat OfferedFeat in LifeSimCharacterParams.FeatCatalog.GetFeats())
                 {
-                    continue;
+                    if (IsOffered(FeatOwner, OfferedFeat, ListSlotTraitPath, ListSkillAttribute))
+                    {
+                        FeatChoice.ListOption.Add(new LevelUpChoiceOption(OfferedFeat.RelativePath, FeatOptionLabel.GetLabel(OfferedFeat)));
+                    }
                 }
-
-                FeatChoice.ListOption.Add(new LevelUpChoiceOption(OfferedFeat.RelativePath, FeatOptionLabel.GetLabel(OfferedFeat)));
-                if (OfferedFeat.RelativePath == Selection)
-                {
-                    SelectedFeat = OfferedFeat;
-                }
+            }
+            else if (SelectedFeat != null)
+            {
+                FeatChoice.ListOption.Add(new LevelUpChoiceOption(SelectedFeat.RelativePath, FeatOptionLabel.GetLabel(SelectedFeat)));
             }
 
             FeatOwner.OfferLevelUpChoice(FeatChoice);
@@ -90,6 +90,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             FeatOwner.GrantLevelUpFeat(GrantedFeat);
             FeatOwner.RecordAppliedLevelUpChoice(_ChoiceName);
+        }
+
+        private bool IsOffered(PlayerCharacter FeatOwner, Feat OfferedFeat, List<string> ListSlotTraitPath, List<PlayerCharacter.CharacterStats> ListSkillAttribute)
+        {
+            if (OfferedFeat.Level > _MaximumFeatLevel || !HasSlotTrait(OfferedFeat, ListSlotTraitPath) || !HasRequiredTraits(OfferedFeat) || !IsForSkillAttribute(OfferedFeat, ListSkillAttribute))
+            {
+                return false;
+            }
+
+            return FeatSubjectChoice.CanTakeFeat(FeatOwner, OfferedFeat, GetOfferedSubjects(OfferedFeat, ListSkillAttribute)) && ArePrerequisitesMet(OfferedFeat);
         }
 
         // Without skill attributes every feat fits. Otherwise a feat fits when one of its skills is keyed to one of them,

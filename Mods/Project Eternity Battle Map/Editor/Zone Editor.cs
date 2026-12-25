@@ -97,7 +97,7 @@ namespace ProjectEternity.Editors.MapEditor
 
         private void btnTimePeriodPassiveSkill_Click(object sender, EventArgs e)
         {
-            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathCharacterSkills));
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(ZoneToEdit.PassiveSkills.EditorRootPath));
         }
 
         #endregion
@@ -109,8 +109,13 @@ namespace ProjectEternity.Editors.MapEditor
             if (lsTimePeriod.SelectedIndex >= 0)
             {
                 TimePeriod SelectedPeriod = ZoneToEdit.ListTimePeriod[lsTimePeriod.SelectedIndex];
-                SelectedPeriod.SetWeather((TimePeriod.WeatherTypes)cbWeatherType.SelectedIndex, SelectedPeriod.VisibilityType);
-                txtWindSpeed.Value = (decimal)SelectedPeriod.WindSpeed;
+                TimePeriod.WeatherTypes SelectedWeather = (TimePeriod.WeatherTypes)cbWeatherType.SelectedIndex;
+                //Showing a period must not replace the values it already has.
+                if (SelectedWeather != SelectedPeriod.WeatherType)
+                {
+                    SelectedPeriod.SetWeather(SelectedWeather, SelectedPeriod.VisibilityType);
+                    txtWindSpeed.Value = (decimal)SelectedPeriod.WindSpeed;
+                }
             }
         }
 
@@ -127,8 +132,12 @@ namespace ProjectEternity.Editors.MapEditor
             if (lsTimePeriod.SelectedIndex >= 0)
             {
                 TimePeriod SelectedPeriod = ZoneToEdit.ListTimePeriod[lsTimePeriod.SelectedIndex];
-                SelectedPeriod.SetWeather(SelectedPeriod.WeatherType, (TimePeriod.VisibilityTypes)cbVisibilityType.SelectedIndex);
-                txtWindSpeed.Value = (decimal)SelectedPeriod.WindSpeed;
+                TimePeriod.VisibilityTypes SelectedVisibility = (TimePeriod.VisibilityTypes)cbVisibilityType.SelectedIndex;
+                if (SelectedVisibility != SelectedPeriod.VisibilityType)
+                {
+                    SelectedPeriod.SetWeather(SelectedPeriod.WeatherType, SelectedVisibility);
+                    txtWindSpeed.Value = (decimal)SelectedPeriod.WindSpeed;
+                }
             }
         }
 
@@ -179,19 +188,16 @@ namespace ProjectEternity.Editors.MapEditor
             if (Items == null)
                 return;
 
-            string Name;
-            for (int I = 0; I < Items.Count; I++)
+            foreach (string SkillFilePath in Items)
             {
-                if (Items[I] == null)
+                string SkillPath = PassiveSkillSource.NoSkill;
+                if (SkillFilePath != null)
                 {
-                    txtTimePeriodPassiveSkill.Text = "None";
-                }
-                else
-                {
-                    Name = Items[I].Substring(0, Items[I].Length - 5).Substring(26);
-                    txtTimePeriodPassiveSkill.Text = Name;
+                    SkillPath = ZoneToEdit.PassiveSkills.GetSkillPath(SkillFilePath);
                 }
 
+                txtTimePeriodPassiveSkill.Text = SkillPath;
+                ZoneToEdit.ListTimePeriod[lsTimePeriod.SelectedIndex].PassiveSkillPath = SkillPath;
             }
         }
     }

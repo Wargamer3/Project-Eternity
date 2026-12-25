@@ -15,7 +15,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const int VisibleLineCount = 16;
 
         private readonly PlayerCharacter ActiveCharacter;
-        private readonly LevelUpChoice DailyChoice;
+        private LevelUpChoice DailyChoice;
+        private bool AreOptionsListed;
 
         public ActionPanelDailyChoice(PlayerOverseer Owner, PlayerCharacter ActiveCharacter, LevelUpChoice DailyChoice, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice)
             : base(PanelName, Owner, MapManager, ListActionMenuChoice, true)
@@ -26,6 +27,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
+            AreOptionsListed = false;
+            LifeSimCharacterParams.PrepareChoices();
+            ListOptions();
+        }
+
+        // The options are among every feat and spell, still being read right after the world opens.
+        private void ListOptions()
+        {
+            if (!LifeSimCharacterParams.AreChoicesRead())
+            {
+                return;
+            }
+
+            AreOptionsListed = true;
+            DailyChoice = ActiveCharacter.GetLevelUpChoice(DailyChoice.Name);
             string Selection = ActiveCharacter.GetLevelUpSelection(DailyChoice.Name);
             ActionMenuCursor = 0;
             for (int O = 0; O < DailyChoice.ListOption.Count; O++)
@@ -39,7 +55,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed())
+            if (!AreOptionsListed)
+            {
+                ListOptions();
+            }
+            else if (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed())
             {
                 if (ActionMenuCursor < DailyChoice.ListOption.Count)
                 {
@@ -78,6 +98,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ActionPanelViewCharacter.DrawHeader(g, ActiveCharacter);
             ActionPanelViewCharacter.DrawLeftPart(g, ActiveCharacter);
+
+            if (!AreOptionsListed)
+            {
+                List<string> ListReadingLine = new List<string>();
+                ListReadingLine.Add(LifeSimCharacterParams.FeatCatalog.GetReadingText());
+                ListReadingLine.Add(LifeSimCharacterParams.SpellCatalog.GetReadingText());
+                ActionPanelViewCharacter.DrawLines(g, 200, 30, 600, DailyChoice.Name, ListReadingLine);
+                return;
+            }
 
             int FirstLine = ActionMenuCursor - VisibleLineCount / 2;
             if (FirstLine + VisibleLineCount > DailyChoice.ListOption.Count)

@@ -9,7 +9,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // A Stride over temporary supports, such as a flimsy floor. Its points are in the frame of the chunk the mover stood in when it planned the route;
     // the mover may cross into another chunk on the way.
-    internal sealed class EncounterSurfaceStride : AutomatedAction
+    public sealed class EncounterSurfaceStride : AutomatedAction
     {
         private readonly MapInfo Frame;
         private readonly List<Vector3> ListPoint;

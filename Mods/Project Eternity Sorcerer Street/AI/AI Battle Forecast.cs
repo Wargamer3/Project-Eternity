@@ -422,6 +422,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BattleCreatureInfo Invader = CopyCombatant(InvaderSource);
             BattleCreatureInfo Defender = CopyCombatant(OriginalDefender);
             Battle.ActiveWorldEnchant = CopyWorldEnchant(Original.ActiveWorldEnchant);
+            Battle.ActiveWeatherAbility = CopyWeatherAbility(Original.ActiveWeatherAbility);
             foreach (TerrainSorcererStreet Territory in Original.ListSummonedCreature)
             {
                 TerrainSorcererStreet Copy = CopyTerritory(Territory);
@@ -600,6 +601,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             return new WorldEnchant(SourceWorldEnchant, CopyEnchant(SourceWorldEnchant.BattleEnchant));
+        }
+
+        private WeatherAbility CopyWeatherAbility(WeatherAbility SourceWeatherAbility)
+        {
+            if (SourceWeatherAbility == null)
+            {
+                return null;
+            }
+
+            List<BaseAutomaticSkill> ListActiveSkillCopy = new List<BaseAutomaticSkill>(SourceWeatherAbility.ListActiveSkill.Count);
+            foreach (BaseAutomaticSkill SourceSkill in SourceWeatherAbility.ListActiveSkill)
+            {
+                ListActiveSkillCopy.Add(CopySkill(SourceSkill));
+            }
+
+            return new WeatherAbility(SourceWeatherAbility, ListActiveSkillCopy);
         }
 
         private Enchant CopyEnchant(Enchant Enchant)

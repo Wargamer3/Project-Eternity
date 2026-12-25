@@ -106,7 +106,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                     {
                         if (DicMaterial.ContainsKey(Triangles.Material))
                         {
-                            ListPart.Add(new StageModelPart(Device, Triangles, DicMaterial[Triangles.Material], FirstBone));
+                            ListPart.Add(new StageModelPart(Device, MeshNode, Triangles, DicMaterial[Triangles.Material], FirstBone));
                         }
                         else if (IsLayer(Triangles.Material))
                         {

@@ -26,7 +26,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             Color Color1;
             Color Color2;
             Color FinalColor = Color.White;
-            double CurrentTime = Map.MapEnvironment.CurrentHour;
+            // The colors are for a day of 24 hours.
+            double CurrentTime = Map.MapEnvironment.GetShownHour() * 24d / Map.MapEnvironment.HoursInDay;
 
             if (CurrentTime >= 10 && CurrentTime < 18)
             {

@@ -88,6 +88,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListSourceToVisit.Add(BattleSkillActivation.AbilitySources.PlayerEnchant);
             ListSourceToVisit.Add(BattleSkillActivation.AbilitySources.Item);
             ListSourceToVisit.Add(BattleSkillActivation.AbilitySources.World);
+            ListSourceToVisit.Add(BattleSkillActivation.AbilitySources.Weather);
             AddNextSourceAbilities();
 
             return ListPendingAbility.Count > 0;

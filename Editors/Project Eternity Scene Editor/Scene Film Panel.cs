@@ -18,6 +18,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly SceneSliderRow GrainRow;
         private readonly Button ReadyButton;
         private readonly ContextMenuStrip ReadyMenu;
+        public readonly SceneHourChoice HourChoice;
         private SceneFilmLook Look;
 
         // Whether the mouse holds a bar: one gesture is undone at once.
@@ -37,7 +38,7 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             Dock = DockStyle.Top;
             Visible = false;
-            Height = 144;
+            Height = 176;
             GlowRow = new SceneLightRow("Glow");
             GlowRow.Location = new Point(8, 4);
             GlowRow.Width = 176;
@@ -54,6 +55,9 @@ namespace ProjectEternity.Editors.SceneEditor
             ReadyButton.Location = new Point(192, 108);
             ReadyButton.Click += OpenReadyFilms;
             Controls.Add(ReadyButton);
+            HourChoice = new SceneHourChoice("Same look at every hour", 184);
+            HourChoice.Location = new Point(8, 146);
+            Controls.Add(HourChoice);
             ReadyMenu = new ContextMenuStrip();
             foreach (SceneReadyFilm ReadyFilm in SceneReadyFilm.GetAll())
             {
@@ -98,6 +102,7 @@ namespace ProjectEternity.Editors.SceneEditor
             GlowSizeRow.ShowShare(Look.GlowSize);
             VignetteRow.ShowShare(Look.Vignette);
             GrainRow.ShowShare(Look.Grain);
+            HourChoice.ShowHour(Look.Hour);
         }
 
         private void ChangeLook(object sender, EventArgs e)

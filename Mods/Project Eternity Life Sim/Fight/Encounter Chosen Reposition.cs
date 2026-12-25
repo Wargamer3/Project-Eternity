@@ -41,7 +41,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Encounter.OfferCombatDisplacement(Chooser, MovedCreature, PracticeMath.ToUnits(DistanceFeet), ReachUnits, GoesThroughChooser);
             }
 
-            IsComplete = !Encounter.HasPendingDisplacement() && !Encounter.IsMoving(MovedCreature);
+            IsComplete = !Encounter.HasPendingDisplacement() && !Encounter.IsBeingMoved(MovedCreature);
         }
     }
 }

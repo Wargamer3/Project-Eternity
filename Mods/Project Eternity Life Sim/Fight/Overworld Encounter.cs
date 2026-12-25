@@ -164,6 +164,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float SpaceTolerance = 1f;
         // A creature diagonal to a Medium attacker stands this much farther than the reach of a 5-foot square, and a walk ends within a unit of its goal.
         private const float DiagonalReachFeet = 2.2f;
+        // How much farther than the reach of a blow its target has to be, once the blow lands, to dodge it.
+        private const float DodgeMarginFeet = 2.5f;
 
         private readonly Dictionary<PlayerCharacter, AIObjective> DicCombatObjectiveByCharacter;
         // The summoned creatures to banish once no loop goes through the combatants.
@@ -187,15 +189,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The companions that just joined the fight: each takes what its body gives it (UseArrivalAction).
         private readonly InitiativeActions ArrivalActions;
         private readonly List<PlayerCharacter> ListArrivingCompanion;
-        private readonly Queue<AreaDamageStepChoice> PendingAreaDamage;
-        // The moves made without their cost that something waits for, as a Stride that is part of a spell or a Step a reaction gives.
-        public readonly GrantedMoveQueue GrantedMoves;
+        // The moves granted in what is under way now (EncounterAct).
+        public GrantedMoveQueue GrantedMoves { get { return Fight.PlayedAct.GrantedMoves; } }
         private readonly EncounterCover Cover;
         private readonly Queue<DefensiveRollChoice> PendingDefensiveRoll;
-        private readonly List<EncounterSequence> ListActiveSequence;
         // The swings of the Strikes waiting to reach their targets and the spells waiting to leave the hands, counted down each frame.
         private readonly List<StrikeContact> ListStrikeContact;
-        private EncounterPairedMovement PairedMovement;
         private EncounterDecision PendingEncounterDecision;
         private SpellTargetChoice PendingSpellTargetChoice;
         private MovementDestinationChoice PendingMovementDestination;
@@ -207,23 +206,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal readonly List<CharacterCapability> ListSharedCapability;
         public bool Ended { get; private set; }
         internal bool HasEnded => Ended;
-        private UnarmedStrikePairPlayback ActiveStrikePair;
         private DisplacementChoice PendingDisplacement;
         // The creature whose maneuver stopped on its target while its player chooses where the target goes.
         private PlayerCharacter HeldManeuverUser;
-        private EncounterJumpStep ActiveJump;
-        private EncounterSurfaceStride ActiveSurfaceStride;
-        private AirEndpoint HeldAirEndpoint;
         private Vector3 FollowDisplacement;
         private bool FollowTriggersReactions;
-        private EncounterActivity ActiveActivity;
         private const int CompanionArrivalFeet = 10;
         private readonly Dictionary<PlayerCharacter, MovementReactionState> DicMovementReactionByMover;
         // The last walk each combatant began in real time, which its next decisions may revise while it lasts.
         private readonly Dictionary<PlayerCharacter, FollowPath> DicRealTimeWalkByWalker;
         // The combatant whose walk stopped for the decision being taken, if any.
         private PlayerCharacter RevisingWalker;
-        private MovementContestChoice PendingMovementContest;
 
         public readonly Skirmish Fight;
         // In real time every combatant acts at once, without initiative turns, and the AI plays each of them.
@@ -233,26 +226,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool PausedForOrders;
         // In real time, the actions each decision starts with: those the combatant had as the current round started.
         private readonly Dictionary<PlayerCharacter, int> DicActionsPerDecisionByCombatant;
-
-        private sealed class AirEndpoint
-        {
-            internal readonly PlayerCharacter Character;
-            internal readonly EncounterWallRun Rules;
-            internal readonly Vector3 Position;
-            // The chunk whose frame Position is in.
-            internal readonly MapInfo Frame;
-            internal readonly int ActionsAtEndpoint;
-            internal bool UsedFreeAction;
-
-            internal AirEndpoint(PlayerCharacter Character, EncounterWallRun Rules)
-            {
-                this.Character = Character;
-                this.Rules = Rules;
-                Position = Character.Position;
-                Frame = CombatFrame.FrameOf(Character);
-                ActionsAtEndpoint = Character.Combat.EncounterActionsLeft;
-            }
-        }
 
         public OverworldEncounter(IList<PlayerCharacter> Participants, CombatRelations Relations, bool RealTime)
         {
@@ -264,13 +237,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListStrikePlayback = new List<UnarmedStrikePairPlayback>();
             ListWeaponFlight = new List<EncounterWeaponFlight>();
             FreedWeapons = new EncounterFreedWeapons(this);
-            LodgedWeapons = new EncounterLodgedWeapons(Fight);
             ListInitiativeChooser = new List<PlayerCharacter>();
-            PendingAreaDamage = new Queue<AreaDamageStepChoice>();
-            GrantedMoves = new GrantedMoveQueue(this);
             Cover = new EncounterCover();
             PendingDefensiveRoll = new Queue<DefensiveRollChoice>();
-            ListActiveSequence = new List<EncounterSequence>();
             ListStrikeContact = new List<StrikeContact>();
             PendingTemporaryHitPoints = new Queue<TemporaryHitPointOffer>();
             ListSharedCapability = new List<CharacterCapability>();
@@ -298,7 +267,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             this.RealTime = RealTime;
-            Fight = new Skirmish(Relations);
+            Fight = new Skirmish(Relations, this);
+            LodgedWeapons = new EncounterLodgedWeapons(Fight);
             FreeInitiativeActions = new InitiativeActions(Fight);
             ArrivalActions = new InitiativeActions(Fight);
             ListArrivingCompanion = new List<PlayerCharacter>();
@@ -586,7 +556,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True while what a combatant chose as it rolled initiative still plays, or gives temporary Hit Points it has to accept.
         private bool IsInitiativeHeld()
         {
-            return PendingTemporaryHitPoints.Count > 0 || ListActiveSequence.Count > 0;
+            return PendingTemporaryHitPoints.Count > 0 || Fight.PlayedAct.ListActiveSequence.Count > 0;
         }
 
         // The combatants enter their free stances and use their free actions one after the other, then the first turn starts. A player's choices are waited for.
@@ -716,7 +686,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool HasHostilePair()
         {
-            if (PendingDefensiveRoll.Count > 0 || ListActiveSequence.Count > 0 || ActiveStrikePair != null || PendingAreaDamage.Count > 0)
+            if (PendingDefensiveRoll.Count > 0 || HasActiveAct())
             {
                 return true;
             }
@@ -803,8 +773,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool CanAct(PlayerCharacter Character)
         {
-            return !Ended && PendingDefensiveRoll.Count == 0 && ListActiveSequence.Count == 0 && ActiveStrikePair == null && PendingAreaDamage.Count == 0
-                && PendingMovementContest == null && Character != null && Character.Combat.CombatEncounter == this && Character == Fight.Acting
+            return !Ended && PendingDefensiveRoll.Count == 0 && !Fight.PlayedAct.IsWaiting() && Character != null && Character.Combat.CombatEncounter == this && Character == Fight.Acting
                 && StartTurnStanceChooser == null && TurnEndConditionChooser == null && Character.CurrentHP > 0 && !IsMoving(Character)
                 && Character.Orders.TopObjective() == ObjectiveFor(Character) && !Character.Combat.PreventsActions() && !Character.Combat.WaitsForActionRecovery()
                 && !Character.Combat.ChoosingQuickenedActionLoss && PendingTemporaryHitPoints.Count == 0;
@@ -877,17 +846,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // Whether the combatant is on a stretch of ground of its own real-time walk, where a decision may turn it elsewhere.
         // A leap, a climb or a ladder goes on to its end.
-        private bool IsRevisableRealTimeWalk(PlayerCharacter Combatant, AIObjective Objective)
+        private bool IsRevisableRealTimeWalk(PlayerCharacter Combatant)
         {
-            FollowPath Walk;
-            if (!DicRealTimeWalkByWalker.TryGetValue(Combatant, out Walk) || Objective.ListRemainingStep.Count == 0 || Objective.ListRemainingStep[0] != Walk
-                || Walk.SegmentIndex >= Walk.Segments.Count)
+            if (!IsWalkingInRealTime(Combatant))
+            {
+                return false;
+            }
+
+            FollowPath Walk = DicRealTimeWalkByWalker[Combatant];
+            if (Walk.SegmentIndex >= Walk.Segments.Count)
             {
                 return false;
             }
 
             Traversal Kind = Walk.Segments[Walk.SegmentIndex].Kind;
             return Kind == Traversal.Walk || Kind == Traversal.Run;
+        }
+
+        // True while the combatant is on the walk it decided in real time.
+        private bool IsWalkingInRealTime(PlayerCharacter Combatant)
+        {
+            FollowPath Walk;
+            AIObjective Objective = ObjectiveFor(Combatant);
+            return DicRealTimeWalkByWalker.TryGetValue(Combatant, out Walk) && Objective != null && Objective.ListRemainingStep.Count > 0 && Objective.ListRemainingStep[0] == Walk;
+        }
+
+        // True while the creature still goes where a maneuver, a throw or a spell sent it. In real time it can walk on its own meanwhile: what moved it doesn't wait for that.
+        public bool IsBeingMoved(PlayerCharacter Creature)
+        {
+            return IsMoving(Creature) && !IsWalkingInRealTime(Creature);
         }
 
         // Stops the walk for a decision and keeps its watchers, so that a new walk goes on as the same move.
@@ -1145,7 +1132,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Cost == 0 && IsHoldingAirEndpoint(Character))
             {
-                HeldAirEndpoint.UsedFreeAction = true;
+                Fight.GetAct(Character).HeldAirEndpoint.UsedFreeAction = true;
             }
             ClearDisplacementChoice();
             CreatureAction.Scopes Scope = GetActionScope(Character);
@@ -1173,7 +1160,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<EncounterWeaponTarget> GetWeaponActionTargets(PlayerCharacter Character, CharacterCapability Capability, EncounterWeaponAction ActionRules)
         {
             List<EncounterWeaponTarget> ListTarget = new List<EncounterWeaponTarget>();
-            if (ActiveActivity != null || !CanAct(Character) || !HasEncounterCapability(Character, Capability) || Character.Combat.ActionsLeft < Capability.ActionCost)
+            if (Fight.PlayedAct.ActiveActivity != null || !CanAct(Character) || !HasEncounterCapability(Character, Capability) || Character.Combat.ActionsLeft < Capability.ActionCost)
             {
                 return ListTarget;
             }
@@ -1334,7 +1321,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public bool CanStartActivity(PlayerCharacter Character, CharacterCapability Capability)
         {
-            return ActiveActivity == null && CanAct(Character) && !HasDisplacementChoice() && HasEncounterCapability(Character, Capability)
+            return Fight.PlayedAct.ActiveActivity == null && CanAct(Character) && !HasDisplacementChoice() && HasEncounterCapability(Character, Capability)
                 && Character.Combat.ActionsLeft >= Capability.ActionCost;
         }
 
@@ -1343,17 +1330,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public EncounterActivity StartActivity(PlayerCharacter Character, CharacterCapability Capability, bool DefersAttackPenalty)
         {
-            ActiveActivity = new EncounterActivity(Character, Capability, Fight.Round, DefersAttackPenalty, Character.Combat.StrikesThisTurn);
+            Fight.PlayedAct.ActiveActivity = new EncounterActivity(Character, Capability, Fight.Round, DefersAttackPenalty, Character.Combat.StrikesThisTurn);
 
-            return ActiveActivity;
+            return Fight.PlayedAct.ActiveActivity;
         }
 
         public void EndActivity(EncounterActivity Activity)
         {
-            if (ActiveActivity == Activity)
+            if (Fight.PlayedAct.ActiveActivity == Activity)
             {
-                ActiveActivity = null;
+                Fight.PlayedAct.ActiveActivity = null;
             }
+        }
+
+        private bool IsInActivity(PlayerCharacter Character)
+        {
+            return Fight.PlayedAct.ActiveActivity != null && Fight.PlayedAct.ActiveActivity.Character == Character;
         }
 
         /// <summary>
@@ -1361,7 +1353,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public void EndInterruptedActivity()
         {
-            ActiveActivity = null;
+            Fight.PlayedAct.ActiveActivity = null;
         }
 
         /// <summary>
@@ -1369,12 +1361,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public int GetActionCost(PlayerCharacter Character, CharacterCapability Capability)
         {
-            if (ActiveActivity == null || ActiveActivity.Character != Character)
+            if (!IsInActivity(Character))
             {
                 return Character.Combat.GetDiscountedActionCost(Capability);
             }
 
-            return GetActivityActionCost(ActiveActivity);
+            return GetActivityActionCost(Fight.PlayedAct.ActiveActivity);
         }
 
         // What using the capability on the creature costs the character now: nothing when its last action offers it for free on that creature.
@@ -1440,16 +1432,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void CountActivityAction(PlayerCharacter Character)
         {
-            if (ActiveActivity != null && ActiveActivity.Character == Character)
+            if (IsInActivity(Character))
             {
-                ActiveActivity.UsedActionCount++;
+                Fight.PlayedAct.ActiveActivity.UsedActionCount++;
             }
         }
 
         // The first basic action of an activity is the whole action, and the ones after it are parts of it.
         private CreatureAction.Scopes GetActionScope(PlayerCharacter Character)
         {
-            if (ActiveActivity != null && ActiveActivity.Character == Character && ActiveActivity.UsedActionCount > 0)
+            if (IsInActivity(Character) && Fight.PlayedAct.ActiveActivity.UsedActionCount > 0)
             {
                 return CreatureAction.Scopes.Part;
             }
@@ -1462,9 +1454,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         private int GetActivityAttackCount(PlayerCharacter Character)
         {
-            if (ActiveActivity != null && ActiveActivity.Character == Character && ActiveActivity.DefersAttackPenalty)
+            if (IsInActivity(Character) && Fight.PlayedAct.ActiveActivity.DefersAttackPenalty)
             {
-                return ActiveActivity.StartingAttackCount;
+                return Fight.PlayedAct.ActiveActivity.StartingAttackCount;
             }
 
             return -1;
@@ -1472,7 +1464,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool CanUseActivityStride(PlayerCharacter Character, EncounterActivity Activity)
         {
-            return ActiveActivity == Activity && CanAct(Character) && CanStride(Character) && PracticeMath.StrideUnits(Character) > 0f
+            return Fight.PlayedAct.ActiveActivity == Activity && CanAct(Character) && CanStride(Character) && PracticeMath.StrideUnits(Character) > 0f
                 && Character.Combat.ActionsLeft >= GetActivityActionCost(Activity);
         }
 
@@ -1500,7 +1492,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public bool UseActivityStrike(PlayerCharacter Character, EncounterActivity Activity, string StrikeName, Weapon Attack, PlayerCharacter Target, bool UseLethalDamage)
         {
-            if (ActiveActivity != Activity || !CanAct(Character) || Character.Combat.ActionsLeft < GetActivityActionCost(Activity)
+            if (Fight.PlayedAct.ActiveActivity != Activity || !CanAct(Character) || Character.Combat.ActionsLeft < GetActivityActionCost(Activity)
                 || Character.Combat.IsRestrained() || !IsStrikeTarget(Character, Target, Attack))
             {
                 Fight.LastResult = "Cannot Strike this target now.";
@@ -1870,7 +1862,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public bool IsChoosingDisplacement(PlayerOverseer Player)
         {
-            bool CanChoose = HasPendingDisplacement() || (IsFollowingDisplacement() && ListActiveSequence.Count == 0);
+            bool CanChoose = HasPendingDisplacement() || (IsFollowingDisplacement() && Fight.PlayedAct.ListActiveSequence.Count == 0);
             return CanChoose && GetManualUser(DisplacementChooser()) == Player;
         }
 
@@ -2233,19 +2225,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// <summary>Keeps a sequence that has to wait. The encounter plays its stages again every frame until it is complete.</summary>
         public void AddActiveSequence(EncounterSequence WaitingSequence)
         {
-            ListActiveSequence.Add(WaitingSequence);
+            Fight.PlayedAct.ListActiveSequence.Add(WaitingSequence);
         }
 
-        /// <summary>True while a Strike, a maneuver, a spell or another sequence of the rules still plays or waits for an answer.</summary>
+        /// <summary>True while a Strike, a maneuver, a spell or another sequence of the rules still plays or waits for an answer, for any combatant.</summary>
         public bool HasActiveSequence()
         {
-            return ListActiveSequence.Count > 0;
+            foreach (EncounterAct CombatantAct in Fight.ListAct)
+            {
+                if (CombatantAct.ListActiveSequence.Count > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
-        /// <summary>True while a sequence other than this one still plays or waits for an answer.</summary>
+        // True while a blow, a move or a sequence of any combatant is under way.
+        private bool HasActiveAct()
+        {
+            foreach (EncounterAct CombatantAct in Fight.ListAct)
+            {
+                if (CombatantAct.IsResolving())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>True while a sequence other than this one still plays or waits for an answer, in what is under way for the same creature.</summary>
         public bool HasOtherActiveSequence(EncounterSequence PlayedSequence)
         {
-            foreach (EncounterSequence ActiveSequence in ListActiveSequence)
+            foreach (EncounterSequence ActiveSequence in Fight.PlayedAct.ListActiveSequence)
             {
                 if (ActiveSequence != PlayedSequence)
                 {
@@ -2277,13 +2291,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 CompletedSequence = false;
                 int S = 0;
-                while (S < ListActiveSequence.Count)
+                while (S < Fight.PlayedAct.ListActiveSequence.Count)
                 {
-                    EncounterSequence WaitingSequence = ListActiveSequence[S];
+                    EncounterSequence WaitingSequence = Fight.PlayedAct.ListActiveSequence[S];
                     WaitingSequence.PlayStages();
                     if (WaitingSequence.IsComplete)
                     {
-                        ListActiveSequence.RemoveAt(S);
+                        Fight.PlayedAct.ListActiveSequence.RemoveAt(S);
                         CompletedSequence = true;
                     }
                     else
@@ -2296,8 +2310,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool CanBeginPairedMovement(PlayerCharacter Mover, PlayerCharacter Partner, Vector3 Offset)
         {
-            return !Ended && (PairedMovement == null || PairedMovement.IsComplete) && Mover.Combat.CombatEncounter == this && Partner.Combat.CombatEncounter == this
+            return !Ended && !IsMovingAsPair(Mover) && !IsMovingAsPair(Partner) && Mover.Combat.CombatEncounter == this && Partner.Combat.CombatEncounter == this
                 && EncounterPairedMovement.HasClearPath(Mover, Partner, Offset);
+        }
+
+        private bool IsMovingAsPair(PlayerCharacter Character)
+        {
+            foreach (EncounterAct CombatantAct in Fight.ListAct)
+            {
+                if (CombatantAct.PairedMovement != null && !CombatantAct.PairedMovement.IsComplete && CombatantAct.PairedMovement.IsMoving(Character))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public EncounterPairedMovement BeginPairedMovement(PlayerCharacter Mover, PlayerCharacter Partner, Vector3 Offset)
@@ -2308,15 +2335,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             ReleasePairedMovementSupport(Mover);
             ReleasePairedMovementSupport(Partner);
-            PairedMovement = new EncounterPairedMovement(Mover, Partner);
-            return PairedMovement;
+            Fight.PlayedAct.PairedMovement = new EncounterPairedMovement(Mover, Partner);
+            return Fight.PlayedAct.PairedMovement;
         }
 
         private void ReleasePairedMovementSupport(PlayerCharacter Character)
         {
             if (IsHoldingAirEndpoint(Character))
             {
-                HeldAirEndpoint = null;
+                Fight.GetAct(Character).HeldAirEndpoint = null;
                 Character.Movement.WallRun.Reset();
             }
             if (Character.Combat.Flight != null)
@@ -2327,7 +2354,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal bool HoldPairedMovementForPhysics(PlayerCharacter Character, PhysicsManager Physics)
         {
-            return PairedMovement != null && PairedMovement.HoldForPhysics(Character, Physics);
+            foreach (EncounterAct CombatantAct in Fight.ListAct)
+            {
+                if (CombatantAct.PairedMovement != null && CombatantAct.PairedMovement.HoldForPhysics(Character, Physics))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -2442,7 +2477,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 TraitSkill.AddSkillEffectsToTarget(LifeSimRequirement.BeforeAreaDamageRequirementName);
                 if (Choice.Step != null && CanTakeAreaDamageStep(Choice))
                 {
-                    PendingAreaDamage.Enqueue(Choice);
+                    Fight.PlayedAct.PendingAreaDamage.Enqueue(Choice);
                     return true;
                 }
             }
@@ -2452,9 +2487,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal AreaDamageStepChoice GetAreaDamageStep()
         {
-            if (!Ended && PendingAreaDamage.Count > 0)
+            if (!Ended && Fight.PlayedAct.PendingAreaDamage.Count > 0)
             {
-                return PendingAreaDamage.Peek();
+                return Fight.PlayedAct.PendingAreaDamage.Peek();
             }
             return null;
         }
@@ -2495,7 +2530,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void UpdateAreaDamageStep(GameTime Time)
         {
-            AreaDamageStepChoice Choice = PendingAreaDamage.Peek();
+            AreaDamageStepChoice Choice = Fight.PlayedAct.PendingAreaDamage.Peek();
             PlayerCharacter Target = Choice.Impact.Target;
             if (Choice.Stepping)
             {
@@ -2548,7 +2583,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CancelPlan(Mover);
             }
 
-            if (PendingMovementContest == null && !MovementWasInterrupted(Mover))
+            if (Fight.PlayedAct.PendingMovementContest == null && !MovementWasInterrupted(Mover))
             {
                 EndMovementWatch(Mover);
                 return true;
@@ -2559,7 +2594,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void CompleteAreaDamageStep()
         {
-            AreaDamageStepChoice Choice = PendingAreaDamage.Dequeue();
+            AreaDamageStepChoice Choice = Fight.PlayedAct.PendingAreaDamage.Dequeue();
             int Resistance = 0;
             if (Choice.Stepping)
             {
@@ -2654,20 +2689,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.Combat.SpendEncounterActions(Cost, UsesQuickenedAction);
             Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Stride").AddText("."));
             // Set before the reactions to the move: it only counts once the stride is the character's current step.
-            ActiveSurfaceStride = Step;
+            Fight.GetAct(Character).ActiveSurfaceStride = Step;
             StartMove(Character, new EncounterMovementStepStart(this, Character, Step, TriggersReactions, true), StrideAction);
             return true;
         }
 
         internal bool HoldSurfaceStrideForPhysics(PlayerCharacter Character, PhysicsManager Physics)
         {
-            return IsSurfaceStriding(Character) && ActiveSurfaceStride.HoldForPhysics(Physics);
+            return IsSurfaceStriding(Character) && Fight.GetAct(Character).ActiveSurfaceStride.HoldForPhysics(Physics);
         }
 
         internal bool IsSurfaceStriding(PlayerCharacter Character)
         {
-            return ActiveSurfaceStride != null && DicCombatObjectiveByCharacter.TryGetValue(Character, out AIObjective Objective)
-                && Objective.ListRemainingStep.Count > 0 && Objective.ListRemainingStep[0] == ActiveSurfaceStride;
+            EncounterSurfaceStride SurfaceStride = Fight.GetAct(Character).ActiveSurfaceStride;
+            return SurfaceStride != null && DicCombatObjectiveByCharacter.TryGetValue(Character, out AIObjective Objective)
+                && Objective.ListRemainingStep.Count > 0 && Objective.ListRemainingStep[0] == SurfaceStride;
         }
 
         public bool CanSustainSpell(PlayerCharacter Character, ActiveSpell SustainedSpell)
@@ -2756,7 +2792,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The companion of the character can take the hand now (Skirmish.CanShareActions), while the character is not in the middle of an action.
         public bool CanShareActions(PlayerCharacter Master, int AddedActions)
         {
-            return CanAct(Master) && (ActiveActivity == null || ActiveActivity.Character != Master) && Fight.CanShareActions(Master, AddedActions);
+            return CanAct(Master) && !IsInActivity(Master) && Fight.CanShareActions(Master, AddedActions);
         }
 
         public bool ShareActions(PlayerCharacter Master, CharacterCapability Command, int AddedActions)
@@ -2776,7 +2812,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True when the character can call its companion of the class now, or send it away.
         public bool CanCallCompanion(PlayerCharacter Master, CharacterCapability Call, string CompanionClassPath)
         {
-            return CanAct(Master) && (ActiveActivity == null || ActiveActivity.Character != Master) && Master.Companions.GetCompanionOfClass(CompanionClassPath) != null
+            return CanAct(Master) && !IsInActivity(Master) && Master.Companions.GetCompanionOfClass(CompanionClassPath) != null
                 && Master.Combat.ActionsLeft >= Master.Combat.GetDiscountedActionCost(Call) && !Master.Combat.HasAbilityCooldown(CharacterCompanion.CallCooldownKey)
                 && (!Master.BattleForm.HasForm() || Fight.GetLifeSharer(Master) != null);
         }
@@ -3655,7 +3691,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 State.Contested.Add(Protector);
                 MovementContestChoice Choice = new MovementContestChoice(OpposedContest, State.Mover, Stop, To);
                 Choice.ChoosingCheck = GetManualUser(Protector) == null;
-                PendingMovementContest = Choice;
+                Fight.PlayedAct.PendingMovementContest = Choice;
                 if (!Choice.ChoosingCheck || GetManualUser(Choice.Mover) != null)
                 {
                     SetContestPosition(Choice.Mover, Stop);
@@ -3671,12 +3707,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal MovementContestChoice GetMovementContestChoice()
         {
-            return PendingMovementContest;
+            return Fight.PlayedAct.PendingMovementContest;
         }
 
         internal PlayerCharacter GetMovementContestChooser()
         {
-            MovementContestChoice Choice = PendingMovementContest;
+            MovementContestChoice Choice = Fight.PlayedAct.PendingMovementContest;
             if (Choice == null)
             {
                 return null;
@@ -3690,14 +3726,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal void ChooseMovementContest(PlayerCharacter Character, bool Contest)
         {
-            MovementContestChoice Choice = PendingMovementContest;
+            MovementContestChoice Choice = Fight.PlayedAct.PendingMovementContest;
             if (Choice == null || Choice.ChoosingCheck || Choice.Protector != Character)
             {
                 return;
             }
             if (!Contest)
             {
-                PendingMovementContest = null;
+                Fight.PlayedAct.PendingMovementContest = null;
                 SetContestPosition(Choice.Mover, Choice.Resume);
                 return;
             }
@@ -3711,7 +3747,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal void ChooseMovementCheck(PlayerCharacter Character, int Index)
         {
-            MovementContestChoice Choice = PendingMovementContest;
+            MovementContestChoice Choice = Fight.PlayedAct.PendingMovementContest;
             if (Choice == null || !Choice.ChoosingCheck || Choice.Mover != Character)
             {
                 return;
@@ -3761,7 +3797,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void ApplyPendingMovementCheck()
         {
-            MovementContestChoice Choice = PendingMovementContest;
+            MovementContestChoice Choice = Fight.PlayedAct.PendingMovementContest;
             if (Choice != null && Choice.PendingSave != null && Choice.PendingSave.HasResult())
             {
                 ApplyMovementCheckDegree(Choice, Choice.PendingSaveCheck, Choice.PendingSave.DC, Choice.PendingSave.GetResult().Degree);
@@ -3770,7 +3806,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private bool ApplyMovementCheckDegree(MovementContestChoice Choice, MovementContestCheck Check, int DC, StrikeDegree Degree)
         {
-            PendingMovementContest = null;
+            Fight.PlayedAct.PendingMovementContest = null;
             Fight.Report(new CombatLogLine().AddCombatant(Choice.Mover).AddText(" rolled ").AddAction(Check.Name).AddText(" against ").AddAction(Choice.Contest.Name).AddText(" (DC ").AddNumber(DC).AddText("): ").AddDegree(Degree).AddText("."));
             if (Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess)
             {
@@ -3895,7 +3931,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private EncounterSequence StartJump(PlayerCharacter Character, EncounterJumpStep Step, bool ProvokesReactions, CreatureAction JumpAction)
         {
             // Set before the reactions to the move: it only counts once the jump is the character's current step.
-            ActiveJump = Step;
+            Fight.GetAct(Character).ActiveJump = Step;
             return Fight.StartAction(JumpAction, new EncounterMovementStepStart(this, Character, Step, ProvokesReactions));
         }
 
@@ -3932,9 +3968,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public EncounterJumpStep GetActiveJump(PlayerCharacter Character)
         {
-            if (DicCombatObjectiveByCharacter.TryGetValue(Character, out AIObjective Objective) && Objective.ListRemainingStep.Count > 0 && Objective.ListRemainingStep[0] == ActiveJump)
+            EncounterJumpStep Jump = Fight.GetAct(Character).ActiveJump;
+            if (DicCombatObjectiveByCharacter.TryGetValue(Character, out AIObjective Objective) && Objective.ListRemainingStep.Count > 0 && Objective.ListRemainingStep[0] == Jump)
             {
-                return ActiveJump;
+                return Jump;
             }
             return null;
         }
@@ -4013,19 +4050,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal void HoldAirEndpoint(PlayerCharacter Character, EncounterWallRun Rules)
         {
-            HeldAirEndpoint = new AirEndpoint(Character, Rules);
+            Fight.GetAct(Character).HeldAirEndpoint = new EncounterAirEndpoint(Character, Rules);
         }
 
         private bool IsHoldingAirEndpoint(PlayerCharacter Character)
         {
-            return HeldAirEndpoint != null && HeldAirEndpoint.Character == Character;
+            EncounterAirEndpoint HeldEndpoint = Fight.GetAct(Character).HeldAirEndpoint;
+            return HeldEndpoint != null && HeldEndpoint.Character == Character;
         }
 
         internal void HoldAirEndpointForPhysics(PlayerCharacter Character, PhysicsManager Physics)
         {
             if (IsHoldingAirEndpoint(Character))
             {
-                Vector3 Endpoint = CombatFrame.PointForCreature(Character, HeldAirEndpoint.Position, HeldAirEndpoint.Frame);
+                EncounterAirEndpoint HeldEndpoint = Fight.GetAct(Character).HeldAirEndpoint;
+                Vector3 Endpoint = CombatFrame.PointForCreature(Character, HeldEndpoint.Position, HeldEndpoint.Frame);
                 if (Character.CurrentHP <= 0 || Vector3.DistanceSquared(Character.Position, Endpoint) > 1f)
                 {
                     FinishAirEndpoint(Character, true);
@@ -4037,12 +4076,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal void FinishAirEndpoint(PlayerCharacter Character, bool TurnEnded)
         {
-            if (!IsHoldingAirEndpoint(Character) || HeldAirEndpoint.Rules.HoldsEndpoint(HeldAirEndpoint.ActionsAtEndpoint, Character.Combat.EncounterActionsLeft,
-                HeldAirEndpoint.UsedFreeAction, TurnEnded))
+            EncounterAirEndpoint HeldEndpoint = Fight.GetAct(Character).HeldAirEndpoint;
+            if (!IsHoldingAirEndpoint(Character) || HeldEndpoint.Rules.HoldsEndpoint(HeldEndpoint.ActionsAtEndpoint, Character.Combat.EncounterActionsLeft, HeldEndpoint.UsedFreeAction, TurnEnded))
             {
                 return;
             }
-            HeldAirEndpoint = null;
+
+            Fight.GetAct(Character).HeldAirEndpoint = null;
             Character.Movement.WallRun.Reset();
         }
 
@@ -4409,17 +4449,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The Strike is rolled now and the attacker turns to the target and swings; its damage lands, and the target flinches or falls, when the swing reaches it.
-        // In real time the others don't wait for a swing, so the damage lands at once. False when the Strike wasn't made.
+        // False when the Strike wasn't made.
         // AtGuessedSpace strikes a creature the character can't detect, at the space it guessed (StrikeGuessedSpace).
         private bool MakeSwungStrike(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack, int ActionCost, string Activity, StrikeChoice Choice, bool AtGuessedSpace)
         {
             int ActionsBefore = Character.Combat.EncounterActionsLeft;
             float ContactSeconds = Character.Animation.GetWeaponStrikeContactSeconds(Attack, Target);
-            if (RealTime)
-            {
-                ContactSeconds = 0f;
-            }
-
             StrikeContact Contact = new StrikeContact(ContactSeconds);
             ListStrikeContact.Add(Contact);
             Target.Animation.HoldReactions(ContactSeconds);
@@ -4469,21 +4504,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return AddStrikeContact(Attacker.Animation.PlayWeaponStrike(Attack, Target, HitsTarget));
         }
 
-        // The moment a motion that starts now takes effect. In real time the others don't wait for it.
+        // The moment a motion that starts now takes effect.
         public StrikeContact AddStrikeContact(float ContactSeconds)
         {
-            if (RealTime)
-            {
-                ContactSeconds = 0f;
-            }
-
             StrikeContact Contact = new StrikeContact(ContactSeconds);
             ListStrikeContact.Add(Contact);
             return Contact;
         }
 
-        // The spell user turns to what its spell is aimed at and makes the motion of the spell. Returns the moment the spell leaves its hands: at once in real time, where
-        // the others don't wait for it, and for a reaction, which answers what is already happening. A body that walks, falls, swims or sits keeps its motion.
+        // The spell user turns to what its spell is aimed at and makes the motion of the spell. Returns the moment the spell leaves its hands: at once for a
+        // reaction, which answers what is already happening. A body that walks, falls, swims or sits keeps its motion.
         public StrikeContact StartSpellMotion(CastableSpell SpellToCast, List<PlayerCharacter> ListTarget, LifeSimSpellCastContext SpellCastContext, bool IsReaction)
         {
             PlayerCharacter SpellUser = SpellToCast.SpellUser;
@@ -4500,7 +4530,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             SpellToCast.FaceAim(ListTarget);
             float ReleaseSeconds = SpellUser.Animation.PlaySpellCast(Motion);
-            if (RealTime || IsReaction)
+            if (IsReaction)
             {
                 ReleaseSeconds = 0f;
             }
@@ -4529,8 +4559,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SpellCastContext.Defense == Spell.Defenses.Fortitude;
         }
 
-        // The creature turns to the target of its maneuver and makes the motion of it. Returns the moment it reaches the target: at once in real time, where the others
-        // don't wait for it, and for a maneuver without a motion. A body that walks, falls, swims or sits keeps its motion.
+        // The creature turns to the target of its maneuver and makes the motion of it. Returns the moment it reaches the target: at once
+        // for a maneuver without a motion. A body that walks, falls, swims or sits keeps its motion.
         public StrikeContact StartManeuverMotion(PlayerCharacter ManeuverUser, ManeuverMotion Motion, PlayerCharacter Target)
         {
             if (Motion == null || !JumpMotion.UsesGroundBody(ManeuverUser) || ManeuverUser.Movement.CurrentPose == Pose.MidAir || IsMoving(ManeuverUser))
@@ -4544,11 +4574,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             float ContactSeconds = ManeuverUser.Animation.PlayManeuver(Motion);
-            if (RealTime)
-            {
-                ContactSeconds = 0f;
-            }
-
             StrikeContact Contact = new StrikeContact(ContactSeconds);
             ListStrikeContact.Add(Contact);
             return Contact;
@@ -4581,6 +4606,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 HeldManeuverUser.Animation.ResumeManeuver();
                 HeldManeuverUser = null;
             }
+        }
+
+        // In real time the creatures go on moving while a blow is on its way. Why it reaches nobody: its user or its target fell meanwhile, or the target of a melee one moved out of its
+        // reach. Empty when it lands, as every blow of a fight in turns.
+        // Attack: null for bare hands. StartingDistance: how far the target stood as the blow started, which can be more than the reach of the attack, as for a Strike that stretches.
+        public string GetLostBlowReason(PlayerCharacter BlowUser, PlayerCharacter Target, Weapon Attack, bool IsRanged, float StartingDistance)
+        {
+            if (!RealTime)
+            {
+                return string.Empty;
+            }
+
+            if (BlowUser.CurrentHP <= 0)
+            {
+                return "lost, its user fell first.";
+            }
+
+            if (Target.CurrentHP <= 0)
+            {
+                return "lost, its target had already fallen.";
+            }
+
+            float Reach = Math.Max(GetMeleeReachUnits(BlowUser, Target, Attack), StartingDistance) + PracticeMath.ToUnits(DodgeMarginFeet);
+            if (!IsRanged && CombatFrame.Distance(BlowUser, Target) > Reach)
+            {
+                return "missed, its target moved out of reach.";
+            }
+
+            return string.Empty;
+        }
+
+        public static CombatLogLine CreateLostBlowLine(PlayerCharacter BlowUser, string BlowName, PlayerCharacter Target, string LostBlowReason)
+        {
+            return new CombatLogLine().AddCombatant(BlowUser).AddText(" used ").AddAction(BlowName).AddText(" on ").AddCombatant(Target).AddText(": " + LostBlowReason);
         }
 
         // The attacker turns to the target it strikes.
@@ -4694,7 +4753,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (PayingCapability.ActionCost == 0 && IsHoldingAirEndpoint(Character))
             {
-                HeldAirEndpoint.UsedFreeAction = true;
+                Fight.GetAct(Character).HeldAirEndpoint.UsedFreeAction = true;
             }
 
             EnterStance(Character, StanceCapability, PayingCapability.ActionCost, false);
@@ -4899,7 +4958,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A minion of the master that the master can command now, while the master is not in the middle of an action, or null.
         public PlayerCharacter GetCommandableMinion(PlayerCharacter Master)
         {
-            if (!CanAct(Master) || ActiveActivity != null && ActiveActivity.Character == Master)
+            if (!CanAct(Master) || IsInActivity(Master))
             {
                 return null;
             }
@@ -4928,7 +4987,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A minion of the master that would act now on its own, such as a mature animal companion, while the master is not in the middle of an action, or null.
         public PlayerCharacter GetUncommandedMinion(PlayerCharacter Master)
         {
-            if (!CanAct(Master) || ActiveActivity != null && ActiveActivity.Character == Master)
+            if (!CanAct(Master) || IsInActivity(Master))
             {
                 return null;
             }
@@ -5158,7 +5217,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void StartStrikePairPlayback(UnarmedStrikePairPlayback Playback, EncounterStrikePair Strikes)
         {
             Playback.Begin(Strikes);
-            ActiveStrikePair = Playback;
+            Fight.PlayedAct.ActiveStrikePair = Playback;
         }
 
         public bool IsStrikeTarget(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack)
@@ -5624,12 +5683,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (!Ended && PendingDefensiveRoll.Count == 0 && ListActiveSequence.Count == 0 && ActiveStrikePair == null && PendingAreaDamage.Count == 0
-                && PendingTemporaryHitPoints.Count == 0 && PendingMovementContest == null
+            if (!Ended && PendingDefensiveRoll.Count == 0 && !Fight.PlayedAct.IsWaiting() && PendingTemporaryHitPoints.Count == 0
                 && StartTurnStanceChooser == null && TurnEndConditionChooser == null && Character == Fight.Acting && !IsMoving(Character) && !Character.Combat.ChoosingQuickenedActionLoss)
             {
                 ClearDisplacementChoice();
-                ActiveActivity = null;
+                Fight.PlayedAct.ActiveActivity = null;
                 if (Character.Combat.ActionsLeft > 0 || !GoesOnAfterLastAction(Character))
                 {
                     EndActingTurn();
@@ -5639,7 +5697,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool HasMovementContest()
         {
-            return PendingMovementContest != null;
+            return Fight.PlayedAct.PendingMovementContest != null;
         }
 
         // The AI answers the contest at once. The mover stays where it is while a player chooses.
@@ -5648,11 +5706,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter Chooser = GetMovementContestChooser();
             if (GetManualUser(Chooser) != null)
             {
-                SetContestPosition(PendingMovementContest.Mover, PendingMovementContest.Stop);
+                SetContestPosition(Fight.PlayedAct.PendingMovementContest.Mover, Fight.PlayedAct.PendingMovementContest.Stop);
             }
-            else if (PendingMovementContest.ChoosingCheck)
+            else if (Fight.PlayedAct.PendingMovementContest.ChoosingCheck)
             {
-                ApplyMovementCheck(PendingMovementContest, GetMovementCheckAI(PendingMovementContest), RandomHelper.Next(20) + 1);
+                ApplyMovementCheck(Fight.PlayedAct.PendingMovementContest, GetMovementCheckAI(Fight.PlayedAct.PendingMovementContest), RandomHelper.Next(20) + 1);
             }
             else
             {
@@ -5666,12 +5724,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 UpdateTurnAnnouncement(gameTime.ElapsedGameTime.TotalSeconds);
             }
-            if (PairedMovement != null)
+            foreach (EncounterAct CombatantAct in Fight.ListAct)
             {
-                PairedMovement.Update(gameTime);
-                if (PairedMovement.IsComplete)
+                if (CombatantAct.PairedMovement != null)
                 {
-                    PairedMovement = null;
+                    CombatantAct.PairedMovement.Update(gameTime);
+                    if (CombatantAct.PairedMovement.IsComplete)
+                    {
+                        CombatantAct.PairedMovement = null;
+                    }
                 }
             }
             ProcessBanishments();
@@ -5689,6 +5750,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FreedWeapons.Update(gameTime.ElapsedGameTime.TotalSeconds);
             LodgedWeapons.Update();
             AdvanceStrikeContacts(gameTime.ElapsedGameTime.TotalSeconds);
+            bool IsWaiting = ContinueAct(gameTime);
+            if (!IsWaiting)
+            {
+                UpdateStrikeSounds(gameTime);
+                IsWaiting = ContinueStrikePair(gameTime);
+            }
+            if (RealTime)
+            {
+                // The free stances and actions of the initiative come first, then what the shared act waits for holds nobody.
+                if (Fight.Active != null)
+                {
+                    UpdateRealTime(gameTime);
+                }
+                return;
+            }
+            if (!IsWaiting)
+            {
+                UpdateTurn(gameTime);
+            }
+        }
+
+        // Goes on with what is under way for the creature the rules play now. True while something waits, as a blow that hasn't landed or a question asked to a player.
+        private bool ContinueAct(GameTime gameTime)
+        {
             ContinueActiveSequences();
             ReleaseHeldManeuver();
             ApplyPendingMovementCheck();
@@ -5699,7 +5784,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     ChooseDefensiveRoll(DefensiveRoll, DefensiveRoll.Defender.CurrentHP > 0);
                 }
-                return;
+                return true;
             }
             EncounterDecision Decision = GetEncounterDecision();
             if (Decision != null)
@@ -5708,7 +5793,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     CompleteEncounterDecision(Decision, Decision.Character.CurrentHP > 0);
                 }
-                return;
+                return true;
             }
             MovementDestinationChoice DestinationChoice = GetMovementDestinationChoice();
             if (DestinationChoice != null)
@@ -5717,7 +5802,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     KeepMovementDestination(DestinationChoice.Chooser);
                 }
-                return;
+                return true;
             }
             SpaceChoice WaitingSpaceChoice = GetSpaceChoice();
             if (WaitingSpaceChoice != null)
@@ -5731,7 +5816,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     PendingSpaceChoice = null;
                     AnswerSpaceAI(WaitingSpaceChoice);
                 }
-                return;
+                return true;
             }
             SpellTargetChoice TargetChoice = GetSpellTargetChoice();
             if (TargetChoice != null)
@@ -5744,17 +5829,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     CompleteSpellTargetChoice(TargetChoice, TargetChoice.ChooseAITarget(Fight));
                 }
-                return;
+                return true;
             }
             // A granted move is made while the sequence that gave it waits.
             if (GrantedMoves.GetCurrent() != null)
             {
                 GrantedMoves.Update(gameTime);
-                return;
+                return true;
             }
-            if (ListActiveSequence.Count > 0)
+            if (Fight.PlayedAct.ListActiveSequence.Count > 0)
             {
-                return;
+                return true;
             }
 
             TemporaryHitPointOffer TemporaryHitPoints = GetTemporaryHitPointOffer();
@@ -5769,27 +5854,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Skirmish.KeepBestTemporaryHitPoints(TemporaryHitPoints.Recipient, TemporaryHitPoints.Amount, TemporaryHitPoints.ExpiresAtTurnStart);
                     ChooseTemporaryHitPoints(TemporaryHitPoints.Recipient, false);
                 }
-                return;
+                return true;
             }
             if (HasMovementContest())
             {
                 AnswerMovementContest();
-                return;
+                return true;
             }
-            if (!Ended && PendingAreaDamage.Count > 0)
+            if (!Ended && Fight.PlayedAct.PendingAreaDamage.Count > 0)
             {
                 UpdateAreaDamageStep(gameTime);
-                return;
+                return true;
             }
             if (GetInitiativeChooser() != null)
             {
                 ContinueInitiative();
-                return;
+                return true;
             }
             if (ListArrivingCompanion.Count > 0)
             {
                 UseArrivalAction();
-                return;
+                return true;
             }
             if (TurnEndConditionChooser != null)
             {
@@ -5797,16 +5882,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     ChooseTurnEndCondition(TurnEndConditionChooser, null);
                 }
-                return;
+                return true;
             }
             if (StartTurnStanceChooser != null)
             {
                 if (GetManualUser(StartTurnStanceChooser) != null && GetFreeStances(StartTurnStanceChooser).Count > 0)
                 {
-                    return;
+                    return true;
                 }
                 StartTurnStanceChooser = null;
             }
+
+            return false;
+        }
+
+        private void UpdateStrikeSounds(GameTime gameTime)
+        {
             for (int S = ListStrikePlayback.Count - 1; S >= 0; S--)
             {
                 if (!ListStrikePlayback[S].UpdateSoundTail(gameTime))
@@ -5814,29 +5905,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ListStrikePlayback.RemoveAt(S);
                 }
             }
+        }
 
-            if (ActiveStrikePair != null)
+        // Goes on with the two blows of the creature the rules play now. True while they are under way.
+        private bool ContinueStrikePair(GameTime gameTime)
+        {
+            if (Fight.PlayedAct.ActiveStrikePair == null)
             {
-                if (ActiveStrikePair.Update(gameTime))
-                {
-                    ListStrikePlayback.Add(ActiveStrikePair);
-                    ActiveStrikePair = null;
-                    FinishAirEndpoint(Fight.Acting, false);
-                }
-
-                return;
+                return false;
             }
 
-            if (RealTime)
+            if (Fight.PlayedAct.ActiveStrikePair.Update(gameTime))
             {
-                UpdateRealTime(gameTime);
-                return;
+                ListStrikePlayback.Add(Fight.PlayedAct.ActiveStrikePair);
+                Fight.PlayedAct.ActiveStrikePair = null;
+                FinishAirEndpoint(Fight.Acting, false);
             }
 
+            return true;
+        }
+
+        // A fight in turns: the turn of the active combatant goes on.
+        private void UpdateTurn(GameTime gameTime)
+        {
             PlayerCharacter Active = Fight.Acting;
-            if (ActiveActivity != null && (ActiveActivity.Character != Active || Active.CurrentHP <= 0 || ActiveActivity.Round != Fight.Round))
+            if (Fight.PlayedAct.ActiveActivity != null && (Fight.PlayedAct.ActiveActivity.Character != Active || Active.CurrentHP <= 0 || Fight.PlayedAct.ActiveActivity.Round != Fight.Round))
             {
-                ActiveActivity = null;
+                Fight.PlayedAct.ActiveActivity = null;
             }
             if (Ended || Active == null)
             {
@@ -5884,7 +5979,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             EndMovementWatch(Active);
 
-            if ((ActiveActivity != null && ActiveActivity.UsedActionCount > 0) || (IsHoldingAirEndpoint(Active) && HasDisplacementChoice()))
+            if ((Fight.PlayedAct.ActiveActivity != null && Fight.PlayedAct.ActiveActivity.UsedActionCount > 0) || (IsHoldingAirEndpoint(Active) && HasDisplacementChoice()))
             {
                 return;
             }
@@ -5899,8 +5994,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 if (Active.Combat.ActionsLeft <= 0 && !Active.Combat.QuickenedActionLeft && !Active.Combat.ChoosingQuickenedActionLoss && PendingDefensiveRoll.Count == 0
-                    && ListActiveSequence.Count == 0 && ActiveStrikePair == null && PendingAreaDamage.Count == 0 && PendingTemporaryHitPoints.Count == 0 && PendingMovementContest == null
-                    && !GoesOnAfterLastAction(Active) && !HasUsableFreeAction(Active))
+                    && !Fight.PlayedAct.IsWaiting() && PendingTemporaryHitPoints.Count == 0 && !GoesOnAfterLastAction(Active) && !HasUsableFreeAction(Active))
                 {
                     EndActingTurn();
                 }
@@ -5945,7 +6039,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Objective.ListRemainingStep[0].OnStarted();
             Active.Orders.AdvanceObjectiveSteps(Objective, gameTime);
-            if (PendingDefensiveRoll.Count == 0 && ListActiveSequence.Count == 0 && ActiveStrikePair == null && PendingAreaDamage.Count == 0
+            if (PendingDefensiveRoll.Count == 0 && Fight.PlayedAct.ListActiveSequence.Count == 0 && Fight.PlayedAct.ActiveStrikePair == null && Fight.PlayedAct.PendingAreaDamage.Count == 0
                 && Active == Fight.Acting && Active.Combat.ActionsLeft <= 0
                 && !Active.Combat.CanSpendQuickenedStride(1) && !Active.Combat.CanSpendQuickenedStrike() && !IsMoving(Active) && !GoesOnAfterLastAction(Active))
             {
@@ -5964,7 +6058,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Active.Combat.HasCompletedActions = true;
             Fight.StartSequence(new EncounterCreatureReactionOffer(Fight, EncounterCreatureReactionOffer.CreatureMoments.CompletesLastAction, Active), Active);
-            return ListActiveSequence.Count > 0 || Active.Combat.ActionsLeft > 0;
+            return Fight.PlayedAct.ListActiveSequence.Count > 0 || Active.Combat.ActionsLeft > 0;
         }
 
         // The combat decision the combatant's AI just made goes in the fight record.
@@ -6001,40 +6095,57 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return PausedForOrders;
         }
 
-        // Every combatant acts in the same frame. A combatant whose action started a resolution, such as a reaction or a save, holds the others until it is over.
+        // Every combatant acts in the same frame, each in its own act: one whose blow hasn't landed, or that waits for the reactions to what it does, holds nobody else.
         private void UpdateRealTime(GameTime gameTime)
         {
-            if (Ended || Fight.IsComplete)
+            if (Ended)
             {
                 return;
             }
 
-            RealTimeRoundElapsed += gameTime.ElapsedGameTime.TotalSeconds;
-            if (RealTimeRoundElapsed >= RealTimeRoundSeconds)
+            if (!Fight.IsComplete)
             {
-                RealTimeRoundElapsed -= RealTimeRoundSeconds;
-                Fight.AdvanceRealTimeRound();
-                RecordActionsPerDecision();
+                RealTimeRoundElapsed += gameTime.ElapsedGameTime.TotalSeconds;
+                if (RealTimeRoundElapsed >= RealTimeRoundSeconds)
+                {
+                    RealTimeRoundElapsed -= RealTimeRoundSeconds;
+                    Fight.AdvanceRealTimeRound();
+                }
             }
 
             foreach (PlayerCharacter Combatant in Fight.Order)
             {
-                if (Fight.IsComplete || HasPendingResolution())
-                {
-                    return;
-                }
-
                 Fight.SetActing(Combatant);
-                UpdateRealTimeCombatant(Combatant, gameTime);
+                UpdateRealTimeAct(Combatant, gameTime);
             }
+
+            Fight.PlaySharedAct();
         }
 
-        private void UpdateRealTimeCombatant(PlayerCharacter Combatant, GameTime gameTime)
+        // What the combatant does goes on. Once nothing of it waits, its turn follows the round, then the combatant decides, or the minion that has its hand.
+        private void UpdateRealTimeAct(PlayerCharacter Combatant, GameTime gameTime)
         {
             RevisingWalker = null;
-            double Seconds = gameTime.ElapsedGameTime.TotalSeconds;
-            bool DecisionDue = Combatant.RealTimeAction.AdvanceDecisionClock(Seconds);
-            Combatant.RealTimeAction.AdvanceAction(Seconds);
+            PlayerCharacter ActingCreature = Fight.Acting;
+            bool DecisionDue = ActingCreature.RealTimeAction.AdvanceDecisionClock(gameTime.ElapsedGameTime.TotalSeconds);
+            ActingCreature.RealTimeAction.AdvanceAction(gameTime.ElapsedGameTime.TotalSeconds);
+            if (ContinueAct(gameTime) || ContinueStrikePair(gameTime) || Fight.IsComplete || IsMovedByAnother(ActingCreature))
+            {
+                return;
+            }
+
+            if (Fight.PlayedAct.IsTurnDue)
+            {
+                Fight.StartNextRealTimeTurn(Combatant);
+                DicActionsPerDecisionByCombatant[Combatant] = Combatant.Combat.ActionsLeft;
+                return;
+            }
+
+            UpdateRealTimeCombatant(ActingCreature, DecisionDue, gameTime);
+        }
+
+        private void UpdateRealTimeCombatant(PlayerCharacter Combatant, bool DecisionDue, GameTime gameTime)
+        {
             AIObjective Objective = DicCombatObjectiveByCharacter[Combatant];
             if (Combatant.CurrentHP <= 0 || Combatant.Combat.PreventsActions() || Combatant.Orders.TopObjective() != Objective)
             {
@@ -6043,6 +6154,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     CancelPlan(Combatant);
                 }
                 FinishRealTimeAction(Combatant);
+                TakeHandBack(Combatant);
                 return;
             }
 
@@ -6052,7 +6164,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             if (IsMoving(Combatant))
             {
-                if (!DecisionDue || !IsRevisableRealTimeWalk(Combatant, Objective) || IsMovementHeldByAnother(Combatant))
+                if (!DecisionDue || !IsRevisableRealTimeWalk(Combatant))
                 {
                     Combatant.Orders.AdvanceObjectiveSteps(Objective, gameTime);
                     if (!MovementWasInterrupted(Combatant) && !IsMoving(Combatant))
@@ -6069,14 +6181,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 EndMovementWatch(Combatant);
             }
 
-            if ((ActiveActivity != null && ActiveActivity.Character == Combatant && ActiveActivity.UsedActionCount > 0) || (IsHoldingAirEndpoint(Combatant) && HasDisplacementChoice()))
+            if ((IsInActivity(Combatant) && Fight.PlayedAct.ActiveActivity.UsedActionCount > 0) || (IsHoldingAirEndpoint(Combatant) && HasDisplacementChoice()))
             {
                 return;
             }
             FinishAirEndpoint(Combatant, false);
 
-            // The action goes on until the combatant's swing has finished.
-            if (Combatant.Animation.CombatMotionPlaying)
+            // The action goes on until the combatant's swing has finished. A blow it takes shakes it without holding it.
+            if (Combatant.Animation.IsMakingCombatMotion())
             {
                 return;
             }
@@ -6092,14 +6204,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void DecideInRealTime(PlayerCharacter Combatant, AIObjective Objective, bool DecisionDue, GameTime gameTime)
         {
-            if (!DecisionDue || !Combatant.RealTimeAction.IsFree() || IsMovementHeldByAnother(Combatant))
+            if (!DecisionDue || !Combatant.RealTimeAction.IsFree())
             {
                 return;
             }
 
-            Combatant.Combat.ActionsLeft = DicActionsPerDecisionByCombatant[Combatant];
+            // A minion only has the actions it was given.
+            if (Combatant != Fight.CommandedMinion)
+            {
+                Combatant.Combat.ActionsLeft = DicActionsPerDecisionByCombatant[Combatant];
+            }
+
+            Combatant.RealTimeAction.NoteActions(Combatant.Combat.ActionsLeft);
             if (Combatant.Combat.ActionsLeft <= 0 && !Combatant.Combat.CanSpendQuickenedStride(1))
             {
+                TakeHandBack(Combatant);
                 return;
             }
 
@@ -6107,6 +6226,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FightAIDecisionRecord DecisionRecord = RecordAIDecision(Combatant);
             if (Chosen == null)
             {
+                TakeHandBack(Combatant);
                 return;
             }
 
@@ -6117,12 +6237,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Objective.ListRemainingStep.Count == 0)
             {
                 Combatant.Logs.AddLog("Could not plan selected combat behavior " + Chosen.BehaviorName + ".");
+                TakeHandBack(Combatant);
                 return;
             }
 
             Combatant.RealTimeAction.BeginAction();
             Objective.ListRemainingStep[0].OnStarted();
             Combatant.Orders.AdvanceObjectiveSteps(Objective, gameTime);
+        }
+
+        // A minion with nothing more to do gives the hand back to its master, which goes on.
+        private void TakeHandBack(PlayerCharacter Combatant)
+        {
+            if (Combatant == Fight.CommandedMinion)
+            {
+                Fight.ReleaseMinion();
+            }
         }
 
         // The combatant's action is over. It recovers for the fallback length of each action it spent, less the time the action already took.
@@ -6133,11 +6263,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            int SpentActions = Math.Max(0, DicActionsPerDecisionByCombatant[Combatant] - Combatant.Combat.ActionsLeft);
+            int SpentActions = Math.Max(0, Combatant.RealTimeAction.GetStartingActions() - Combatant.Combat.ActionsLeft);
             Combatant.RealTimeAction.FinishAction(SpentActions * CharacterRealTimeAction.FallbackActionSeconds);
-            if (ActiveActivity != null && ActiveActivity.Character == Combatant)
+            if (IsInActivity(Combatant))
             {
-                ActiveActivity = null;
+                Fight.PlayedAct.ActiveActivity = null;
             }
         }
 
@@ -6149,23 +6279,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        private bool HasPendingResolution()
+        // True while what another combatant does moves the creature, as a throw or a Step a reaction gives: it does nothing on its own until it is over.
+        private bool IsMovedByAnother(PlayerCharacter Creature)
         {
-            return PendingDefensiveRoll.Count > 0 || GetEncounterDecision() != null || ListActiveSequence.Count > 0 || PendingTemporaryHitPoints.Count > 0
-                || PendingMovementContest != null || PendingAreaDamage.Count > 0 || ActiveStrikePair != null;
-        }
-
-        // A jump, a surface stride, a held air endpoint, a paired movement and an activity hold one combatant at a time: in real time, the others wait to decide.
-        private bool IsMovementHeldByAnother(PlayerCharacter Combatant)
-        {
-            if (PairedMovement != null || (HeldAirEndpoint != null && HeldAirEndpoint.Character != Combatant) || (ActiveActivity != null && ActiveActivity.Character != Combatant))
+            foreach (EncounterAct CombatantAct in Fight.ListAct)
             {
-                return true;
-            }
-
-            foreach (PlayerCharacter OtherCombatant in Fight.Order)
-            {
-                if (OtherCombatant != Combatant && (GetActiveJump(OtherCombatant) != null || IsSurfaceStriding(OtherCombatant)))
+                if (CombatantAct != Fight.PlayedAct && CombatantAct.IsMoving(Creature))
                 {
                     return true;
                 }
@@ -6183,51 +6302,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Ended = true;
             PausedForOrders = false;
-            if (PairedMovement != null)
+            foreach (EncounterAct EndedAct in Fight.ListAct)
             {
-                PairedMovement.Release();
-                PairedMovement = null;
-            }
-            CompleteEncounterDecision(PendingEncounterDecision, false);
-            while (PendingDefensiveRoll.Count > 0)
-            {
-                Fight.CompleteDefensiveRoll(PendingDefensiveRoll.Dequeue(), false);
-            }
-            ContinueActiveSequences();
-            ApplyPendingMovementCheck();
-            List<MovementReactionState> ListMovementReaction = new List<MovementReactionState>(DicMovementReactionByMover.Values);
-            foreach (MovementReactionState WatchedMovement in ListMovementReaction)
-            {
-                if (WatchedMovement.SpaceReactions != null)
-                {
-                    MovementWasInterrupted(WatchedMovement.Mover);
-                }
+                Fight.PlayAct(EndedAct);
+                EndAct();
             }
 
-            PendingTemporaryHitPoints.Clear();
-            StartTurnStanceChooser = null;
-            TurnEndConditionChooser = null;
-            ClearDisplacementChoice();
-            ReleaseHeldManeuver();
-            PendingMovementContest = null;
-            while (PendingAreaDamage.Count > 0)
-            {
-                CompleteAreaDamageStep();
-            }
-            GrantedMoves.CompleteAll();
-            CompleteSpellTargetChoice(PendingSpellTargetChoice, null);
-            PendingMovementDestination = null;
-            ActiveActivity = null;
-            if (HeldAirEndpoint != null)
-            {
-                FinishAirEndpoint(HeldAirEndpoint.Character, true);
-            }
-            if (ActiveStrikePair != null)
-            {
-                ActiveStrikePair.Cancel();
-                ActiveStrikePair = null;
-            }
-
+            Fight.PlaySharedAct();
             foreach (UnarmedStrikePairPlayback StrikePlayback in ListStrikePlayback)
             {
                 StrikePlayback.StopSounds();
@@ -6255,19 +6336,68 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ProcessBanishments();
         }
 
+        // The encounter ends: nothing that was under way for the creature waits anymore.
+        private void EndAct()
+        {
+            if (Fight.PlayedAct.PairedMovement != null)
+            {
+                Fight.PlayedAct.PairedMovement.Release();
+                Fight.PlayedAct.PairedMovement = null;
+            }
+            CompleteEncounterDecision(PendingEncounterDecision, false);
+            while (PendingDefensiveRoll.Count > 0)
+            {
+                Fight.CompleteDefensiveRoll(PendingDefensiveRoll.Dequeue(), false);
+            }
+            ContinueActiveSequences();
+            ApplyPendingMovementCheck();
+            List<MovementReactionState> ListMovementReaction = new List<MovementReactionState>(DicMovementReactionByMover.Values);
+            foreach (MovementReactionState WatchedMovement in ListMovementReaction)
+            {
+                if (WatchedMovement.SpaceReactions != null)
+                {
+                    MovementWasInterrupted(WatchedMovement.Mover);
+                }
+            }
+
+            PendingTemporaryHitPoints.Clear();
+            StartTurnStanceChooser = null;
+            TurnEndConditionChooser = null;
+            ClearDisplacementChoice();
+            ReleaseHeldManeuver();
+            Fight.PlayedAct.PendingMovementContest = null;
+            while (Fight.PlayedAct.PendingAreaDamage.Count > 0)
+            {
+                CompleteAreaDamageStep();
+            }
+            GrantedMoves.CompleteAll();
+            CompleteSpellTargetChoice(PendingSpellTargetChoice, null);
+            PendingMovementDestination = null;
+            Fight.PlayedAct.ActiveActivity = null;
+            if (Fight.PlayedAct.HeldAirEndpoint != null)
+            {
+                FinishAirEndpoint(Fight.PlayedAct.HeldAirEndpoint.Character, true);
+            }
+            if (Fight.PlayedAct.ActiveStrikePair != null)
+            {
+                Fight.PlayedAct.ActiveStrikePair.Cancel();
+                Fight.PlayedAct.ActiveStrikePair = null;
+            }
+        }
+
         private void CancelPlan(PlayerCharacter Character)
         {
             AIObjective Objective = DicCombatObjectiveByCharacter[Character];
             foreach (AutomatedAction ActiveStep in Objective.ListRemainingStep)
             {
                 ActiveStep.OnCancel();
-                if (ActiveStep == ActiveJump)
+                if (ActiveStep == Fight.GetAct(Character).ActiveJump)
                 {
-                    ActiveJump = null;
+                    Fight.GetAct(Character).ActiveJump = null;
                 }
-                if (ActiveStep == ActiveSurfaceStride)
+                if (ActiveStep == Fight.GetAct(Character).ActiveSurfaceStride)
                 {
-                    ActiveSurfaceStride = null;
+                    Fight.GetAct(Character).ActiveSurfaceStride = null;
                 }
             }
 

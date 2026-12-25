@@ -171,7 +171,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Shader.Parameters["ImpostorNormal"].SetValue(NormalAtlas);
             Shader.Parameters["ImpostorDepth"].SetValue(DepthAtlas);
             Shader.Parameters["ImpostorCard"].SetValue(new Vector3(CardReach, CardAbove, CardBelow));
-            Shader.CurrentTechnique = Shader.Techniques["ImpostorVisible"];
+            if (PictureOptions.Msaa)
+            {
+                Shader.CurrentTechnique = Shader.Techniques["ImpostorSmoothVisible"];
+            }
+            else
+            {
+                Shader.CurrentTechnique = Shader.Techniques["ImpostorVisible"];
+            }
+
             Device.SetVertexBuffer(Quad);
             Device.Indices = QuadIndices;
             Device.RasterizerState = RasterizerState.CullNone;

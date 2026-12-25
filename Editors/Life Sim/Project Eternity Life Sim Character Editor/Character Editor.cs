@@ -222,6 +222,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void LoadCharacter(string CharacterPath)
         {
             LifeSimCharacterParams.Init();
+            LifeSimCharacterParams.PrepareChoices();
             Name = GetContentItemName(CharacterPath, "Characters");
 
             LoadedCharacter = new PlayerCharacter(Name, null);

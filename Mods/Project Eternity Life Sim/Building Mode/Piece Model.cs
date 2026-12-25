@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.IO;
 using Microsoft.Xna.Framework;
 using SharpGLTF.Schema2;
-using SharpGLTF.Validation;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -28,10 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private static SurfaceItem ReadSurface(string ModelPath)
         {
-            // The game checks the whole model when it loads it to draw it.
-            ReadSettings ShapeOnly = new ReadSettings();
-            ShapeOnly.Validation = ValidationMode.Skip;
-            ModelRoot Root = ModelRoot.Load(ModelPath, ShapeOnly);
+            ModelRoot Root = ModelShapeReader.Read(ModelPath);
             BoundingBox Bounds = ReadBounds(Root);
             List<float> ListYaw = new List<float>();
             BoundingBox[] ArrayBox = WallCatalog.ReadCollisionBounds(Root, "Collision", ListYaw);

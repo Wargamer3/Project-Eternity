@@ -39,7 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
-    internal sealed class MovementContestChoice
+    public sealed class MovementContestChoice
     {
         internal readonly MovementContest Contest;
         internal readonly PlayerCharacter Protector;

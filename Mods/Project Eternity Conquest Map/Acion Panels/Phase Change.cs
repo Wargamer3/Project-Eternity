@@ -202,6 +202,8 @@ namespace ProjectEternity.GameScreens.ConquestMapScreen
         /// </summary>
         public static void OnNewTurn(ConquestMap Map)
         {
+            Map.MapEnvironment.OnNewTurn();
+
             for (int P = 0; P < Map.ListPlayer.Count; P++)
             {
                 for (int S = 0; S < Map.ListPlayer[P].ListUnit.Count; S++)

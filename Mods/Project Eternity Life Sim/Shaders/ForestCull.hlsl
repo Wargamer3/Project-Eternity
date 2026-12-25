@@ -36,7 +36,8 @@ struct SetEntry
     float DetailPixels;
     // The pixels of radius from which a tree draws its first lighter level, level 1, rather than its second, level 2.
     float MiddlePixels;
-    uint Pad2;
+    // The pixels of radius up to which a tree that draws a mesh still draws its far level over it, fading: 0 for a sudden change.
+    float FadePixels;
 };
 
 // One tree model of the pass: its trees' first place in Visible, its trees across all its sets, so each level's trees follow at
@@ -131,8 +132,9 @@ float TreePixels(SetEntry Set, uint Index)
     return Pixels;
 }
 
-// The level a tree takes by its pixels of radius and the set's thresholds: 4 for none.
-uint Level(SetEntry Set, uint Index)
+// The level a tree takes by its pixels of radius and the set's thresholds: 4 for none. Arriving is how far the tree is on its way from
+// its far level to its mesh, from 0 to 1, or 0 when it draws only its level.
+uint Level(SetEntry Set, uint Index, out float Arriving)
 {
     float Pixels = TreePixels(Set, Index);
     uint Bin = 4;
@@ -144,6 +146,9 @@ uint Level(SetEntry Set, uint Index)
         Bin = 2;
     else if (Pixels >= 2.0)
         Bin = 3;
+    Arriving = 0;
+    if (Bin < 3 && Pixels < Set.FadePixels)
+        Arriving = max((Pixels - Set.MeshRadiusPixels) / (Set.FadePixels - Set.MeshRadiusPixels), 0.001);
     return Bin;
 }
 
@@ -176,12 +181,13 @@ float4 TreeWindAt(float3 Root)
     return float4(Gust, Lean, Sway, TreePhase);
 }
 
-void Publish(uint Slot, uint Index, float3 Offset)
+// Arriving goes with the far level of a tree that also draws its mesh.
+void Publish(uint Slot, uint Index, float3 Offset, float Arriving)
 {
     Instance Tree = Source[Index];
     uint Address = Slot * 80;
     float3 Root = Tree.Row3.xyz + Offset;
-    Visible.Store4(Address, asuint(Tree.Row0));
+    Visible.Store4(Address, asuint(float4(Tree.Row0.xyz, Arriving)));
     Visible.Store4(Address + 16, asuint(Tree.Row1));
     Visible.Store4(Address + 32, asuint(Tree.Row2));
     Visible.Store4(Address + 48, asuint(float4(Root, Tree.Row3.w)));
@@ -192,11 +198,13 @@ void Publish(uint Slot, uint Index, float3 Offset)
 // bits, and levels 2 and 3 share y. Two copies take turns as the source and the result of each step of the sum.
 groupshared uint2 LevelScan[2][1024];
 
-// Sorts the thread's tree of the set into its level, and sums the levels of the trees before it. Returns the level, 4 for none.
-uint SortTree(SetEntry Set, uint Id, out uint Tree, out uint2 Before, out uint2 Totals)
+// Sorts the thread's tree of the set into its level, and sums the levels of the trees before it. Returns the level, 4 for none. A tree
+// whose Arriving is above 0 counts in its far level too.
+uint SortTree(SetEntry Set, uint Id, out uint Tree, out float Arriving, out uint2 Before, out uint2 Totals)
 {
     uint ClusterIndex = Id / 16;
     Tree = 0;
+    Arriving = 0;
     uint Bin = 4;
     if (ClusterIndex < Set.ClusterCount)
     {
@@ -204,11 +212,11 @@ uint SortTree(SetEntry Set, uint Id, out uint Tree, out uint2 Before, out uint2 
         if (Id % 16 < Item.Count && Inside(Item.Center + Set.Offset.xyz, Item.Radius + WindReach))
         {
             Tree = Item.Start + Id % 16;
-            Bin = Level(Set, Tree);
+            Bin = Level(Set, Tree, Arriving);
         }
     }
 
-    uint2 Own = uint2((Bin == 0) | ((Bin == 1) << 16), (Bin == 2) | ((Bin == 3) << 16));
+    uint2 Own = uint2((Bin == 0) | ((Bin == 1) << 16), (Bin == 2) | ((Bin == 3 || Arriving > 0) << 16));
     LevelScan[0][Id] = Own;
     GroupMemoryBarrierWithGroupSync();
     uint Read = 0;
@@ -234,9 +242,10 @@ void CountLevels(uint Id : SV_GroupIndex, uint3 Group : SV_GroupID)
 {
     SetEntry Set = Sets[Group.x];
     uint Tree;
+    float Arriving;
     uint2 Before;
     uint2 Totals;
-    SortTree(Set, Id, Tree, Before, Totals);
+    SortTree(Set, Id, Tree, Arriving, Before, Totals);
     if (Id == 0)
         SetLevels.Store4(Group.x * 16, uint4(Totals.x & 0xFFFF, Totals.x >> 16, Totals.y & 0xFFFF, Totals.y >> 16));
 }
@@ -270,14 +279,17 @@ void PublishLevels(uint Id : SV_GroupIndex, uint3 Group : SV_GroupID)
 {
     SetEntry Set = Sets[Group.x];
     uint Tree;
+    float Arriving;
     uint2 Before;
     uint2 Totals;
-    uint Bin = SortTree(Set, Id, Tree, Before, Totals);
+    uint Bin = SortTree(Set, Id, Tree, Arriving, Before, Totals);
     if (Bin == 4)
         return;
 
     ModelEntry Model = Models[Set.Model];
     uint4 SetStart = SetLevels.Load4(Group.x * 16);
     uint4 BeforeLevels = uint4(Before.x & 0xFFFF, Before.x >> 16, Before.y & 0xFFFF, Before.y >> 16);
-    Publish(Model.VisibleStart + Model.Capacity * Bin + SetStart[Bin] + BeforeLevels[Bin], Tree, Set.Offset.xyz);
+    Publish(Model.VisibleStart + Model.Capacity * Bin + SetStart[Bin] + BeforeLevels[Bin], Tree, Set.Offset.xyz, 0);
+    if (Arriving > 0)
+        Publish(Model.VisibleStart + Model.Capacity * 3 + SetStart[3] + BeforeLevels[3], Tree, Set.Offset.xyz, Arriving);
 }

@@ -20,6 +20,7 @@ namespace ProjectEternity.GameScreens.ConquestMapScreen
         {
             this.Map = Map;
 
+            LoadCharacterSkills();
             UpdateOverlayTypeOfSky();
             UpdateOverlayWeater();
             UpdateOverlayVisibility();
@@ -30,6 +31,7 @@ namespace ProjectEternity.GameScreens.ConquestMapScreen
         {
             Map = Copy.Map;
 
+            LoadCharacterSkills();
             UpdateOverlayTypeOfSky();
             UpdateOverlayWeater();
             UpdateOverlayVisibility();

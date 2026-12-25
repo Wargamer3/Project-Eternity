@@ -25,9 +25,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int FollowUpDepth;
         // The whole fight, kept after it ends: results with their rolls, and the decisions of the AI.
         public readonly FightRecord Record;
-        // The rolls and the combatants of the next result, gathered while it is worked out.
-        private readonly List<string> ListPendingDetail;
-        private readonly List<PlayerCharacter> ListPendingInvolved;
         public string LastResult
         {
             get
@@ -49,7 +46,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int LastDamage;
         public int LastPenalty;
         public int NextFlatCheck;
-        public bool InReaction;
         int OpeningReturn = -1;
         int OpeningSlot = -1;
 
@@ -64,16 +60,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly CombatRelations Relations;
         public bool HasBegun { get; private set; }
         public bool IsComplete { get; private set; }
-        // The minion its master commanded on the master's turn, such as an animal companion: it acts until it has used its actions, then the master goes on.
-        public PlayerCharacter CommandedMinion { get; private set; }
-        // Whether the minion that has the hand took it without being commanded, with the actions its uncommanded actions allow.
-        public bool MinionActsUncommanded { get; private set; }
-        // The companion that has the hand acts with the actions its master has left, how many it was given, and whether it gave the hand back without using any.
-        private bool ActsWithMasterActions;
-        private int SharedActionCount;
-        public bool HasPassedSharedActions { get; private set; }
-        // The minions that took their actions on the current turn: a minion acts once per turn of its master.
-        private readonly List<PlayerCharacter> ListMinionThatActed;
+        private readonly OverworldEncounter Encounter;
+        // What is under way for the creature the rules play now. A fight in turns has only the shared act; in real time, that one holds what happens outside the act of a
+        // combatant, as a zone that burns those in it.
+        public EncounterAct PlayedAct { get; private set; }
+        private readonly EncounterAct SharedAct;
+        // The act of each combatant, in real time.
+        private readonly Dictionary<PlayerCharacter, EncounterAct> DicActByCombatant;
+        // Every act of the fight, the shared one first.
+        public readonly List<EncounterAct> ListAct;
+        // The minion that acts in place of its master (EncounterAct).
+        public PlayerCharacter CommandedMinion { get { return PlayedAct.CommandedMinion; } }
+        public bool MinionActsUncommanded { get { return PlayedAct.MinionActsUncommanded; } }
+        public bool HasPassedSharedActions { get { return PlayedAct.HasPassedSharedActions; } }
 
         public PlayerCharacter Active
         {
@@ -102,15 +101,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public Skirmish(CombatRelations Relations = null)
+        public Skirmish(CombatRelations Relations = null, OverworldEncounter Encounter = null)
         {
+            this.Encounter = Encounter;
+            SharedAct = new EncounterAct(Encounter);
+            PlayedAct = SharedAct;
+            DicActByCombatant = new Dictionary<PlayerCharacter, EncounterAct>();
+            ListAct = new List<EncounterAct>();
+            ListAct.Add(SharedAct);
             Bodies = new List<PlayerCharacter>();
             Order = new List<PlayerCharacter>();
             ResultLog = new ActionLogHolder();
             Record = new FightRecord();
-            ListPendingDetail = new List<string>();
-            ListPendingInvolved = new List<PlayerCharacter>();
-            ListMinionThatActed = new List<PlayerCharacter>();
             if (Relations != null)
             {
                 this.Relations = Relations;
@@ -252,27 +254,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Entry.AddInvolved(Order[Turn]);
             }
-            foreach (PlayerCharacter InvolvedCombatant in ListPendingInvolved)
+            foreach (PlayerCharacter InvolvedCombatant in PlayedAct.ListPendingInvolved)
             {
                 Entry.AddInvolved(InvolvedCombatant);
             }
-            Entry.ListDetail.AddRange(ListPendingDetail);
-            ListPendingDetail.Clear();
-            ListPendingInvolved.Clear();
+            Entry.ListDetail.AddRange(PlayedAct.ListPendingDetail);
+            PlayedAct.ListPendingDetail.Clear();
+            PlayedAct.ListPendingInvolved.Clear();
         }
 
         // A roll or a step of the damage behind the next result.
         public void AddResultDetail(string Detail)
         {
-            ListPendingDetail.Add(Detail);
+            PlayedAct.ListPendingDetail.Add(Detail);
         }
 
         // A combatant the next result concerns, besides the one taking its turn.
         public void AddResultInvolved(PlayerCharacter Combatant)
         {
-            if (!ListPendingInvolved.Contains(Combatant))
+            if (!PlayedAct.ListPendingInvolved.Contains(Combatant))
             {
-                ListPendingInvolved.Add(Combatant);
+                PlayedAct.ListPendingInvolved.Add(Combatant);
             }
         }
 
@@ -575,37 +577,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return FlightResult;
         }
 
-        // In real time every combatant acts at once. Its turn starts with the fight, and each 6 seconds make a round
-        // that ends then starts the turn of every combatant. Persistent damage and dying recovery count on their own, in RealTimeCombat.
+        // In real time every combatant acts at once, each in an act of its own. Its turn starts with the fight, and each 6 seconds make a round that ends then starts the
+        // turn of every combatant. Persistent damage and dying recovery count on their own, in RealTimeCombat.
         internal void StartRealTime()
         {
             foreach (PlayerCharacter Combatant in Order)
             {
+                EncounterAct CombatantAct = new EncounterAct(Encounter);
+                DicActByCombatant.Add(Combatant, CombatantAct);
+                ListAct.Add(CombatantAct);
+            }
+
+            foreach (PlayerCharacter Combatant in Order)
+            {
                 StartRealTimeTurn(Combatant);
             }
+
+            PlaySharedAct();
+        }
+
+        // What is under way for the creature: the shared act in a fight in turns. A minion acts within the act of its master.
+        public EncounterAct GetAct(PlayerCharacter Creature)
+        {
+            EncounterAct CreatureAct;
+            if (DicActByCombatant.TryGetValue(Creature, out CreatureAct))
+            {
+                return CreatureAct;
+            }
+
+            if (Creature.Combat.Owner != null && DicActByCombatant.TryGetValue(Creature.Combat.Owner, out CreatureAct))
+            {
+                return CreatureAct;
+            }
+
+            return SharedAct;
+        }
+
+        public void PlaySharedAct()
+        {
+            PlayedAct = SharedAct;
+        }
+
+        public void PlayAct(EncounterAct ContinuedAct)
+        {
+            PlayedAct = ContinuedAct;
         }
 
         internal void AdvanceRealTimeRound()
         {
             Round++;
-            foreach (PlayerCharacter Combatant in Order)
-            {
-                if (Combatant.Combat.Dead)
-                {
-                    continue;
-                }
-
-                SetActing(Combatant);
-                StartSequence(new EncounterFreedWeaponTurns(Combatant), Combatant);
-                ConditionRules.AttemptRecoverySaves(Combatant, this);
-                Combatant.Afflictions.AdvanceRound(this);
-                string FlightResult = ApplyTurnEndEffects(Combatant);
-                if (!string.IsNullOrEmpty(FlightResult))
-                {
-                    LastResult = FlightResult;
-                }
-            }
-
             if (!HasLivingHostilePair())
             {
                 Complete();
@@ -614,8 +634,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (PlayerCharacter Combatant in Order)
             {
-                StartRealTimeTurn(Combatant);
+                GetAct(Combatant).IsTurnDue = true;
             }
+        }
+
+        // The turn of the combatant ends with the round and its next one starts, once nothing it does is under way.
+        internal void StartNextRealTimeTurn(PlayerCharacter Combatant)
+        {
+            PlayedAct.IsTurnDue = false;
+            if (Combatant.Combat.Dead)
+            {
+                return;
+            }
+
+            StartSequence(new EncounterFreedWeaponTurns(Combatant), Combatant);
+            ConditionRules.AttemptRecoverySaves(Combatant, this);
+            Combatant.Afflictions.AdvanceRound(this);
+            string FlightResult = ApplyTurnEndEffects(Combatant);
+            if (!string.IsNullOrEmpty(FlightResult))
+            {
+                LastResult = FlightResult;
+            }
+
+            StartRealTimeTurn(Combatant);
         }
 
         private void StartRealTimeTurn(PlayerCharacter Combatant)
@@ -633,10 +674,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // Makes Who the combatant whose action the rules resolve now, in real time where every combatant acts at once.
+        // Makes Who the combatant whose action the rules resolve now, in real time where every combatant acts at once: what it does goes on in its own act.
         internal void SetActing(PlayerCharacter Who)
         {
             Turn = Order.IndexOf(Who);
+            PlayedAct = GetAct(Who);
         }
 
         private bool HasLivingHostilePair()
@@ -1088,11 +1130,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A minion has no turn of its own: its turn starts with its master's, without actions until the master commands it, and a minion has no reaction.
         private void StartMinionTurns(PlayerCharacter Master)
         {
-            CommandedMinion = null;
-            MinionActsUncommanded = false;
-            ActsWithMasterActions = false;
-            HasPassedSharedActions = false;
-            ListMinionThatActed.Clear();
+            PlayedAct.CommandedMinion = null;
+            PlayedAct.MinionActsUncommanded = false;
+            PlayedAct.ActsWithMasterActions = false;
+            PlayedAct.HasPassedSharedActions = false;
+            PlayedAct.ListMinionThatActed.Clear();
             for (int B = 0; B < Bodies.Count; B++)
             {
                 PlayerCharacter Minion = Bodies[B];
@@ -1115,8 +1157,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // persistent damage follow (EncounterTurnEnd).
         public List<PlayerCharacter> EndMinionTurns(PlayerCharacter Master)
         {
-            CommandedMinion = null;
-            MinionActsUncommanded = false;
+            PlayedAct.CommandedMinion = null;
+            PlayedAct.MinionActsUncommanded = false;
             List<PlayerCharacter> ListMinion = new List<PlayerCharacter>();
             for (int B = 0; B < Bodies.Count; B++)
             {
@@ -1134,7 +1176,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool CanCommandMinion(PlayerCharacter Minion)
         {
             return CommandedMinion == null && !Minion.LivesByMaster() && !Minion.Combat.IsDecoy && Minion.Combat.Owner != null && Minion.Combat.Owner == Active && !Minion.Combat.Dead && Minion.CurrentHP > 0
-                && Bodies.Contains(Minion) && !ListMinionThatActed.Contains(Minion);
+                && Bodies.Contains(Minion) && !PlayedAct.ListMinionThatActed.Contains(Minion);
         }
 
         // The first minion of the master that it can command now, or null.
@@ -1171,14 +1213,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void CommandMinion(PlayerCharacter Minion, int Actions)
         {
             GiveMinionActions(Minion, Actions);
-            MinionActsUncommanded = false;
+            PlayedAct.MinionActsUncommanded = false;
         }
 
         // The minion acts on its own with its uncommanded actions; its master can no longer command it on this turn.
         public void LetMinionActUncommanded(PlayerCharacter Minion)
         {
             GiveMinionActions(Minion, Minion.Uncommanded.Actions);
-            MinionActsUncommanded = true;
+            PlayedAct.MinionActsUncommanded = true;
         }
 
         // A minion gains its actions when it is given the hand, and the conditions that change actions, such as slowed or quickened, apply then.
@@ -1186,8 +1228,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             bool PlayerChoosesActionLoss = Minion.Combat.CombatEncounter != null && OverworldEncounter.GetManualUser(Minion) != null;
             Minion.Combat.StartEncounterActions(Actions, PlayerChoosesActionLoss);
-            ListMinionThatActed.Add(Minion);
-            CommandedMinion = Minion;
+            PlayedAct.ListMinionThatActed.Add(Minion);
+            PlayedAct.CommandedMinion = Minion;
         }
 
         // True for the combatant that acts now, and for the one that lives by the same life: they act on the same turn.
@@ -1220,7 +1262,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (AddedActions > 0)
             {
-                return !ListMinionThatActed.Contains(LifeSharer) && (Master.Combat.ActionsLeft > 0 || Master.Combat.HasActedThisTurn);
+                return !PlayedAct.ListMinionThatActed.Contains(LifeSharer) && (Master.Combat.ActionsLeft > 0 || Master.Combat.HasActedThisTurn);
             }
 
             return Master.Combat.ActionsLeft > 0 || LifeSharer.Combat.QuickenedActionLeft;
@@ -1233,37 +1275,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Companion.Combat.HasCompletedActions = false;
             if (OncePerTurn)
             {
-                ListMinionThatActed.Add(Companion);
+                PlayedAct.ListMinionThatActed.Add(Companion);
             }
 
-            CommandedMinion = Companion;
+            PlayedAct.CommandedMinion = Companion;
         }
 
         // The companion takes the hand with the actions its master has left. Those it doesn't use come back to the master (ReleaseMinion).
         public void ShareActions(PlayerCharacter Companion)
         {
-            SharedActionCount = Active.Combat.ActionsLeft;
-            Companion.Combat.ActionsLeft = SharedActionCount;
+            PlayedAct.SharedActionCount = Active.Combat.ActionsLeft;
+            Companion.Combat.ActionsLeft = PlayedAct.SharedActionCount;
             Companion.Combat.HasCompletedActions = false;
             Active.Combat.ActionsLeft = 0;
-            ActsWithMasterActions = true;
-            CommandedMinion = Companion;
+            PlayedAct.ActsWithMasterActions = true;
+            PlayedAct.CommandedMinion = Companion;
         }
 
         // The commanded minion gives the hand back to its master, with the actions it did not use lost.
         public void ReleaseMinion()
         {
-            if (ActsWithMasterActions)
+            if (PlayedAct.ActsWithMasterActions)
             {
-                HasPassedSharedActions = CommandedMinion.Combat.ActionsLeft >= SharedActionCount;
+                PlayedAct.HasPassedSharedActions = CommandedMinion.Combat.ActionsLeft >= PlayedAct.SharedActionCount;
                 Active.Combat.ActionsLeft += CommandedMinion.Combat.ActionsLeft;
                 Active.Combat.HasActedThisTurn = true;
-                ActsWithMasterActions = false;
+                PlayedAct.ActsWithMasterActions = false;
             }
 
             CommandedMinion.Combat.ActionsLeft = 0;
-            CommandedMinion = null;
-            MinionActsUncommanded = false;
+            PlayedAct.CommandedMinion = null;
+            PlayedAct.MinionActsUncommanded = false;
         }
 
         // A minion acting uncommanded only takes the actions its uncommanded actions allow, and a character whose actions left are for the capabilities with a trait only takes

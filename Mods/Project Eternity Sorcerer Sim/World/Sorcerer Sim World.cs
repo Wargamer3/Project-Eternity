@@ -11,6 +11,8 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
     public sealed class SorcererSimWorld : NavMapGameManager
     {
         private const string StartAreaName = "Start";
+        // Where the introduction shows people far from the start. A world without it has nobody to show.
+        private const string IntroductionAreaName = "Introduction";
         // Tall pale walls send light back into the shade, so cover takes away less of the sky's light than among houses and trees.
         private const float StoneSkyBlock = 0.3f;
         // The castle and its cliff are seen from all over the city, much farther than a Life Sim town.
@@ -28,6 +30,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private readonly Sorcerer PlayedSorcerer;
         // What the player chose for Life Sim, given back when they leave.
         private readonly bool HadBakedLight;
+        private readonly bool HadMsaa;
 
         public SorcererSimWorld(WorldSlot SelectedWorld, Sorcerer PlayedSorcerer)
             : base(SelectedWorld)
@@ -36,6 +39,9 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             // The light Life Sim bakes on its own is made for the rooms of a house. On a castle, its edge shows across the walls.
             HadBakedLight = PictureOptions.BakedLight;
             PictureOptions.BakedLight = false;
+            // Thousands of roofs and battlements are seen from far away: without smooth edges they flicker as the view moves.
+            HadMsaa = PictureOptions.Msaa;
+            PictureOptions.Msaa = true;
             TownTexture.Size = FarTextureSize;
             ForestCanopy.RoofStart = FarRoofStart;
             ForestCanopy.RoofEnd = FarRoofEnd;
@@ -79,7 +85,6 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             RenderResources.Shadows.SkyBlock = StoneSkyBlock;
             // The city is seen whole from the castle and in the scenes that fly over it.
             RenderResources.Shadows.CoversCity = true;
-            RenderResources.ReadPlacedNormalMaps(true);
             if (LastBody == null)
             {
                 FaceNearestBoard();
@@ -88,6 +93,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                 SorcererPlayer.ControlCharacter(PlayedSorcerer.Body);
                 // The town files the body as soon as it stands there. Without its own save, a game closed during the introduction would find it twice.
                 SorcererPlayer.UpdateCharacterSave(true, false);
+                OpenIntroductionArea();
             }
         }
 
@@ -101,6 +107,19 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             {
                 Vector3 TowardBoard = new BoardPlace(IniPlaces, NearestBoardPath).Position - BodyPosition;
                 PlayedSorcerer.Body.RotationMatrix = Matrix.CreateRotationY(MathF.Atan2(TowardBoard.X, TowardBoard.Y));
+            }
+        }
+
+        // The world stays open around the cursor, which nothing else needs while the sorcerer walks.
+        private void OpenIntroductionArea()
+        {
+            WorldArea IntroductionArea = WorldStream.Slot.Logic.GetArea(IntroductionAreaName);
+            if (IntroductionArea != null)
+            {
+                Vector3 GroundPosition;
+                MapInfo IntroductionChunk = ArenaGround.GetChunkAt(IntroductionArea.GetCenter(), out GroundPosition);
+                AwakeMap(IntroductionChunk);
+                ListLocalPlayer[0].Cursor.Place(IntroductionChunk, CursorGround.From(GroundPosition));
             }
         }
 
@@ -136,13 +155,13 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             PlayedSorcerer.DropReadyMatch();
             PlayingSorcerers.Remove(PlayedSorcerer);
             PictureOptions.BakedLight = HadBakedLight;
+            PictureOptions.Msaa = HadMsaa;
             TownTexture.Size = TownTexture.DefaultSize;
             ForestCanopy.RoofStart = ForestCanopy.DefaultRoofStart;
             ForestCanopy.RoofEnd = ForestCanopy.DefaultRoofEnd;
             LifeSimRenderResources RenderResources = LifeSimRenderResources.Get(GraphicsDevice);
             RenderResources.Shadows.SkyBlock = CharacterShadow.DefaultSkyBlock;
             RenderResources.Shadows.CoversCity = false;
-            RenderResources.ReadPlacedNormalMaps(false);
             base.Unload();
         }
     }

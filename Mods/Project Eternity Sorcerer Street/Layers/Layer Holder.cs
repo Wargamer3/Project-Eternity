@@ -72,6 +72,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public bool IsBoardShownIn3D()
+        {
+            return Board3DDrawable != null;
+        }
+
         private void Unload3DBoard()
         {
             if (Board3DDrawable != null)

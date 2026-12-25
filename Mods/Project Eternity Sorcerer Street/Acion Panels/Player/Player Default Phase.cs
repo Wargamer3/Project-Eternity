@@ -24,6 +24,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private bool WaitingForGoalQuote;
         private bool WaitingForTurnDialogue;
         private readonly TextWrapCache TurnBannerWrap;
+        private readonly TextWrapCache WeatherDescriptionWrap;
 
         public ActionPanelPlayerDefault(SorcererStreetMap Map)
             : base(PanelName, Map, false)
@@ -31,6 +32,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             OriginalPlayerIndex = Map.ActivePlayerIndex;
             ActivePlayer = Map.ListPlayer[OriginalPlayerIndex];
             TurnBannerWrap = new TextWrapCache();
+            WeatherDescriptionWrap = new TextWrapCache();
         }
 
         public override void OnSelect()
@@ -105,6 +107,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             while (Map.ListPlayer[Map.ActivePlayerIndex].TeamIndex < 0 || SkipsTurn(Map.ListPlayer[Map.ActivePlayerIndex]));
 
+            Map.MapEnvironment.OnNewPlayerPhase();
             ActivePlayer = Map.ListPlayer[Map.ActivePlayerIndex];
             ActivePlayer.TurnRoll = -1;
             Map.ListPassedTerrain.Clear();
@@ -381,17 +384,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             OriginalPlayerIndex = BR.ReadInt32();
             int NextPlayerIndex = BR.ReadInt32();
+            int CurrentDay = BR.ReadInt32();
+            double CurrentHour = BR.ReadDouble();
             Map.ActivePlayerIndex = OriginalPlayerIndex;
 
             OnSelect();
 
             Map.ActivePlayerIndex = NextPlayerIndex;
+            //Every player has the same weather ability, whatever the clock of their machine says.
+            Map.MapEnvironment.SetClock(CurrentDay, CurrentHour);
+            Map.MapEnvironment.OnNewPlayerPhase();
         }
 
         public override void DoWrite(ByteWriter BW)
         {
             BW.AppendInt32(OriginalPlayerIndex);
             BW.AppendInt32(Map.ActivePlayerIndex);
+            BW.AppendInt32(Map.MapEnvironment.CurrentDay);
+            BW.AppendDouble(Map.MapEnvironment.CurrentHour);
         }
 
         protected override ActionPanel Copy()
@@ -423,6 +433,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 LineCount += 2;
             }
 
+            List<string> ListWeatherLine = new List<string>();
+            if (Map.ActiveWeatherAbility != null)
+            {
+                ListWeatherLine.Add(Map.ActiveWeatherAbility.Name);
+                ListWeatherLine.AddRange(WeatherDescriptionWrap.WrapToWidth(Map.fntMenuText, Map.ActiveWeatherAbility.Description, BoxWidth - Convert.ToInt32(94 * Ratio)));
+                LineCount += ListWeatherLine.Count;
+            }
+
             int BoxHeight = Convert.ToInt32(42 * Ratio) + Map.fntMenuText.LineSpacing * LineCount;
             float X = (Constants.Width - BoxWidth) / 2;
             float Y = 553 * Ratio - BoxHeight / 2;
@@ -433,6 +451,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             //Draw Round + round number
             g.DrawString(Map.fntMenuText, "Round " + Map.GameTurn, new Vector2(X, Y), SorcererStreetMap.TextColor);
             Y += Map.fntMenuText.LineSpacing;
+            foreach (string WeatherLine in ListWeatherLine)
+            {
+                g.DrawString(Map.fntMenuText, WeatherLine, new Vector2(X, Y), SorcererStreetMap.TextColor);
+                Y += Map.fntMenuText.LineSpacing;
+            }
+
             if (Map.ActiveWorldEnchant != null)
             {
                 g.DrawString(Map.fntMenuText, Map.ActiveWorldEnchant.SourceName, new Vector2(X, Y), SorcererStreetMap.TextColor);

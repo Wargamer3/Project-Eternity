@@ -89,5 +89,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BR.Close();
             FS.Close();
         }
+
+        // The name alone, for a list of ancestries to choose from.
+        public static string ReadName(string AncestryPath)
+        {
+            FileStream FS = new FileStream("Content/Life Sim/Ancestries/" + AncestryPath + ".pea", FileMode.Open, FileAccess.Read);
+            BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
+            string AncestryName = BR.ReadString();
+            BR.Close();
+            FS.Close();
+            return AncestryName;
+        }
     }
 }

@@ -34,22 +34,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             LevelUpChoice SpellChoice = new LevelUpChoice(_ChoiceName);
             string Selection = SpellOwner.GetLevelUpSelection(_ChoiceName);
+            Spell SelectedSpell = LifeSimCharacterParams.SpellCatalog.GetSpell(Selection);
             string SelectedSourceName = string.Empty;
-            foreach (Spell OfferedSpell in LifeSimCharacterParams.ListSpell)
+            if (SelectedSpell != null)
             {
-                string OfferedSourceName = GetOfferedSourceName(SpellOwner, OfferedSpell);
-                bool IsSelected = OfferedSpell.RelativePath == Selection;
-                // One the character casts otherwise already would lose that use.
-                if (OfferedSourceName.Length == 0 || (!IsSelected && SpellOwner.Spells.Knows(OfferedSpell.RelativePath)))
-                {
-                    continue;
-                }
+                SelectedSourceName = GetOfferedSourceName(SpellOwner, SelectedSpell);
+            }
 
-                SpellChoice.ListOption.Add(new LevelUpChoiceOption(OfferedSpell.RelativePath, OfferedSpell.Name));
-                if (IsSelected)
+            if (SpellOwner.ListsLevelUpOptions(_ChoiceName))
+            {
+                foreach (Spell OfferedSpell in LifeSimCharacterParams.SpellCatalog.GetSpells())
                 {
-                    SelectedSourceName = OfferedSourceName;
+                    // One the character casts otherwise already would lose that use.
+                    bool IsFree = OfferedSpell.RelativePath == Selection || !SpellOwner.Spells.Knows(OfferedSpell.RelativePath);
+                    if (IsFree && GetOfferedSourceName(SpellOwner, OfferedSpell).Length > 0)
+                    {
+                        SpellChoice.ListOption.Add(new LevelUpChoiceOption(OfferedSpell.RelativePath, OfferedSpell.Name));
+                    }
                 }
+            }
+            else if (SelectedSourceName.Length > 0)
+            {
+                SpellChoice.ListOption.Add(new LevelUpChoiceOption(SelectedSpell.RelativePath, SelectedSpell.Name));
             }
 
             SpellOwner.OfferLevelUpChoice(SpellChoice);

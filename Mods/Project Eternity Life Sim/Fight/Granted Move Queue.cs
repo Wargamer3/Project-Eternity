@@ -60,13 +60,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            GrantedMove Move = Mover.Combat.CombatEncounter.GrantedMoves.GetCurrent();
-            if (Move == null || Move.Mover != Mover)
+            foreach (EncounterAct CombatantAct in Mover.Combat.CombatEncounter.Fight.ListAct)
             {
-                return null;
+                GrantedMove Move = CombatantAct.GrantedMoves.GetCurrent();
+                if (Move != null && Move.Mover == Mover)
+                {
+                    return Move;
+                }
             }
 
-            return Move;
+            return null;
         }
 
         // Makes the granted move of the character, or picks one of the destinations it draws from or keeps. False, with the reason in the fight's last result, when it can't be made so.

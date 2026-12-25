@@ -32,10 +32,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Each with the option it was made for: PlayerCharacter.GetLevelUpChoice lists the others.
         public List<LevelUpChoice> GetChoices()
         {
             List<LevelUpChoice> ListChoice = new List<LevelUpChoice>();
-            foreach (LevelUpChoice OfferedChoice in Owner.GetLevelUpChoices())
+            foreach (LevelUpChoice OfferedChoice in Owner.GetOfferedLevelUpChoices())
             {
                 if (DicWaitHoursByChoiceName.ContainsKey(OfferedChoice.Name))
                 {

@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -52,6 +53,11 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
 
         public override void Update(GameTime gameTime)
         {
+            // The world waits for the end of the match, but its water and its clouds keep moving.
+            float ElapsedSeconds = Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds);
+            PlacedBoxDraw.Update(GameScreen.GraphicsDevice, gameTime);
+            WaterDraw.AdvanceClock(ElapsedSeconds);
+            SkyDraw.Advance(ElapsedSeconds);
             if (Approach == null || !IsWorldDepthReady)
             {
                 return;

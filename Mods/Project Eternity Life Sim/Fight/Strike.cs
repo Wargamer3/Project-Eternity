@@ -1445,6 +1445,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>Counts the Strike as made: the loaded shot is spent and the Strike counts toward the attack penalty. Done once per Strike, when its damage is applied or kept for later.</summary>
+        // The blow of a rolled Strike reached nobody: the Strike is made and deals nothing.
+        public void LoseBlow(StrikeContext Context, string LostBlowReason)
+        {
+            Context.Roll.Hit = false;
+            Context.Roll.Critical = false;
+            AdvanceStrike(Context);
+            Field.LastDamage = 0;
+            Field.LastDegree = StrikeDegree.Failure;
+            Field.Report(OverworldEncounter.CreateLostBlowLine(Context.Attacker, Context.Attack.Name, Context.Target, LostBlowReason));
+        }
+
         public static void AdvanceStrike(StrikeContext Context)
         {
             if (Context.ExpendsLoadedShot)

@@ -38,6 +38,20 @@ cbuffer Material
     float4 ToneShare;
 };
 
+cbuffer LustreMaterial
+{
+    // Which channel of the specular picture burns the colour, which one leaves it as it is, and which one adds another burnt colour to it.
+    float4 HotChannel;
+    float4 HotScale;
+    float4 PlainChannel;
+    float4 WarmChannel;
+    float4 WarmScale;
+    // Which channel of the mask makes the colour glow by itself.
+    float4 MaskGlowChannel;
+    // How much of the reflection is there when the surface faces the camera.
+    float4 FresnelBias;
+};
+
 // The light on a skin whose colour changes with the angle between the camera and each light.
 float3 GetRainbowLight(LitSurface Surface)
 {
@@ -150,6 +164,80 @@ float4 SoftCreaturePS(PixelInput Input, bool IsBehind : SV_IsFrontFace, out uint
 
     Samples = FilledSamples[uint(saturate(Alpha) * 4 + 0.5)];
     return FinishPixel(GetCreatureColor(Input, IsBehind, false), 1, Input.WorldPosition.xyz);
+}
+
+// How bright a light looks, for the ambient light to leave it its place.
+static const float3 LightShare = float3(0.1047, 0.20548, 0.039916);
+
+// FF13-2 adds the lights as the eye does: their squares, then the root of the sum.
+float3 GetSquaredLight(LitSurface Surface)
+{
+    float3 Light = Surface.LampLight * Surface.LampLight * saturate(dot(Surface.Normal, Surface.LampDirection)) * Surface.LampLitShare;
+    for (int L = 0; L < LightCount; L++)
+    {
+        float LitShare = saturate(dot(Surface.Normal, LightDirections[L].xyz));
+        if (L == 0)
+        {
+            LitShare *= Surface.LitShare;
+        }
+
+        Light += LightColors[L].rgb * LightColors[L].rgb * LitShare;
+    }
+
+    return sqrt(Light + Surface.Ambient * Surface.Ambient * saturate(1 - dot(Light, LightShare)));
+}
+
+float3 GetSquaredSpecular(LitSurface Surface, float Power)
+{
+    float3 Specular = 0;
+    for (int L = 0; L < LightCount; L++)
+    {
+        float Shine = pow(max(saturate(dot(Surface.Reflected, LightDirections[L].xyz)), 0.0001), Power);
+        if (L == 0)
+        {
+            Shine *= Surface.LitShare;
+        }
+
+        Specular += LightColors[L].rgb * LightColors[L].rgb * Shine;
+    }
+
+    return sqrt(Specular);
+}
+
+// The metals and the crystals of FF13-2: they reflect more on their outline, and some of their parts burn from the inside. The channels are the first three of the
+// specular picture, then the third one of the relief.
+float4 LustrePS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
+{
+    float3 Bump = tex2D(NormalSampler, Input.FirstUv.xy).xyz;
+    float4 Specular = float4(tex2D(SpecularSampler, Input.FirstUv.xy).xyz, Bump.z);
+    float4 Detail = tex2D(DetailSpecularSampler, Input.FirstUv.xy);
+    float3 DetailBump = ReadBump(tex2D(DetailNormalSampler, Input.LastUv.xy).xy, max(dot(Detail, DetailNormalPower), 0.0001));
+    LitSurface Surface = ReadSurface(Input, TurnBump(Input, AddBump(ReadBump(Bump.xy, NormalPower.x), DetailBump), GetSide(IsBehind)));
+
+    float3 Picture = tex2D(ColorSampler, Input.FirstUv.xy).rgb;
+    float3 DetailColor = tex2D(DetailColorSampler, Input.FirstUv.zw).rgb;
+    float3 Color = lerp(Picture * (ColorScale.rgb + dot(Specular, GainChannel)), DetailColor, dot(Specular, DetailShareChannel));
+    Color = lerp(Color, Picture * HotScale.rgb, dot(Specular, HotChannel));
+    Color = lerp(Color, Picture, dot(Specular, PlainChannel));
+    Color = lerp(Color, DetailColor, dot(Detail, DetailPlace));
+    Color += (Picture * WarmScale.rgb - 0.5) * dot(Specular, WarmChannel);
+
+    float Fresnel = saturate((1 - FresnelBias.x) * pow(1 - Surface.FacingView, 5) + FresnelBias.x);
+    float4 Reflection = ReadReflection(Surface);
+    Color = Color * saturate(1.5 - Fresnel) + Reflection.rgb * Reflection.a * Fresnel * dot(Specular, ReflectionChannel);
+
+    float3 Light = Color * GetSquaredLight(Surface) + GetSquaredSpecular(Surface, Specular.x * ShineRange.x + ShineRange.y) * dot(Specular, ShineChannel);
+    float Glow = dot(Specular, GlowChannel) + dot(tex2D(MaskSampler, Input.FirstUv.xy), MaskGlowChannel);
+    return FinishPixel(lerp(Light, Color, Glow) * Input.Light.rgb, Input.Light.a, Input.WorldPosition.xyz);
+}
+
+technique Lustre
+{
+    pass P0
+    {
+        VertexShader = compile vs_4_0 StageVS();
+        PixelShader = compile ps_4_0 LustrePS();
+    }
 }
 
 technique Creature

@@ -1138,7 +1138,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ModelRoot Root = null;
                 if (System.IO.File.Exists(PathToModel))
                 {
-                    Root = ModelRoot.Load(PathToModel);
+                    Root = ModelShapeReader.Read(PathToModel);
                 }
                 if (Use == SurfaceUse.Railing)
                 {
@@ -1302,7 +1302,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 string PathToModel = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Model);
                 if (File.Exists(PathToModel))
                 {
-                    AddSceneTriangles(ModelRoot.Load(PathToModel).DefaultScene, ListFace, true);
+                    AddSceneTriangles(ModelShapeReader.Read(PathToModel).DefaultScene, ListFace, true);
                 }
                 Card.ArrayWallFaces = ListFace.ToArray();
             }

@@ -17,6 +17,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerCharacter ActiveCharacter;
         private readonly PreparedSpellSlot ChosenSlot;
         private readonly List<Spell> ListPreparableSpell;
+        private bool AreSpellsListed;
 
         public ActionPanelPrepareSpellChoice(PlayerOverseer Owner, PlayerCharacter ActiveCharacter, PreparedSpellSlot ChosenSlot, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice)
             : base(PanelName, Owner, MapManager, ListActionMenuChoice, true)
@@ -28,6 +29,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
+            AreSpellsListed = false;
+            LifeSimCharacterParams.SpellCatalog.Prepare();
+            ListSpells();
+        }
+
+        // The spells of a whole tradition are among every spell, still being read right after the world opens.
+        private void ListSpells()
+        {
+            if (ActiveCharacter.Combat.PreparedSlots.PreparesWholeTradition() && !LifeSimCharacterParams.SpellCatalog.IsRead())
+            {
+                return;
+            }
+
+            AreSpellsListed = true;
             ListPreparableSpell.Clear();
             ListPreparableSpell.AddRange(ActiveCharacter.Combat.PreparedSlots.GetPreparableSpells(ChosenSlot));
             ActionMenuCursor = 0;
@@ -42,7 +57,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed())
+            if (!AreSpellsListed)
+            {
+                ListSpells();
+            }
+            else if (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed())
             {
                 if (ActionMenuCursor < ListPreparableSpell.Count)
                 {
@@ -88,6 +107,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Title = "Prepare a spell of " + LifeSimCharacterParams.Rules.GetSpellRankText(ChosenSlot.Rank) + " or lower";
             }
 
+            if (!AreSpellsListed)
+            {
+                List<string> ListReadingLine = new List<string>();
+                ListReadingLine.Add(LifeSimCharacterParams.SpellCatalog.GetReadingText());
+                ActionPanelViewCharacter.DrawLines(g, 200, 30, 600, Title, ListReadingLine);
+                return;
+            }
+
             int FirstLine = ActionMenuCursor - VisibleLineCount / 2;
             if (FirstLine + VisibleLineCount > ListPreparableSpell.Count)
             {
@@ -108,7 +135,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Line += " (" + LifeSimCharacterParams.Rules.GetSpellRankText(ListPreparableSpell[S].Rank) + ")";
                 }
 
-                if (ListPreparableSpell[S].ListActiveSkill.Count == 0)
+                if (!ListPreparableSpell[S].HasSkills())
                 {
                     Line += " - no effect yet";
                 }

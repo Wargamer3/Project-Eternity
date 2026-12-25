@@ -20,15 +20,20 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public readonly StageMaterial DrawMaterial;
         // The place in the bones of the model of the one a part without a skin follows.
         public readonly int BoneIndex;
+        public readonly string Name;
+        // Its own look is never seen: only an effect that names it draws it.
+        public readonly bool IsOnlyInEffects;
         // Where the part stands around its bone.
         public readonly BoundingSphere Bounds;
 
         /// <summary>
         /// FirstBone is the place of the part's own bones in the bones of the model; a part without a skin follows that one alone.
         /// </summary>
-        public StageModelPart(GraphicsDevice Device, MeshPrimitive Triangles, StageMaterial DrawMaterial, int FirstBone)
+        public StageModelPart(GraphicsDevice Device, Node MeshNode, MeshPrimitive Triangles, StageMaterial DrawMaterial, int FirstBone)
         {
             this.Device = Device;
+            Name = MeshNode.Name;
+            IsOnlyInEffects = MeshNode.Extras != null && MeshNode.Extras["OnlyInEffects"] != null;
             this.DrawMaterial = DrawMaterial;
             BoneIndex = FirstBone;
             StageModelVertex[] ArrayVertex = ReadVertices(Triangles, FirstBone);

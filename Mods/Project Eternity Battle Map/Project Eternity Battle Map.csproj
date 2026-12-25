@@ -72,6 +72,7 @@
     <Compile Include="Environment\Environment Manager.cs" />
     <Compile Include="Environment\Map Zone.cs" />
     <Compile Include="Environment\Volatile Substance.cs" />
+    <Compile Include="Environment\Passive Skill Source.cs" />
     <Compile Include="Environment\Zone Shape.cs" />
     <Compile Include="Events\Weapon Picked Up Map Event.cs" />
     <Compile Include="IGameRule.cs" />

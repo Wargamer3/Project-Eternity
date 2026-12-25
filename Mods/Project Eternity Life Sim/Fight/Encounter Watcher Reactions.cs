@@ -98,7 +98,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     WatchedCreature.Combat.StartingMoveAction = true;
                 }
 
-                if (Encounter.Fight.InReaction)
+                if (Encounter.Fight.PlayedAct.InReaction)
                 {
                     EndReactions(false);
                     return;

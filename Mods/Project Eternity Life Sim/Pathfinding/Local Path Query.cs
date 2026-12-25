@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using DotRecast.Core.Numerics;
 using DotRecast.Detour;
@@ -2147,7 +2146,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RcConfig Config = new RcConfig(true, TileSize, TileSize, Border, RcPartition.WATERSHED, NavMeshLimits.CellSize, NavMeshLimits.CellHeight, NavMeshLimits.MaxWalkableSlope, NavMeshLimits.CrawlHeight, NavMeshLimits.AgentRadius, NavMeshLimits.AgentMaxClimb, 0f, 0f,
                 NavMeshLimits.CellSize * 32f, MaxOutlineError, 6, 6f, 1f, true, false, true, new RcAreaModification((int)NavArea.Ground), true);
 
-            RcBuilder Builder = new RcBuilder();
             DtNavMesh NavMesh = new DtNavMesh();
             DtNavMeshParams MeshParams = new DtNavMeshParams();
             MeshParams.orig = BoundsMin;
@@ -2157,28 +2155,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MeshParams.maxPolys = 8192;
             NavMesh.Init(MeshParams, 6);
 
-            bool AddedTile = false;
-            foreach (RcBuilderResult BuiltTile in Builder.BuildTiles(Geom, Config, false, true, 1, Task.Factory))
-            {
-                if (BuiltTile.Mesh == null)
-                {
-                    continue;
-                }
-
-                DtMeshData Data = BuildTile(Geom, BuiltTile, NavMeshLimits.CellSize, NavMeshLimits.CellHeight);
-                if (Data == null)
-                {
-                    continue;
-                }
-
-                DtStatus Added = NavMesh.AddTile(Data, 0, 0, out long _);
-                if (Added.Succeeded())
-                {
-                    AddedTile = true;
-                }
-            }
-
-            if (!AddedTile)
+            RcBuilderResult BuiltTile = WalkableMeshBuilder.Build(Geom, Config);
+            DtMeshData Data = BuildTile(Geom, BuiltTile, NavMeshLimits.CellSize, NavMeshLimits.CellHeight);
+            if (Data == null || !NavMesh.AddTile(Data, 0, 0, out long _).Succeeded())
             {
                 return null;
             }

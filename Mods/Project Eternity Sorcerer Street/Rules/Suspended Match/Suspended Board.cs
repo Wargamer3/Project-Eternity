@@ -163,6 +163,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.Write(Map.HasFatigueRule);
             BW.Write(Map.NormalDiceCount);
             BW.Write(Map.NeutralMorphElement);
+            Map.Weather.Save(BW);
             Map.PathSwitches.Save(BW);
             BW.Write(Map.ActiveWorldEnchant != null);
             if (Map.ActiveWorldEnchant != null)
@@ -190,6 +191,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Map.HasFatigueRule = BR.ReadBoolean();
             Map.NormalDiceCount = BR.ReadInt32();
             Map.NeutralMorphElement = BR.ReadString();
+            Map.Weather.Load(BR);
+            Map.PreloadWeatherSounds();
             Map.PathSwitches.Load(BR);
             if (BR.ReadBoolean())
             {

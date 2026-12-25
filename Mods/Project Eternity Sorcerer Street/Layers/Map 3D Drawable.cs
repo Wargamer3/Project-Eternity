@@ -21,6 +21,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         const float TileModelSize = 39.3701f;
         const float CreatureOffsetInNativeUnits = 8;
         const float CreatureVisibleRadiusInTiles = 3;
+        // From the top of a sprite to the middle of its enchantment icon.
+        const float SpriteEnchantGapInTiles = 0.16f;
         const float SameColumnWidth = 1;
 
         private SorcererStreetMap Map;
@@ -1034,6 +1036,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DrawItems(g, View, Map.LayerManager.ListLayer[Map.ShowLayerIndex], false);
             }
 
+            Map.DrawWeatherBehindSquares(g.GraphicsDevice);
+
             foreach (Tile3DHolder BorderHolder in ListTileBorderHolder)
             {
                 BorderHolder.Effect3D.Parameters["WorldViewProj"].SetValue(WorldViewProjection);
@@ -1396,12 +1400,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             foreach (TerrainSorcererStreet DefendingTerrain in Map.ListSummonedCreature)
             {
-                Vector3 CurrentPosition = GetCreatureBoardPosition(Map, DefendingTerrain.DefendingCreature);
                 if (DefendingTerrain.DefendingCreature.Enchant != null && DefendingTerrain.DefendingCreature.Enchant.sprIcon != null)
                 {
+                    Vector3 IconPosition = GetCreatureEnchantPosition(DefendingTerrain.DefendingCreature, View);
                     DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.SetViewMatrix(View);
                     DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.SetProjectionMatrix(PolygonEffect.Projection);
-                    DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.SetPosition(CurrentPosition.X, CurrentPosition.Z + 1.5f * Map.LayerHeight, CurrentPosition.Y);
+                    DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.SetPosition(IconPosition.X, IconPosition.Y, IconPosition.Z);
                     DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.Draw(GameScreen.GraphicsDevice);
                 }
             }
@@ -1416,6 +1420,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// A sprite leans back with the camera, so its icon follows the camera's own up direction to stay right over its head.
+        /// </summary>
+        private Vector3 GetCreatureEnchantPosition(CreatureCard EnchantedCreature, Matrix View)
+        {
+            Vector3 BoardPosition = GetCreatureBoardPosition(Map, EnchantedCreature);
+            Vector3 FootPosition = new Vector3(BoardPosition.X, BoardPosition.Z, BoardPosition.Y);
+            Animated3DModel CreatureModel = EnchantedCreature.GamePiece.UnitGltfModel;
+            if (CreatureModel == null || !CreatureModel.IsSprite())
+            {
+                return FootPosition + new Vector3(0f, 1.5f * Map.LayerHeight, 0f);
+            }
+
+            float SpriteHeight = CreatureModel.Top * GetBoardModelScale(Map, EnchantedCreature.BoardScale) * SorcererStreetGltf.ScaleVersusXnb;
+
+            return FootPosition + Matrix.Invert(View).Up * (SpriteHeight + SpriteEnchantGapInTiles * Map.TileSize.X);
         }
 
         private void DrawLandEnchant(TerrainSorcererStreet EnchantedLand, Matrix View)

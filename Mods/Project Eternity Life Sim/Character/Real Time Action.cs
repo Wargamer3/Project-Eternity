@@ -25,6 +25,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool _StrikeAnimationPlaying;
         private bool ActionInProgress;
         private double ActionElapsedSeconds;
+        private int StartingActions;
 
         public bool StrikeAnimationPlaying { get { return _StrikeAnimationPlaying; } }
 
@@ -133,6 +134,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 RecoveryRemaining = 0d;
             }
+        }
+
+        // How many actions the character has as it decides: those it uses set how long it recovers.
+        public void NoteActions(int Actions)
+        {
+            StartingActions = Actions;
+        }
+
+        public int GetStartingActions()
+        {
+            return StartingActions;
         }
 
         public void BeginAction()

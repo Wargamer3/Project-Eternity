@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using FMOD;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -276,6 +277,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            LifeSimLoadScreen.Report("Reading the building pieces");
+            // Each catalog reads the shapes of its models at its first use, which would otherwise be the first town drawn.
+            RuntimeHelpers.RunClassConstructor(typeof(WallCatalog).TypeHandle);
+            RuntimeHelpers.RunClassConstructor(typeof(BuildCatalog).TypeHandle);
             LifeSimLoadScreen.Report("Painting the ground");
             HeightDraw.Warm(Device);
             LifeSimLoadScreen.Report("Growing the grass");
@@ -300,7 +305,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimLoadScreen.Report("Preparing starting views");
             WarmStartingViews();
             DrawOpeningView(Device);
-            LifeSimCharacterParams.PrepareBestiary();
+            LifeSimCharacterParams.PrepareCatalogs();
         }
 
         void DrawOpeningView(GraphicsDevice Device)

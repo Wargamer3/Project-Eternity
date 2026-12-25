@@ -330,6 +330,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             GamePiece.GltfPath = ContentPaths.GetReadPath(System.IO.Path.Combine("Content", ModelPath + ".glb"));
         }
 
+        /// <summary>
+        /// The global abilities of skills that no creature in play carries.
+        /// </summary>
+        public static GlobalCreatureAbilities GetGlobalAbilities(List<BaseAutomaticSkill> ListSourceSkill)
+        {
+            CreatureCard AbilityCarrier = new CreatureCard(0, 0);
+            AbilityCarrier.ListActiveSkill.AddRange(ListSourceSkill);
+            AbilityCarrier.ActivateOnCreatedSkills();
+
+            return AbilityCarrier.GlobalAbilities;
+        }
+
         private void ActivateOnCreatedSkills()
         {
             if (ListActiveSkill.Count == 0)

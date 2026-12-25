@@ -22,33 +22,47 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// Goes toward the look of a cue; a progress of 1 gives it exactly.
+        /// Looks as a cue does.
         /// </summary>
-        public void BlendTo(SceneFilmLook LookCue, float Progress)
+        public void TakeLook(SceneFilmLook LookCue)
         {
-            if (ChangeNothing())
-            {
-                // Coming from a plain picture, only the strengths change: the sizes are those of the cue at once.
-                TakeShapes(LookCue);
-            }
-
-            Glow = MathHelper.LerpPrecise(Glow, LookCue.Glow, Progress);
-            GlowFrom = MathHelper.LerpPrecise(GlowFrom, LookCue.GlowFrom, Progress);
-            GlowSize = MathHelper.LerpPrecise(GlowSize, LookCue.GlowSize, Progress);
-            GlowTint = Vector3.LerpPrecise(GlowTint, CinematicScene.ReadVector(LookCue.GlowTint, Vector3.One), Progress);
-            Vignette = MathHelper.LerpPrecise(Vignette, LookCue.Vignette, Progress);
-            VignetteSize = MathHelper.LerpPrecise(VignetteSize, LookCue.VignetteSize, Progress);
-            Grain = MathHelper.LerpPrecise(Grain, LookCue.Grain, Progress);
-            GrainSize = MathHelper.LerpPrecise(GrainSize, LookCue.GrainSize, Progress);
-        }
-
-        private void TakeShapes(SceneFilmLook LookCue)
-        {
+            Glow = LookCue.Glow;
             GlowFrom = LookCue.GlowFrom;
             GlowSize = LookCue.GlowSize;
             GlowTint = CinematicScene.ReadVector(LookCue.GlowTint, Vector3.One);
+            Vignette = LookCue.Vignette;
             VignetteSize = LookCue.VignetteSize;
+            Grain = LookCue.Grain;
             GrainSize = LookCue.GrainSize;
+        }
+
+        /// <summary>
+        /// Goes toward another look; a progress of 1 gives it exactly.
+        /// </summary>
+        public void BlendTo(SceneFilm NextFilm, float Progress)
+        {
+            // From or to a plain picture, only the strengths change: the sizes are those of the look there is.
+            if (ChangeNothing())
+            {
+                BlendShapesTo(NextFilm, 1);
+            }
+            else if (!NextFilm.ChangeNothing())
+            {
+                BlendShapesTo(NextFilm, Progress);
+            }
+
+            Glow = MathHelper.LerpPrecise(Glow, NextFilm.Glow, Progress);
+            Vignette = MathHelper.LerpPrecise(Vignette, NextFilm.Vignette, Progress);
+            Grain = MathHelper.LerpPrecise(Grain, NextFilm.Grain, Progress);
+        }
+
+        private void BlendShapesTo(SceneFilm NextFilm, float Progress)
+        {
+            GlowFrom = MathHelper.LerpPrecise(GlowFrom, NextFilm.GlowFrom, Progress);
+            GlowSize = MathHelper.LerpPrecise(GlowSize, NextFilm.GlowSize, Progress);
+            GlowTint = Vector3.LerpPrecise(GlowTint, NextFilm.GlowTint, Progress);
+            VignetteSize = MathHelper.LerpPrecise(VignetteSize, NextFilm.VignetteSize, Progress);
+            GrainSize = MathHelper.LerpPrecise(GrainSize, NextFilm.GrainSize, Progress);
         }
     }
 }

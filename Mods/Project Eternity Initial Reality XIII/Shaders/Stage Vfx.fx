@@ -221,6 +221,13 @@ float4 WarpByAlphaPS(VfxPixel Input) : SV_TARGET0
     return FinishVfx(ReadPushed(Input, tex2D(PushSampler, Input.Uv.zw).aa) * Input.Color);
 }
 
+// Some pictures cut out by how bright they are and not by how much they cover: Push.x is then 1.
+float4 MaskedPS(VfxPixel Input) : SV_TARGET0
+{
+    float4 Mask = tex2D(PushSampler, Input.Uv.zw);
+    return FinishVfx(Soften(Input, float4(tex2D(ColorSampler, Input.Uv.xy).rgb, lerp(Mask.a, Mask.r, Push.x)) * Input.Color));
+}
+
 float4 GlassPS(VfxPixel Input) : SV_TARGET0
 {
     float Amount = tex2D(ColorSampler, Input.Uv.xy).a;
@@ -285,6 +292,7 @@ technique TechniqueName \
 VfxTechnique(Plain, VfxVS, PlainPS)
 VfxTechnique(Warp, VfxVS, WarpPS)
 VfxTechnique(WarpByAlpha, VfxVS, WarpByAlphaPS)
+VfxTechnique(Masked, VfxVS, MaskedPS)
 VfxTechnique(Glass, VfxVS, GlassPS)
 VfxTechnique(Ice, IceVS, IcePS)
 VfxTechnique(Screen, VfxScreenVS, ScreenPS)
