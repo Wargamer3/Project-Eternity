@@ -111,8 +111,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly string StoryPlayerModelPath;
         private readonly string StoryPlayerPortraitAnimationPath;
         private readonly bool IsPreview;
+        // Null for a scene that plays on its own stage.
+        private readonly ICinematicWorld World;
         // The names of the answers given since the screen opened.
         private readonly List<string> ListGivenAnswerName;
+        private readonly SceneButtonReader ButtonReader;
         private CinematicPlayback Playback;
         private SpriteFont SignalFont;
         private SpriteFont LoadingFont;
@@ -158,6 +161,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             StoryPlayerPortraitAnimationPath = string.Empty;
             this.IsPreview = IsPreview;
             ListGivenAnswerName = new List<string>();
+            ButtonReader = new SceneButtonReader();
             RequireDrawFocus = true;
         }
 
@@ -177,6 +181,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public SorcererStreetCinematicScreen(string ScenePath, Player StoryPlayer, ICinematicWorld World)
+            : this(ScenePath, StoryPlayer)
+        {
+            this.World = World;
+        }
+
         public override void Load()
         {
             LoadingFont = Content.Load<SpriteFont>("Fonts/Arial30");
@@ -186,10 +196,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        /// <summary>
+        /// Whether the scene plays in the world of the game instead of on its own stage.
+        /// </summary>
+        public bool IsFilmingWorld()
+        {
+            return World != null;
+        }
+
         private void LoadPlayback()
         {
             CinematicScene Scene = new CinematicScene(ScenePath);
-            Playback = new CinematicPlayback(Scene, GraphicsDevice, Content, StoryPlayerName, StoryPlayerModelPath, StoryPlayerPortraitAnimationPath);
+            Playback = new CinematicPlayback(Scene, GraphicsDevice, Content, StoryPlayerName, StoryPlayerModelPath, StoryPlayerPortraitAnimationPath, World);
             Playback.SignalRequested += RequestSignal;
             Playback.AnswerChosen += TellChosenAnswer;
             PreviousConfirmHeld = InputHelper.InputConfirmHold();
@@ -213,7 +231,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            if (InputHelper.InputCancelPressed())
+            ButtonReader.Read(Playback);
+            if (InputHelper.InputCancelPressed() && !Playback.HoldsButtons)
             {
                 if (Playback.IsPlayingVideo)
                 {
@@ -285,6 +304,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NextUpdateLoadsContent = true;
             g.GraphicsDevice.Clear(Color.Black);
             g.Draw(sprPixel, new Rectangle(0, 0, Constants.Width, Constants.Height), null, Color.Black, 0, Vector2.Zero, SpriteEffects.None, 0.01f);
+            // The board is already loaded, only the scene is read.
+            if (World != null)
+            {
+                return;
+            }
+
             Vector2 TextSize = LoadingFont.MeasureString(LoadingText);
             g.DrawString(LoadingFont, LoadingText, new Vector2(Constants.Width - TextSize.X - 42, Constants.Height - TextSize.Y - 30), Color.White);
         }

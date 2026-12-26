@@ -377,6 +377,7 @@
             this.btnRemoveTrait.TabIndex = 75;
             this.btnRemoveTrait.Text = "Remove Trait";
             this.btnRemoveTrait.UseVisualStyleBackColor = true;
+            this.btnRemoveTrait.Click += new System.EventHandler(this.btnRemoveTrait_Click);
             // 
             // btnAddTrait
             // 
@@ -386,6 +387,7 @@
             this.btnAddTrait.TabIndex = 74;
             this.btnAddTrait.Text = "Add Trait";
             this.btnAddTrait.UseVisualStyleBackColor = true;
+            this.btnAddTrait.Click += new System.EventHandler(this.btnAddTrait_Click);
             // 
             // lsTraits
             // 

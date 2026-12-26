@@ -178,7 +178,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             RoomSettingButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold Small}{Centered}{Color:65,70,65,255}Room Settings}}", "Deathmatch/Lobby Menu/Interactive/Button Tab", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, OnOpenRoomSettingsScreenPressed);
             DrawX = (int)(3525 * Ratio);
-            PlayerSettingsButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold Small}{Centered}{Color:65,70,65,255}Player Settings}}", "Deathmatch/Lobby Menu/Interactive/Button Tab", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, PlayerSettingsScreen);
+            PlayerSettingsButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold Small}{Centered}{Color:65,70,65,255}Player Settings}}", "Deathmatch/Lobby Menu/Interactive/Button Tab", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, OpenPlayerSettingsScreen);
 
             DrawX = (int)(3261 * Ratio);
             DrawY = (int)(1744 * Ratio);
@@ -499,7 +499,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             return NewScreen;
         }
 
-        private void PlayerSettingsScreen()
+        protected virtual void OpenPlayerSettingsScreen()
         {
             PushScreen(new BattleMapInventoryScreen());
         }
@@ -561,6 +561,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 ListGameScreen.Insert(0, NewMap);
                 NewMap.Init();
                 NewMap.TogglePreview(true);
+                MatchMemory.ReleaseLobbyAndLoading();
             }
         }
 

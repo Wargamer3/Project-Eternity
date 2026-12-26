@@ -40,7 +40,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            if (Params.AIEffectPreview.SpellContext == null)
+            // The enchantment already on a player is estimated with the effect as it is before its settings are read, so without a creature.
+            if (Params.AIEffectPreview.SpellContext == null || CreaturePath.Length == 0)
             {
                 return false;
             }

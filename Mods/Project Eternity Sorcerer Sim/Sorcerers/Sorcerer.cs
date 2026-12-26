@@ -15,6 +15,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private const string SavesPath = "User data/Saves/Sorcerer Sim";
         private const string SorcererFileName = "Sorcerer.bin";
         private const string WorldFolderName = "Overworld";
+        private const string CreatureCardsFolderName = "Creature Cards/";
         private const string StartingWorldsPath = "Content/Sorcerer Sim/Worlds";
 
         public readonly string Name;
@@ -22,7 +23,9 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         public readonly Guid BodySaveId;
         public readonly string PiecePath;
         public readonly CardPile Collection;
+        // The common cards of the book. The favorite creatures know themselves whether they are in it.
         public readonly CardPile Book;
+        public readonly List<FavoriteCreature> ListFavorite;
         // The boards they won at least once, relative to the folder of the boards.
         public readonly List<string> ListWonBoardPath;
         public int Level;
@@ -30,7 +33,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         public uint Money;
         // Null until they stand in their world.
         public PlayerCharacter Body;
-        // Null when no match was prepared, or when the one that was is being played. It has the book and the money they had then: what changes them drops it.
+        // Null when no match was prepared, or when the one that was is being played. It has the cards and the money they had then: what changes them changes it too.
         private ReadyMatch NextMatch;
 
         // A new game. It has no save yet: CreateWorld, then Save, make one.
@@ -43,6 +46,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             Book = Start.CreateBook();
             Collection = new CardPile();
             Collection.AddPile(Book);
+            ListFavorite = new List<FavoriteCreature>();
             ListWonBoardPath = new List<string>();
             Level = 1;
             EXP = 0;
@@ -60,6 +64,13 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             PiecePath = BR.ReadString();
             Collection = new CardPile(BR);
             Book = new CardPile(BR);
+            int FavoriteCount = BR.ReadInt32();
+            ListFavorite = new List<FavoriteCreature>(FavoriteCount);
+            for (int F = 0; F < FavoriteCount; F++)
+            {
+                ListFavorite.Add(new FavoriteCreature(BR));
+            }
+
             int WonBoardCount = BR.ReadInt32();
             ListWonBoardPath = new List<string>(WonBoardCount);
             for (int B = 0; B < WonBoardCount; B++)
@@ -130,6 +141,12 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                 BW.Write(PiecePath);
                 Collection.Write(BW);
                 Book.Write(BW);
+                BW.Write(ListFavorite.Count);
+                foreach (FavoriteCreature SavedFavorite in ListFavorite)
+                {
+                    SavedFavorite.Write(BW);
+                }
+
                 BW.Write(ListWonBoardPath.Count);
                 foreach (string WonBoardPath in ListWonBoardPath)
                 {
@@ -188,6 +205,80 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             {
                 ListWonBoardPath.Add(BoardPath);
             }
+        }
+
+        // CardPath: the folder of its card type, then its path in that folder, without its extension.
+        public void ReceiveCard(string CardPath, int CopyCount)
+        {
+            CardResources.Prepare();
+            CardPile ReceivedPile = new CardPile();
+            ReceivedPile.AddCard(CardPath, CopyCount);
+            Collection.AddPile(ReceivedPile);
+            if (NextMatch != null)
+            {
+                // Its results give back the whole collection it was loaded with.
+                NextMatch.AddToCollection(ReceivedPile);
+            }
+
+            Save();
+        }
+
+        // CardPath: relative to the folder of the creature cards, without its extension.
+        public bool HasFavorite(string CardPath)
+        {
+            foreach (FavoriteCreature OwnedFavorite in ListFavorite)
+            {
+                if (OwnedFavorite.CardPath == CardPath)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The first creature of a kind becomes a favorite. The next ones are common cards.
+        public void CaptureCreature(string CardPath)
+        {
+            if (HasFavorite(CardPath))
+            {
+                ReceiveCard(CreatureCardsFolderName + CardPath, 1);
+                return;
+            }
+
+            CardResources.Prepare();
+            ListFavorite.Add(new FavoriteCreature(CardPath));
+            Save();
+        }
+
+        public List<FavoriteCreature> GetBookFavorites()
+        {
+            List<FavoriteCreature> ListBookFavorite = new List<FavoriteCreature>();
+            foreach (FavoriteCreature OwnedFavorite in ListFavorite)
+            {
+                if (OwnedFavorite.IsInBook)
+                {
+                    ListBookFavorite.Add(OwnedFavorite);
+                }
+            }
+
+            return ListBookFavorite;
+        }
+
+        public int GetBookCardCount()
+        {
+            return Book.GetCardCount() + GetBookFavorites().Count;
+        }
+
+        public void ChangeBook(CardPile NewBook)
+        {
+            Book.ReplaceWith(NewBook);
+            if (NextMatch != null)
+            {
+                NextMatch.ChangeBook();
+            }
+
+            Save();
         }
 
         // What the results of a match gave to the player who sat at the board for them.

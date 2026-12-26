@@ -424,12 +424,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float ModelMeters;
         public Vector3 ModelShift;
 
+        // Tells the rays that pass by it.
+        public readonly PieceReach SolidReach;
+
         public Structure Structure { get; internal set; }
 
         protected PlacedPiece()
         {
             Paint = Vector3.One;
+            SolidReach = new PieceReach(this);
         }
+
+        // True for a piece whose solids move or change without its size or its model changing, as the leaf of a door.
+        public virtual bool ChangesShape()
+        {
+            return false;
+        }
+
+        // How far from its position what stops a ray reaches on the ground.
+        public abstract float GetSolidReach();
 
         public string InteractionName
         {
@@ -950,6 +963,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Body;
         }
 
+        public override bool ChangesShape()
+        {
+            return Kind == BoxKind.DoorLeaf || Open || (Brushes != null && Brushes.Count > 0);
+        }
+
+        public override float GetSolidReach()
+        {
+            float Farthest = PieceReach.GetPlanReach(Position, Body);
+            foreach (BoxVolume Solid in CollisionVolumes())
+            {
+                Farthest = System.Math.Max(Farthest, PieceReach.GetPlanReach(Position, Solid));
+            }
+
+            return Farthest;
+        }
+
         internal bool HasModelCollision()
         {
             FurnitureCollider Collider = BuildCatalog.FurnitureCollision(Model);
@@ -1165,6 +1194,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Volume.Height = (HeightAdjustment) * Scale;
             return Volume.Width > 0.5f && Volume.Height > 2f;
+        }
+
+        public override float GetSolidReach()
+        {
+            float Farthest = PieceReach.GetPlanReach(Position, Reach());
+            foreach (BoxVolume Solid in ModelSolids())
+            {
+                Farthest = System.Math.Max(Farthest, PieceReach.GetPlanReach(Position, Solid));
+            }
+
+            foreach (BoxVolume Surface in WalkSurfaces())
+            {
+                Farthest = System.Math.Max(Farthest, PieceReach.GetPlanReach(Position, Surface));
+            }
+
+            Farthest = System.Math.Max(Farthest, GetFarthestCorner(WalkTriangles()));
+            return System.Math.Max(Farthest, GetFarthestCorner(SolidTriangles()));
+        }
+
+        private float GetFarthestCorner(IEnumerable<PieceTriangle> ListTriangle)
+        {
+            Vector2 Middle = new Vector2(Position.X, Position.Y);
+            float Farthest = 0f;
+            foreach (PieceTriangle Triangle in ListTriangle)
+            {
+                Farthest = System.Math.Max(Farthest, Vector2.Distance(Middle, new Vector2(Triangle.A.X, Triangle.A.Y)));
+                Farthest = System.Math.Max(Farthest, Vector2.Distance(Middle, new Vector2(Triangle.B.X, Triangle.B.Y)));
+                Farthest = System.Math.Max(Farthest, Vector2.Distance(Middle, new Vector2(Triangle.C.X, Triangle.C.Y)));
+            }
+
+            return Farthest;
         }
 
         internal bool HasModelCollision()

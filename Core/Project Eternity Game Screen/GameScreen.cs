@@ -42,6 +42,11 @@ namespace ProjectEternity.GameScreens
         /// </summary>
         public bool RequireDrawFocus = false;
 
+        /// <summary>
+        /// Tell that this GameScreen fills the picture, the screens below it are not drawn.
+        /// </summary>
+        public bool CoversScreensBelow = false;
+
         // Set after presenting the loading screen, before the update that blocks.
         public bool NextUpdateLoadsContent;
 
@@ -102,6 +107,23 @@ namespace ProjectEternity.GameScreens
                     ListGameScreen[S].Alive = false;
                 }
             }
+        }
+
+        /// <summary>
+        /// Index of the last screen of the list that can be seen, or -1 when the list is empty.
+        /// </summary>
+        public static int GetLowestVisibleScreenIndex(List<GameScreen> ListScreen)
+        {
+            int LowestVisibleScreenIndex = ListScreen.Count - 1;
+            for (int S = ListScreen.Count - 1; S >= 0; --S)
+            {
+                if (ListScreen[S].CoversScreensBelow)
+                {
+                    LowestVisibleScreenIndex = S;
+                }
+            }
+
+            return LowestVisibleScreenIndex;
         }
 
         public abstract void Load();

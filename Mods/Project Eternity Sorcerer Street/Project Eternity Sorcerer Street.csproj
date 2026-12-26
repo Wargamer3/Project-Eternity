@@ -316,6 +316,10 @@
     <Compile Include="Lobby\Shop\Shop Book Screen.cs" />
     <Compile Include="Lobby\Options\Choose Screen Size Screen.cs" />
     <Compile Include="Lobby\Options\Screen Options.cs" />
+    <Compile Include="Lobby\Options\Choose Memory Use Screen.cs" />
+    <Compile Include="Lobby\Options\Lobby Options Screen.cs" />
+    <Compile Include="Lobby\Options\Memory Options.cs" />
+    <Compile Include="Lobby\Options\Options File.cs" />
     <Compile Include="Lobby\Options\Screen Size.cs" />
     <Compile Include="Lobby\Shop\Shop Screen.cs" />
     <Compile Include="Lobby\Shop\Shop Money.cs" />
@@ -473,6 +477,7 @@
     <Compile Include="Terrain\Castle Terrain.cs" />
     <Compile Include="Terrain\Tower Terrain.cs" />
     <Compile Include="Layers\Layer Holder.cs" />
+    <Compile Include="Layers\Board Creature Models.cs" />
     <Compile Include="Layers\Map 2D Drawable.cs" />
     <Compile Include="Layers\Map 3D Drawable.cs" />
     <Compile Include="Layers\Board Platform.cs" />
@@ -491,9 +496,16 @@
 
     <Compile Include="Rendering\Board Directional Light.cs" />
     <Compile Include="Rendering\Board Daylight.cs" />
+    <Compile Include="Cinematics\Board Scene World.cs" />
+    <Compile Include="Rendering\Board Model Lights.cs" />
     <Compile Include="Rendering\Weather\Board Cloud Layers.cs" />
     <Compile Include="Rendering\Weather\Board Lightning.cs" />
     <Compile Include="Rendering\Weather\Board Precipitation.cs" />
+    <Compile Include="Rendering\Weather\Board Falling Leaves.cs" />
+    <Compile Include="Rendering\Weather\Board Fireflies.cs" />
+    <Compile Include="Rendering\Weather\Board Sand.cs" />
+    <Compile Include="Rendering\Weather\Board Weather Movement.cs" />
+    <Compile Include="Rendering\Weather\Board Weather Particles.cs" />
     <Compile Include="Rendering\Weather\Board Weather Quads.cs" />
     <Compile Include="Rendering\Weather\Board Weather Shader.cs" />
     <Compile Include="Rendering\Weather\Board Weather Sounds.cs" />

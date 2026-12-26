@@ -4,7 +4,7 @@ using System.ComponentModel;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The character's heritage is one of these, such as the Dragonscaled Kobold heritage.
+    // One of the character's heritages, its own or one a feat gave it, is one of these, such as the Dragonscaled Kobold heritage.
     public sealed class HasHeritageUnlockRequirementEvaluator : UnlockRequirementEvaluator
     {
         public const string UnlockTypeName = "Has Heritage";
@@ -18,15 +18,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanBeUnlocked()
         {
-            CharacterHeritage OwnerHeritage = Params.Owner.Heritage;
-            if (OwnerHeritage == null)
-            {
-                return false;
-            }
-
             foreach (string HeritagePath in _HeritagePaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
-                if (string.Equals(OwnerHeritage.RelativePath, HeritagePath, StringComparison.OrdinalIgnoreCase))
+                if (Params.Owner.HasHeritage(HeritagePath))
                 {
                     return true;
                 }

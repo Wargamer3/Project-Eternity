@@ -38,7 +38,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            int Penalty = PracticeMath.MapPenalty(Character.Combat.StrikesThisTurn);
+            int Penalty = Character.Combat.GetEscapeAttackPenalty(Check.ToString());
             StrikeDegree Degree = EscapeRules.Escape(Fight, Character, Target, CreateCheck(Character), Natural, Penalty, CooldownKey);
             Character.Combat.StrikesThisTurn++;
             if (Degree == StrikeDegree.CriticalSuccess)
@@ -49,7 +49,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public int GetAIEscapePercent(PlayerCharacter Character, PlayerCharacter Obstacle)
         {
-            return EscapeRules.GetAIEscapePercent(Character, Obstacle, CreateCheck(Character), PracticeMath.MapPenalty(Character.Combat.StrikesThisTurn));
+            return EscapeRules.GetAIEscapePercent(Character, Obstacle, CreateCheck(Character), Character.Combat.GetEscapeAttackPenalty(Check.ToString()));
         }
 
         private EscapeCheck CreateCheck(PlayerCharacter Character)

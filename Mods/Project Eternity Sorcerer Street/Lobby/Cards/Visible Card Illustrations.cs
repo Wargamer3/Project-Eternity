@@ -4,95 +4,96 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
+    /// <summary>
+    /// The illustrations of the cards a screen shows. They belong to the screen and not to the cards, because the copies of a card would outlive them.
+    /// </summary>
     public class VisibleCardIllustrations
     {
         private readonly ContentManager Content;
-        private readonly CardFolderGrid CardGrid;
-        private readonly List<Card> ListLoadedCard;
+        private readonly Dictionary<string, Texture2D> DicIllustrationByCard;
 
-        public VisibleCardIllustrations(ContentManager Content, CardFolderGrid CardGrid)
+        public VisibleCardIllustrations(ContentManager Content)
         {
             this.Content = Content;
-            this.CardGrid = CardGrid;
-            ListLoadedCard = new List<Card>();
+            DicIllustrationByCard = new Dictionary<string, Texture2D>();
         }
 
-        public void Update()
+        /// <summary>
+        /// Unloads the illustrations of the cards that left the screen and loads the one of the next card that has none.
+        /// </summary>
+        public void Update(List<CardInfo> ListCard, int FirstVisibleCard, int LastVisibleCard)
         {
-            UnloadHiddenIllustrations();
-            LoadNextVisibleIllustration();
-        }
-
-        private void LoadNextVisibleIllustration()
-        {
-            List<CardInfo> ListCard = CardGrid.GetOpenFolder().ListCard;
-            for (int C = CardGrid.GetFirstVisibleCard(); C < CardGrid.GetLastVisibleCard(); ++C)
+            UnloadHiddenIllustrations(ListCard, FirstVisibleCard, LastVisibleCard);
+            for (int C = FirstVisibleCard; C < LastVisibleCard; ++C)
             {
-                if (ListCard[C].Card.sprCard == null)
+                Card VisibleCard = ListCard[C].Card;
+                if (VisibleCard.sprCard == null && !DicIllustrationByCard.ContainsKey(GetCardKey(VisibleCard)))
                 {
-                    LoadIllustration(ListCard[C].Card);
+                    LoadIllustration(VisibleCard);
                     return;
                 }
             }
         }
 
-        public void LoadIllustration(Card ShownCard)
+        /// <summary>
+        /// The illustration of a card that must show at once.
+        /// </summary>
+        public Texture2D LoadIllustration(Card ShownCard)
         {
-            if (ShownCard.sprCard == null)
+            if (ShownCard.sprCard != null)
             {
-                ShownCard.LoadCardAssets(Content);
-                ListLoadedCard.Add(ShownCard);
+                return ShownCard.sprCard;
             }
+
+            string CardKey = GetCardKey(ShownCard);
+            if (!DicIllustrationByCard.ContainsKey(CardKey))
+            {
+                DicIllustrationByCard.Add(CardKey, ShownCard.LoadIllustration(Content));
+            }
+
+            return DicIllustrationByCard[CardKey];
         }
 
-        private void UnloadHiddenIllustrations()
+        /// <summary>
+        /// The back of the cards until the illustration is loaded.
+        /// </summary>
+        public Texture2D GetIllustration(Card ShownCard)
         {
-            for (int C = ListLoadedCard.Count - 1; C >= 0; --C)
+            if (ShownCard.sprCard != null)
             {
-                Card LoadedCard = ListLoadedCard[C];
-                if (IsVisible(LoadedCard))
+                return ShownCard.sprCard;
+            }
+
+            Texture2D sprIllustration;
+            if (DicIllustrationByCard.TryGetValue(GetCardKey(ShownCard), out sprIllustration))
+            {
+                return sprIllustration;
+            }
+
+            return MenuHelper.sprCardBack;
+        }
+
+        private void UnloadHiddenIllustrations(List<CardInfo> ListCard, int FirstVisibleCard, int LastVisibleCard)
+        {
+            HashSet<string> SetVisibleCardKey = new HashSet<string>();
+            for (int C = FirstVisibleCard; C < LastVisibleCard; ++C)
+            {
+                SetVisibleCardKey.Add(GetCardKey(ListCard[C].Card));
+            }
+
+            foreach (string CardKey in new List<string>(DicIllustrationByCard.Keys))
+            {
+                if (!SetVisibleCardKey.Contains(CardKey))
                 {
-                    continue;
-                }
-
-                Content.UnloadAsset(LoadedCard.sprCard.Name);
-                LoadedCard.sprCard = null;
-                ListLoadedCard.RemoveAt(C);
-            }
-        }
-
-        private bool IsVisible(Card LoadedCard)
-        {
-            List<CardInfo> ListCard = CardGrid.GetOpenFolder().ListCard;
-            for (int C = CardGrid.GetFirstVisibleCard(); C < CardGrid.GetLastVisibleCard(); ++C)
-            {
-                if (ListCard[C].Card == LoadedCard)
-                {
-                    return true;
+                    Content.UnloadAsset(DicIllustrationByCard[CardKey].Name);
+                    DicIllustrationByCard.Remove(CardKey);
                 }
             }
-
-            return false;
         }
 
-        public void Release()
+        private static string GetCardKey(Card KeyedCard)
         {
-            foreach (Card LoadedCard in ListLoadedCard)
-            {
-                LoadedCard.sprCard = null;
-            }
-
-            ListLoadedCard.Clear();
-        }
-
-        public static Texture2D GetIllustration(Card ShownCard)
-        {
-            if (ShownCard.sprCard == null)
-            {
-                return MenuHelper.sprCardBack;
-            }
-
-            return ShownCard.sprCard;
+            return KeyedCard.CardType + "/" + KeyedCard.Path;
         }
     }
 }

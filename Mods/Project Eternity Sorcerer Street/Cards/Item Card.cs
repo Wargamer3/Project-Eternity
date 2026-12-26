@@ -135,7 +135,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void LoadCardAssets(ContentManager Content)
         {
-            sprCard = Content.Load<Texture2D>("Sorcerer Street/Item Cards/" + Path);
+            sprCard = LoadIllustration(Content);
+        }
+
+        public override Texture2D LoadIllustration(ContentManager Content)
+        {
+            return Content.Load<Texture2D>("Sorcerer Street/Item Cards/" + Path);
         }
 
         public override bool IsItemOfType(ItemTypes ItemType)

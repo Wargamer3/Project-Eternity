@@ -61,7 +61,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             AIDegreeOdds Odds = new AIDegreeOdds();
-            Odds.AddRoll(AthleticsManeuverRules.GetAthleticsModifier(Character, ManeuverWeapon, RollNames.Shove), AthleticsManeuverRules.GetMultipleAttackPenalty(Character, ManeuverWeapon),
+            Odds.AddSkillRoll(Character, "Athletics", AthleticsManeuverRules.GetAthleticsModifier(Character, ManeuverWeapon, RollNames.Shove),
+                AthleticsManeuverRules.GetMultipleAttackPenalty(Character, ManeuverWeapon),
                 Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Fortitude", RollNames.Shove)));
             return PushWeakeningAI.GetAIWeakening(Fight, Character, Target, Odds, 1);
         }

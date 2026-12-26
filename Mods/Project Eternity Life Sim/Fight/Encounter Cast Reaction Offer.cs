@@ -106,12 +106,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     NextReactionIndex = 0;
                     if (ActiveReactor.CurrentHP > 0)
                     {
-                        ListReactorReaction.AddRange(ActiveReactor.GetReactions());
+                        // What it does without its reaction comes first, as recognizing the spell at a glance.
+                        AddReactions(true);
+                        AddReactions(false);
                     }
                 }
                 else
                 {
                     IsComplete = true;
+                }
+            }
+        }
+
+        private void AddReactions(bool ActsWithoutReaction)
+        {
+            foreach (CharacterReaction OwnedReaction in ActiveReactor.GetReactions())
+            {
+                if (OwnedReaction.ActsWithoutReaction == ActsWithoutReaction)
+                {
+                    ListReactorReaction.Add(OwnedReaction);
                 }
             }
         }

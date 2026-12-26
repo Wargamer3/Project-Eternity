@@ -142,6 +142,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Target != null && Follower.Combat.CombatEncounter.GetAIStrikeWeapon(Follower, Target) == null && GetFollowedDistance(Follower, Target, FollowedMove) > 0f;
         }
 
+        // True when a move could bring the creature to a target it can't strike from where it stands.
+        public static bool IsWorthApproaching(PlayerCharacter Mover)
+        {
+            PlayerCharacter Target = ApproachAI.GetTarget(Mover);
+            return Target != null && Mover.Combat.CombatEncounter.GetAIStrikeWeapon(Mover, Target) == null;
+        }
+
         // How far the follower goes in the direction of the move before it is beside its target. Less than 0 when it would go away from it.
         private static float GetFollowedDistance(PlayerCharacter Follower, PlayerCharacter Target, CreatureMove FollowedMove)
         {

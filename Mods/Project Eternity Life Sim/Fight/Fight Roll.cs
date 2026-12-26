@@ -1210,6 +1210,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Math.Max(Natural, SecondNatural);
         }
 
+        // One of its conditions would give the creature misfortune on the roll.
+        public static bool HasMisfortune(PlayerCharacter Creature, string RollName)
+        {
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (RollNames.Includes(HeldCondition.Misfortune, RollName))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // Ends the conditions that give the creature misfortune on the roll until its next such roll; one can last for all its rolls. Returns whether one gave it.
         public static bool EndMisfortuneConditions(PlayerCharacter Creature, string RollName)
         {
@@ -1271,6 +1285,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int DC, string ActionName)
         {
             string RollName = CheckEvent.GetRollName(Kind, SkillName);
+            if (Kind == CheckEvent.CheckKinds.Skill && Creature.Combat.AssuredChecks.IsUsedFor(SkillName, Bonus, Penalty, DC))
+            {
+                Creature.Combat.AssuredChecks.Take(SkillName);
+                return OfferCheckDegree(Creature, Opponent, Kind, SkillName, Creature.Combat.AssuredChecks.GetDegree(SkillName, DC), ActionName);
+            }
+
             bool HasMisfortune = EndMisfortuneConditions(Creature, RollName);
             bool HasFortune = Creature.ActiveSpells.UseRollFortune(RollName, HasMisfortune);
             int KeptNatural = KeepNatural(Creature, Natural, HasFortune, HasMisfortune);
@@ -1312,9 +1332,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            CheckEvent RolledCheck = new CheckEvent(Creature, Kind, SkillName, Degree, ActionName);
-            RolledCheck.Opponent = Opponent;
-            OfferCheckResult(RolledCheck);
+            return OfferCheckDegree(Creature, Opponent, Kind, SkillName, Degree, ActionName);
+        }
+
+        // The creatures are asked about the result of the check. Returns its degree.
+        private static StrikeDegree OfferCheckDegree(PlayerCharacter Creature, PlayerCharacter Opponent, CheckEvent.CheckKinds Kind, string SkillName, StrikeDegree Degree, string ActionName)
+        {
+            CheckEvent MadeCheck = new CheckEvent(Creature, Kind, SkillName, Degree, ActionName);
+            MadeCheck.Opponent = Opponent;
+            OfferCheckResult(MadeCheck);
             return Degree;
         }
 
@@ -1348,10 +1374,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The dying value at which the creature dies: 4, lowered by the doomed condition.
+        // The dying value at which the creature dies: 4, or more for one that is hard to kill, lowered by the doomed condition.
+        public static int GetRecoveryDifficulty(PlayerCharacter Who)
+        {
+            int DyingValue = Who.Combat.DyingValue;
+            if (Who.Combat.RecoversSteadily)
+            {
+                DyingValue = 0;
+            }
+
+            return 10 + DyingValue - Who.Combat.RecoveryDifficultyReduction;
+        }
+
         public static int GetMaximumDying(PlayerCharacter Target)
         {
-            return Math.Max(1, 4 - Math.Max(0, ConditionRules.GetDyingThresholdReduction(Target)));
+            return Math.Max(1, 4 + Target.Combat.AddedDyingLimit - Math.Max(0, ConditionRules.GetDyingThresholdReduction(Target)));
+        }
+
+        // The highest wounded value of the creature: one more would kill it as soon as it falls.
+        public static int GetMaximumWounded(PlayerCharacter Target)
+        {
+            return 3 + Target.Combat.AddedDyingLimit;
         }
 
         // In a fight, the creature takes the hurt with the reactions to it (Skirmish.Hurt); out of one, at once. Returns the damage it deals.
@@ -1630,7 +1673,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Target.Combat.DyingValue = 0;
             Target.Combat.DyingRecoveryRemaining = 0;
-            Target.Combat.Wounded = Math.Min(3, Target.Combat.Wounded + 1);
+            Target.Combat.Wounded = Math.Min(GetMaximumWounded(Target), Target.Combat.Wounded + 1);
             if (Target.CurrentHP <= 0)
             {
                 Target.Combat.KnockedOut = true;
@@ -1638,7 +1681,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// The dying creature's recovery check, a flat check against 10 plus its dying value: the value goes down by 1 on a success and 2 on a critical success, up by 1
+        /// The dying creature's recovery check, a flat check against 10 plus its dying value, less for a tough one: the value goes down by 1 on a success and 2 on a critical success, up by 1
         /// on a failure and 2 on a critical failure. At 0 the creature stabilizes. At the value it dies at, it stays there: its death is held for the reactions to it
         /// (Skirmish.StartDeath). Returns the line that tells the outcome.
         /// </summary>
@@ -1649,8 +1692,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return string.Empty;
             }
 
-            int DC = 10 + Who.Combat.DyingValue;
-            StrikeDegree Degree = PracticeMath.Degree(Natural, 0, 0, DC);
+            StrikeDegree Degree = PracticeMath.Degree(Natural, 0, 0, GetRecoveryDifficulty(Who));
             if (Degree == StrikeDegree.CriticalSuccess)
             {
                 Who.Combat.DyingValue -= 2;

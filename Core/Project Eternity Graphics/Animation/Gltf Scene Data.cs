@@ -10,6 +10,7 @@ namespace ProjectEternity.Core.Graphics
     {
         private static readonly Regex BaseColorPointer;
         private static readonly Regex BaseColorOffsetPointer;
+        private static readonly Regex LightIntensityPointer;
 
         public readonly ModelRoot Root;
         public readonly Scene SourceScene;
@@ -23,6 +24,7 @@ namespace ProjectEternity.Core.Graphics
         public readonly float[] ArrayAnimationDuration;
         public readonly bool[] ArrayUvOnlyAnimation;
         public readonly List<GltfMaterialAnimation> ListMaterialAnimation;
+        public readonly List<GltfLightAnimation> ListLightAnimation;
         private readonly Dictionary<Material, GltfMaterialData> DicMaterial;
         private readonly Dictionary<MeshPrimitive, GltfMeshData> DicMesh;
         private readonly GltfMaterialData DefaultMaterial;
@@ -31,6 +33,7 @@ namespace ProjectEternity.Core.Graphics
         {
             BaseColorPointer = new Regex(@"^/materials/(\d+)/pbrMetallicRoughness/baseColorFactor$");
             BaseColorOffsetPointer = new Regex(@"^/materials/(\d+)/pbrMetallicRoughness/baseColorTexture/extensions/KHR_texture_transform/offset$");
+            LightIntensityPointer = new Regex(@"^/extensions/KHR_lights_punctual/lights/(\d+)/intensity$");
         }
 
         public GltfSceneData(string FilePath, GltfModelImportOptions Options)
@@ -80,6 +83,7 @@ namespace ProjectEternity.Core.Graphics
             }
             ListAnimationName = new List<string>();
             ListMaterialAnimation = new List<GltfMaterialAnimation>();
+            ListLightAnimation = new List<GltfLightAnimation>();
             ArrayAnimationDuration = new float[Root.LogicalAnimations.Count];
             ArrayUvOnlyAnimation = new bool[Root.LogicalAnimations.Count];
             foreach (Animation ActiveAnimation in Root.LogicalAnimations)
@@ -111,6 +115,7 @@ namespace ProjectEternity.Core.Graphics
                     }
                     Match ColorPointer = BaseColorPointer.Match(Pointer);
                     Match UvPointer = BaseColorOffsetPointer.Match(Pointer);
+                    Match IntensityPointer = LightIntensityPointer.Match(Pointer);
                     if (ColorPointer.Success)
                     {
                         GltfMaterialAnimation MaterialAnimation = new GltfMaterialAnimation(ActiveAnimation.LogicalIndex, int.Parse(ColorPointer.Groups[1].Value), ActiveAnimation.Duration);
@@ -132,6 +137,11 @@ namespace ProjectEternity.Core.Graphics
                             ListMaterialAnimation.Add(MaterialAnimation);
                             HasUvChannel = true;
                         }
+                    }
+                    else if (IntensityPointer.Success)
+                    {
+                        ListLightAnimation.Add(new GltfLightAnimation(ActiveAnimation.LogicalIndex, int.Parse(IntensityPointer.Groups[1].Value), ActiveChannel.GetSamplerOrNull<float>().CreateCurveSampler(true)));
+                        HasOtherChannel = true;
                     }
                     else
                     {

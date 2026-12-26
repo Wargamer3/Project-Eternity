@@ -127,14 +127,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void MakeCheck()
         {
             PlayerCharacter Obstacle = ListObstacle[ObstacleIndex];
+            EscapeCheck Check = EscapeCheck.GetBest(Creature, Helper, HelperSkillNames);
             int Penalty = 0;
             if (Encounter.Fight.Acting == Creature)
             {
-                Penalty = PracticeMath.MapPenalty(Creature.Combat.StrikesThisTurn);
+                Penalty = Creature.Combat.GetEscapeAttackPenalty(Check.SkillName);
                 Creature.Combat.StrikesThisTurn++;
             }
 
-            EscapeCheck Check = EscapeCheck.GetBest(Creature, Helper, HelperSkillNames);
             StrikeDegree Degree = EscapeRules.Escape(Encounter.Fight, Creature, Obstacle, Check, RandomHelper.Next(20) + 1, Penalty, CooldownKey);
             Encounter.FollowManeuverResult(Creature, ManeuverMotion.Escape, Obstacle);
             if (Degree != StrikeDegree.CriticalSuccess)

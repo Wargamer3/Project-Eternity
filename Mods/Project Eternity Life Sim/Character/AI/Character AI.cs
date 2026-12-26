@@ -40,6 +40,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool AIControlled;
         internal double AITimer;
         public List<Personality> ListPersonality;
+        // Those of ListPersonality it has for the length of an action fight only.
+        private readonly List<Personality> ListPartyPersonality;
         public List<AIBehavior> ListGrantedAutonomousBehaviors;
         public CharacterBelief Belief;
         public bool CopyLinksFromWorld;
@@ -57,6 +59,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const int CriticalFun = 80;
         public const int CriticalBladder = 80;
         public const string DefaultAIProfilePath = "Default";
+        // What a companion takes on beside a player in an action fight. Only the personalities of the profile count.
+        public const string PartyAIProfilePath = "Party";
         public string AIProfilePath = string.Empty;
         public CharacterAIProfile AIProfile;
         double HungerRemainder;
@@ -90,6 +94,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicBehaviorsByGoal = new Dictionary<string, List<AIBehavior>>();
             DicObjectiveByName = new Dictionary<string, object>();
             ListPersonality = new List<Personality>();
+            ListPartyPersonality = new List<Personality>();
             ListGrantedAutonomousBehaviors = new List<AIBehavior>();
             Belief = new CharacterBelief();
             PerceptionRadius = 64;
@@ -271,6 +276,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Character.Combat.InPractice = false;
             Character.Orders.RefreshCombatFlag();
+        }
+
+        // A companion that lives by the default profile falls back, guards itself and helps its friends as the creatures of the dungeons do.
+        public void JoinPartyFight()
+        {
+            if (ListPartyPersonality.Count > 0 || !string.IsNullOrEmpty(AIProfilePath))
+            {
+                return;
+            }
+
+            CharacterAIProfile PartyProfile = new CharacterAIProfile(PartyAIProfilePath);
+            foreach (Personality PartyPersonality in PartyProfile.ListPersonality)
+            {
+                ListPartyPersonality.Add(PartyPersonality);
+                ListPersonality.Add(PartyPersonality);
+            }
+        }
+
+        public void LeavePartyFight()
+        {
+            foreach (Personality PartyPersonality in ListPartyPersonality)
+            {
+                ListPersonality.Remove(PartyPersonality);
+            }
+
+            ListPartyPersonality.Clear();
         }
 
         internal void AdvanceDungeonNeeds(GameTime Time)

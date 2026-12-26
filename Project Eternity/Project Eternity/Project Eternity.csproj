@@ -216,20 +216,8 @@
       <Link>Content\Animations\Sorcerer Street\Cutscenes\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="..\Project EternityContent\Sorcerer Street\Book Covers\**\*.png">
-      <Link>Content\Sorcerer Street\Book Covers\%(RecursiveDir)%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="..\Project EternityContent\Sorcerer Street\Direction Arrows\*.png">
-      <Link>Content\Sorcerer Street\Direction Arrows\%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
     <Content Include="..\Project EternityContent\Sorcerer Street\Movies\*.wmv;..\Project EternityContent\Sorcerer Street\Movies\*.xnb">
       <Link>Content\Sorcerer Street\Movies\%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="..\Project EternityContent\Sorcerer Street\Battle Messages\*.png">
-      <Link>Content\Sorcerer Street\Battle Messages\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
 
@@ -238,10 +226,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\Project EternityContent\Animations\Sorcerer Street\Textures\*.png">
-      <Link>Content\Animations\Sorcerer Street\Textures\%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
     <Content Include="..\Project EternityContent\Animations\Sorcerer Street\Meshes\*.glb">
       <Link>Content\Animations\Sorcerer Street\Meshes\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -280,7 +264,7 @@
       <Link>Content\Animations\Sprite Sheets\Original\Observatory Portraits.xnb</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="..\Project EternityContent\Scenes\Sorcerer Street\**\*.pes;..\Project EternityContent\Scenes\Sorcerer Street\**\*.glb;..\Project EternityContent\Scenes\Sorcerer Street\**\*.wav;..\Project EternityContent\Scenes\Sorcerer Street\**\*.ogg;..\Project EternityContent\Scenes\Sorcerer Street\**\*.mp3;..\Project EternityContent\Scenes\Sorcerer Street\**\*.png;..\Project EternityContent\Scenes\Sorcerer Street\**\*.jpg;..\Project EternityContent\Scenes\Sorcerer Street\**\*.jpeg">
+    <Content Include="..\Project EternityContent\Scenes\Sorcerer Street\**\*.pes;..\Project EternityContent\Scenes\Sorcerer Street\**\*.glb;..\Project EternityContent\Scenes\Sorcerer Street\**\*.wav;..\Project EternityContent\Scenes\Sorcerer Street\**\*.ogg;..\Project EternityContent\Scenes\Sorcerer Street\**\*.mp3;..\Project EternityContent\Scenes\Sorcerer Street\**\*.jpg;..\Project EternityContent\Scenes\Sorcerer Street\**\*.jpeg">
       <Link>Content\Scenes\Sorcerer Street\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

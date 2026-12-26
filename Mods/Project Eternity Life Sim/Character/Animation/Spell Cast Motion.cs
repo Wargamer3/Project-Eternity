@@ -6,28 +6,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // The seconds were read on the clips: the hands reach the target side, the ground or the top of their raise at the release.
     public sealed class SpellCastMotion
     {
+        private static readonly List<string> ListRightHand = new List<string> { "RightHand" };
+        private static readonly List<string> ListBothHands = new List<string> { "RightHand", "LeftHand" };
+        private static readonly List<string> ListHead = new List<string> { "Head" };
+
         // One hand throws the spell at its target, as a ray or a bolt.
-        private static readonly SpellCastMotion Throw = new SpellCastMotion("Standing 1H Magic Attack 01", .88f, 1.8f);
+        private static readonly SpellCastMotion Throw = new SpellCastMotion("Standing 1H Magic Attack 01", .88f, 1.8f, ListRightHand);
         // One hand swings up from the ground, and the spell takes hold of its target.
-        private static readonly SpellCastMotion Seize = new SpellCastMotion("Standing 1H Magic Attack 03", .95f, 1.85f);
+        private static readonly SpellCastMotion Seize = new SpellCastMotion("Standing 1H Magic Attack 03", .95f, 1.85f, ListRightHand);
         // Both hands gather the spell overhead and push it forward, as a cone or a ball of fire.
-        private static readonly SpellCastMotion Push = new SpellCastMotion("Standing 2H Magic Attack 01", 1.2f, 2f);
+        private static readonly SpellCastMotion Push = new SpellCastMotion("Standing 2H Magic Attack 01", 1.2f, 2f, ListBothHands);
         // Both hands slam the ground, and the spell spreads around its user.
-        private static readonly SpellCastMotion GroundSlam = new SpellCastMotion("Standing 2H Magic Area Attack 01", 1.35f, 2.15f);
+        private static readonly SpellCastMotion GroundSlam = new SpellCastMotion("Standing 2H Magic Area Attack 01", 1.35f, 2.15f, ListBothHands);
         // One hand is raised, as to help a creature or to protect oneself.
-        private static readonly SpellCastMotion RaisedHand = new SpellCastMotion("standing 1H cast spell 01", .75f, 1.45f);
+        private static readonly SpellCastMotion RaisedHand = new SpellCastMotion("standing 1H cast spell 01", .75f, 1.45f, ListRightHand);
         // Both hands lift the spell from the ground, as a wall or a summoned creature.
-        private static readonly SpellCastMotion RaisedHands = new SpellCastMotion("Standing 2H Cast Spell 01", 1.45f, 1.9f);
+        private static readonly SpellCastMotion RaisedHands = new SpellCastMotion("Standing 2H Cast Spell 01", 1.45f, 1.9f, ListBothHands);
 
         // From the ground, propped on the left hand: the free hand pushes the spell, and an armed one points its weapon.
-        private static readonly SpellCastMotion ProneUnarmed = new SpellCastMotion("Prone Cast Unarmed", .5f, 1.3f);
-        private static readonly SpellCastMotion ProneOneHanded = new SpellCastMotion("Prone Strike One Handed", .42f, 1.15f);
-        private static readonly SpellCastMotion ProneTwoHanded = new SpellCastMotion("Prone Strike Two Handed", .42f, 1.15f);
+        private static readonly SpellCastMotion ProneUnarmed = new SpellCastMotion("Prone Cast Unarmed", .5f, 1.3f, ListRightHand);
+        private static readonly SpellCastMotion ProneOneHanded = new SpellCastMotion("Prone Strike One Handed", .42f, 1.15f, ListRightHand);
+        private static readonly SpellCastMotion ProneTwoHanded = new SpellCastMotion("Prone Strike Two Handed", .42f, 1.15f, ListRightHand);
 
         // The roar of a rage, with the chest out: both fists low, or the weapon raised.
-        private static readonly SpellCastMotion BattleCryUnarmed = new SpellCastMotion("Battle Cry Unarmed", .66f, 1.95f);
-        private static readonly SpellCastMotion BattleCryOneHanded = new SpellCastMotion("Battle Cry One Handed", .66f, 1.95f);
-        private static readonly SpellCastMotion BattleCryTwoHanded = new SpellCastMotion("Battle Cry Two Handed", .66f, 1.95f);
+        private static readonly SpellCastMotion BattleCryUnarmed = new SpellCastMotion("Battle Cry Unarmed", .66f, 1.95f, ListHead);
+        private static readonly SpellCastMotion BattleCryOneHanded = new SpellCastMotion("Battle Cry One Handed", .66f, 1.95f, ListHead);
+        private static readonly SpellCastMotion BattleCryTwoHanded = new SpellCastMotion("Battle Cry Two Handed", .66f, 1.95f, ListHead);
 
         // The motions of the spells, whatever the hands hold.
         public static readonly SpellCastMotion[] ArrayMotion = new SpellCastMotion[] { Throw, Seize, Push, GroundSlam, RaisedHand, RaisedHands };
@@ -35,9 +39,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly string ClipName;
         public readonly float ReleaseSeconds;
         public readonly float EndSeconds;
+        // The hands the spell leaves from, or the head for a cry.
+        public readonly List<string> ListHandBoneName;
 
-        private SpellCastMotion(string ClipName, float ReleaseSeconds, float EndSeconds)
+        private SpellCastMotion(string ClipName, float ReleaseSeconds, float EndSeconds, List<string> ListHandBoneName)
         {
+            this.ListHandBoneName = ListHandBoneName;
             this.ClipName = ClipName;
             this.ReleaseSeconds = ReleaseSeconds;
             this.EndSeconds = EndSeconds;

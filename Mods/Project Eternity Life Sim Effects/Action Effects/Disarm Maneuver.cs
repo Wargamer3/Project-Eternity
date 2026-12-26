@@ -63,13 +63,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             AIDegreeOdds Odds = new AIDegreeOdds();
             int Bonus = AthleticsManeuverRules.GetDisarmModifier(Character, DisarmWeapon);
+            string SkillPath = "Athletics";
             if (AthleticsManeuverRules.DisarmsWithThievery(Character, DisarmWeapon))
             {
                 Bonus = AthleticsManeuverRules.GetThieveryDisarmModifier(Character, DisarmWeapon);
+                SkillPath = "Thievery";
             }
 
             Bonus += Holder.Combat.GetWeaponGripPenalty(HeldWeapon);
-            Odds.AddRoll(Bonus, AthleticsManeuverRules.GetMultipleAttackPenalty(Character, DisarmWeapon), SaveDifficulty.GetDisarmDC(Holder));
+            Odds.AddSkillRoll(Character, SkillPath, Bonus, AthleticsManeuverRules.GetMultipleAttackPenalty(Character, DisarmWeapon), SaveDifficulty.GetDisarmDC(Holder));
             WeakenedCreatureAI DisarmedHolder = new WeakenedCreatureAI(Fight, Character, Holder);
             if (Holder.Combat.GetWeaponGripPenalty(HeldWeapon) < LooseGripPenalty)
             {

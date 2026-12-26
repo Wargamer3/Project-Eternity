@@ -351,7 +351,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ProjectEternity.Core.Rendering.Animated3DModel ActiveGltf = Speaker.GamePiece.UnitGltfModel;
             if (ActiveGltf != null)
             {
-                Matrix SpeakerView = SorcererStreetGltf.Portrait(7f * Scale.Y, 150f * Scale.Y, 1540f * Scale.Y);
+                Matrix SpeakerView = SorcererStreetGltf.DialogPortrait(ActiveGltf, Scale.Y);
                 Matrix SpeakerProjection = SorcererStreetGltf.PortraitProjection(-1000f * Scale.Y, 1000f * Scale.Y);
                 SorcererStreetGltf.Draw(ActiveGltf, SpeakerView, SpeakerProjection, Matrix.Identity);
             }

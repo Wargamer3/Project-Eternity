@@ -386,6 +386,14 @@
     <Compile Include="Life Sim Skirmish Tests.cs" />
     <Compile Include="Life Sim Combat AI Tests.cs" />
     <Compile Include="Life Sim Real Time Encounter Tests.cs" />
+    <Compile Include="Life Sim Action Combat Tests.cs" />
+    <Compile Include="Life Sim Action Motion Tests.cs" />
+    <Compile Include="Life Sim Action Party Tests.cs" />
+    <Compile Include="Life Sim Action Shortcut Tests.cs" />
+    <Compile Include="Life Sim Piece Reach Tests.cs" />
+    <Compile Include="Life Sim Spell Effect Tests.cs" />
+    <Compile Include="Life Sim Action Area Tests.cs" />
+    <Compile Include="Life Sim Monster Character Tests.cs" />
     <Compile Include="Life Sim Skirmish Samples.cs" />
     <Compile Include="Life Sim Relationship Tests.cs" />
     <Compile Include="Life Sim Play Tests.cs" />

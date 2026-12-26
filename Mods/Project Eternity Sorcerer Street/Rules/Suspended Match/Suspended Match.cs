@@ -54,6 +54,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 ListGameScreen.Insert(0, ResumedMap);
                 ResumedMap.TogglePreview(true);
+                MatchMemory.ReleaseLobbyAndLoading();
                 // Showing the board starts its clock again.
                 ResumedMap.MapEnvironment.LoadClock(BR);
                 ResumedMap.MapEnvironment.OnNewPlayerPhase();

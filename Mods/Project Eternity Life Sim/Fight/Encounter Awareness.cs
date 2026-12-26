@@ -26,6 +26,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Dictionary<PlayerCharacter, DetectedPlace> DicLastKnownPlaceByObserver;
         // The observers it is hidden from because it diverted their attention, without cover or concealment, until its turn ends.
         public readonly List<PlayerCharacter> ListDivertedObserver;
+        // How many more of its turns the diversion lasts for some of them.
+        public readonly Dictionary<PlayerCharacter, int> DicAddedTurnsByObserver;
         // Those that found it in the fog that hides it, while it stays there.
         public readonly List<PlayerCharacter> ListFogObserver;
         // Set as the creature turns invisible: a combatant that joins the fight after it doesn't know where it is until it acts.
@@ -37,6 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicUnseenStateByObserver = new Dictionary<PlayerCharacter, EncounterAwareness.DetectionStates>();
             DicLastKnownPlaceByObserver = new Dictionary<PlayerCharacter, DetectedPlace>();
             ListDivertedObserver = new List<PlayerCharacter>();
+            DicAddedTurnsByObserver = new Dictionary<PlayerCharacter, int>();
             ListFogObserver = new List<PlayerCharacter>();
         }
 
@@ -255,7 +258,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ConditionRules.IsInvisible(Creature) && !SeesThroughInvisibility(Observer, Creature);
         }
 
-        // An observer whose spell lets it see invisible creatures, or the glow of a revealing light, sees an invisible creature; so does the one that marked it, and so do
+        // An observer with true sight or whose spell lets it see invisible creatures, or the glow of a revealing light, sees an invisible creature; so does the one that marked it, and so do
         // those its own spell makes invisible with it.
         public static bool SeesThroughInvisibility(PlayerCharacter Observer, PlayerCharacter Creature)
         {
@@ -265,7 +268,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Observer.ActiveSpells.SeesInvisible() || Creature.Combat.HasFlag(EncounterSight.RevealedFlag) || Creature.ActiveSpells.IsShownTo(Observer)
-                || Creature.Combat.HasFlagFrom(ConditionRules.SeenBySourceFlag, Observer) || SharesInvisibility(Observer, Creature);
+                || Creature.Combat.HasFlagFrom(ConditionRules.SeenBySourceFlag, Observer) || SharesInvisibility(Observer, Creature)
+                || TrueSight.SeesThroughInvisibility(Observer, Creature);
         }
 
         // True when one spell makes both creatures invisible, such as shared invisibility: they see each other.
@@ -345,6 +349,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             bool WasHidden = IsHiddenFromFoe(Fight, Creature);
             Detection.ListDivertedObserver.Clear();
+            Detection.DicAddedTurnsByObserver.Clear();
             Detection.UndetectedByNewObservers = false;
             DetectedPlace CurrentPlace = new DetectedPlace(Creature.Position, CombatFrame.FrameOf(Creature));
             foreach (PlayerCharacter Observer in Fight.Bodies)
@@ -366,6 +371,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             CreatureDetection Detection = EnsureDetection(Creature);
             Detection.ListDivertedObserver.Remove(Observer);
+            Detection.DicAddedTurnsByObserver.Remove(Observer);
             Detection.DicStealthStateByObserver[Observer] = StealthState;
             if (StealthState != DetectionStates.Observed)
             {
@@ -379,11 +385,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The creature diverts the attention of the observer: it is hidden from it, where it stands, without cover nor concealment.
-        public void NoteDiversion(PlayerCharacter Observer, PlayerCharacter Creature)
+        // The creature diverts the attention of the observer: it is hidden from it, where it stands, without cover nor concealment, until the end of its turn.
+        // AddedTurns: how many of its turns more.
+        public void NoteDiversion(PlayerCharacter Observer, PlayerCharacter Creature, int AddedTurns)
         {
             NoteStealth(Observer, Creature, DetectionStates.Hidden);
-            EnsureDetection(Creature).ListDivertedObserver.Add(Observer);
+            CreatureDetection Detection = EnsureDetection(Creature);
+            Detection.ListDivertedObserver.Add(Observer);
+            if (AddedTurns > 0)
+            {
+                Detection.DicAddedTurnsByObserver.Add(Observer, AddedTurns);
+            }
         }
 
         // The creature's turn ends: those it only diverted observe it again.
@@ -397,6 +409,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (PlayerCharacter DivertedObserver in new List<PlayerCharacter>(Detection.ListDivertedObserver))
             {
+                if (Detection.DicAddedTurnsByObserver.TryGetValue(DivertedObserver, out int AddedTurns) && AddedTurns > 0)
+                {
+                    Detection.DicAddedTurnsByObserver[DivertedObserver] = AddedTurns - 1;
+                    continue;
+                }
+
                 NoteStealth(DivertedObserver, Creature, DetectionStates.Observed);
             }
         }

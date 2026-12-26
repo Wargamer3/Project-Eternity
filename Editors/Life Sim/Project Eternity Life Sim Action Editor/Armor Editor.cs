@@ -9,7 +9,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 {
     public partial class ArmorEditor : BaseEditor
     {
-        private enum ItemSelectionChoices { Spell, Skill, Skin,  };
+        private enum ItemSelectionChoices { Spell, Skill, Skin, Trait };
 
         private ItemSelectionChoices ItemSelectionChoice;
 
@@ -70,6 +70,10 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             EditedArmor.StrengthRequirement = Convert.ToInt32(txtStrength.Value);
             EditedArmor.Category = Convert.ToString(cboCategory.SelectedItem);
             EditedArmor.Group = Convert.ToString(cboGroup.SelectedItem);
+            foreach (object TraitRow in lsTraits.Items)
+            {
+                EditedArmor.ListTraitsRelativePath.Add(TraitRow.ToString());
+            }
 
             FileStream FS = new FileStream(ItemPath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS);
@@ -103,12 +107,29 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                 cboGroup.Items.Add(LoadedArmor.Group);
             }
             cboGroup.SelectedItem = LoadedArmor.Group;
-
+            foreach (string TraitPath in LoadedArmor.ListTraitsRelativePath)
+            {
+                lsTraits.Items.Add(TraitPath);
+            }
         }
 
         private void tsmSave_Click(object sender, EventArgs e)
         {
             SaveItem(FilePath, Path.GetFileNameWithoutExtension(FilePath));
+        }
+
+        private void btnAddTrait_Click(object sender, EventArgs e)
+        {
+            ItemSelectionChoice = ItemSelectionChoices.Trait;
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimTraits));
+        }
+
+        private void btnRemoveTrait_Click(object sender, EventArgs e)
+        {
+            if (lsTraits.SelectedIndex >= 0)
+            {
+                lsTraits.Items.RemoveAt(lsTraits.SelectedIndex);
+            }
         }
 
         #region Skills

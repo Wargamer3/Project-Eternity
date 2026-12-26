@@ -93,18 +93,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
 
             sprExtraFrame = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Extra Frame 2");
-            CardIllustrations = new VisibleCardIllustrations(Content, CardGrid);
-        }
-
-        public override void Unload()
-        {
-            CardIllustrations.Release();
+            CardIllustrations = new VisibleCardIllustrations(Content);
         }
 
         public override void Update(GameTime gameTime)
         {
             CardGrid.Update(gameTime);
-            CardIllustrations.Update();
+            CardIllustrations.Update(CardGrid.GetOpenFolder().ListCard, CardGrid.GetFirstVisibleCard(), CardGrid.GetLastVisibleCard());
 
             if (InputHelper.InputConfirmPressed())
             {
@@ -145,7 +140,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             for (int C = CardGrid.GetFirstVisibleCard(); C < CardGrid.GetLastVisibleCard(); ++C)
             {
                 Rectangle Cell = CardGrid.GetCardRectangle(C, Ratio);
-                g.Draw(VisibleCardIllustrations.GetIllustration(ListShownCard[C].Card), Cell, null, Color.White, 0f, Vector2.Zero, SpriteEffects.None, 0.5f);
+                g.Draw(CardIllustrations.GetIllustration(ListShownCard[C].Card), Cell, null, Color.White, 0f, Vector2.Zero, SpriteEffects.None, 0.5f);
                 EditBookCardListScreen.DrawCardCount(g, fntMenuText, ListShownCard[C].QuantityOwned.ToString(), Cell, Ratio);
             }
 

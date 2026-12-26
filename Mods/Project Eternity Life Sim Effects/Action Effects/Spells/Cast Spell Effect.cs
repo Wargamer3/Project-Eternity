@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -38,7 +39,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return new CastSpellManeuver(CreateCastableSpell(), Capability.ActionCost);
         }
 
-        // The spell with the option the AI casts it with: the first one the spell offers. It amps a psi cantrip while it has a Focus Point, as it spends the most actions.
+        // The spell with the option the AI casts it with: the first one the spell offers, or the one that heals most for a treatment. It amps a psi cantrip while it has a
+        // Focus Point, as it spends the most actions.
         // Used on a section of a barrier, a spell that can target one is cast at it.
         private CastableSpell CreateAICastableSpell()
         {
@@ -51,7 +53,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<string> ListCastChoice = SpellToCast.GetCastChoices();
             if (ListCastChoice.Count > 0)
             {
-                SpellToCast = SpellToCast.CreateWithChoice(ListCastChoice[0]);
+                SpellToCast = SpellToCast.CreateWithChoice(TreatmentAI.GetBestChoiceAI(SpellToCast, ListCastChoice));
+            }
+
+            if (Params.ActivationContext.HasDestination && SpellToCast.NeedsDestination())
+            {
+                SpellToCast = SpellToCast.CreateWithDestination(Params.ActivationContext.Destination);
             }
 
             return SpellAimAI.CreateAimedAI(Params, SpellToCast);
@@ -287,12 +294,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListTownPanel));
         }
 
-        // The AI does not cast a spell that needs a destination it would choose, nor one whose barrier it found no place for.
+        // The AI does not cast a spell that needs a destination it would choose, unless the activation gives one, nor one whose barrier it found no place for.
         public override void ActivateAutomatedAction()
         {
             CharacterCapability Capability = Params.ActivationContext.ActivatedAction;
             CastableSpell SpellToCast = CreateAICastableSpell();
-            if (SpellToCast.NeedsDestination() || (SpellToCast.Placement == null && SpellToCast.NeedsPlacement()))
+            bool LacksDestination = SpellToCast.NeedsDestination() && !Params.ActivationContext.HasDestination;
+            if (LacksDestination || (SpellToCast.Placement == null && SpellToCast.NeedsPlacement()))
             {
                 return;
             }
@@ -315,6 +323,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int ActionsSpent = GetAIActionsSpent(Capability, SpellToCast);
+            if (Params.ActivationContext.HasDestination && SpellToCast.NeedsDestination())
+            {
+                if (new CastSpellManeuver(SpellToCast, ActionsSpent).CanUse(Params.Owner))
+                {
+                    Params.AIActionPreview.ExpectedMoveUnits = Vector3.Distance(Params.Owner.Position, Params.ActivationContext.Destination);
+                }
+
+                return true;
+            }
+
             return SpellCastAIPreview.PreviewSpellCastAI(Params, SpellToCast, new CastSpellManeuver(SpellToCast, ActionsSpent), ActionsSpent);
         }
 

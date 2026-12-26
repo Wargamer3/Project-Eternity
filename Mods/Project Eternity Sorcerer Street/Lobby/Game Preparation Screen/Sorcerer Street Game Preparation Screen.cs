@@ -82,6 +82,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return NewScreen;
         }
 
+        protected override void OpenPlayerSettingsScreen()
+        {
+            PushScreen(new SorcererStreetInventoryScreen((Player)PlayerManager.ListLocalPlayer[0]));
+        }
+
         protected override void StartGame()
         {
             foreach (Player RoomPlayer in Room.ListRoomPlayer)

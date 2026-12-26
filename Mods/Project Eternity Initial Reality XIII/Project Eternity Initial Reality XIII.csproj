@@ -46,6 +46,7 @@
     <Compile Include="Rendering\Stage Posed Model.cs" />
     <Compile Include="Rendering\Stage Rain Vertex.cs" />
     <Compile Include="Rendering\Stage Shadow Map.cs" />
+    <Compile Include="Rendering\Stage Sun Rays.cs" />
     <Compile Include="Rendering\Stage Vfx Coat.cs" />
     <Compile Include="Rendering\Stage Vfx Copy.cs" />
     <Compile Include="Rendering\Stage Vfx Curve.cs" />
@@ -57,6 +58,7 @@
     <Compile Include="Rendering\Stage Vfx Trail.cs" />
     <Compile Include="Rendering\Stage Vfx Vertex.cs" />
     <Compile Include="Rendering\Stage Vfx View.cs" />
+    <Compile Include="Rendering\Stage Views.cs" />
     <Compile Include="Rendering\Stage Weather.cs" />
     <Compile Include="Rendering\Stage World.cs" />
     <Compile Include="Scenes\Edited Scene Screen.cs" />

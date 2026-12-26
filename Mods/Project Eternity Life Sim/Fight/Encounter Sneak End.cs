@@ -12,12 +12,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // observed on a critical failure.
     // Cover against a combatant all along the way, at the start and at the end, gives +2, or +4 for greater cover. A combatant the creature ends with neither cover against
     // nor concealment from observes it without a check, unless the creature blends in the wild, or the combatant can't see it at all, as an invisible one: such a
-    // creature is hidden at worst.
+    // creature is hidden at worst. A short way in a terrain it knows, one no foe detects needs no check: it stays undetected (TerrainStealth).
     public sealed class EncounterSneakEnd : AutomatedAction
     {
         private readonly Skirmish Fight;
         private readonly List<PlayerCharacter> ListUnseenObserver;
         private readonly Dictionary<PlayerCharacter, int> DicStartCoverBonusByObserver;
+        // What lets the creature do without a check if it doesn't go far. Null when it needs one.
+        private readonly TerrainStealth KnownTerrain;
+        // Where the creature started, in the frame of its chunk then.
+        private readonly Vector3 StartPosition;
+        private readonly MapInfo StartFrame;
 
         public EncounterSneakEnd(Skirmish Fight, PlayerCharacter Creature)
             : base("Sneak", Creature)
@@ -33,14 +38,65 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     DicStartCoverBonusByObserver.Add(Observer, StealthRules.GetCoverBonus(Fight, Observer, Creature));
                 }
             }
+
+            StartPosition = Creature.Position;
+            StartFrame = CombatFrame.FrameOf(Creature);
+            KnownTerrain = Creature.Combat.WildSkills.GetUncheckedSneak();
+            if (KnownTerrain != null && (IsDetectedByFoe() || IsNearFoe(KnownTerrain.FoeDistanceFeet)))
+            {
+                KnownTerrain = null;
+            }
         }
 
-        private EncounterSneakEnd(Skirmish Fight, PlayerCharacter Creature, List<PlayerCharacter> ListUnseenObserver, Dictionary<PlayerCharacter, int> DicStartCoverBonusByObserver)
+        private EncounterSneakEnd(Skirmish Fight, PlayerCharacter Creature, List<PlayerCharacter> ListUnseenObserver, Dictionary<PlayerCharacter, int> DicStartCoverBonusByObserver,
+            TerrainStealth KnownTerrain, Vector3 StartPosition, MapInfo StartFrame)
             : base("Sneak", Creature)
         {
             this.Fight = Fight;
+            this.KnownTerrain = KnownTerrain;
+            this.StartPosition = StartPosition;
+            this.StartFrame = StartFrame;
             this.ListUnseenObserver = new List<PlayerCharacter>(ListUnseenObserver);
             this.DicStartCoverBonusByObserver = new Dictionary<PlayerCharacter, int>(DicStartCoverBonusByObserver);
+        }
+
+        private bool IsDetectedByFoe()
+        {
+            foreach (PlayerCharacter Observer in Fight.Bodies)
+            {
+                if (Observer != Owner && Observer.CurrentHP > 0 && !Fight.Relations.IsAllied(Owner, Observer)
+                    && EncounterAwareness.GetDetectionState(Fight, Observer, Owner) != EncounterAwareness.DetectionStates.Undetected)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool IsNearFoe(int DistanceFeet)
+        {
+            foreach (PlayerCharacter Observer in Fight.Bodies)
+            {
+                if (Observer.CurrentHP > 0 && Fight.Relations.IsHostile(Owner, Observer)
+                    && CombatFrame.Distance(Owner, Observer) <= OverworldEncounter.GetReachUnits(Owner, Observer, DistanceFeet))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // A way this short passes no closer to a foe than one of its ends.
+        private bool NeedsCheck()
+        {
+            if (KnownTerrain == null || IsNearFoe(KnownTerrain.FoeDistanceFeet))
+            {
+                return true;
+            }
+
+            return Vector3.Distance(CombatFrame.PositionIn(Owner, StartFrame), StartPosition) > PracticeMath.ToUnits(KnownTerrain.UncheckedSneakFeet) + 1f;
         }
 
         public override void OnStarted()
@@ -62,6 +118,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void CheckStealth(int Natural)
         {
             bool WasHidden = EncounterAwareness.IsHiddenFromFoe(Fight, Owner);
+            bool IsChecked = NeedsCheck();
             CheckAgainstEachDC StealthCheck = new CheckAgainstEachDC(Owner, CheckEvent.CheckKinds.Skill, "Stealth", Natural);
             foreach (PlayerCharacter Observer in ListUnseenObserver)
             {
@@ -78,10 +135,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                StrikeDegree Degree = StealthRules.RollStealth(Owner, StealthCheck.RollNatural(), CoverBonus, Observer);
+                if (!IsChecked)
+                {
+                    Fight.Awareness.NoteStealth(Observer, Owner, EncounterAwareness.DetectionStates.Undetected);
+                    continue;
+                }
+
+                StrikeDegree Degree = StealthRules.RollStealth(Owner, StealthCheck, CoverBonus, Observer);
                 if (StealthCheck.RerollsFailure(Degree))
                 {
-                    Degree = StealthRules.RollStealth(Owner, StealthCheck.RollNatural(), CoverBonus, Observer);
+                    Degree = StealthRules.RollStealth(Owner, StealthCheck, CoverBonus, Observer);
                 }
 
                 if (Degree == StrikeDegree.Failure && Owner.Combat.SneaksSurely)
@@ -109,7 +172,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             PlayCharacterSneak();
             EncounterAwareness.NoteLeftHiding(Fight, Owner, WasHidden);
-            StealthCheck.OfferResult();
+            if (IsChecked)
+            {
+                StealthCheck.OfferResult();
+            }
         }
 
         // What the traits and feats of the creature do about the nearest foe that no longer knows where it is.
@@ -136,7 +202,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override AutomatedAction Copy()
         {
-            return new EncounterSneakEnd(Fight, Owner, ListUnseenObserver, DicStartCoverBonusByObserver);
+            return new EncounterSneakEnd(Fight, Owner, ListUnseenObserver, DicStartCoverBonusByObserver, KnownTerrain, StartPosition, StartFrame);
         }
 
         public override void DoRead(ByteReader BR)

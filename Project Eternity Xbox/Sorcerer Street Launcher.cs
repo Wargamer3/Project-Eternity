@@ -20,6 +20,7 @@ namespace ProjectEternity.Xbox
         public const int ScreenWidth = 1920;
         public const int ScreenHeight = 1080;
         private const float StickDirectionThreshold = 0.6f;
+        private const float WheelValuePerSecond = 1440f;//12 notches of a mouse wheel
 
         private readonly GraphicsDeviceManager Graphics;
         public readonly XboxAudioSystem Audio;
@@ -27,6 +28,7 @@ namespace ProjectEternity.Xbox
         private readonly ControllerHelper Controller;
         private KeyboardState PreviousKeyboardState;
         private Vector2 PointerPosition;
+        private float ControllerWheelValue;
 
         public readonly List<GameScreen> ListScreen;
         private SpriteBatch NativeSpriteBatch;
@@ -50,7 +52,7 @@ namespace ProjectEternity.Xbox
         {
             get
             {
-                return "Left stick: pointer | A: select/confirm | B: cancel | D-pad: game menus | View: diagnostics";
+                return "Left stick: pointer | Right stick or triggers: scroll | A: select/confirm | B: cancel | D-pad: game menus | View: diagnostics";
             }
         }
 
@@ -82,6 +84,10 @@ namespace ProjectEternity.Xbox
             GameScreen.GraphicsDevice = GraphicsDevice;
             GameScreen.FMODSystem = Audio.SharedSystem;
             InitializeScreens(GraphicsDevice, Content);
+#if DEBUG
+            StartupCodeCompilation GameCode = new StartupCodeCompilation(AppDomain.CurrentDomain.GetAssemblies());
+            GameCode.Start();
+#endif
             ShowDiagnostics = Failed;
         }
 
@@ -138,7 +144,10 @@ namespace ProjectEternity.Xbox
                     PointerPosition += new Vector2(Stick.X, -Stick.Y) * Convert.ToSingle(GameTime.ElapsedGameTime.TotalSeconds) * 950f;
                     PointerPosition.X = MathHelper.Clamp(PointerPosition.X, 0, ScreenWidth - 1);
                     PointerPosition.Y = MathHelper.Clamp(PointerPosition.Y, 0, ScreenHeight - 1);
+                    float ScrollDirection = Controller.RightStickPosition().Y + Controller.LeftTriggerPosition() - Controller.RightTriggerPosition();
+                    ControllerWheelValue += ScrollDirection * Convert.ToSingle(GameTime.ElapsedGameTime.TotalSeconds) * WheelValuePerSecond;
                 }
+                int WheelValue = PhysicalMouse.ScrollWheelValue + Convert.ToInt32(ControllerWheelValue);
                 ButtonState LeftButton = ButtonState.Released;
                 ButtonState RightButton = ButtonState.Released;
                 if (Controller.IsButtonDown(Buttons.A))
@@ -149,14 +158,15 @@ namespace ProjectEternity.Xbox
                 {
                     RightButton = ButtonState.Pressed;
                 }
-                MouseHelper.MouseStateCurrent = new MouseState(Convert.ToInt32(PointerPosition.X), Convert.ToInt32(PointerPosition.Y), 0, LeftButton, ButtonState.Released, RightButton, ButtonState.Released, ButtonState.Released);
+                MouseHelper.MouseStateCurrent = new MouseState(Convert.ToInt32(PointerPosition.X), Convert.ToInt32(PointerPosition.Y), WheelValue, LeftButton, ButtonState.Released, RightButton, ButtonState.Released, ButtonState.Released);
             }
             else
             {
                 int PointerX = PhysicalMouse.X * ScreenWidth / GraphicsDevice.Viewport.Width;
                 int PointerY = PhysicalMouse.Y * ScreenHeight / GraphicsDevice.Viewport.Height;
+                int WheelValue = PhysicalMouse.ScrollWheelValue + Convert.ToInt32(ControllerWheelValue);
                 PointerPosition = new Vector2(PointerX, PointerY);
-                MouseHelper.MouseStateCurrent = new MouseState(PointerX, PointerY, PhysicalMouse.ScrollWheelValue, PhysicalMouse.LeftButton, PhysicalMouse.MiddleButton, PhysicalMouse.RightButton, PhysicalMouse.XButton1, PhysicalMouse.XButton2);
+                MouseHelper.MouseStateCurrent = new MouseState(PointerX, PointerY, WheelValue, PhysicalMouse.LeftButton, PhysicalMouse.MiddleButton, PhysicalMouse.RightButton, PhysicalMouse.XButton1, PhysicalMouse.XButton2);
             }
         }
 
@@ -350,10 +360,11 @@ namespace ProjectEternity.Xbox
             try
             {
                 SharedSpriteBatch.Scale = Matrix.CreateScale(Device.Viewport.Width / Convert.ToSingle(ScreenWidth), Device.Viewport.Height / Convert.ToSingle(ScreenHeight), 1f);
-                foreach (GameScreen ActiveScreen in ListScreen)
+                int LowestVisibleScreenIndex = GameScreen.GetLowestVisibleScreenIndex(ListScreen);
+                for (int S = 0; S <= LowestVisibleScreenIndex; ++S)
                 {
                     Device.SetRenderTarget(null);
-                    ActiveScreen.BeginDraw(SharedSpriteBatch);
+                    ListScreen[S].BeginDraw(SharedSpriteBatch);
                 }
                 Device.SetRenderTarget(null);
             }
@@ -377,7 +388,8 @@ namespace ProjectEternity.Xbox
                     SharedSpriteBatch.Scale = Matrix.CreateScale(Device.Viewport.Width / Convert.ToSingle(ScreenWidth), Device.Viewport.Height / Convert.ToSingle(ScreenHeight), 1f);
                     Device.Clear(Color.Black);
                     SharedSpriteBatch.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend);
-                    for (int S = ListScreen.Count - 1; S >= 0; --S)
+                    int LowestVisibleScreenIndex = GameScreen.GetLowestVisibleScreenIndex(ListScreen);
+                    for (int S = LowestVisibleScreenIndex; S >= 0; --S)
                     {
                         GameScreen ActiveScreen = ListScreen[S];
                         ActiveScreen.IsOnTop = S == 0;
@@ -386,9 +398,9 @@ namespace ProjectEternity.Xbox
                             ActiveScreen.Draw(SharedSpriteBatch);
                         }
                     }
-                    foreach (GameScreen ActiveScreen in ListScreen)
+                    for (int S = 0; S <= LowestVisibleScreenIndex; ++S)
                     {
-                        ActiveScreen.EndDraw(SharedSpriteBatch);
+                        ListScreen[S].EndDraw(SharedSpriteBatch);
                     }
                     SharedSpriteBatch.End();
                 }

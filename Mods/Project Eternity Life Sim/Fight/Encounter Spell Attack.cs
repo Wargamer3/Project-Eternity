@@ -385,6 +385,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Defense = Math.Max(Defense, TakenCover.GetExposedBonus(Target, CoverBonus));
             Defense = Math.Max(Defense, Target.ActiveSpells.GetCircumstanceDefense(Roll.ListSpellTraitPath));
             Defense = Math.Max(Defense, TargetArmorAgainstUser);
+            Defense = Math.Max(Defense, AttackSpell.GetRecognitionBonus(Target));
 
             Defense = Math.Max(0, Defense - Roll.SpellOutcome.CircumstanceArmorReduction);
             // A countermeasure against the cast gives its target a status bonus to its Armor Class against it, which doesn't stack with its own.
@@ -558,8 +559,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (Roll.Hit)
+            if (Roll.Hit && AttackSpell.ShownEffect != null)
             {
+                AttackSpell.ShownEffect.LandOn(Target);
             }
 
             PlayerCharacter HitTaker = Target;

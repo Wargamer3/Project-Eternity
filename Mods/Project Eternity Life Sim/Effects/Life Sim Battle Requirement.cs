@@ -44,6 +44,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string WouldDieRequirementName = "Life Sim Would Die";
         public const string DiesRequirementName = "Life Sim Dies";
         public const string LandsFromFallRequirementName = "Life Sim Lands From A Fall";
+        public const string LandedUnharmedRequirementName = "Life Sim Landed Unharmed";
         public const string GainsConditionRequirementName = "Life Sim Gains Condition";
         public const string OwnRollFailsRequirementName = "Life Sim Own Roll Fails";
         public const string GrowsRequirementName = "Life Sim Grows";

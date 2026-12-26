@@ -55,6 +55,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How well each combatant detects the others, such as an invisible creature undetected by those that didn't see it turn invisible.
         public readonly EncounterAwareness Awareness;
         public readonly KeptHitRolls AIHitRolls;
+        public readonly KeptSurroundings AISurroundings;
         // What the combatants recalled about the creatures in the fight.
         public readonly EncounterKnowledge Knowledge;
         public readonly CombatRelations Relations;
@@ -126,6 +127,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Spells = new Spellcast(this);
             Awareness = new EncounterAwareness();
             AIHitRolls = new KeptHitRolls();
+            AISurroundings = new KeptSurroundings(this);
             Knowledge = new EncounterKnowledge();
         }
 
@@ -327,7 +329,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (PlayerCharacter Combatant in Bodies)
             {
-                Combatant.Combat.InitiativeCircumstanceBonus = 0;
+                Combatant.Combat.InitiativeCircumstanceBonus = Combatant.Combat.OwnInitiativeBonus;
+                Combatant.Combat.InitiativeCircumstancePenalty = 0;
                 Combatant.Combat.ChooseInitiativeSkill();
             }
 
@@ -375,6 +378,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Body.Combat.Initiative = Roll + Body.Combat.GetInitiativeModifier() + Body.ActiveSpells.GetBonus("Status", RollNames.Initiative) + Body.Combat.InitiativeCircumstanceBonus;
+                Body.Combat.Initiative -= Body.Combat.InitiativeCircumstancePenalty;
                 Body.ActiveSpells.EndSpellsForRoll(RollNames.Initiative);
                 Order.Add(Body);
             }
@@ -391,6 +395,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (InitiativeComparison != 0)
                 {
                     return InitiativeComparison;
+                }
+                else if (First.Combat.WinsInitiativeTies != Second.Combat.WinsInitiativeTies)
+                {
+                    return Second.Combat.WinsInitiativeTies.CompareTo(First.Combat.WinsInitiativeTies);
                 }
                 else
                 {
@@ -751,6 +759,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            TrueSight.CheckIllusions(this);
             ApplyTurnStartEffects(Who);
             StartMinionTurns(Who);
             if (Who.CurrentHP <= 0)
@@ -1096,6 +1105,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Awareness.NoteTurnStart(this, Who);
             Who.Combat.StrikesThisTurn = 0;
+            Who.Combat.WallHolds.StartTurn();
+            Who.Combat.AssuredChecks.Forget();
+            Who.Combat.FooledItem = null;
             Who.Combat.ListHurtThisTurn.Clear();
             Who.UnarmedAttacks.RecoverLostAttacks();
             Who.Combat.Attacked = false;
@@ -1991,6 +2003,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Attacker.Combat.CombatEncounter != null && Attacker.Combat.CombatEncounter.Fight == this)
             {
+                if (IgnoredBarrier == null)
+                {
+                    return AISurroundings.GetRangedCover(Attacker, Target);
+                }
+
                 return RangedCover.Measure(Attacker, Target, Attacker.Position, CombatFrame.FrameOf(Attacker), Attacker, IgnoredBarrier);
             }
             return new RangedCover();
@@ -2039,7 +2056,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (Target.Combat.OffGuard || Target.Combat.Prone || Target.Combat.Grabbed || Target.Combat.HasFlagFrom(ConditionRules.OffGuardToSourceFlag, Attacker))
+            if (Target.Combat.OffGuard || (Target.Combat.Prone && !Target.Combat.GuardsWhileProne) || Target.Combat.Grabbed || Target.Combat.HasFlagFrom(ConditionRules.OffGuardToSourceFlag, Attacker)
+                || ConditionRules.IsOffGuardToOther(Target, Attacker))
             {
                 return true;
             }

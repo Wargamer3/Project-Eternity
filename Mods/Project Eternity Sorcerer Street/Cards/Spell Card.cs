@@ -127,7 +127,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void LoadCardAssets(ContentManager Content)
         {
-            sprCard = Content.Load<Texture2D>("Sorcerer Street/Spell Cards/" + Path);
+            sprCard = LoadIllustration(Content);
+        }
+
+        public override Texture2D LoadIllustration(ContentManager Content)
+        {
+            return Content.Load<Texture2D>("Sorcerer Street/Spell Cards/" + Path);
         }
 
         public override void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY, SorcererStreetMap Map = null)

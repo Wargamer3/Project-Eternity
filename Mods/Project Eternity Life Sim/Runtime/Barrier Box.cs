@@ -15,9 +15,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How much of the scene behind the box it hides, 1 for a solid box. A glowing box hides nothing: it adds its swatch to the scene as light, this strong.
         public readonly float Opacity;
         public readonly bool Glows;
+        // What the box is covered with, as in SpellBarrierLook. Empty for its swatch alone.
+        public readonly string PictureName;
 
-        public BarrierBox(Vector3 Foot, float Width, float Length, float Height, float Angle, Vector3 Swatch, float Opacity, bool Glows)
+        public BarrierBox(Vector3 Foot, float Width, float Length, float Height, float Angle, Vector3 Swatch, float Opacity, bool Glows, string PictureName)
         {
+            this.PictureName = PictureName;
             this.Foot = Foot;
             this.Width = Width;
             this.Length = Length;

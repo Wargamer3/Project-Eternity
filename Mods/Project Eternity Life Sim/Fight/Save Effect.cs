@@ -20,6 +20,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly bool DamagesArea;
         // The save is a basic save, which divides the effect's damage by its degree.
         public bool HasBasicSave;
+        // The affliction the save keeps away, or that the creature has already. Empty for an effect without one.
+        public string AfflictionPath;
         // The types of the damage the effect deals, as Fire. Empty for an effect without damage.
         public readonly List<string> ListDamageType;
         // The creatures the effect targets, as every creature in its area.
@@ -54,6 +56,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.IsTransferable = IsTransferable;
             this.DamageReactions = DamageReactions;
             ListDamageType = new List<string>();
+            AfflictionPath = string.Empty;
             Reactions = new SaveReactions();
         }
 

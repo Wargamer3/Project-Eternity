@@ -135,6 +135,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int DexCap = -1;
         // What its body protects it by while it wears no armor. Null for a body that doesn't.
         public NaturalArmor NaturalArmor;
+        // The armor that its body is, as plates of coral: it wears no other. Null for none.
+        public Armor BodyArmor;
+        // The weapons it uses as simpler ones.
+        private readonly List<WeaponFamiliarity> ListWeaponFamiliarity;
+        // True for one that adds its level to its attacks with a weapon it isn't trained in.
+        public bool AddsLevelWhenUntrained;
+        // The base weapons that nothing takes from its hands.
+        public readonly List<string> ListSecuredWeaponPath;
+        // The bonuses it always has to some rolls.
+        public readonly List<PassiveRollBonus> ListPassiveRollBonus;
+        public readonly List<SeekBonus> ListSeekBonus;
+        public readonly List<RunningSpeed> ListRunningSpeed;
+        // Its Speed in water. 0 for one that only swims as it walks, slower.
+        public int SwimSpeedFeet;
+        // The terrains where it can Take Cover without anything to get behind.
+        public readonly List<NaturalSurroundings.Terrains> ListCoverTerrain;
+        // Its recovery checks don't get harder as it is closer to death.
+        public bool RecoversSteadily;
         // How far from its master it can be in a fight, in feet. 0 for no limit.
         public int MasterTetherFeet;
         public int ArmorProficiency;
@@ -189,6 +207,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool CannotFlank;
         // The senses other than sight its body or its magic gives it.
         public readonly List<ActiveSpellSense> ListPassiveSense;
+        // The persistent damage it recovers from more easily.
+        public readonly List<PersistentTolerance> ListPersistentTolerance;
+        // What it makes of the treatments it gets, and of the care against its afflictions once it helps.
+        public readonly List<TreatmentAid> ListTreatmentAid;
+        public readonly List<AfflictionCare> ListPatientCare;
+        // Its sight through illusions. Null without one.
+        public TrueSight TrueSight;
+        // How much higher than usual the dying value it dies at is, and how much lower the DC of its recovery checks is.
+        public int AddedDyingLimit;
+        public int RecoveryDifficultyReduction;
+        public bool StepsIntoDifficultTerrain;
+        // Its own circumstance bonus to initiative.
+        public int OwnInitiativeBonus;
+        // It goes before those with the same initiative.
+        public bool WinsInitiativeTies;
+        private readonly Dictionary<string, int> DicSofteningByConditionName;
+        private readonly Dictionary<string, int> DicRestRecoveryByConditionName;
+        // How much the value of some conditions falls at least each time it does.
+        private readonly Dictionary<string, int> DicDecreaseByConditionName;
         // It flanks with its companions, and they with it, wherever they stand around a foe next to both.
         public bool FlanksWithCompanions;
         // The creatures with one of these traits understand it whatever it speaks, as animals do a friend of the forest.
@@ -226,6 +263,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // What its thrown weapons gain to their range increment, and the penalty of a throw for each increment beyond the first.
         public int ThrownRangeBonusFeet;
         public int ThrownIncrementPenalty;
+        // How much lower the check penalty to Stealth of the armor it is trained in is.
+        public int ArmorStealthReduction;
+        // How much of its Speed it Crawls, in percent. 0 for the usual 5 feet.
+        public int CrawlSpeedPercent;
+        // It isn't off-guard for being prone.
+        public bool GuardsWhileProne;
+        public bool SneaksAtFullSpeed;
+        // The multiple attack penalty of its attempts to Escape with some skills after one attack, doubled after more.
+        private readonly Dictionary<string, int> DicEscapeAttackPenaltyBySkill;
+        // How many times the usual distance its successful Long Jumps go, and whether its High Jumps go as high as a usual one goes far.
+        public int LongJumpMultiplier = 1;
+        public bool HighJumpsAsFar;
+        // Its jumps that end beside a wall.
+        public readonly WallHolds WallHolds;
+        // How much of its Speed must go over the ground for its Strides in a straight line to cross water, in percent. Below 0 when they don't.
+        private int WaterStrideGroundPercent = -1;
+        // How many checks it makes each time it picks a lock.
+        public int LockTries = 1;
+        // The skills it can use without rolling.
+        public readonly AssuredChecks AssuredChecks;
+        // How it recalls what it knows about creatures.
+        public readonly KnowledgeTraining KnowledgeTraining;
+        // The skills it uses for actions that ask for others.
+        private readonly List<SkillSubstitute> ListSkillSubstitute;
+        // The scroll or the wand it fooled into working for it. Null for none.
+        public TrickedItem FooledItem;
+        // How it learns spells from writings: the minutes it takes, 0 for the usual hours, whether a success is a critical one, and after how many days it can try a spell it failed
+        // to learn again, 0 for the next level only.
+        public int StudyMinutes;
+        public bool ImprovesStudySuccess;
+        public int StudyRetryDays;
         // The skills it can roll for initiative instead of Perception, and the one it rolls in this fight. Empty for Perception.
         public readonly List<string> ListInitiativeSkill;
         public string InitiativeSkill;
@@ -303,6 +371,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int SteadyCastingDifficulty;
         // What its allies add to its next initiative roll, as a scout that warns them.
         public int InitiativeCircumstanceBonus;
+        public int InitiativeCircumstancePenalty;
         // How close a creature must stand for the Strike of a reaction to be made at it with a ranged weapon, in feet. 0 when only a melee attack can be.
         public int RangedReactionFeet;
         public int SpeedPenaltyFeet;
@@ -640,6 +709,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListFreeActionTraitPath = new List<string>();
             CastsThisTurn = new TurnCasts();
             ListPassiveSense = new List<ActiveSpellSense>();
+            ListPersistentTolerance = new List<PersistentTolerance>();
+            ListTreatmentAid = new List<TreatmentAid>();
+            ListPatientCare = new List<AfflictionCare>();
+            DicSofteningByConditionName = new Dictionary<string, int>();
+            DicRestRecoveryByConditionName = new Dictionary<string, int>();
+            DicDecreaseByConditionName = new Dictionary<string, int>();
             ListFreeActionOffer = new List<FreeActionOffer>();
             Focus = new FocusPool();
             PreparedSlots = new PreparedSpells(Character);
@@ -665,7 +740,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MissedStrikeWeapons = new HashSet<Weapon>();
             ListStrikeOpening = new List<StrikeOpening>();
             ListWeaponReach = new List<WeaponReach>();
+            ListWeaponFamiliarity = new List<WeaponFamiliarity>();
+            ListSecuredWeaponPath = new List<string>();
+            ListPassiveRollBonus = new List<PassiveRollBonus>();
+            ListSeekBonus = new List<SeekBonus>();
+            ListRunningSpeed = new List<RunningSpeed>();
+            ListCoverTerrain = new List<NaturalSurroundings.Terrains>();
             ListInitiativeSkill = new List<string>();
+            AssuredChecks = new AssuredChecks(Character);
+            KnowledgeTraining = new KnowledgeTraining();
+            ListSkillSubstitute = new List<SkillSubstitute>();
+            DicEscapeAttackPenaltyBySkill = new Dictionary<string, int>(StringComparer.Ordinal);
+            WallHolds = new WallHolds();
             ListSuspendedCondition = new List<SuspendedCondition>();
             ListOpeningConditionName = new List<string>();
             ListUnderstandingTraitPath = new List<string>();
@@ -964,7 +1050,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool EquipArmor(Armor Armor)
         {
-            if (!Character.Inventory.CanEquipArmor(Armor))
+            if (BodyArmor != null || !Character.Inventory.CanEquipArmor(Armor))
             {
                 return false;
             }
@@ -1464,7 +1550,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (string FreeTraitPath in ListFreeActionTraitPath)
             {
-                if (Capability.ActionCost == 1 && Capability.HasTraitAsset(FreeTraitPath))
+                bool HasFreeTrait = Capability.HasTraitAsset(FreeTraitPath)
+                    || (Capability.SourceItem != null && SaveEffect.HasTraitName(Capability.SourceItem.ListTraitsRelativePath, FreeTraitPath));
+                if (Capability.ActionCost == 1 && HasFreeTrait)
                 {
                     return true;
                 }
@@ -1760,6 +1848,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicImmunityEndHour[Key] = Character.SimHour + Hours;
         }
 
+        // The Hit Points the character regains besides when the treatment heals it.
+        public int GetTreatmentHitPoints(string ActionPath)
+        {
+            int HitPoints = 0;
+            foreach (TreatmentAid OwnAid in ListTreatmentAid)
+            {
+                if (OwnAid.IsFor(ActionPath))
+                {
+                    HitPoints += OwnAid.GetHitPoints(Character.Level);
+                }
+            }
+
+            return HitPoints;
+        }
+
+        // How long the character stays immune to the treatment of one healer.
+        public double GetTreatmentImmunityHours(string ActionPath, double UsualHours)
+        {
+            double ImmunityHours = UsualHours;
+            foreach (TreatmentAid OwnAid in ListTreatmentAid)
+            {
+                if (OwnAid.ImmunityHours > 0 && OwnAid.IsFor(ActionPath))
+                {
+                    ImmunityHours = Math.Min(ImmunityHours, OwnAid.ImmunityHours);
+                }
+            }
+
+            return ImmunityHours;
+        }
+
         // The immunities without an end hour last until the character's daily preparations.
         private void EndImmunitiesAtDailyPreparations()
         {
@@ -1840,7 +1958,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (WeaponReach GivenReach in ListWeaponReach)
             {
-                if (CountHandsOn(Attack) == GivenReach.Hands && string.Equals(Attack.GetBaseWeaponPath(), GivenReach.BaseWeaponPath, StringComparison.OrdinalIgnoreCase))
+                if (GivenReach.AppliesTo(Attack, CountHandsOn(Attack)))
                 {
                     LongestFeet = Math.Max(LongestFeet, GivenReach.Feet);
                 }
@@ -1862,6 +1980,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             StartEncounterCooldown(Key, Rounds);
             DicTimedCooldownEndHour[Key] = Character.SimHour + Hours;
+        }
+
+        // A cooldown in time alone, which goes on out of fights.
+        public void StartTimedCooldown(string Key, double Hours)
+        {
+            DicTimedCooldownEndHour[Key] = Character.SimHour + Hours;
+        }
+
+        public bool HasTimedCooldown(string Key)
+        {
+            double EndHour;
+            return DicTimedCooldownEndHour.TryGetValue(Key, out EndHour) && Character.SimHour < EndHour;
         }
 
         // The character can use the ability again at once.
@@ -2591,6 +2721,111 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void ClearWeaponTrainings()
         {
             ListWeaponTraining.Clear();
+            ListWeaponFamiliarity.Clear();
+            ListSecuredWeaponPath.Clear();
+            AddsLevelWhenUntrained = false;
+        }
+
+        public void AddWeaponFamiliarity(WeaponFamiliarity LearnedFamiliarity)
+        {
+            ListWeaponFamiliarity.Add(LearnedFamiliarity);
+        }
+
+        // True for a weapon it uses as one of a simpler category.
+        public bool IsFamiliarWith(Weapon KnownWeapon)
+        {
+            foreach (WeaponFamiliarity LearnedFamiliarity in ListWeaponFamiliarity)
+            {
+                if (LearnedFamiliarity.Includes(KnownWeapon))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True for a weapon it is familiar with and uses as a simple one, even an advanced one.
+        public bool UsesAsSimple(Weapon KnownWeapon)
+        {
+            foreach (WeaponFamiliarity LearnedFamiliarity in ListWeaponFamiliarity)
+            {
+                if (LearnedFamiliarity.CountAsSimple && LearnedFamiliarity.Includes(KnownWeapon))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when its critical hits with the weapon have their critical specialization effect because it is familiar with it.
+        public bool HasFamiliarSpecialization(Weapon KnownWeapon)
+        {
+            foreach (WeaponFamiliarity LearnedFamiliarity in ListWeaponFamiliarity)
+            {
+                if (LearnedFamiliarity.SpecializationLevel > 0 && Character.Level >= LearnedFamiliarity.SpecializationLevel && LearnedFamiliarity.Includes(KnownWeapon))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The best bonus of the kind it always has to the roll. 0 for none.
+        public int GetPassiveRollBonus(string Kind, string Roll)
+        {
+            int Best = 0;
+            foreach (PassiveRollBonus OwnBonus in ListPassiveRollBonus)
+            {
+                if (OwnBonus.Kind == Kind && OwnBonus.Value > Best && BattleCondition.Listed(OwnBonus.Rolls, Roll))
+                {
+                    Best = OwnBonus.Value;
+                }
+            }
+
+            return Best;
+        }
+
+        // What its sharp senses add to Seek the creature. 0 for none.
+        public int GetSeekBonus(PlayerCharacter SoughtCreature)
+        {
+            int Best = 0;
+            foreach (SeekBonus OwnBonus in ListSeekBonus)
+            {
+                bool IsLost = OwnBonus.NeedsHearing && FindCondition("Deafened") != null;
+                if (!IsLost && OwnBonus.Bonus > Best && CombatFrame.Distance(Character, SoughtCreature) <= PracticeMath.ToUnits(OwnBonus.DistanceFeet))
+                {
+                    Best = OwnBonus.Bonus;
+                }
+            }
+
+            return Best;
+        }
+
+        // The most its own ways to run add to its land Speed now.
+        public int GetRunningSpeedFeet()
+        {
+            int MostFeet = 0;
+            foreach (RunningSpeed OwnSpeed in ListRunningSpeed)
+            {
+                if (OwnSpeed.Feet > MostFeet && OwnSpeed.Counts(Character))
+                {
+                    MostFeet = OwnSpeed.Feet;
+                }
+            }
+
+            return MostFeet;
+        }
+
+        // The body that is an armor is worn from now on.
+        public void WearBodyArmor()
+        {
+            if (BodyArmor != null)
+            {
+                WornArmor = BodyArmor;
+            }
         }
 
         public void AddWeaponTraining(WeaponTraining ReceivedTraining)
@@ -2675,7 +2910,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 SpeedFeet = Character.Ancestry.Speed;
             }
-            SpeedFeet -= GetGearSpeedPenaltyFeet();
+            SpeedFeet += Character.AutomaticBonuses.GetSpeedBonusFeet() - GetGearSpeedPenaltyFeet();
             Perception = Score("Perception", Character.WIS);
             Fortitude = Score("Fortitude", Character.CON);
             Reflex = Score("Reflex", Character.DEX);
@@ -2708,6 +2943,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 AncestryHP = Character.Ancestry.BaseHP;
             }
+
+            AncestryHP += Character.AutomaticBonuses.GetHitPointBonus();
             int ClassHP;
             if (Character.Class == null)
             {
@@ -2734,7 +2971,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 SpeedFeet = Character.Ancestry.Speed;
             }
-            SpeedFeet -= GetGearSpeedPenaltyFeet();
+            SpeedFeet += Character.AutomaticBonuses.GetSpeedBonusFeet() - GetGearSpeedPenaltyFeet();
             if (WornArmor != null)
             {
                 ItemArmor = WornArmor.ItemBonus;
@@ -2868,7 +3105,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The Speed the worn armor and the held shield take away, in feet.
-        private int GetGearSpeedPenaltyFeet()
+        public int GetGearSpeedPenaltyFeet()
         {
             int PenaltyFeet = 0;
             if (WornArmor != null)
@@ -3237,7 +3474,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool HasSpellcastingSource(string SourceName)
         {
-            return DicSpellcastingSourceByName.ContainsKey(SourceName);
+            return DicSpellcastingSourceByName.ContainsKey(SourceName) || IsFooledItemSource(SourceName);
         }
 
         public bool HasAnySpellcastingSource()
@@ -3247,6 +3484,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public SpellcastingSource GetSpellcastingSource(string SourceName)
         {
+            if (IsFooledItemSource(SourceName))
+            {
+                return FooledItem.Source;
+            }
+
             return DicSpellcastingSourceByName[SourceName];
         }
 
@@ -3263,7 +3505,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Owner.Combat.GetBestSpellAttackModifier();
             }
 
-            return Score("Spell Attack", Character.GetAttributeModifier(GetSpellcastingSource(SourceName).Attribute));
+            int AttackModifier = Score("Spell Attack", Character.GetAttributeModifier(GetSpellcastingSource(SourceName).Attribute));
+            if (IsFooledItemSource(SourceName))
+            {
+                return FooledItem.GetModifier(Character, AttackModifier);
+            }
+
+            return AttackModifier;
         }
 
         // The best bonus to spell attack rolls among the sources the character casts from. 0 without one.
@@ -3298,7 +3546,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Owner.Combat.GetBestSpellDifficultyClass() - StatusPenalty("Spell");
             }
 
-            return 10 + Score("Spell DC", Character.GetAttributeModifier(GetSpellcastingSource(SourceName).Attribute)) - StatusPenalty("Spell");
+            int DifficultyModifier = Score("Spell DC", Character.GetAttributeModifier(GetSpellcastingSource(SourceName).Attribute));
+            if (IsFooledItemSource(SourceName))
+            {
+                DifficultyModifier = FooledItem.GetModifier(Character, DifficultyModifier);
+            }
+
+            return 10 + DifficultyModifier - StatusPenalty("Spell");
         }
 
         private int Score(string Name, int Ability)
@@ -3312,12 +3566,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ProficiencyLink Link;
             if (!Character.DicProficiencyLevelByName.TryGetValue(Name, out Link) || Link == null)
             {
-                return UntrainedScore;
+                return UntrainedScore + GetUntrainedBonus(Name);
             }
 
             if (Link.ProficiencyRank == Proficiency.ProficiencyRanks.None)
             {
-                return UntrainedScore;
+                return UntrainedScore + GetUntrainedBonus(Name);
             }
 
             if (Link.HasPrintedModifier)
@@ -3326,6 +3580,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return UntrainedScore + Character.Level + PracticeMath.RankBonus(Link.ProficiencyRank);
+        }
+
+        // What the character adds to a check it isn't trained for: only those of skills have such a bonus.
+        public int GetUntrainedBonus(string ProficiencyPath)
+        {
+            if (Character.AutomaticBonuses.GetUntrainedSkillBonus() == 0 || !LifeSimCharacterParams.DicProficiencyByPath.TryGetValue(ProficiencyPath, out Proficiency CheckedProficiency))
+            {
+                return 0;
+            }
+
+            if (CheckedProficiency.Category != Proficiency.ProficiencyCategories.Skill && CheckedProficiency.Category != Proficiency.ProficiencyCategories.Lore)
+            {
+                return 0;
+            }
+
+            return Character.AutomaticBonuses.GetUntrainedSkillBonus();
+        }
+
+        // The modifier of a skill the character isn't trained in: its attributes, its bonuses to the skill and the worst status penalty to it.
+        private int GetUntrainedSkillModifier(string SkillPath)
+        {
+            int Modifier = Character.AutomaticBonuses.GetProficiencyBonus(SkillPath) + GetUntrainedBonus(SkillPath) + Character.GetProficiencyItemBonus(SkillPath)
+                + Character.ActiveSpells.GetSkillBonus(SkillPath);
+            int WorstPenalty = StatusPenalty(SkillPath);
+            foreach (PlayerCharacter.CharacterStats SkillAttribute in LifeSimCharacterParams.DicProficiencyByPath[SkillPath].ListStatModifier)
+            {
+                Modifier += Character.GetAttributeModifier(SkillAttribute);
+                WorstPenalty = Math.Max(WorstPenalty, StatusPenalty(SkillAttribute.ToString()));
+            }
+
+            return Modifier - WorstPenalty;
         }
 
         internal void ClearSaveOutcomeChanges()
@@ -3370,6 +3655,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicReliefByConditionName[ConditionName] = Math.Max(CurrentAmount, Amount);
         }
 
+        public void ClearConditionSoftenings()
+        {
+            DicSofteningByConditionName.Clear();
+        }
+
+        public void RaiseConditionSoftening(string ConditionName, int Amount)
+        {
+            DicSofteningByConditionName[ConditionName] = Math.Max(GetConditionSoftening(ConditionName), Amount);
+        }
+
+        // How much lower than its value a condition counts for the character.
+        public int GetConditionSoftening(string ConditionName)
+        {
+            DicSofteningByConditionName.TryGetValue(ConditionName, out int Amount);
+            return Amount;
+        }
+
+        public void ClearRestRecoveries()
+        {
+            DicRestRecoveryByConditionName.Clear();
+        }
+
+        public void RaiseRestRecovery(string ConditionName, int AddedValue)
+        {
+            DicRestRecoveryByConditionName[ConditionName] = Math.Max(GetRestRecovery(ConditionName), AddedValue);
+        }
+
+        // How much more than usual a night of rest lowers a condition of the character.
+        public int GetRestRecovery(string ConditionName)
+        {
+            DicRestRecoveryByConditionName.TryGetValue(ConditionName, out int AddedValue);
+            return AddedValue;
+        }
+
         public void CopyConditionReliefs(CharacterCombat SourceCombat)
         {
             foreach (KeyValuePair<string, int> SourceRelief in SourceCombat.DicReliefByConditionName)
@@ -3389,10 +3708,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.ActiveSpells.RelieveGainedCondition(GainedCondition);
         }
 
+        public void RaiseConditionDecrease(string ConditionName, int Amount)
+        {
+            DicDecreaseByConditionName[ConditionName] = Math.Max(Amount, GetConditionDecrease(ConditionName, 0));
+        }
+
+        public void ClearConditionDecreases()
+        {
+            DicDecreaseByConditionName.Clear();
+        }
+
+        private int GetConditionDecrease(string ConditionName, int UsualAmount)
+        {
+            if (DicDecreaseByConditionName.TryGetValue(ConditionName, out int OwnAmount))
+            {
+                return Math.Max(OwnAmount, UsualAmount);
+            }
+
+            return UsualAmount;
+        }
+
         // The value of a condition the character has falls, and the condition ends at 0.
         public void LowerCondition(ActiveCondition LoweredCondition, int Amount)
         {
-            LoweredCondition.Value = Math.Max(0, LoweredCondition.Value - Amount);
+            LoweredCondition.Value = Math.Max(0, LoweredCondition.Value - GetConditionDecrease(LoweredCondition.Name, Amount));
             if (LoweredCondition.Value == 0)
             {
                 EndCondition(LoweredCondition);
@@ -3699,10 +4038,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int C = 0; C < Conditions.Count; C++)
             {
                 ActiveCondition Condition = Conditions[C];
-                if (BattleCondition.AffectsRoll(Condition.Status, Roll) && Condition.GetStatusPenalty() > Worst && !Condition.PenaltiesAgainstSourceOnly
-                    && Condition.StatusPenaltyTraitPaths.Length == 0)
+                if (BattleCondition.AffectsRoll(Condition.Status, Roll) && !Condition.PenaltiesAgainstSourceOnly && Condition.StatusPenaltyTraitPaths.Length == 0)
                 {
-                    Worst = Condition.GetStatusPenalty();
+                    Worst = Math.Max(Worst, Condition.GetStatusPenalty() - GetConditionSoftening(Condition.Name));
                 }
             }
 
@@ -3713,7 +4051,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             int OwnModifier = Score("Acrobatics", Character.DEX) + Character.GetProficiencyItemBonus("Acrobatics");
             return Character.BattleForm.GetSkillModifier("Acrobatics", OwnModifier) + Character.ActiveSpells.GetSkillBonus("Acrobatics")
-                - Math.Max(StatusPenalty("Acrobatics"), StatusPenalty("DEX"));
+                - Math.Max(StatusPenalty("Acrobatics"), StatusPenalty("DEX")) - GetArmorCheckPenalty("Acrobatics");
         }
 
         public int GetPerceptionDC()
@@ -3724,7 +4062,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int GetStealthModifier()
         {
             int OwnModifier = Score("Stealth", Character.DEX) + Character.GetProficiencyItemBonus("Stealth");
-            return Character.BattleForm.GetSkillModifier("Stealth", OwnModifier) + Character.ActiveSpells.GetSkillBonus("Stealth") - Math.Max(StatusPenalty("Stealth"), StatusPenalty("DEX"));
+            return Character.BattleForm.GetSkillModifier("Stealth", OwnModifier) + Character.ActiveSpells.GetSkillBonus("Stealth")
+                - Math.Max(StatusPenalty("Stealth"), StatusPenalty("DEX")) - GetArmorCheckPenalty("Stealth");
         }
 
         public int GetPerformanceModifier()
@@ -3821,12 +4160,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public int GetInitiativeModifier()
         {
-            if (InitiativeSkill.Length == 0)
+            int ArmorPenalty = 0;
+            if (WornArmor != null && !PrintedArmor)
             {
-                return Perception;
+                ArmorPenalty = WornArmor.GetInitiativePenalty(Character.STR);
             }
 
-            return GetSkillCheckModifier(InitiativeSkill);
+            if (InitiativeSkill.Length == 0)
+            {
+                return Perception - ArmorPenalty;
+            }
+
+            return GetSkillCheckModifier(InitiativeSkill) - ArmorPenalty;
         }
 
         public bool DeniesAdvantageOf(PlayerCharacter Attacker)
@@ -3851,20 +4196,196 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return GetPerformanceModifier();
 
                 default:
-                    ProficiencyLink Training;
-                    if (Character.DicProficiencyLevelByName == null || !Character.DicProficiencyLevelByName.TryGetValue(SkillName, out Training))
+                    if (!Character.DicProficiencyLevelByName.TryGetValue(SkillName, out ProficiencyLink Training) || Training.ProficiencyRank == Proficiency.ProficiencyRanks.None)
                     {
-                        return 0;
+                        return GetUntrainedSkillModifier(SkillName) - GetArmorCheckPenalty(SkillName);
                     }
 
-                    return Training.GetCheckModifier(Character);
+                    return Training.GetCheckModifier(Character) - GetArmorCheckPenalty(SkillName);
             }
+        }
+
+        // The modifier of a check with the skill that is an attack, as to Trip or to Escape: the armor doesn't hinder it.
+        public int GetSkillAttackModifier(string SkillName)
+        {
+            return GetSkillCheckModifier(SkillName) + GetArmorCheckPenalty(SkillName);
+        }
+
+        public Proficiency.ProficiencyRanks GetSkillRank(string SkillPath)
+        {
+            ProficiencyLink Training;
+            if (!Character.DicProficiencyLevelByName.TryGetValue(SkillPath, out Training))
+            {
+                return Proficiency.ProficiencyRanks.None;
+            }
+
+            return Training.ProficiencyRank;
+        }
+
+        public void ClearSkillSubstitutes()
+        {
+            ListSkillSubstitute.Clear();
+        }
+
+        public void AddSkillSubstitute(SkillSubstitute LearnedSubstitute)
+        {
+            ListSkillSubstitute.Add(LearnedSubstitute);
+        }
+
+        // The skills it can use for an action that asks for the skill.
+        public List<string> GetSubstituteSkills(string AskedSkillPath)
+        {
+            List<string> ListSkillPath = new List<string>();
+            foreach (SkillSubstitute LearnedSubstitute in ListSkillSubstitute)
+            {
+                if (LearnedSubstitute.Replaces(AskedSkillPath))
+                {
+                    ListSkillPath.Add(LearnedSubstitute.SkillPath);
+                }
+            }
+
+            return ListSkillPath;
+        }
+
+        // The skill itself, or the one it uses instead when it is better with it.
+        public string GetUsableSkill(string AskedSkillPath)
+        {
+            string BestSkillPath = AskedSkillPath;
+            foreach (string SubstitutePath in GetSubstituteSkills(AskedSkillPath))
+            {
+                if (GetSkillCheckModifier(SubstitutePath) > GetSkillCheckModifier(BestSkillPath))
+                {
+                    BestSkillPath = SubstitutePath;
+                }
+            }
+
+            return BestSkillPath;
+        }
+
+        // True when the source is the item it fooled, which still works for it.
+        private bool IsFooledItemSource(string SourceName)
+        {
+            return SourceName == TrickedItem.SourceName && FooledItem != null && FooledItem.IsActive(Character);
+        }
+
+        public bool HasFooled(Item CastItem)
+        {
+            return FooledItem != null && FooledItem.FooledItem == CastItem && FooledItem.IsActive(Character);
+        }
+
+        // What the worn armor takes from a check with the skill, for one that isn't an attack. 0 for a skill that is neither of Strength nor of Dexterity.
+        // The printed skills of a creature count its armor already, and a battle form absorbs it.
+        public int GetArmorCheckPenalty(string SkillName)
+        {
+            if (WornArmor == null || PrintedArmor || Character.BattleForm.HasForm())
+            {
+                return 0;
+            }
+
+            switch (SkillName)
+            {
+                case "Acrobatics":
+                case "Athletics":
+                    return WornArmor.GetAgilityPenalty(Character.STR, WildSkills.Surroundings.IsIn(NaturalSurroundings.Terrains.Aquatic));
+
+                case "Stealth":
+                    int QuietReduction = 0;
+                    if (Training(WornArmor.Category) > 0)
+                    {
+                        QuietReduction = ArmorStealthReduction;
+                    }
+
+                    return WornArmor.GetStealthPenalty(Character.STR, QuietReduction);
+
+                case "Thievery":
+                    return WornArmor.GetCheckPenalty(Character.STR);
+
+                default:
+                    return 0;
+            }
+        }
+
+        // What the worn armor adds to a save against an effect that damages. 0 for a save other than Reflex.
+        public int GetCoveringBonus(string Save)
+        {
+            if (Save != "Reflex" || WornArmor == null || PrintedArmor || Character.BattleForm.HasForm())
+            {
+                return 0;
+            }
+
+            return WornArmor.GetCoveringBonus(Character.DEX);
+        }
+
+        // How far a Crawl goes. 0 for a creature too slow for it.
+        public int GetCrawlFeet()
+        {
+            int SpeedFeet = PracticeMath.LandSpeedFeet(Character);
+            if (SpeedFeet < 10)
+            {
+                return 0;
+            }
+
+            return Math.Max(5, SpeedFeet * CrawlSpeedPercent / 100);
+        }
+
+        public void ClearEscapeAttackPenalties()
+        {
+            DicEscapeAttackPenaltyBySkill.Clear();
+        }
+
+        public void LowerEscapeAttackPenalty(string SkillName, int Penalty)
+        {
+            int KnownPenalty;
+            if (DicEscapeAttackPenaltyBySkill.TryGetValue(SkillName, out KnownPenalty))
+            {
+                Penalty = Math.Min(Penalty, KnownPenalty);
+            }
+
+            DicEscapeAttackPenaltyBySkill[SkillName] = Penalty;
+        }
+
+        // The multiple attack penalty of an attempt to Escape with the skill now. SkillName: that of an unarmed attack isn't one.
+        public int GetEscapeAttackPenalty(string SkillName)
+        {
+            int AttackPenalty = PracticeMath.MapPenalty(StrikesThisTurn);
+            int PracticedPenalty;
+            if (DicEscapeAttackPenaltyBySkill.TryGetValue(SkillName, out PracticedPenalty))
+            {
+                return Math.Min(AttackPenalty, PracticedPenalty * Math.Min(2, StrikesThisTurn));
+            }
+
+            return AttackPenalty;
+        }
+
+        public void ClearWaterStride()
+        {
+            WaterStrideGroundPercent = -1;
+        }
+
+        public void LowerWaterStrideGround(int GroundPercent)
+        {
+            if (WaterStrideGroundPercent < 0 || GroundPercent < WaterStrideGroundPercent)
+            {
+                WaterStrideGroundPercent = GroundPercent;
+            }
+        }
+
+        public bool StridesOverWater()
+        {
+            return WaterStrideGroundPercent >= 0;
+        }
+
+        // True when a Stride that goes so far over the ground has the momentum to cross water.
+        public bool HasWaterMomentum(float GroundUnits)
+        {
+            return StridesOverWater() && GroundUnits >= PracticeMath.StrideUnits(Character) * WaterStrideGroundPercent / 100f - 1f;
         }
 
         public int GetAthleticsModifier()
         {
             int OwnModifier = Athletics + Character.GetProficiencyItemBonus("Athletics");
-            return Character.BattleForm.GetSkillModifier("Athletics", OwnModifier) + Character.ActiveSpells.GetSkillBonus("Athletics") - GetAthleticsStatusPenalty();
+            return Character.BattleForm.GetSkillModifier("Athletics", OwnModifier) + Character.ActiveSpells.GetSkillBonus("Athletics") - GetAthleticsStatusPenalty()
+                - GetArmorCheckPenalty("Athletics");
         }
 
         public int GetAthleticsStatusPenalty()
@@ -3882,7 +4403,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int C = 0; C < Conditions.Count; C++)
             {
                 ActiveCondition Condition = Conditions[C];
-                if (!BattleCondition.Listed(Condition.Circumstance, Roll) || Condition.PenaltiesAgainstSourceOnly)
+                if (!BattleCondition.Listed(Condition.Circumstance, Roll) || Condition.PenaltiesAgainstSourceOnly || IsGuardedFrom(Condition, Roll))
                 {
                     continue;
                 }
@@ -3903,6 +4424,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Worst;
+        }
+
+        // Being prone doesn't open the guard of a creature that knows how to fight from the ground.
+        private bool IsGuardedFrom(ActiveCondition HeldCondition, string Roll)
+        {
+            return GuardsWhileProne && Roll == "AC" && HeldCondition.Name == "Prone";
         }
 
         internal int ConsumeActionLoss(int AvailableActions)
@@ -4096,7 +4623,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Hiding counts only the concealment the character can Hide or Sneak with.
-        internal int GetSpellVisibilityCheck(bool IgnoreConcealment, bool Hiding)
+        internal int GetSpellVisibilityCheck(PlayerCharacter Observer, bool IgnoreConcealment, bool Hiding)
         {
             if (CombatEncounter == null)
             {
@@ -4104,7 +4631,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             bool Moving = StartingMoveAction || CombatEncounter.IsMoving(Character);
             bool InBrightLight = EncounterLight.GetLightLevel(CombatEncounter.Fight, Character) == EncounterLight.LightLevels.Bright;
-            return Character.ActiveSpells.GetVisibilityCheck(Moving, IgnoreConcealment, InBrightLight, Hiding);
+            return Character.ActiveSpells.GetVisibilityCheck(Observer, Moving, IgnoreConcealment, InBrightLight, Hiding);
         }
 
         /// <summary>
@@ -4373,7 +4900,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                int Next = Condition.Value - 1;
+                int Next = Condition.Value - GetConditionDecrease(Condition.Name, 1);
                 int Floor = ConditionRules.GetFloor(Character, Condition);
                 if (Next < Floor)
                 {

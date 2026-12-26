@@ -37,6 +37,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private readonly IEditedSceneWorld World;
         private CinematicPlayback Playback;
+        private SceneButtonReader ButtonReader;
         private Dictionary<string, string> DicGivenName;
         // The last scene the names were written in: a scene can go on with another one.
         private CinematicScene NamedScene;
@@ -224,6 +225,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             NamedScene = Scene;
             WriteNames(Scene, DicGivenName);
             Playback = new CinematicPlayback(Scene, Device, Content, string.Empty, string.Empty, string.Empty, World);
+            ButtonReader = new SceneButtonReader();
             Playback.PlayFrom(0);
             PageClock.Restart();
             ReadCues(Playback.PlayingRoute);
@@ -554,6 +556,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Gives the scene the buttons the player presses. Once for each frame of the game, which can have no tick, or several.
+        /// </summary>
+        public void ReadButtons()
+        {
+            ButtonReader.Read(Playback);
         }
 
         /// <summary>

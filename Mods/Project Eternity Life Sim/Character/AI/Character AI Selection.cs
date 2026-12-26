@@ -191,7 +191,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            KeptSurroundings Surroundings = Character.Combat.CombatEncounter.Fight.AISurroundings;
+            Surroundings.StartKeeping();
             AIDecisionTrace Decision = ScoreAIBehaviors(ListConsideredBehavior, "Combat action", ListForbidden);
+            Surroundings.StopKeeping();
             LastAIDecision = Decision;
             return SelectBestAIBehavior(ListConsideredBehavior, Decision);
         }

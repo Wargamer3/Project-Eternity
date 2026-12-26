@@ -35,6 +35,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         #endregion
 
         private readonly Player ActivePlayer;
+        private readonly CubeBackgroundSmall PreviousCubeBackground;
         private LobbyMenuList MenuList;
 
         public SorcererStreetInventoryScreen(Player ActivePlayer)
@@ -43,6 +44,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             RequireDrawFocus = true;
             this.ActivePlayer = ActivePlayer;
 
+            PreviousCubeBackground = CubeBackground;
             CubeBackground = new CubeBackgroundSmall();
         }
 
@@ -75,6 +77,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Unload()
         {
             CubeBackground.Unload();
+            CubeBackground = PreviousCubeBackground;
         }
 
         public override void Update(GameTime gameTime)
@@ -180,7 +183,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return "Watch the cutscenes";
 
                 default:
-                    return "Return to the lobby";
+                    return "Return to the previous screen";
             }
         }
 

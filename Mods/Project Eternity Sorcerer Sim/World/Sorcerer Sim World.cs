@@ -1,5 +1,8 @@
 using System;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+using ProjectEternity.Core;
+using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Item;
 using ProjectEternity.GameScreens.LifeSimScreen;
 
@@ -10,6 +13,9 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
     /// </summary>
     public sealed class SorcererSimWorld : NavMapGameManager
     {
+        // Opens the cards of the sorcerer, and closes them.
+        public const Keys BookKey = Keys.K;
+
         private const string StartAreaName = "Start";
         // Where the introduction shows people far from the start. A world without it has nobody to show.
         private const string IntroductionAreaName = "Introduction";
@@ -31,6 +37,9 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         // What the player chose for Life Sim, given back when they leave.
         private readonly bool HadBakedLight;
         private readonly bool HadMsaa;
+        private readonly bool HadSoftShade;
+        // Set by a fight: the weapon then goes back in its place with a gesture. Otherwise it is already there.
+        private bool HasDrawnWeapon;
 
         public SorcererSimWorld(WorldSlot SelectedWorld, Sorcerer PlayedSorcerer)
             : base(SelectedWorld)
@@ -42,11 +51,15 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             // Thousands of roofs and battlements are seen from far away: without smooth edges they flicker as the view moves.
             HadMsaa = PictureOptions.Msaa;
             PictureOptions.Msaa = true;
+            // The city is all stone and corners, and its shaded side looks flat without it.
+            HadSoftShade = PictureOptions.Shade;
+            PictureOptions.Shade = true;
             TownTexture.Size = FarTextureSize;
             ForestCanopy.RoofStart = FarRoofStart;
             ForestCanopy.RoofEnd = FarRoofEnd;
             // The camera follows close behind the sorcerer, so nothing has to leave its way.
             HidesViewBlockers = false;
+            Encounters.RealTimeEncounters = true;
         }
 
         // Puts the sorcerer in the world where they were last saved, or at the start of the world when they never were.
@@ -142,11 +155,52 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                 PlayedSorcerer.Body.Animation.BodySprings.AirDrag = CapeAirDrag;
             }
 
+            PlayerOverseer SorcererPlayer = ListLocalPlayer[0];
+            if (SorcererPlayer.IsPlayingInWorld() && SorcererPlayer.KeyPressed(BookKey))
+            {
+                PushScreen(new BookScreen(PlayedSorcerer, SorcererPlayer));
+            }
+
             base.Update(gameTime);
+            CarryWeapon(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
             if (PlayedSorcerer.HasReadyMatch())
             {
                 // The match shows the world from its first frame.
                 TownMass.PrepareViewDepth(GraphicsDevice, null);
+            }
+        }
+
+        // The weapon is in hand for a fight and on the back the rest of the time, where it is out of the way of the cards.
+        private void CarryWeapon(float ElapsedSeconds)
+        {
+            ArmedTraversal Equipment = PlayedSorcerer.Body.Movement.TraversalEquipment;
+            if (PlayedSorcerer.Body.Combat.CombatEncounter != null)
+            {
+                Equipment.Draw(PlayedSorcerer.Body);
+                HasDrawnWeapon = true;
+                return;
+            }
+
+            float WearSeconds = float.MaxValue;
+            if (HasDrawnWeapon)
+            {
+                WearSeconds = ElapsedSeconds;
+            }
+
+            Equipment.Wear(PlayedSorcerer.Body, WearSeconds);
+            if (Equipment.IsWorn)
+            {
+                HasDrawnWeapon = false;
+            }
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+            base.Draw(g);
+            if (IsOnTop && ListLocalPlayer[0].IsPlayingInWorld())
+            {
+                // Under the lines Life Sim writes there.
+                TextHelper.DrawText(g, BookKey + " shows your cards", new Vector2(40, 96), Color.LightGray);
             }
         }
 
@@ -156,6 +210,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             PlayingSorcerers.Remove(PlayedSorcerer);
             PictureOptions.BakedLight = HadBakedLight;
             PictureOptions.Msaa = HadMsaa;
+            PictureOptions.Shade = HadSoftShade;
             TownTexture.Size = TownTexture.DefaultSize;
             ForestCanopy.RoofStart = ForestCanopy.DefaultRoofStart;
             ForestCanopy.RoofEnd = ForestCanopy.DefaultRoofEnd;

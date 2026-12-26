@@ -377,7 +377,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public override void Update(GameTime gameTime)
         {
             MapScrollbar.Update(gameTime);
-            MapScrollbar.UpdateMouseWheel(MapListArea, MapsPerWheelNotch);
+            MapScrollbar.UpdateMouseWheel(MapsPerWheelNotch);
 
             if (MouseHelper.MouseStateCurrent.Position != MouseHelper.MouseStateLast.Position)
             {

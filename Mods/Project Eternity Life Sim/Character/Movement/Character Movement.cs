@@ -40,6 +40,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class CharacterMovement
     {
         private readonly PlayerCharacter Character;
+        // How fast a character without a swim Speed crosses water, as a Speed in feet.
+        public const float UsualSwimFeet = 16.25f;
 
         public bool OnBike;
         public Vector3 MovementSpeed = Vector3.Zero;
@@ -70,6 +72,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly WeaponLocomotion TwoHandedMovement;
         public ItemHandover Handover;
         public float WallRunPace = 1f;
+        public float ClimbPace = 1f;
         // Jumps the character can still make in the air before landing again.
         public int AirJumps;
         // The pace given by what the body stands on, such as an arena speed strip. The match sets it again every update.
@@ -461,6 +464,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             SwimPace = 1f;
             WallRunPace = 1f;
+            ClimbPace = 1f;
             AirJumps = 0;
         }
 

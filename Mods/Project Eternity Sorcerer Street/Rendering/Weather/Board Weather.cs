@@ -19,10 +19,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const float StormShade = 0.25f;
 
         private static readonly Vector3 FlashLight = new Vector3(1.15f, 1.2f, 1.3f);
+        // What is left of the light under the dust of a sandstorm.
+        private static readonly Vector3 SandLight = new Vector3(1.08f, 0.9f, 0.68f);
 
         private readonly SorcererStreetMap Map;
         private readonly BoardWeatherShader Shader;
+        private readonly BoardWeatherParticles Particles;
         private readonly BoardPrecipitation Precipitation;
+        private readonly BoardSand Sand;
+        private readonly BoardFallingLeaves CherryPetals;
+        private readonly BoardFallingLeaves AutumnLeaves;
+        private readonly BoardFireflies Fireflies;
         private readonly BoardCloudLayers CloudLayers;
         private readonly BoardWeatherSounds Sounds;
         private readonly BoardLightning Lightning;
@@ -38,7 +45,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             this.Map = Map;
             Shader = new BoardWeatherShader();
-            Precipitation = new BoardPrecipitation();
+            Particles = new BoardWeatherParticles();
+            Precipitation = new BoardPrecipitation(Particles);
+            Sand = new BoardSand(Particles);
+            CherryPetals = new BoardFallingLeaves(Particles, BoardFallingLeaves.LeafKinds.CherryPetals);
+            AutumnLeaves = new BoardFallingLeaves(Particles, BoardFallingLeaves.LeafKinds.AutumnLeaves);
+            Fireflies = new BoardFireflies(Particles);
             CloudLayers = new BoardCloudLayers();
             Sounds = new BoardWeatherSounds();
             Lightning = new BoardLightning(Sounds);
@@ -56,6 +68,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     Sounds.LoadThunder();
                 }
+                if (PossibleWeather.WeatherType == TimePeriod.WeatherTypes.Sandstorm)
+                {
+                    Sounds.LoadSandstorm();
+                }
             }
         }
 
@@ -63,10 +79,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             float ElapsedSeconds = Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds);
             UpdateShownValues(ElapsedSeconds, ActiveTimePeriod);
+            Particles.Update(ElapsedSeconds);
             Precipitation.Update(ElapsedSeconds, ShownValues);
+            Sand.Update(ElapsedSeconds, ShownValues);
+            CherryPetals.Update(ElapsedSeconds, ShownValues);
+            AutumnLeaves.Update(ElapsedSeconds, ShownValues);
+            Fireflies.Update(ElapsedSeconds, ShownValues);
             CloudLayers.Update(ElapsedSeconds, ShownValues);
             Lightning.Update(ElapsedSeconds, ShownValues.StrikesPerMinute);
             Sounds.UpdateRain(ShownValues.Rain);
+            Sounds.UpdateSandstorm(ShownValues.Sand);
         }
 
         private void UpdateShownValues(float ElapsedSeconds, TimePeriod ActiveTimePeriod)
@@ -98,6 +120,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             float ShadingCover = MathHelper.Clamp((ShownValues.CloudCover - LightCloudCover) / (1f - LightCloudCover), 0f, 1f);
             Vector3 CloudyLight = DaylightTint * (1f - ShadingCover * CloudShade - ShownValues.CloudDarkness * StormShade);
+            CloudyLight *= Vector3.Lerp(Vector3.One, SandLight, ShownValues.Sand);
 
             return Vector3.Lerp(CloudyLight, FlashLight, Lightning.Brightness);
         }
@@ -107,7 +130,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         /// </summary>
         public void DrawBehindSquares(GraphicsDevice g, Camera3D BoardCamera, Vector3 Light)
         {
-            if (ShownValues.Fog <= 0)
+            if (ShownValues.GetFogStrength() <= 0)
             {
                 return;
             }
@@ -130,9 +153,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.End();
             Shader.Begin(g.GraphicsDevice, Map.Content, BoardCamera, Map.TileSize.X, Light, Squares.HighestHeight, IsBoardIn3D);
             CloudLayers.DrawVeil(g.GraphicsDevice, Shader, ShownValues, Squares);
-            Precipitation.Draw(g.GraphicsDevice, Shader, ShownValues, Squares, IsBoardIn3D);
+            if (ShownValues.HasParticles())
+            {
+                DrawParticles(g.GraphicsDevice, IsBoardIn3D);
+            }
+
             Shader.End(g.GraphicsDevice);
             g.Begin();
+        }
+
+        private void DrawParticles(GraphicsDevice g, bool IsBoardIn3D)
+        {
+            Particles.BeginDraw(g, Shader, Squares);
+            Precipitation.Draw(g, Shader, ShownValues, IsBoardIn3D);
+            Sand.Draw(g, Shader, ShownValues);
+            CherryPetals.Draw(g, Shader, ShownValues.Petals, IsBoardIn3D);
+            AutumnLeaves.Draw(g, Shader, ShownValues.Leaves, IsBoardIn3D);
+            Fireflies.Draw(g, Shader, ShownValues, Squares);
         }
 
         private void FindSquares()
@@ -146,11 +183,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public void StopSounds()
         {
             Sounds.StopRain();
+            Sounds.StopSandstorm();
         }
 
         public void Unload()
         {
-            Precipitation.Unload();
+            Particles.Unload();
             CloudLayers.Unload();
             Sounds.Unload();
         }

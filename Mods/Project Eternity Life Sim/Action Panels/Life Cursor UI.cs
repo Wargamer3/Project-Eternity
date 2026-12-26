@@ -41,7 +41,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 EnsureCamera();
             }
             // The fight panels write their own lines where the Life hints go.
-            bool Fighting = Owner.Session != null && (Owner.Session.Practice != null || Owner.Session.Fighting);
+            bool Fighting = Owner.IsInActionFight() || (Owner.Session != null && (Owner.Session.Practice != null || Owner.Session.Fighting));
             bool InDungeon = (Owner.Session != null && Owner.Session.InDungeon == true);
             if (Active && !HasWorld && !InDungeon)
             {

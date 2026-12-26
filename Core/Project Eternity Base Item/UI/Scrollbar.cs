@@ -101,16 +101,28 @@ namespace ProjectEternity.Core.Item
         }
 
         /// <summary>
-        /// Scroll with the mouse wheel when the mouse is over the list that this scrollbar moves.
+        /// Scroll with the mouse wheel when the mouse is over the list that this scrollbar moves, for a screen with several lists.
         /// </summary>
         /// <param name="ListArea">Where the list is drawn.</param>
         /// <param name="WheelNotchValue">How far one notch of the wheel scrolls.</param>
         public void UpdateMouseWheel(Rectangle ListArea, float WheelNotchValue)
         {
-            int WheelValue = MouseHelper.InputMouseWheelValue();
             int MouseX = MouseHelper.MouseStateCurrent.X;
             int MouseY = MouseHelper.MouseStateCurrent.Y;
-            if (WheelValue != 0 && (ListArea.Contains(MouseX, MouseY) || IsInsideTrack(MouseX, MouseY)))
+            if (ListArea.Contains(MouseX, MouseY) || IsInsideTrack(MouseX, MouseY))
+            {
+                UpdateMouseWheel(WheelNotchValue);
+            }
+        }
+
+        /// <summary>
+        /// Scroll with the mouse wheel wherever the mouse is, for a screen with a single list.
+        /// </summary>
+        /// <param name="WheelNotchValue">How far one notch of the wheel scrolls.</param>
+        public void UpdateMouseWheel(float WheelNotchValue)
+        {
+            int WheelValue = MouseHelper.InputMouseWheelValue();
+            if (WheelValue != 0)
             {
                 ScrollTo(ScrollbarValue - WheelValue / WheelValuePerNotch * WheelNotchValue);
             }

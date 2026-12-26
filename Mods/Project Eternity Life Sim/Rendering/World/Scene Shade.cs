@@ -9,9 +9,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class SceneShade
     {
+        // How far around a point the soft shade looks for what hides the sky: 4 metres.
+        const float OcclusionReach = 130f;
+        // How much of its light a closed corner loses.
+        const float OcclusionStrength = 0.82f;
+        // How much more light an open place in the shade receives under a clear sun.
+        const float OpenShadeLight = 0.5f;
         static Effect Effect;
         static RenderTarget2D Scene;
-        static RenderTarget2D Depth;
         static RenderTarget2D Occlusion;
         static RenderTarget2D Soft;
         // The light shafts, blurred along the lines through the sun.
@@ -67,8 +72,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, new Color(SkyDraw.FogColor), 1f, 0);
         }
 
-        public static void Present(GraphicsDevice Device, Camera3D Camera, NavMapGameManager World, System.Collections.Generic.IList<MapInfo> Terrain, Action<GraphicsDevice, Matrix,
-            Matrix> DrawDepth = null, Matrix? SceneProjection = null, bool Indoor = false)
+        public static void Present(GraphicsDevice Device, Camera3D Camera, NavMapGameManager World, System.Collections.Generic.IList<MapInfo> Terrain, Matrix? SceneProjection = null,
+            bool Indoor = false)
         {
             if (Device == null || Scene == null)
             {
@@ -125,50 +130,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
         
-            Device.SetRenderTarget(Depth);
-            Device.Viewport = Pane;
-            Device.BlendState = BlendState.Opaque;
-            Device.DepthStencilState = DepthStencilState.Default;
-            Device.RasterizerState = RasterizerState.CullNone;
-            Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Color.Black, 1f, 0);
-            if (DrawDepth != null)
-            {
-                DrawDepth(Device, View, Projection);
-            }
-            else if (Camera != null && Terrain != null)
-            {
-                if (!HeightDraw.DrawDepthLoaded(Device, View, Projection))
-                {
-                    for (int T = 0; T < Terrain.Count; T++)
-                    {
-                        HeightDraw.DrawDepth(Device, Terrain[T], View, Projection);
-                    }
-                }
-        
-        
-                LifeSimRenderResources.Get(Device).Shadows.FillView(Device, World, Terrain, View, Projection);
-            }
-        
-        
             // Composite indirect light into the preserved scene, before the final
             // pane is presented. No target switches may erase an earlier pane.
             Device.SetRenderTarget(Scene);
             if (!Indoor)
             {
-                VoxelGi.Apply(Device, World, Terrain, View, Projection, Depth, Scene);
+                VoxelGi.Apply(Device, World, Terrain, View, Projection, null, Scene);
             }
         
         
+            // Everything the scene drew is in this depth, people and trees included.
+            Texture2D WorldDepth = CopySurfaceDepth(Device);
+            Vector2 Fog = Vector2.Zero;
+            float ShadeLight = 0f;
+            if (!Indoor)
+            {
+                Fog = new Vector2(SkyDraw.FogStart, 1f / SkyDraw.FogSpan);
+                // The red of the sun is full under a clear sky and falls with the clouds.
+                ShadeLight = OpenShadeLight * SkyDraw.Daylight * SkyDraw.SunTint.X;
+            }
+
+            Device.BlendState = BlendState.Opaque;
+            Device.DepthStencilState = DepthStencilState.None;
+            Device.RasterizerState = RasterizerState.CullNone;
             float Tan = 1f / Math.Max(Projection.M22, 0.001f);
             Vector2 UvPer = new Vector2(0.5f / (Aspect * Tan), 0.5f / Tan);
             Effect.Parameters["Near"].SetValue(NearClip);
             Effect.Parameters["Far"].SetValue(FarClip);
-            Effect.Parameters["Radius"].SetValue(28f);
+            Effect.Parameters["Radius"].SetValue(OcclusionReach);
+            Effect.Parameters["Strength"].SetValue(OcclusionStrength);
+            Effect.Parameters["OpenShadeLight"].SetValue(ShadeLight);
+            Effect.Parameters["Fog"].SetValue(Fog);
+            Effect.Parameters["Aspect"].SetValue(Aspect);
+            Effect.Parameters["EyePerUv"].SetValue(new Vector2(Aspect * Tan, Tan));
             Effect.Parameters["UvPerUnit"].SetValue(UvPer);
             Effect.Parameters["Pixel"].SetValue(new Vector2(1f / Pane.Width, 1f / Pane.Height));
-            Effect.Parameters["DepthMap"].SetValue(Depth);
+            Effect.Parameters["DepthMap"].SetValue(WorldDepth);
             Effect.CurrentTechnique = Effect.Techniques["Occlude"];
             Device.SetRenderTarget(Occlusion);
+            Device.Viewport = Pane;
             Device.Clear(Color.White);
             DrawQuad(Device);
         
@@ -209,8 +209,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
             Effect.Parameters["SunUv"].SetValue(SunUv);
-            Effect.Parameters["Aspect"].SetValue(Aspect);
-            Effect.Parameters["DepthMap"].SetValue(Depth);
             Effect.CurrentTechnique = Effect.Techniques["Shafts"];
             Device.SetRenderTarget(Soft);
             Device.Viewport = Pane;
@@ -414,7 +412,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
             Dispose(Scene);
-            Dispose(Depth);
             Dispose(Occlusion);
             Dispose(Soft);
             Dispose(Rays);
@@ -434,9 +431,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             SceneSampleRequest = Samples;
         
-            // Device depth approaches 1 at distance; half floats collapse distant
-            // surfaces to the far plane and break AO and world reconstruction.
-            Depth = new RenderTarget2D(Device, HalfW, HalfH, false, SurfaceFormat.Vector4, DepthFormat.Depth24);
             Occlusion = new RenderTarget2D(Device, HalfW, HalfH, false, SurfaceFormat.Color, DepthFormat.None);
             Soft = new RenderTarget2D(Device, HalfW, HalfH, false, SurfaceFormat.Color, DepthFormat.None);
             Rays = new RenderTarget2D(Device, HalfW, HalfH, false, SurfaceFormat.Color, DepthFormat.None);

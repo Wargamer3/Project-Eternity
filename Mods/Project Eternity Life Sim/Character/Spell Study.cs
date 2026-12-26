@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly string SkillProficiency;
         public readonly int Difficulty;
         public readonly int Price;
-        public readonly int Hours;
+        private readonly int Hours;
 
         public SpellStudy(Spell StudiedSpell, string SourceName, Item SourceWriting, string SkillProficiency, int Difficulty, int Price, int Hours)
         {
@@ -23,6 +23,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Difficulty = Difficulty;
             this.Price = Price;
             this.Hours = Hours;
+        }
+
+        // How long the student takes, less for one that learns fast.
+        public double GetHours(PlayerCharacter Student)
+        {
+            if (Student.Combat.StudyMinutes > 0)
+            {
+                return Student.Combat.StudyMinutes / 60d;
+            }
+
+            return Hours;
         }
 
         // The modifier of the character's skill check: its trained proficiency in the skill, its bonuses and its status penalty.

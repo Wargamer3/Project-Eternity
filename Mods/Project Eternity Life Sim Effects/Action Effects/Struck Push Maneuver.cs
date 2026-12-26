@@ -61,7 +61,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikeDegree Degree = StrikeDegree.Failure;
             if (FlattensTarget)
             {
-                int Bonus = Character.Combat.GetAthleticsModifier() - Character.Combat.CircumstancePenalty("Athletics");
+                int Bonus = Character.Combat.GetSkillAttackModifier("Athletics") - Character.Combat.CircumstancePenalty("Athletics");
                 int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetDC(Target, "Fortitude"));
                 Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", Natural, Bonus, 0, DC);
                 PushLine.AddText(": ").AddDegree(Degree);

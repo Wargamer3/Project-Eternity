@@ -12,6 +12,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public partial class NavMapGameManager
     {
+        private const string WallPictureFolder = "Animations/Life Sim/Textures/";
+
         readonly List<Map3DDrawable> RenderCursors;
         readonly List<Map3DDrawable> RenderWater;
         readonly List<MapInfo> RenderTerrain;
@@ -96,7 +98,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         PlacedBoxDraw.HighlightPerson(g.GraphicsDevice, Target, Camera.View, Camera.Projection, Vector3.Zero);
                     }
-                    SceneShade.Present(g.GraphicsDevice, Camera, this, null, (Device, View, Projection) => PlacedBoxDraw.DungeonDepth(Device, Floor, View, Projection, Eye, Focus, Run, FloorIndex), Camera.Projection, true);
+                    SceneShade.Present(g.GraphicsDevice, Camera, this, null, Camera.Projection, true);
                     g.Begin();
                     BeginOverlay(g);
                     DungeonView.DrawCombatFeedback(g, Camera, Mind);
@@ -381,6 +383,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DrawHeightWater(g, Camera, ListTerrain);
             Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Water);
             PassTimings.EndPass();
+            if (Camera != null && WorldBursts.Count > 0)
+            {
+                g.End();
+                Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
+                Viewport LitPane = g.GraphicsDevice.Viewport;
+                Matrix LitProjection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, LitPane.Width / Convert.ToSingle(Math.Max(1, LitPane.Height)), 1f, 10000f);
+                BurstLighting.Draw(g.GraphicsDevice, Content, Camera.View, LitProjection);
+                Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
+                g.Begin();
+            }
+
+            DrawGroundAreas(g.GraphicsDevice, Camera);
             DrawGroundRings(g.GraphicsDevice, Camera);
             DrawGroundPaths(g.GraphicsDevice, Camera);
             DrawSeeThroughBarrierBoxes(g.GraphicsDevice, Camera);
@@ -821,11 +835,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // A part of the ground colored this frame, under the rings and the lines.
+        public void AddGroundArea(GroundArea ShownArea)
+        {
+            ListGroundArea.Add(ShownArea);
+        }
+
         // A section of a spell's barrier, drawn in the scene this frame as a box standing on Foot, an absolute position. Its size and turn are those of a placed box.
         // Below an Opacity of 1 the scene shows through it; a glowing box adds its swatch to the scene as light, Opacity strong.
-        public void AddBarrierBox(Vector3 Foot, float Width, float Length, float Height, float Angle, Vector3 Swatch, float Opacity, bool Glows)
+        // PictureName: what the box is covered with, empty for its swatch alone.
+        public void AddBarrierBox(Vector3 Foot, float Width, float Length, float Height, float Angle, Vector3 Swatch, float Opacity, bool Glows, string PictureName)
         {
-            ListBarrierBox.Add(new BarrierBox(Foot, Width, Length, Height, Angle, Swatch, Opacity, Glows));
+            ListBarrierBox.Add(new BarrierBox(Foot, Width, Length, Height, Angle, Swatch, Opacity, Glows, PictureName));
         }
 
         // The solid barrier boxes go with the solid surfaces of the scene, before the water: they hide what stands behind them, the rings and paths included.
@@ -906,11 +927,69 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static void DrawBarrierBox(GraphicsDevice Device, BarrierBox DrawnBox, Matrix View, Matrix Projection)
         {
+            if (DrawnBox.PictureName.Length > 0)
+            {
+                Texture2D Picture = LifeSimRenderResources.Get(Device).Content.Load<Texture2D>(WallPictureFolder + DrawnBox.PictureName);
+                SpellWallDraw.DrawBox(Device, Picture, DrawnBox.GetRenderCenter(), DrawnBox.Width, DrawnBox.Height, DrawnBox.Length, DrawnBox.Angle, DrawnBox.Opacity, View, Projection);
+                return;
+            }
+
             PlacedBoxDraw.DrawBox(Device, DrawnBox.GetRenderCenter(), DrawnBox.Width, DrawnBox.Height, DrawnBox.Length, DrawnBox.Angle, DrawnBox.Swatch, DrawnBox.Opacity, DrawnBox.Glows, View, Projection);
         }
 
         // The paths lie on the terrain or the water over it where their points stand there, and stay at their own height elsewhere, such as on a floor.
         // Like the rings, they read the depth of the scene without writing it.
+        void DrawGroundAreas(GraphicsDevice Device, Camera3D Camera)
+        {
+            if (ListGroundArea.Count == 0 || Camera == null || Device.Viewport.Height <= 0)
+            {
+                return;
+            }
+
+            float Aspect = Device.Viewport.Width / Convert.ToSingle(Device.Viewport.Height);
+            if (CursorEffect == null)
+            {
+                CursorEffect = new BasicEffect(Device);
+                CursorEffect.VertexColorEnabled = true;
+            }
+
+            BlendState PreviousBlend = Device.BlendState;
+            DepthStencilState PreviousDepth = Device.DepthStencilState;
+            RasterizerState PreviousRasterizer = Device.RasterizerState;
+            Device.BlendState = BlendState.NonPremultiplied;
+            Device.DepthStencilState = DepthStencilState.DepthRead;
+            Device.RasterizerState = RasterizerState.CullNone;
+            CursorEffect.View = Camera.View;
+            CursorEffect.Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Aspect, 1f, 10000f);
+            foreach (GroundArea ShownArea in ListGroundArea)
+            {
+                ShownArea.Build(ListGroundPathVertex);
+                VertexPositionColor[] ArrayVertex = ListGroundPathVertex.ToArray();
+                CursorEffect.World = Matrix.CreateTranslation(WorldAnchor.Render(ShownArea.Origin));
+                foreach (EffectPass ActivePass in CursorEffect.CurrentTechnique.Passes)
+                {
+                    ActivePass.Apply();
+                    Device.DrawUserPrimitives(PrimitiveType.TriangleList, ArrayVertex, 0, ArrayVertex.Length / 3);
+                }
+            }
+
+            Device.BlendState = PreviousBlend;
+            Device.DepthStencilState = PreviousDepth;
+            Device.RasterizerState = PreviousRasterizer;
+        }
+
+        // How high what lies on the ground at the point is drawn, in absolute space: a little over the terrain near it, or over the point itself, as on a floor.
+        public static float GetGroundHeight(Vector3 Point)
+        {
+            float Ground;
+            if (GetGroundRingSurface(Point.X, Point.Z, out Ground) && Math.Abs(Ground - Point.Y) <= GroundRingTerrainTolerance)
+            {
+                return Ground + GroundRingLift;
+            }
+
+            return Point.Y + GroundRingLift;
+        }
+
         void DrawGroundPaths(GraphicsDevice Device, Camera3D Camera)
         {
             if (ListGroundPath.Count == 0 || Camera == null || Device.Viewport.Height <= 0)

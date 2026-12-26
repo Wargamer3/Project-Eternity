@@ -32,6 +32,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsTurnedOnUser;
         // What a spellcaster that cast it with its user adds to its damage. 0 for none.
         public int DamageBonus;
+        // The cast as it is seen. Null for a spell that shows nothing.
+        public SpellEffect ShownEffect;
+        // The creatures that tried to recognize it as it was cast, and the circumstance bonus each has to its saves and its Armor Class against it.
+        private readonly Dictionary<PlayerCharacter, int> DicRecognitionBonusByWatcher;
 
         public TriggeringSpell(PlayerCharacter SpellUser, Spell CastSpell, int CastRank, int DifficultyClass, string Tradition, int ActionsSpent, bool HasArea,
             List<PlayerCharacter> ListTarget)
@@ -47,6 +51,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.ActionsSpent = ActionsSpent;
             this.HasArea = HasArea;
             this.ListTarget = ListTarget;
+            DicRecognitionBonusByWatcher = new Dictionary<PlayerCharacter, int>();
         }
 
         // A spell whose save or attack starts without a cast, as the moment of a lasting spell.
@@ -60,12 +65,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.DifficultyClass = DifficultyClass;
             Tradition = "";
             ListTarget = new List<PlayerCharacter>();
+            DicRecognitionBonusByWatcher = new Dictionary<PlayerCharacter, int>();
         }
 
         // True when the spell has the trait, compared by name, as Fire.
         public bool HasTrait(string TraitPath)
         {
             return SaveEffect.HasTraitName(ListTraitPath, TraitPath);
+        }
+
+        public void NoteRecognition(PlayerCharacter Watcher, int CircumstanceBonus)
+        {
+            DicRecognitionBonusByWatcher[Watcher] = CircumstanceBonus;
+        }
+
+        // The creature already tried to recognize it, whether or not it did.
+        public bool WasSeenThrough(PlayerCharacter Watcher)
+        {
+            return DicRecognitionBonusByWatcher.ContainsKey(Watcher);
+        }
+
+        public int GetRecognitionBonus(PlayerCharacter Watcher)
+        {
+            int CircumstanceBonus;
+            DicRecognitionBonusByWatcher.TryGetValue(Watcher, out CircumstanceBonus);
+            return CircumstanceBonus;
         }
 
         // Lowers the rank it is cast at, never below its own rank.

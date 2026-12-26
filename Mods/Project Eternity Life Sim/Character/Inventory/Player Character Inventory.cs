@@ -730,6 +730,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return FindItem(ItemCategory, true) != null;
         }
 
+        // True when it holds as many items of the names or of the categories, each separated by |. A category covers those below it, as Gem for Gem/Greater Precious.
+        public bool CarriesItems(string ItemNames, string ItemCategories, int NeededCount)
+        {
+            string[] ArrayName = ItemNames.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            string[] ArrayCategory = ItemCategories.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            int CarriedCount = 0;
+            foreach (ItemInfo CarriedStack in DicCarriedItem.Values)
+            {
+                if (Array.IndexOf(ArrayName, CarriedStack.OwnedItem.Name) >= 0 || IsInOneCategory(CarriedStack.OwnedItem, ArrayCategory))
+                {
+                    CarriedCount += CarriedStack.QuantityOwned;
+                }
+            }
+
+            return CarriedCount >= NeededCount;
+        }
+
+        private static bool IsInOneCategory(Item CarriedItem, string[] ArrayCategory)
+        {
+            if (CarriedItem.ArrayTags == null)
+            {
+                return false;
+            }
+
+            foreach (string ItemTag in CarriedItem.ArrayTags)
+            {
+                foreach (string ItemCategory in ArrayCategory)
+                {
+                    if (ItemTag == ItemCategory || ItemTag.StartsWith(ItemCategory + "/", StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         public bool IsCarrying(string Name)
         {
             return FindItem(Name, false) != null;

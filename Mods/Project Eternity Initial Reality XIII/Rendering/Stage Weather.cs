@@ -30,6 +30,10 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public readonly Vector4 RoofHeight;
         // The shapes of the drops on the lens.
         public readonly Texture Drops;
+        // The dashes that a falling drop leaves, one over the other.
+        public readonly Texture Trails;
+        // What stretches these dashes.
+        public readonly Texture TrailNoise;
         public readonly float RainStrength;
         public readonly float LensStrength;
         // How much water runs down the characters: a frame, the amount from there on, the next frame...
@@ -51,6 +55,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             Flow = Pictures.Read(Path.Combine(FolderPath, Textures["Flow"].GetValue<string>()));
             Roofs = Pictures.Read(Path.Combine(FolderPath, Textures["Roofs"].GetValue<string>()));
             Drops = Pictures.Read(Path.Combine(FolderPath, Textures["Drops"].GetValue<string>()));
+            Trails = Pictures.Read(Path.Combine(FolderPath, Textures["Trails"].GetValue<string>()));
+            TrailNoise = Pictures.Read(Path.Combine(FolderPath, Textures["TrailNoise"].GetValue<string>()));
             RoofPlace = StagePlace.ReadSetting(Values["RoofPlace"]);
             RoofHeight = StagePlace.ReadSetting(Values["RoofHeight"]);
             Vector4 Downpour = StagePlace.ReadSetting(Values["Downpour"]);

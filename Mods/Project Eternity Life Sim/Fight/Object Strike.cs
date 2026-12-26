@@ -95,7 +95,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Ranged && RangeFeet > 0f)
             {
                 int IncrementPenalty = WeaponThrow.GetIncrementPenalty(Attacker, Roll.IsThrown);
-                Roll.RaiseCircumstancePenalty(PracticeMath.RangeCircumstancePenalty(Distance, RangeFeet, Attacker.Combat.FarShot, Roll.LastUnpenalizedIncrement, IncrementPenalty));
+                int Band = PracticeMath.RangeCircumstancePenalty(Distance, RangeFeet, Attacker.Combat.FarShot, Roll.LastUnpenalizedIncrement, IncrementPenalty);
+                Roll.RaiseCircumstancePenalty(Math.Max(0, Band - Roll.RangePenaltyReduction));
             }
 
             Roll.RaiseCircumstancePenalty(Attacker.Combat.CircumstancePenalty("Attack"));

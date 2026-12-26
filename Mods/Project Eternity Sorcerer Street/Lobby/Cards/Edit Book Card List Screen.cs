@@ -41,6 +41,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private LobbyCardGrid CardGrid;
         private CardFolderGrid CollectionCardGrid;
+        private VisibleCardIllustrations CardIllustrations;
         private LobbyQuestionBox QuestionBox;
         private FinishSteps FinishStep;
         private bool ShowsInformation = true;
@@ -69,6 +70,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CardGrid = new LobbyCardGrid();
             CardGrid.CellCount = FirstBookCardCell + WorkingBook.ListCard.Count;
             CollectionCardGrid = new CardFolderGrid(Content);
+            CardIllustrations = new VisibleCardIllustrations(Content);
             QuestionBox = new LobbyQuestionBox(sprFrameTop, fntOxanimumRegular);
         }
 
@@ -76,6 +78,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             SorcererStreetInventoryScreen.CubeBackground.Update(gameTime);
             CardGrid.CellCount = FirstBookCardCell + WorkingBook.ListCard.Count;
+            CardIllustrations.Update(WorkingBook.ListCard, Math.Max(0, CardGrid.GetFirstVisibleCell() - FirstBookCardCell), Math.Max(0, CardGrid.GetLastVisibleCell() - FirstBookCardCell));
 
             switch (FinishStep)
             {
@@ -251,7 +254,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 else if (C >= FirstBookCardCell)
                 {
                     CardInfo BookCard = WorkingBook.ListCard[C - FirstBookCardCell];
-                    g.Draw(BookCard.CardSkin.sprCard, Cell, null, Color.White, 0f, Vector2.Zero, SpriteEffects.None, 0.5f);
+                    g.Draw(CardIllustrations.GetIllustration(BookCard.CardSkin), Cell, null, Color.White, 0f, Vector2.Zero, SpriteEffects.None, 0.5f);
                     DrawCardCount(g, fntMenuText, BookCard.QuantityOwned.ToString(), Cell, Ratio);
                 }
             }

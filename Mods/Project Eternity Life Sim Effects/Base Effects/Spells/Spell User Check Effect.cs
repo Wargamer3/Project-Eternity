@@ -56,6 +56,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             Params.SpellCastContext.Outcome.UserCheck = new SpellUserCheck(Params.BattleContext.Self, _RolledSkill, _SkillAttribute, _Defense, _SkillProficiency, _FailureSucceeds, _RollsOnce);
+            SpellUserCheck UserCheck = Params.SpellCastContext.Outcome.UserCheck;
+            UserCheck.ActionName = Params.SpellCastContext.CastSpell.Name;
+            // The user of an action can know a skill that stands for the one it asks for.
+            if (Params.SpellCastContext.CastSpell.IsAction())
+            {
+                foreach (string SubstitutePath in Params.BattleContext.Self.Combat.GetSubstituteSkills(_RolledSkill))
+                {
+                    UserCheck.OfferSkill(SubstitutePath, 0, 0);
+                }
+            }
+
             if (_RolledSkill.Length > 0)
             {
                 return _RolledSkill + " check";

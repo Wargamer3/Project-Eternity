@@ -10,6 +10,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly bool CastsSpell;
         // The maneuver targets a corpse, as a spell that raises a ghost from it.
         public readonly bool TargetsCorpse;
+        // The maneuver helps a friend that fell too, as a healing or first aid.
+        public readonly bool HelpsFallen;
         // Its start doesn't tell the other creatures where its user is: each Strike and each move it makes does, but for those that keep it unseen, as a Step.
         public readonly bool IsRevealedByItsParts;
         // What the body does when it makes the maneuver, null for one that has its own motion, as a Strike or a spell, or none.
@@ -33,11 +35,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.ProvokesMovementReactions = ProvokesMovementReactions;
         }
 
-        protected EncounterManeuver(bool NeedsTarget, bool CanTargetNonHostile, bool CastsSpell, bool CanTargetSelf, bool TargetsCorpse, bool IsRevealedByItsParts)
+        protected EncounterManeuver(bool NeedsTarget, bool CanTargetNonHostile, bool CastsSpell, bool CanTargetSelf, bool TargetsCorpse, bool HelpsFallen,
+            bool IsRevealedByItsParts)
             : this(NeedsTarget, CanTargetNonHostile, false, CanTargetSelf)
         {
             this.CastsSpell = CastsSpell;
             this.TargetsCorpse = TargetsCorpse;
+            this.HelpsFallen = HelpsFallen;
             this.IsRevealedByItsParts = IsRevealedByItsParts;
         }
 

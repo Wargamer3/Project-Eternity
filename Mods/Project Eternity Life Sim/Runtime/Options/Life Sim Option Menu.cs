@@ -229,7 +229,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return "Near: two sun shadow maps around the player. Full: four, out to the far trees.";
 
                 case Settings.SoftShade:
-                    return "Ambient occlusion from the screen: darkens creases and where objects meet.";
+                    return "Ambient occlusion: corners, eaves and the foot of walls get less light from the sky.";
 
                 case Settings.LightShafts:
                     return "Rays of light streaming from the sun across the screen. Needs soft shade.";

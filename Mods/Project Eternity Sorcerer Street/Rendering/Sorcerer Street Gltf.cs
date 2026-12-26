@@ -1,4 +1,5 @@
-﻿using ProjectEternity.GameScreens.SorcererStreetScreen.Rendering;
+﻿using System;
+using ProjectEternity.GameScreens.SorcererStreetScreen.Rendering;
 using ProjectEternity.Core.Rendering;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework;
@@ -11,6 +12,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public static class SorcererStreetGltf
     {
         public const float ScaleVersusXnb = 8.5f / 2.5f;
+        // In pixels of a screen 720 high.
+        private const float DialogPortraitX = 160f;
+        private const float DialogPortraitTop = 335f;
+        private const float DialogPortraitReach = 175f;
+        private const float LargestDialogPortraitScale = 23.8f;
 
         static AlphaTestEffect Effect;
         static readonly GameTime DrawTime = new GameTime();
@@ -83,6 +89,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static Matrix Portrait(float XnbScale, float X, float Y)
         {
             return Matrix.CreateScale(XnbScale * ScaleVersusXnb) * Matrix.CreateTranslation(X, -Y, 0f);
+        }
+
+        /// <summary>
+        /// Shows the head and the shoulders of a character in the window of a dialogue, whatever its size and its proportions. PortraitProjection goes with it.
+        /// </summary>
+        public static Matrix DialogPortrait(Animated3DModel Model, float Ratio)
+        {
+            float PortraitScale = Math.Min(LargestDialogPortraitScale, DialogPortraitReach / Model.UpperReach);
+
+            return Matrix.CreateScale(PortraitScale * Ratio) * Matrix.CreateTranslation(DialogPortraitX * Ratio, -(DialogPortraitTop + Model.Top * PortraitScale) * Ratio, 0f);
         }
 
         public static Matrix PortraitProjection(float Near, float Far)

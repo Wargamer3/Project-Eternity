@@ -54,7 +54,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     MoveUnits = -MoveUnits;
                 }
 
-                if (StandCapability == null || MoveUnits > LongestMoveUnits)
+                bool IsCheaper = StandCapability != null && MoveUnits == LongestMoveUnits && EncounterCapability.ActionCost < StandCapability.ActionCost;
+                if (StandCapability == null || MoveUnits > LongestMoveUnits || IsCheaper)
                 {
                     StandCapability = EncounterCapability;
                     LongestMoveUnits = MoveUnits;

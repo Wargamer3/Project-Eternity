@@ -61,14 +61,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Unload3DBoard();
             Board3DDrawable = new Map3DDrawable(Map, this, GameScreen.GraphicsDevice);
             LayerHolderDrawable = Board3DDrawable;
-            Board3DDrawable.PreloadCreatureModels();
+            Board3DDrawable.CreatureModels.LoadStartingModels();
         }
 
         public void PreloadCreatureModel(SorcererStreetUnit CreaturePiece)
         {
             if (Board3DDrawable != null)
             {
-                Board3DDrawable.BindCreatureModel(CreaturePiece);
+                Board3DDrawable.CreatureModels.PreloadOtherCreature(CreaturePiece);
+            }
+        }
+
+        public void ReleaseUnusedCreatureModels()
+        {
+            if (Board3DDrawable != null)
+            {
+                Board3DDrawable.CreatureModels.ReleaseUnusedModels();
             }
         }
 
@@ -128,6 +136,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Update(GameTime gameTime)
         {
+            Map.ModelLights.RemoveModelLights();
             foreach (MapLayer ActiveMapLayer in ListLayer)
             {
                 ActiveMapLayer.Update(gameTime);

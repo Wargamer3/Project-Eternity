@@ -156,7 +156,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             RootBookContainer = new BookInventoryContainer("ALL");
             RootCharacterContainer = new CharacterInventoryContainer("ALL");
 
-            GlobalBook = new CardBook(BR, Content, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+            GlobalBook = new CardBook(BR, MemoryOptions.GetProfileCardContent(Content), DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
 
             string ActiveBookName = BR.ReadString();
 

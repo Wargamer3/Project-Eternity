@@ -83,7 +83,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Save")]
-        [Description("OneDegreeBetter: the outcome is one degree better. Extreme: a success becomes a critical success, and a failure a critical failure that can't be improved. BetterSuccess: a success becomes a critical success.")]
+        [Description("OneDegreeBetter: the outcome is one degree better. BetterFailure: a failure is a success. Extreme: a success becomes a critical success, and a failure a critical failure that can't be improved. BetterSuccess: a success becomes a critical success.")]
         [DefaultValue(SaveReaction.DegreeChanges.OneDegreeBetter)]
         public SaveReaction.DegreeChanges Change
         {

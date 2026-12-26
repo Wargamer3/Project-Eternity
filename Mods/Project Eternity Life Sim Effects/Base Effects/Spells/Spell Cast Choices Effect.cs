@@ -41,9 +41,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimSpellCastContext SpellCastContext = Params.SpellCastContext;
             foreach (string CastChoice in _Choices.Split(','))
             {
-                if (CastChoice.Trim().Length > 0)
+                string OfferedChoice = CastChoice.Trim();
+                if (OfferedChoice.Length > 0 && !SpellCastContext.ListCastChoice.Contains(OfferedChoice))
                 {
-                    SpellCastContext.ListCastChoice.Add(CastChoice.Trim());
+                    SpellCastContext.ListCastChoice.Add(OfferedChoice);
                 }
             }
 

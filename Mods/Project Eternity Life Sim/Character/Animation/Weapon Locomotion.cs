@@ -424,6 +424,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A weapon of this carry's hands shown in the right hand, or in the left one for the second weapon, or, for the shield carry, a shield on the arm.
         bool CarriesHeldWeapon(PlayerCharacter Owner)
         {
+            if (Owner.Movement.TraversalEquipment.IsWorn)
+            {
+                return false;
+            }
+
             if (ArmMask == CarryArms.Left)
             {
                 return Owner.Combat.CarriedShieldVisual() != null;

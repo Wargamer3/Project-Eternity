@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                 return;
             }
 
-            int BookCardCount = MatchSorcerer.Book.GetCardCount();
+            int BookCardCount = MatchSorcerer.GetBookCardCount();
             if (BookCardCount != CardBook.PlayableCardCount)
             {
                 Logic.ExecuteRefusedScripts(this, RefusedOutput, "The book has " + BookCardCount + " cards, a match needs " + CardBook.PlayableCardCount + ".");

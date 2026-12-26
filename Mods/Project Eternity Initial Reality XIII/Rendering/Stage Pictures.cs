@@ -26,6 +26,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         // The rain of the place; null where it doesn't rain.
         public StageWeather Weather { get; private set; }
 
+        // What the scenery of the place reflects; null when it always shows the same.
+        private StageViews Views;
+
         public StagePictures(GraphicsDevice Device)
         {
             this.Device = Device;
@@ -62,11 +65,12 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             return Picture;
         }
 
-        public void SetSurroundings(Texture[] ArraySurroundings, Texture Ambient, StageWeather Weather)
+        public void SetSurroundings(Texture[] ArraySurroundings, Texture Ambient, StageWeather Weather, StageViews Views)
         {
             this.ArraySurroundings = ArraySurroundings;
             this.Ambient = Ambient;
             this.Weather = Weather;
+            this.Views = Views;
         }
 
         public void ClearSurroundings()
@@ -74,6 +78,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             ArraySurroundings = new Texture[0];
             Ambient = PlainSurroundings;
             Weather = null;
+            Views = null;
         }
 
         public Texture GetSurroundings(int SurroundingsIndex)
@@ -84,6 +89,24 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             }
 
             return PlainSurroundings;
+        }
+
+        /// <summary>
+        /// What the scenery reflects from where the camera is: the first of the two pictures that are mixed, or the second one.
+        /// </summary>
+        public Texture GetView(bool IsFirst)
+        {
+            if (Views == null)
+            {
+                return GetSurroundings(0);
+            }
+
+            if (IsFirst)
+            {
+                return Views.First;
+            }
+
+            return Views.Second;
         }
 
         public Texture GetWeatherPicture(string Role)

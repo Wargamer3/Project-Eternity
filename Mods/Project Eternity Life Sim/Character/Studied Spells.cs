@@ -31,7 +31,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        public bool HasFailedAtLevel(string SpellPath, string SourceName, int Level)
+        // The student failed to learn the spell at its level, and it isn't time yet to try again for one that doesn't wait for the next level.
+        public bool MustWait(PlayerCharacter Student, string SpellPath, string SourceName)
+        {
+            bool WaitsForTime = Student.Combat.StudyRetryDays > 0;
+            return HasFailedAtLevel(SpellPath, SourceName, Student.Level) && (!WaitsForTime || Student.Combat.HasTimedCooldown(GetRetryKey(SpellPath, SourceName)));
+        }
+
+        private static string GetRetryKey(string SpellPath, string SourceName)
+        {
+            return "Learn " + SpellPath + " " + SourceName;
+        }
+
+        private bool HasFailedAtLevel(string SpellPath, string SourceName, int Level)
         {
             foreach (FailedSpellStudy FailedStudy in ListFailedStudy)
             {
@@ -67,6 +79,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // and the character can try again once it gains a level.
         public void ApplyStudyDegree(PlayerCharacter Student, SpellStudy CompletedStudy, StrikeDegree CheckDegree)
         {
+            if (CheckDegree == StrikeDegree.Success && Student.Combat.ImprovesStudySuccess)
+            {
+                CheckDegree = StrikeDegree.CriticalSuccess;
+            }
+
             int SpentCoins = 0;
             if (CheckDegree == StrikeDegree.CriticalSuccess || CheckDegree == StrikeDegree.CriticalFailure)
             {
@@ -87,7 +104,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else
             {
                 ListFailedStudy.Add(new FailedSpellStudy(CompletedStudy.StudiedSpell.RelativePath, CompletedStudy.SourceName, Student.Level));
-                Student.Logs.AddLog("Failed to learn " + CompletedStudy.StudiedSpell.Name + " (" + SpentCoins + " coins). It can be tried again at the next level.");
+                string RetryText = "at the next level.";
+                if (Student.Combat.StudyRetryDays > 0)
+                {
+                    Student.Combat.StartTimedCooldown(GetRetryKey(CompletedStudy.StudiedSpell.RelativePath, CompletedStudy.SourceName), Student.Combat.StudyRetryDays * 24d);
+                    RetryText = "in " + Student.Combat.StudyRetryDays + " days or at the next level.";
+                }
+
+                Student.Logs.AddLog("Failed to learn " + CompletedStudy.StudiedSpell.Name + " (" + SpentCoins + " coins). It can be tried again " + RetryText);
             }
         }
 

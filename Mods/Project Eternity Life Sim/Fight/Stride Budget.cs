@@ -6,6 +6,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     internal sealed class StrideBudget
     {
+        // The extra feet per foot moved in difficult terrain. Greater difficult terrain costs more.
+        private const int DifficultTerrainCost = 1;
+
         private readonly LifeSimMap Grid;
         private readonly PlayerCharacter Mover;
         // The map the positions of the move are in, and the zones of spells whose ground can be difficult terrain.
@@ -405,7 +408,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 LeftStartingTile = true;
             }
-            return !LeftStartingTile || Surcharge == 0;
+            return !LeftStartingTile || Surcharge == 0 || (Surcharge == DifficultTerrainCost && Mover.Combat.StepsIntoDifficultTerrain);
         }
 
         // Off a grid, the starting space is the 5-foot space around the start.

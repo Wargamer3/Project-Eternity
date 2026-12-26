@@ -179,7 +179,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         Reach = MaximumDistance;
                     }
-                    if (ActiveFurniture == null || (Excluded != null && Excluded.Contains(ActiveFurniture)) || ActiveFurniture.Floor > HighestFloor
+                    bool CanMeetRay = ActiveFurniture != null && (SurfacePlacement || ActiveFurniture.SolidReach.IsNear(Local, Reach));
+                    if (!CanMeetRay || (Excluded != null && Excluded.Contains(ActiveFurniture)) || ActiveFurniture.Floor > HighestFloor
                         || (Visibility != null && (!Visibility.Shows(ActiveFurniture) || SkipLocked && Visibility.IsLocked(ActiveFurniture)))
                         || (!SelectPassable && ActiveFurniture.Kind == BoxKind.Passable && (!SurfacePlacement || BuildCatalog.PlacementOcclusion(ActiveFurniture.Model) == null))
                         || !TestFurniture(ActiveFurniture, Local, SurfacePlacement, ref Reach, out Vector3 Normal))
@@ -203,7 +204,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         Reach = MaximumDistance;
                     }
-                    if (ActiveBuilding == null || ActiveBuilding.Floor > HighestFloor || (Excluded != null && Excluded.Contains(ActiveBuilding))
+                    bool CanMeetRay = ActiveBuilding != null && ActiveBuilding.SolidReach.IsNear(Local, Reach);
+                    if (!CanMeetRay || ActiveBuilding.Floor > HighestFloor || (Excluded != null && Excluded.Contains(ActiveBuilding))
                         || (Visibility != null && (!Visibility.Shows(ActiveBuilding) || SkipLocked && Visibility.IsLocked(ActiveBuilding)))
                         || !PickBuilding(ActiveBuilding, Local, Sight, Shift, ref Reach, out Vector3 Normal))
                     {

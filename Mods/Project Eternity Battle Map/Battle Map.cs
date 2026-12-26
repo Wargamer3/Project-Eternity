@@ -879,6 +879,13 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             return SceneLighting.Unlit;
         }
 
+        /// <summary>
+        /// Lets the lights of a model light the other models. A map without lighting leaves them out.
+        /// </summary>
+        public virtual void AddModelLights(Animated3DModel LitModel, Matrix World)
+        {
+        }
+
         public void InitOnlineServer(GameServer OnlineServer, BattleMapClientGroup GameGroup)
         {
             this.OnlineServer = OnlineServer;

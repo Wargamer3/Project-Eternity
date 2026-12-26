@@ -65,16 +65,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return "down";
             }
-            if (Character.RealTimeAction.IsActing())
+            if (Encounter.Action.GetFighter(Character).IsReady())
             {
-                return "acting";
-            }
-            if (Character.RealTimeAction.RecoveryRemaining > 0d)
-            {
-                return "recovering " + Math.Round(Character.RealTimeAction.RecoveryRemaining, 1) + " s";
+                return "ready";
             }
 
-            return "ready";
+            return "acting";
         }
 
         public override void DoRead(ByteReader BR)

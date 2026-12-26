@@ -292,6 +292,10 @@
     <Compile Include="$(RuntimeSource)Lobby\Shop\Shop Book Screen.cs"><Link>Shared\Lobby\Shop\Shop Book Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Options\Choose Screen Size Screen.cs"><Link>Shared\Lobby\Options\Choose Screen Size Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Options\Screen Options.cs"><Link>Shared\Lobby\Options\Screen Options.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\Options\Choose Memory Use Screen.cs"><Link>Shared\Lobby\Options\Choose Memory Use Screen.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\Options\Lobby Options Screen.cs"><Link>Shared\Lobby\Options\Lobby Options Screen.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\Options\Memory Options.cs"><Link>Shared\Lobby\Options\Memory Options.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\Options\Options File.cs"><Link>Shared\Lobby\Options\Options File.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Options\Screen Size.cs"><Link>Shared\Lobby\Options\Screen Size.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Shop\Shop Screen.cs"><Link>Shared\Lobby\Shop\Shop Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Shop\Shop Money.cs"><Link>Shared\Lobby\Shop\Shop Money.cs</Link></Compile>
@@ -455,6 +459,7 @@
     <Compile Include="$(RuntimeSource)Terrain\Castle Terrain.cs"><Link>Shared\Terrain\Castle Terrain.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Tower Terrain.cs"><Link>Shared\Terrain\Tower Terrain.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Layers\Layer Holder.cs"><Link>Shared\Layers\Layer Holder.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Layers\Board Creature Models.cs"><Link>Shared\Layers\Board Creature Models.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Layers\Map 2D Drawable.cs"><Link>Shared\Layers\Map 2D Drawable.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Layers\Map 3D Drawable.cs"><Link>Shared\Layers\Map 3D Drawable.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Layers\Board Platform.cs"><Link>Shared\Layers\Board Platform.cs</Link></Compile>
@@ -472,9 +477,16 @@
     <Compile Include="$(RuntimeSource)Rendering\Sorcerer Street Gltf.cs"><Link>Shared\Rendering\Sorcerer Street Gltf.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Board Directional Light.cs"><Link>Shared\Rendering\Board Directional Light.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Board Daylight.cs"><Link>Shared\Rendering\Board Daylight.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cinematics\Board Scene World.cs"><Link>Shared\Cinematics\Board Scene World.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Board Model Lights.cs"><Link>Shared\Rendering\Board Model Lights.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Weather\Board Cloud Layers.cs"><Link>Shared\Rendering\Weather\Board Cloud Layers.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Weather\Board Lightning.cs"><Link>Shared\Rendering\Weather\Board Lightning.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Weather\Board Precipitation.cs"><Link>Shared\Rendering\Weather\Board Precipitation.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Weather\Board Falling Leaves.cs"><Link>Shared\Rendering\Weather\Board Falling Leaves.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Weather\Board Fireflies.cs"><Link>Shared\Rendering\Weather\Board Fireflies.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Weather\Board Sand.cs"><Link>Shared\Rendering\Weather\Board Sand.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Weather\Board Weather Movement.cs"><Link>Shared\Rendering\Weather\Board Weather Movement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Weather\Board Weather Particles.cs"><Link>Shared\Rendering\Weather\Board Weather Particles.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Weather\Board Weather Quads.cs"><Link>Shared\Rendering\Weather\Board Weather Quads.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Weather\Board Weather Shader.cs"><Link>Shared\Rendering\Weather\Board Weather Shader.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Weather\Board Weather Sounds.cs"><Link>Shared\Rendering\Weather\Board Weather Sounds.cs</Link></Compile>

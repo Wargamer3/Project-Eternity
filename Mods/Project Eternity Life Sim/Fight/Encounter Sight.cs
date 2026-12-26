@@ -74,7 +74,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ZoneDifficulty = ConcealedDifficulty;
             }
 
-            int SpellDifficulty = Target.Combat.GetSpellVisibilityCheck(IgnoreConcealment, Hiding);
+            int SpellDifficulty = Target.Combat.GetSpellVisibilityCheck(Observer, IgnoreConcealment, Hiding);
             if (IsRevealed)
             {
                 SpellDifficulty = RemoveConcealment(SpellDifficulty);
@@ -181,11 +181,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // An invisible creature the observer sees through its invisibility, with see the unseen or a revealing light, stays blurred: concealed.
-        // Those its own spell makes invisible with it see it clearly.
+        // Those its own spell makes invisible with it see it clearly, and so do those with true sight.
         private static int GetSeenThroughDifficulty(PlayerCharacter Observer, PlayerCharacter Target, bool IgnoreConcealment)
         {
             if (!IgnoreConcealment && ConditionRules.IsInvisible(Target) && EncounterAwareness.SeesThroughInvisibility(Observer, Target)
-                && !EncounterAwareness.SharesInvisibility(Observer, Target))
+                && !EncounterAwareness.SharesInvisibility(Observer, Target) && !TrueSight.SeesThroughInvisibility(Observer, Target))
             {
                 return ConcealedDifficulty;
             }

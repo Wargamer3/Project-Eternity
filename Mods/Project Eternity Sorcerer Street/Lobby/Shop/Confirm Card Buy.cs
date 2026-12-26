@@ -21,6 +21,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private SpriteFont fntCardInfo;
         private SpriteFont fntMenuText;
 
+        private Texture2D sprSoldCard;
+
         #endregion
 
         private readonly Player ActivePlayer;
@@ -52,6 +54,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             fntQuantity = Content.Load<SpriteFont>("Fonts/Arial26");
             fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
             fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
+            sprSoldCard = SoldCard.LoadIllustration(Content);
         }
 
         private bool CanAddCopy()
@@ -133,7 +136,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             int DrawnCardWidth = Convert.ToInt32(CardWidth * Ratio);
             int DrawnCardHeight = Convert.ToInt32(CardHeight * Ratio);
-            g.Draw(SoldCard.sprCard, new Rectangle(CenterX / 2 - DrawnCardWidth / 2, Constants.Height / 2 - DrawnCardHeight / 2, DrawnCardWidth, DrawnCardHeight), Color.White);
+            g.Draw(sprSoldCard, new Rectangle(CenterX / 2 - DrawnCardWidth / 2, Constants.Height / 2 - DrawnCardHeight / 2, DrawnCardWidth, DrawnCardHeight), Color.White);
             SorcererStreetInventoryScreen.DrawCardInformation(g, CardSymbols.Symbols, fntCardInfo, ActivePlayer, SoldCard);
 
             int BoxWidth = (int)(1000 * Ratio);

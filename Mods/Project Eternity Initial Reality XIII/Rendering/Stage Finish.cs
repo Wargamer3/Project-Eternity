@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         // The picture that is mixed with the sharp one where the scene is out of focus is a quarter of it too.
         private const int FocusDivider = 4;
         // How many pictures the shader reads at once.
-        private const int PictureSlotCount = GlowCount + 5;
+        private const int PictureSlotCount = GlowCount + 7;
         // The game blurs a picture of this height. A larger one is blurred further, so the glow keeps its size.
         private const float BlurredHeight = 720;
         // How many samples smooth the edges of the scene, on any screen. The shader of the hair counts on four.
@@ -50,6 +50,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private RenderTargetBinding[] ArrayPreviousTarget;
         private Viewport PreviousViewport;
         private Texture PlaceColors;
+        // Whether the place has a cube of colours, and not a table for each channel.
+        private bool HasColorCube;
         private int GlowKind;
         // What the place does to the whole picture, see PictureSettings in the shader.
         private Vector4 PictureSettings;
@@ -65,6 +67,15 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private RenderTarget2D HalfBlurredFocusPicture;
         // Whether something of the frame is out of focus.
         private bool HasFocus;
+        // How much air is in front of each point; made for the first place where the air changes the colours. It grows with the distance like a blur.
+        private StageFocusAmount AirAmount;
+        // Where the air starts, then where it is complete (0 without it).
+        private float AirStart;
+        private float AirEnd;
+        // The sun behind the clouds, null in a place that doesn't show it. Its rays are as small as the first glow; made for the first place that has them.
+        private StageSunRays SunRays;
+        private RenderTarget2D RayPicture;
+        private RenderTarget2D OtherRayPicture;
 
         // False when the place leaves the picture as it is.
         public bool HasColors => PlaceColors != null;
@@ -96,15 +107,34 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             }
         }
 
+        /// <param name="ColorSteps">How many steps of each colour the cube of the place has, 0 for a table of 256 values for each channel.</param>
+        /// <param name="ColorExposure">What the picture is multiplied by before its contrast and that cube.</param>
         /// <param name="GlowSettings">Brightness that glows fully, what is left out, strength, then the kind of glow.</param>
-        public void SetPlace(Texture PlaceColors, Vector4 GlowSettings, Vector4 GlowCurves, Vector4 EdgeSettings)
+        public void SetPlace(Texture PlaceColors, float ColorSteps, float ColorExposure, Vector4 GlowSettings, Vector4 GlowCurves, Vector4 EdgeSettings)
         {
             this.PlaceColors = PlaceColors;
+            HasColorCube = ColorSteps > 0;
             FinishEffect.SetPicture("ColorsPicture", PlaceColors);
+            FinishEffect.SetValue("CubeSettings", new Vector4(ColorSteps, ColorExposure, 0, 0));
             SetGlow(GlowSettings);
             SetPicture(1, 0, 0);
             GlowCurve.SetPlace(GlowCurves);
             FinishEffect.SetValue("EdgeSettings", EdgeSettings);
+        }
+
+        /// <summary>
+        /// Says what the air of the place does to the colours. Only a place with a cube of colours has one.
+        /// </summary>
+        /// <param name="AirSettings">How much of the colours stays, the blue and the red that are added to them, and how much of the light stays.</param>
+        /// <param name="AirStart">The distance where the air starts.</param>
+        /// <param name="AirEnd">The distance where the air is complete, 0 without it.</param>
+        /// <param name="SunRays">The sun that is seen through it, null without it.</param>
+        public void SetAir(Vector4 AirSettings, float AirStart, float AirEnd, StageSunRays SunRays)
+        {
+            this.AirStart = AirStart;
+            this.AirEnd = AirEnd;
+            this.SunRays = SunRays;
+            FinishEffect.SetValue("AirSettings", AirSettings);
         }
 
         /// <param name="Exposure">How much brighter everything is before the glow.</param>
@@ -139,6 +169,14 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public void SetGlowCurves(Vector4 GlowCurves)
         {
             GlowCurve.SetPlace(GlowCurves);
+        }
+
+        /// <summary>
+        /// Says how much brighter than the threshold the nearest colours must be to glow. It goes away as the curves go from the one of what is near to the one of what is far.
+        /// </summary>
+        public void SetGlowRise(Vector4 GlowCurves, float Rise)
+        {
+            FinishEffect.SetValue("GlowRise", new Vector4(GlowCurves.X, 1 / Math.Max(0.001f, GlowCurves.X - GlowCurves.Y), Rise, 0));
         }
 
         public void ClearPlace()
@@ -182,6 +220,40 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 FocusAmount.Measure(ScenePicture, Projection, Focus.Range, Focus.Strength);
                 Device.SetRenderTarget(ScenePicture);
                 Device.Viewport = StageViewport;
+            }
+        }
+
+        /// <summary>
+        /// Keeps from the stage that was just drawn how much air is in front of each point.
+        /// </summary>
+        public void MeasureAir(Matrix Projection)
+        {
+            if (AirEnd <= 0)
+            {
+                return;
+            }
+
+            if (AirAmount == null)
+            {
+                AirAmount = new StageFocusAmount(Device, ScenePicture.Width, ScenePicture.Height);
+            }
+
+            Viewport StageViewport = Device.Viewport;
+            // A depth buffer can't be read while the device draws in it.
+            Device.SetRenderTarget(null);
+            AirAmount.Measure(ScenePicture, Projection, new Vector4(0, AirStart, 1, AirEnd - AirStart), new Vector2(0, 1));
+            Device.SetRenderTarget(ScenePicture);
+            Device.Viewport = StageViewport;
+        }
+
+        /// <summary>
+        /// Finds the sun of the place in the stage that is drawn.
+        /// </summary>
+        public void AimSun(Matrix View, Matrix Projection, int Frame)
+        {
+            if (SunRays != null)
+            {
+                SunRays.Read(View, Projection, Frame, Convert.ToSingle(ScenePicture.Width) / ScenePicture.Height);
             }
         }
 
@@ -276,6 +348,44 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             {
                 BlurFocus();
             }
+
+            if (SunRays != null && SunRays.IsSeen)
+            {
+                StretchSun();
+            }
+        }
+
+        // As in the game: the light of the sun over the sky, stretched a few times from the sun over what is in front of it.
+        private void StretchSun()
+        {
+            if (RayPicture == null)
+            {
+                RayPicture = new RenderTarget2D(Device, ArrayGlow[0].Width, ArrayGlow[0].Height, false, SurfaceFormat.Color, DepthFormat.None);
+                OtherRayPicture = new RenderTarget2D(Device, ArrayGlow[0].Width, ArrayGlow[0].Height, false, SurfaceFormat.Color, DepthFormat.None);
+            }
+
+            FinishEffect.SetValue("SunCenter", SunRays.Center);
+            FinishEffect.SetValue("SunDiscColor", SunRays.DiscColor);
+            FinishEffect.SetValue("SunSkyColor", SunRays.SkyColor);
+            FinishEffect.SetValue("SunStrength", SunRays.Strength);
+            DrawPicture("SunDisc", GlowCurve.Distances, RayPicture);
+            for (int S = 0; S < SunRays.StretchCount; S++)
+            {
+                DrawRays("SunStretch");
+            }
+
+            if (SunRays.IsSoftened)
+            {
+                DrawRays("SunSoften");
+            }
+        }
+
+        private void DrawRays(string TechniqueName)
+        {
+            DrawPicture(TechniqueName, RayPicture, OtherRayPicture);
+            RenderTarget2D DrawnPicture = OtherRayPicture;
+            OtherRayPicture = RayPicture;
+            RayPicture = DrawnPicture;
         }
 
         // As in the game: a quarter of the picture, blurred, where what is in front of the focus spreads over what is behind it.
@@ -333,10 +443,32 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 FinishEffect.SetPicture("Glow" + G + "Picture", ArrayGlow[G]);
             }
 
+            Texture2D AirPicture = null;
+            if (AirEnd > 0 && AirAmount != null)
+            {
+                AirPicture = AirAmount.Picture;
+            }
+
+            FinishEffect.SetPicture("AirPicture", AirPicture);
+            Texture2D SeenRays = null;
+            Vector4 RayStrength = Vector4.Zero;
+            if (SunRays != null && SunRays.IsSeen)
+            {
+                SeenRays = RayPicture;
+                RayStrength = SunRays.Strength;
+            }
+
+            FinishEffect.SetPicture("RaysPicture", SeenRays);
+            FinishEffect.SetValue("SunStrength", RayStrength);
             string TechniqueName = "Finish";
             if (HasFocus)
             {
                 TechniqueName = "FinishFocus";
+            }
+
+            if (HasColorCube)
+            {
+                TechniqueName += "Cube";
             }
 
             DrawCorners(TechniqueName, ScenePicture);
@@ -387,6 +519,19 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 FocusAmount = null;
                 FocusPicture.Dispose();
                 HalfBlurredFocusPicture.Dispose();
+            }
+
+            if (AirAmount != null)
+            {
+                AirAmount.Dispose();
+                AirAmount = null;
+            }
+
+            if (RayPicture != null)
+            {
+                RayPicture.Dispose();
+                OtherRayPicture.Dispose();
+                RayPicture = null;
             }
         }
 

@@ -9,7 +9,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public sealed class EncounterManeuverEffect : ActionEffect
     {
-        public enum Maneuvers { Trip, Feint, Stand }
+        public enum Maneuvers
+        {
+            Trip, Feint, Stand,
+            // Standing up so fast that nobody reacts to it.
+            StandUnhindered
+        }
 
         private Maneuvers _Maneuver;
         private string _TripTraitPath = "";
@@ -32,7 +37,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return new FeintManeuver(_DeceptionProficiency, 1);
 
                 default:
-                    return new StandRules();
+                    return new StandRules(_Maneuver == Maneuvers.Stand);
             }
         }
 
@@ -65,7 +70,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool PreviewForAI()
         {
-            Params.AIActionPreview.StandsUp = _Maneuver == Maneuvers.Stand;
+            Params.AIActionPreview.StandsUp = _Maneuver == Maneuvers.Stand || _Maneuver == Maneuvers.StandUnhindered;
             return EncounterManeuverAI.PreviewAIManeuver(Params, CreateManeuver());
         }
 
@@ -94,8 +99,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private sealed class StandRules : EncounterManeuver
         {
-            internal StandRules()
-                : base(false, false, true, false, ManeuverMotion.StandUp)
+            internal StandRules(bool ProvokesReactions)
+                : base(false, false, ProvokesReactions, false, ManeuverMotion.StandUp)
             {
             }
 
@@ -119,7 +124,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Maneuver")]
-        [Description("Encounter maneuver this capability performs.")]
+        [Description("Encounter maneuver this capability performs. StandUnhindered: Stand, without the reactions a move gives.")]
         [DefaultValue(Maneuvers.Trip)]
         public Maneuvers Maneuver
         {

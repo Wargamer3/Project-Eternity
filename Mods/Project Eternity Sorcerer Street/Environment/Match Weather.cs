@@ -36,6 +36,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AddRandomWeather(TimePeriod.WeatherTypes.LightSnow, TimePeriod.VisibilityTypes.Regular);
             AddRandomWeather(TimePeriod.WeatherTypes.HeavySnow, TimePeriod.VisibilityTypes.Regular);
             AddRandomWeather(TimePeriod.WeatherTypes.Regular, TimePeriod.VisibilityTypes.FogOfWar);
+            AddRandomWeather(TimePeriod.WeatherTypes.Sandstorm, TimePeriod.VisibilityTypes.Regular);
+            AddRandomWeather(TimePeriod.WeatherTypes.CherryBlosom, TimePeriod.VisibilityTypes.Regular);
+            AddRandomWeather(TimePeriod.WeatherTypes.FallingLeaves, TimePeriod.VisibilityTypes.Regular);
+            AddRandomWeather(TimePeriod.WeatherTypes.Fireflies, TimePeriod.VisibilityTypes.Regular);
             RandomWeatherIndex = WeatherRandom.Next(ListRandomWeather.Count);
             RemainingRounds = RandomWeatherRoundCount;
         }

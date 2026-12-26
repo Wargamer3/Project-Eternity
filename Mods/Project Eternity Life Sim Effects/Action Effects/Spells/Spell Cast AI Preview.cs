@@ -85,7 +85,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            int AverageHealing = CastableSpell.GetAverageHealing(SpellCastContext);
+            int AverageHealing = CastableSpell.GetAverageHealing(SpellCastContext) + TreatmentAI.GetExpectedHealingAI(SpellCastContext, AimTarget);
             int AverageDamage = CastableSpell.GetAverageDamage(SpellCastContext);
             bool GivesConditions = SpellCastContext.ListCondition.Count > 0;
             ActiveSpell PreviewSpell = SpellCastContext.LastingSpell;

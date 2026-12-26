@@ -16,9 +16,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // 0 for a barrier that stays still, as stone.
         public readonly float Flicker;
         public readonly float FlickerSpeed;
+        // The picture of what a solid barrier is made of, in Content/Animations/Life Sim/Textures. Empty for one with a plain color.
+        public readonly string PictureName;
+        // The effect that plays along a barrier made of something that moves, as Fire for Fire Wall.pea, and the light it throws. Empty for a solid one, which has a box instead.
+        public readonly string EffectName;
+        public readonly Vector3 LightColor;
 
-        public SpellBarrierLook(Vector3 Swatch, bool Glows, float Flicker, float FlickerSpeed)
+        // A solid barrier, with its picture.
+        public SpellBarrierLook(Vector3 Swatch, string PictureName)
+            : this(Swatch, false, 0f, 0f, PictureName, string.Empty, Vector3.Zero)
         {
+        }
+
+        // A barrier made of flames, of light or of wind.
+        public SpellBarrierLook(Vector3 Swatch, bool Glows, float Flicker, float FlickerSpeed, string EffectName, Vector3 LightColor)
+            : this(Swatch, Glows, Flicker, FlickerSpeed, string.Empty, EffectName, LightColor)
+        {
+        }
+
+        private SpellBarrierLook(Vector3 Swatch, bool Glows, float Flicker, float FlickerSpeed, string PictureName, string EffectName, Vector3 LightColor)
+        {
+            this.PictureName = PictureName;
+            this.EffectName = EffectName;
+            this.LightColor = LightColor;
             this.Swatch = Swatch;
             this.Glows = Glows;
             this.Flicker = Flicker;

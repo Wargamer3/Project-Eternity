@@ -113,6 +113,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Map.ListPassedTerrain.Clear();
             Map.ListHighlightedTerrain.Clear();
             DeleteBattleInformation();
+            Map.LayerManager.ReleaseUnusedCreatureModels();
             foreach (BoardMutator ActiveMutator in Map.ListActiveMutator)
             {
                 ActiveMutator.StartPlayerTurn(Map.ActivePlayerIndex);

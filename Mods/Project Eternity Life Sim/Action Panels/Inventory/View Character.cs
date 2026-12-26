@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -216,11 +217,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TextY = MenuY;
             TextHelper.DrawText(g, "Languages", new Vector2(TextX, TextY), Color.White);
             TextY += 30;
-            foreach (Language ActiveLanguage in ActiveCharacter.Ancestry.ListLanguage)
+            List<string> ListLanguageName = new List<string>();
+            foreach (string LanguagePath in ActiveCharacter.GetLanguagePaths())
             {
-                TextHelper.DrawText(g, ActiveLanguage.Name, new Vector2(TextX, TextY), Color.White);
-                TextY += (int)TextHelper.fntShadowFont.MeasureString(ActiveLanguage.Name).X;
+                ListLanguageName.Add(Path.GetFileName(LanguagePath));
             }
+
+            TextHelper.DrawText(g, string.Join(", ", ListLanguageName), new Vector2(TextX, TextY), Color.White);
 
             MenuX = 200;
             MenuY = 290;
@@ -233,18 +236,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TextY = MenuY;
             TextHelper.DrawText(g, "Speeds", new Vector2(TextX, TextY), Color.White);
             TextY += 30;
-            string ToString2;
-
-            if (ActiveCharacter.Ancestry != null)
-            {
-                ToString2 = ActiveCharacter.Ancestry.Speed.ToString();
-            }
-            else
-            {
-                ToString2 = "";
-            }
-
-            TextHelper.DrawText(g, "Land: " + (ToString2), new Vector2(TextX, TextY), Color.White);
+            TextHelper.DrawText(g, "Land: " + ActiveCharacter.Combat.GetSpeedFeet(), new Vector2(TextX, TextY), Color.White);
 
             MenuX = 200;
             MenuY = 360;

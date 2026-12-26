@@ -64,7 +64,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
             fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
 
-            Setup = new BattleTesterSetup(ActivePlayer.Inventory.ActiveBook);
+            Setup = new BattleTesterSetup(ActivePlayer.Inventory.ActiveBook, Content);
             Setup.Invader.Creature.LoadCardAssets(GameScreen.ContentFallback);
             Setup.Defender.Creature.LoadCardAssets(GameScreen.ContentFallback);
             Arena = new BattleBackground(GraphicsDevice);

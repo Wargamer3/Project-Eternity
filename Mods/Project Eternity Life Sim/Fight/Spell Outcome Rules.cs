@@ -13,7 +13,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A temporary immunity this short is counted in the rounds of the encounter; a longer one, or one gained outside an encounter, in hours of the world.
         private const int EncounterImmunityRounds = 10;
         private const double HoursPerRound = 6d / 3600d;
-        private const int MaximumWounded = 3;
 
         // The spell has incapacitation: a creature of a level above twice the rank it was cast at comes out one degree better.
         public bool HasIncapacitation;
@@ -32,6 +31,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool ImmunityAtSpellEnd;
         // The spell user gets the immunity too when a creature does, as both creatures a transposition swaps.
         public bool ImmunityIncludesSpellUser;
+        // The immunity is only against the spell when this same user casts it, as the medicine of one healer.
+        public bool ImmunityIsToSpellUser;
         // A creature that isn't hostile to the spell user fails its save without rolling, as one that agrees to swap places.
         public bool WillingCreaturesFail;
         // The degree at which the attack that triggered the reaction spell is resolved against the target instead of the spell user, as a swap that puts the target
@@ -240,12 +241,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public HurtEvent GivesAfterHurt;
         // The check the spell user makes against each foe the cast reaches, whose degree gives what depends on one. Null for a cast without a check.
         public SpellUserCheck UserCheck;
+        // What the degree of that check does to a patient.
+        public readonly SpellTreatment Treatment;
         // What the spell user remembers of the creatures the cast reaches.
         public readonly List<SpellCreatureMemory> ListCreatureMemory;
         // The creature the range of the spell starts from: its user, or the animal it is cast through. Null for a spell that starts without a cast.
         public PlayerCharacter Origin;
         // The degree of its check at which the spell user is hidden from the creature, whose attention it diverts. Empty for a spell that doesn't.
         public string HidesUserWhen;
+        // The degree at which it stays so after the end of its turn, and for how many of its turns more. Empty for a usual diversion.
+        public string HidesUserLongerWhen;
+        public int AddedHiddenTurns;
+        // The degree at which the check of the spell user, made against each foe, hides the target from it. Empty for an action that doesn't divert foes from an ally.
+        public string DivertsFoesWhen;
         // The area the spell was cast in, whose origin and direction a forced movement can follow. Null for a spell without an area.
         public SpellDamageArea Area;
         // The damage is an area's though the creatures don't save against it together, as the damage of a zone to one that starts its turn there.
@@ -256,9 +264,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public SpellOutcomeRules()
         {
+            Treatment = new SpellTreatment();
             ListCreatureMemory = new List<SpellCreatureMemory>();
             ListGivenHitPoints = new List<DamageExpression>();
             HidesUserWhen = string.Empty;
+            HidesUserLongerWhen = string.Empty;
+            AddedHiddenTurns = 0;
+            DivertsFoesWhen = string.Empty;
             ImmunityKey = string.Empty;
             ImmunityWhen = string.Empty;
             RedirectsAttackWhen = string.Empty;
@@ -351,6 +363,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ImmunityHours = 0d;
             ImmunityAtSpellEnd = false;
             ImmunityIncludesSpellUser = false;
+            ImmunityIsToSpellUser = false;
             WillingCreaturesFail = false;
             RedirectsAttackWhen = string.Empty;
             DailyUseName = string.Empty;
@@ -461,9 +474,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RaisingReaction = null;
             GivesAfterHurt = null;
             UserCheck = null;
+            Treatment.Clear();
             Origin = null;
             ListCreatureMemory.Clear();
             HidesUserWhen = string.Empty;
+            HidesUserLongerWhen = string.Empty;
+            AddedHiddenTurns = 0;
+            DivertsFoesWhen = string.Empty;
             Area = null;
             DealsAreaDamage = false;
         }
@@ -477,6 +494,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static string GetImmunityKey(string SpellPath)
         {
             return "Spell:" + SpellPath;
+        }
+
+        // The key of the temporary immunity to a spell when this creature casts it.
+        public static string GetOwnImmunityKey(Spell ImmuneSpell, PlayerCharacter SpellUser)
+        {
+            if (SpellUser.CharacterSaveId != Guid.Empty)
+            {
+                return GetImmunityKey(ImmuneSpell) + ":" + SpellUser.CharacterSaveId;
+            }
+
+            return GetImmunityKey(ImmuneSpell) + ":" + SpellUser.Name;
         }
 
         public bool IsIncapacitating(PlayerCharacter Creature)
@@ -800,6 +828,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListAfflictionChange.AddRange(CreatureOutcome.ListAfflictionChange);
             ListPersistentRecovery.AddRange(CreatureOutcome.ListPersistentRecovery);
             ListSpellUserHitPoints.AddRange(CreatureOutcome.ListSpellUserHitPoints);
+            Treatment.AddRules(CreatureOutcome.Treatment);
             ListConditionIncrease.AddRange(CreatureOutcome.ListConditionIncrease);
             ListZoneChange.AddRange(CreatureOutcome.ListZoneChange);
             ListBarrierRaise.AddRange(CreatureOutcome.ListBarrierRaise);
@@ -1081,6 +1110,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            if (ImmunityIsToSpellUser)
+            {
+                Spell ImmuneSpell = SourceSpell.CastSpell;
+                double OwnImmunityHours = Creature.Combat.GetTreatmentImmunityHours(ImmuneSpell.RelativePath, ImmunityHours);
+                GrantTemporaryImmunity(Creature, GetOwnImmunityKey(ImmuneSpell, SpellUser), ImmunityRounds, OwnImmunityHours);
+                return;
+            }
+
             GrantTemporaryImmunity(Creature, ImmunityKey, ImmunityRounds, ImmunityHours);
             if (ImmunityIncludesSpellUser && SpellUser != Creature)
             {
@@ -1103,7 +1140,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RememberCreature(SpellUser, Creature);
             if (HidesUserWhen.Length > 0 && FightRoll.ConditionMatches(HidesUserWhen, Degree))
             {
-                Fight.Awareness.NoteDiversion(Creature, SpellUser);
+                int AddedTurns = 0;
+                if (HidesUserLongerWhen.Length > 0 && FightRoll.ConditionMatches(HidesUserLongerWhen, Degree))
+                {
+                    AddedTurns = AddedHiddenTurns;
+                }
+
+                Fight.Awareness.NoteDiversion(Creature, SpellUser, AddedTurns);
+            }
+        }
+
+        // The spell user draws the attention of its foes away from an ally, with one check compared to the DC of each.
+        public void DivertFoes(PlayerCharacter SpellUser, PlayerCharacter HiddenAlly, Skirmish Fight)
+        {
+            foreach (PlayerCharacter Foe in Fight.Bodies)
+            {
+                if (Foe.CurrentHP <= 0 || !Fight.Relations.IsHostile(SpellUser, Foe))
+                {
+                    continue;
+                }
+
+                StrikeDegree Degree = UserCheck.Roll(Foe, Fight, RandomHelper.Next(20) + 1);
+                RememberCreature(SpellUser, Foe);
+                if (FightRoll.ConditionMatches(DivertsFoesWhen, Degree))
+                {
+                    Fight.Awareness.NoteDiversion(Foe, HiddenAlly, 0);
+                }
             }
         }
 
@@ -1146,7 +1208,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (AddedWounds > 0)
             {
-                Creature.Combat.Wounded = Math.Min(MaximumWounded, Creature.Combat.Wounded + AddedWounds);
+                Creature.Combat.Wounded = Math.Min(FightRoll.GetMaximumWounded(Creature), Creature.Combat.Wounded + AddedWounds);
                 Fight.ReportOutcome(new CombatLogLine().AddCombatant(Creature).AddText(" is now wounded ").AddNumber(Creature.Combat.Wounded).AddText("."));
             }
 
@@ -1682,6 +1744,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.ImmunityAtSpellEnd = ImmunityAtSpellEnd;
             CopyRules.ImmunityHours = ImmunityHours;
             CopyRules.ImmunityIncludesSpellUser = ImmunityIncludesSpellUser;
+            CopyRules.ImmunityIsToSpellUser = ImmunityIsToSpellUser;
             CopyRules.WillingCreaturesFail = WillingCreaturesFail;
             CopyRules.RedirectsAttackWhen = RedirectsAttackWhen;
             CopyRules.DailyUseName = DailyUseName;
@@ -1801,8 +1864,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.RaisingReaction = RaisingReaction;
             CopyRules.GivesAfterHurt = GivesAfterHurt;
             CopyRules.UserCheck = UserCheck;
+            CopyRules.Treatment.AddRules(Treatment);
             CopyRules.ListCreatureMemory.AddRange(ListCreatureMemory);
             CopyRules.HidesUserWhen = HidesUserWhen;
+            CopyRules.HidesUserLongerWhen = HidesUserLongerWhen;
+            CopyRules.AddedHiddenTurns = AddedHiddenTurns;
+            CopyRules.DivertsFoesWhen = DivertsFoesWhen;
             CopyRules.Origin = Origin;
             CopyRules.Area = Area;
             CopyRules.DealsAreaDamage = DealsAreaDamage;

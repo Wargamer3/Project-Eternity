@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -43,7 +44,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             g.End();
             g.Begin(SpriteSortMode.Deferred, MultiplyBlend);
-            g.Draw(GameScreen.sprPixel, new Rectangle(0, 0, g.GraphicsDevice.Viewport.Width, g.GraphicsDevice.Viewport.Height), new Color(Light));
+            g.Draw(GameScreen.sprPixel, new Rectangle(0, 0, Constants.Width, Constants.Height), new Color(Light));
             g.End();
             // The models of the board come next and keep the last blend state.
             g.GraphicsDevice.BlendState = BlendState.AlphaBlend;

@@ -59,18 +59,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 for (int P = 0; P < ActiveBillboardSystem.FirstFreeParticle; ++P)
                 {
-                    BW.Write(ActiveBillboardSystem.ArrayParticles[P].Position.X);
-                    BW.Write(ActiveBillboardSystem.ArrayParticles[P].Position.Y);
-                    BW.Write(ActiveBillboardSystem.ArrayParticles[P].Position.Z);
-                    BW.Write(ActiveBillboardSystem.ArrayParticles[P + 1].Position.X);
-                    BW.Write(ActiveBillboardSystem.ArrayParticles[P + 1].Position.Y);
-                    BW.Write(ActiveBillboardSystem.ArrayParticles[P + 1].Position.Z);
-                    BW.Write(ActiveBillboardSystem.ArrayParticles[P + 2].Position.X);
-                    BW.Write(ActiveBillboardSystem.ArrayParticles[P + 2].Position.Y);
-                    BW.Write(ActiveBillboardSystem.ArrayParticles[P + 2].Position.Z);
-                    BW.Write(ActiveBillboardSystem.ArrayParticles[P + 3].Position.X);
-                    BW.Write(ActiveBillboardSystem.ArrayParticles[P + 3].Position.Y);
-                    BW.Write(ActiveBillboardSystem.ArrayParticles[P + 3].Position.Z);
+                    for (int V = 0; V < 4; ++V)
+                    {
+                        Vector3 Corner = ActiveBillboardSystem.ArrayParticles[P * 4 + V].Position;
+                        BW.Write(Corner.X);
+                        BW.Write(Corner.Y);
+                        BW.Write(Corner.Z);
+                    }
                 }
             }
         }

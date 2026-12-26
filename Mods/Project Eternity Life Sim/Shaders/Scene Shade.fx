@@ -1,13 +1,24 @@
 float Near = 1;
 float Far = 10000;
-float Radius = 28;
+// How far around a point the occlusion looks for what hides the sky, in units of the world.
+float Radius = 130;
+// How much of its light a closed corner loses.
+float Strength = 0.82;
+// How much more light an open place in the shade receives, so that the shade shows its shapes without the whole picture getting darker.
+float OpenShadeLight = 0;
+// Where the fog starts and how much of it each unit adds.
+float2 Fog = float2(0, 0);
 float2 UvPerUnit = float2(1, 1);
+// Half the width and height that the picture shows at one unit from the eye.
+float2 EyePerUv = float2(1, 1);
 float2 Pixel = float2(0.001, 0.001);
 float2 Direction = float2(1, 0);
 float2 SunUv = float2(0.5, 0.2);
 float3 SunColor = float3(1, 0.9, 0.7);
 float Shaft = 0.2;
 float Aspect = 1.6;
+// From this stored depth on, there is only the sky and the horizon behind the scene.
+static const float SkyDepth = 0.99999;
 
 texture DepthMap;
 sampler DepthSampler = sampler_state
@@ -78,76 +89,88 @@ float EyeFrom(float Stored)
     return (Near * Far) / max(Far - Stored * (Far - Near), 0.001);
 }
 
-float EyeOf(float2 Uv)
+// The place in front of the eye of what the picture shows at Uv, in units of the world.
+float3 PlaceAt(float2 Uv, float Eye)
 {
-    return EyeFrom(tex2D(DepthSampler, Uv).r);
+    return float3((Uv * 2.0 - 1.0) * EyePerUv * Eye, Eye);
 }
 
+float EyeOf(float2 Uv)
+{
+    return EyeFrom(tex2Dlod(DepthSampler, float4(Uv, 0, 0)).r);
+}
+
+float3 PlaceOf(float2 Uv)
+{
+    return PlaceAt(Uv, EyeOf(Uv));
+}
+
+// How open to the sky each point of the picture is, from what stands around it in front of its surface. The reach is a length of the
+// world, so a corner is as dark from near as from far.
 float4 OccludePS(QuadOut input) : SV_Target0
 {
     float Stored = tex2D(DepthSampler, input.Uv).r;
-    if (Stored < 0.01)
+    if (Stored >= SkyDepth)
     {
         return 1;
     }
 
-    float Eye = EyeOf(input.Uv);
-    float EyeX = ddx(Eye);
-    float EyeY = ddy(Eye);
-    float2 Span = UvPerUnit * (Radius / max(Eye, 1.0));
-    float Turn = frac(sin(dot(input.Uv, float2(12.9898, 78.233))) * 43758.5453) * 6.28318;
-    float2 Rotor = float2(cos(Turn), sin(Turn));
-    float2 Kernel[12] = {
-        float2(0.15, 0.05), float2(-0.22, 0.18), float2(0.28, -0.16), float2(-0.08, -0.32),
-        float2(0.42, 0.22), float2(-0.48, 0.08), float2(0.12, 0.52), float2(-0.36, -0.44),
-        float2(0.62, -0.28), float2(-0.58, 0.46), float2(0.33, 0.68), float2(-0.18, 0.72)
-    };
+    float Eye = EyeFrom(Stored);
+    float3 Place = PlaceAt(input.Uv, Eye);
+    // On each axis, the neighbour with the smaller step in depth is on the same surface.
+    float3 Right = PlaceOf(input.Uv + float2(Pixel.x, 0)) - Place;
+    float3 Left = Place - PlaceOf(input.Uv - float2(Pixel.x, 0));
+    float3 Below = PlaceOf(input.Uv + float2(0, Pixel.y)) - Place;
+    float3 Above = Place - PlaceOf(input.Uv - float2(0, Pixel.y));
+    float3 AcrossX = abs(Right.z) < abs(Left.z) ? Right : Left;
+    float3 AcrossY = abs(Below.z) < abs(Above.z) ? Below : Above;
+    float3 Normal = normalize(cross(AcrossX, AcrossY));
+    Normal *= Normal.z > 0 ? -1.0 : 1.0;
 
-    float Occlusion = 0.0;
-    for (int i = 0; i < 12; i++)
+    float2 Span = min(UvPerUnit * (Radius / Eye), float2(0.16, 0.16 * Aspect));
+    float Turn = 6.28318 * frac(52.9829189 * frac(dot(input.Clip.xy, float2(0.06711056, 0.00583715))));
+    // The depth is coarser far away, and a flat surface must not hide itself.
+    float Bias = 0.6 + Eye * 0.0035;
+    float Sum = 0.0;
+    float Seen = 0.001;
+    for (int i = 0; i < 18; i++)
     {
-        float2 Offset = Kernel[i];
-        float2 Turned = float2(Offset.x * Rotor.x - Offset.y * Rotor.y, Offset.x * Rotor.y + Offset.y * Rotor.x);
-        float2 SampleUv = saturate(input.Uv + Turned * Span);
+        float Along = (i + 0.5) / 18.0;
+        float Angle = Turn + i * 2.39996;
+        float2 SampleUv = input.Uv + float2(cos(Angle), sin(Angle)) * Along * Span;
         float SampleStored = tex2Dlod(DepthSampler, float4(SampleUv, 0, 0)).r;
-        float SampleEye = EyeFrom(max(SampleStored, 0.01));
-        float2 Pixels = (SampleUv - input.Uv) / max(Pixel, float2(0.0001, 0.0001));
-        float Expected = Eye + Pixels.x * EyeX + Pixels.y * EyeY;
-        float Diff = Expected - SampleEye;
-        float Hit = saturate((Diff - 2.0) * 0.12);
-        Hit *= 1.0 - smoothstep(Radius * 0.2, Radius, abs(SampleEye - Eye));
-        Hit *= SampleStored >= 0.01;
-        Occlusion += Hit;
+        // Nothing is known outside the picture.
+        float Inside = all(SampleUv == saturate(SampleUv));
+        float3 Toward = PlaceAt(SampleUv, EyeFrom(SampleStored)) - Place;
+        float Distance2 = dot(Toward, Toward);
+        float Rise = dot(Toward, Normal) - Bias;
+        float Closeness = saturate(1.0 - Distance2 / (Radius * Radius));
+        Sum += Closeness * saturate(Rise / sqrt(Distance2 + 1.0)) * (SampleStored < SkyDepth) * Inside;
+        Seen += Inside;
     }
 
-    return 1.0 - Occlusion / 12.0;
+    // Light still bounces into the most closed corner, so nothing falls to black.
+    float Open = 0.25 + 0.75 * exp(-8.0 * Sum / Seen);
+    // Far away the reach is under a pixel or two and only noise is left. What the fog covers is not darkened.
+    Open = lerp(Open, 1.0, smoothstep(2500.0, 7000.0, Eye));
+    return lerp(Open, 1.0, saturate((Eye - Fog.x) * Fog.y));
 }
 
-void BlurTap(float2 Uv, float Center, float Gate, inout float Sum, inout float Weight)
-{
-    float Stored = tex2Dlod(DepthSampler, float4(Uv, 0, 0)).r;
-    float Keep = Stored < 0.01 ? 0.0 : saturate(1.0 - abs(EyeFrom(Stored) - Center) / Gate);
-    Sum += tex2Dlod(AoSampler, float4(Uv, 0, 0)).r * Keep;
-    Weight += Keep;
-}
-
+// Smooths the occlusion along each surface and stops at its edges.
 float4 BlurPS(QuadOut input) : SV_Target0
 {
-    float CenterStored = tex2D(DepthSampler, input.Uv).r;
-    if (CenterStored < 0.01)
+    float Center = EyeOf(input.Uv);
+    float Gate = 1.5 + Center * 0.012;
+    // The depth changes along a slanted surface; what is left after its own slope is an edge.
+    float Slope = clamp((EyeOf(input.Uv + Direction * Pixel) - EyeOf(input.Uv - Direction * Pixel)) * 0.5, -Gate, Gate);
+    float Sum = 0.0;
+    float Weight = 0.0;
+    for (int i = -4; i <= 4; i++)
     {
-        return 1;
-    }
-
-    float Center = EyeFrom(CenterStored);
-    float Sum = tex2D(AoSampler, input.Uv).r;
-    float Weight = 1.0;
-    float Gate = max(4.0, Center * 0.1);
-    for (int i = 1; i <= 4; i++)
-    {
-        float2 Step = Direction * Pixel * i;
-        BlurTap(input.Uv + Step, Center, Gate, Sum, Weight);
-        BlurTap(input.Uv - Step, Center, Gate, Sum, Weight);
+        float2 Uv = input.Uv + Direction * Pixel * i;
+        float Keep = saturate(1.0 - abs(EyeOf(Uv) - Center - Slope * i) / Gate) * (5.0 - abs(i)) + 0.0001;
+        Sum += tex2Dlod(AoSampler, float4(Uv, 0, 0)).r * Keep;
+        Weight += Keep;
     }
 
     return Sum / Weight;
@@ -156,8 +179,29 @@ float4 BlurPS(QuadOut input) : SV_Target0
 float4 PresentPS(QuadOut input) : SV_Target0
 {
     float3 Color = tex2D(SceneSampler, input.Uv).rgb;
-    float Open = saturate(tex2D(AoSampler, input.Uv).r);
-    Color *= lerp(0.74, 1.0, Open);
+    float Center = EyeOf(input.Uv);
+    // The occlusion is at half size. Of the four values around the pixel, those of its own surface count.
+    float2 Spot = input.Uv / Pixel - 0.5;
+    float2 Corner = floor(Spot);
+    float2 Between = Spot - Corner;
+    float Sum = 0.0;
+    float Weight = 0.0;
+    for (uint i = 0; i < 4; i++)
+    {
+        float2 Step = float2(i % 2, i / 2);
+        float2 Uv = (Corner + Step + 0.5) * Pixel;
+        float2 Share = lerp(1.0 - Between, Between, Step);
+        float Keep = (Share.x * Share.y + 0.01) / (0.2 + abs(EyeOf(Uv) - Center));
+        Sum += tex2Dlod(AoSampler, float4(Uv, 0, 0)).r * Keep;
+        Weight += Keep;
+    }
+
+    float Open = saturate(Sum / Weight);
+    // The sun still reaches a corner that the sky doesn't, so what it lights keeps more of its colour.
+    float Lit = saturate(dot(Color, float3(0.3, 0.59, 0.11)) * 1.5);
+    Color *= lerp(1.0, Open, Strength * lerp(1.0, 0.65, Lit));
+    // A wide view keeps its own contrast.
+    Color *= 1.0 + OpenShadeLight * (1.0 - Lit) * Open * (1.0 - smoothstep(800.0, 3500.0, Center));
     Color += SunColor * tex2D(ShaftSampler, input.Uv).r * Shaft;
     return float4(Color, 1);
 }
@@ -191,7 +235,7 @@ float4 ShaftPS(QuadOut input) : SV_Target0
     {
         float2 Walk = input.Uv + Step * (i + Start);
         float Inside = all(Walk == saturate(Walk));
-        float Sky = tex2Dlod(DepthSampler, float4(Walk, 0, 0)).r < 0.01;
+        float Sky = tex2Dlod(DepthSampler, float4(Walk, 0, 0)).r >= SkyDepth;
         Acc += Sky * Fade * Inside;
         Weight += Fade * Inside;
         Fade *= 0.975;

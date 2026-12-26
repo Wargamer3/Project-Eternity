@@ -383,6 +383,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 LampFade = Place.GetLampFade(WrittenFrame);
                 HasLampShadow = Place.HasLampShadow(WrittenFrame);
                 ReadWeather(WrittenFrame);
+                ReadViews(CameraPosition);
             }
 
             VfxPainter.Read(Route, Frame, View, Projection, ListVisibleModel);
@@ -418,6 +419,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 Finish.MeasureGlow(Projection);
                 Focus.Read(Playback, View, Place.ArrayFocusCue);
                 Finish.MeasureFocus(Focus, Projection);
+                Finish.MeasureAir(Projection);
+                Finish.AimSun(View, Projection, WrittenFrame);
                 Vector4 ScreenPixel = new Vector4(1f / Device.Viewport.Width, 1f / Device.Viewport.Height, 0, 0);
                 foreach (StageEffect DrawEffect in ArrayEffect)
                 {
@@ -444,7 +447,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
             if (Place != null && Place.Weather != null)
             {
-                DrawRain(WrittenFrame, View, Projection, CameraPosition);
+                DrawRain(WrittenFrame, View, Projection);
             }
 
             if (IsDrawnDarker)
@@ -473,14 +476,26 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             }
         }
 
-        private void DrawRain(int WrittenFrame, Matrix SceneView, Matrix SceneProjection, Vector3 CameraPosition)
+        private void ReadViews(Vector3 CameraPosition)
+        {
+            if (Place.Views != null)
+            {
+                Place.Views.Read(CameraPosition);
+                foreach (StageEffect DrawEffect in ArrayEffect)
+                {
+                    DrawEffect.SetValue("ViewMix", Place.Views.Mix);
+                }
+            }
+        }
+
+        private void DrawRain(int WrittenFrame, Matrix SceneView, Matrix SceneProjection)
         {
             if (Downpour == null)
             {
                 Downpour = new StageDownpour(Device, Content);
             }
 
-            Downpour.Draw(Place.Weather, WrittenFrame, SceneView, SceneProjection, CameraPosition, DrawnLight, VfxPainter.GetPlaceBrightness());
+            Downpour.Draw(Place.Weather, WrittenFrame, SceneView, SceneProjection, DrawnLight);
         }
 
         /// <summary>
@@ -519,6 +534,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             DrawEffect.SetValue("ViewProjection", ViewProjection);
             DrawEffect.SetValue("CameraPosition", new Vector4(CameraPosition, 1));
             DrawEffect.SetValue("FogColor", Fog.Color);
+            if (Place != null)
+            {
+                DrawEffect.SetValue("LightRoot", Place.LightRoot);
+            }
+
             ShadowMap.ApplyTo(DrawEffect);
         }
 

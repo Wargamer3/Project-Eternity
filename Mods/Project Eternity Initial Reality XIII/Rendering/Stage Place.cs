@@ -16,10 +16,23 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly Texture Ambient;
         // Null where it doesn't rain.
         public readonly StageWeather Weather;
+        // What its scenery reflects from where the camera is; null when it always shows the same.
+        public readonly StageViews Views;
         // Null when the place leaves the picture as it is.
         private readonly Texture Colors;
+        // How many steps of each colour that picture has when it is a cube, 0 when it is a table for each channel.
+        private readonly float ColorSteps;
+        private readonly float ColorExposure;
+        // What the air does to the colours of what is far: how much of them stays, the blue and the red it adds to them, and how much of the light stays.
+        private readonly Vector4 AirSettings;
+        // Where that starts, then where it is complete (0 without it).
+        private readonly Vector4 AirRange;
+        // The sun behind the clouds, null in a place that doesn't show it.
+        private readonly StageSunRays SunRays;
         private readonly Vector4 GlowSettings;
         private readonly Vector4 GlowCurves;
+        // How much brighter than the threshold the nearest colours must be to glow, zero without it.
+        private readonly float GlowRise;
         // The curves of the glow on one side of the world; that side, then how wide it is (0 without it).
         private readonly Vector4 SecondGlowCurves;
         private readonly Vector4 SecondGlowDirection;
@@ -29,6 +42,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly float[] ArrayPictureChange;
         // Frames where the colours of the picture start to go away in another way, each followed by how much of them does.
         private readonly float[] ArrayColorChange;
+        // 1 when the squares of the lights of the characters add up, as in FF13-2.
+        public readonly Vector4 LightRoot;
         // How the fog of the scene thickens between its two distances, and the most it ever hides.
         public readonly Vector4 FogCurve;
         // The fog on one side of the world: start, end, the most it hides and how it thickens; its colour, then how wide it is (0 without it); its side.
@@ -69,6 +84,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 FogCurve = ReadSetting(Values["FogCurve"]);
             }
 
+            if (Values != null && Values["LightRoot"] != null)
+            {
+                LightRoot = ReadSetting(Values["LightRoot"]);
+            }
+
             if (Values != null && Values["SecondFog"] != null)
             {
                 SecondFog = ReadSetting(Values["SecondFog"]);
@@ -81,12 +101,41 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 Weather = new StageWeather(Textures, Values, FolderPath, Pictures);
             }
 
+            if (Textures["Views"] != null)
+            {
+                Views = new StageViews(Textures, Values, FolderPath, Pictures);
+            }
+
             if (Textures["Colors"] != null)
             {
                 Colors = Pictures.Read(Path.Combine(FolderPath, Textures["Colors"].GetValue<string>()));
                 GlowSettings = ReadSetting(Values["Glow"]);
                 GlowCurves = ReadSetting(Values["GlowCurves"]);
+                if (Values["GlowRise"] != null)
+                {
+                    GlowRise = ReadSetting(Values["GlowRise"]).X;
+                }
+
                 EdgeSettings = ReadSetting(Values["Edges"]);
+                ColorExposure = 1;
+                if (Values["ColorSteps"] != null)
+                {
+                    Vector4 CubeSettings = ReadSetting(Values["ColorSteps"]);
+                    ColorSteps = CubeSettings.X;
+                    ColorExposure = CubeSettings.Y;
+                }
+
+                if (Values["Air"] != null)
+                {
+                    AirSettings = ReadSetting(Values["Air"]);
+                    AirRange = ReadSetting(Values["AirRange"]);
+                }
+
+                if (Values["SunPlace"] != null)
+                {
+                    SunRays = new StageSunRays(ReadSetting(Values["SunPlace"]), ReadSetting(Values["SunDisc"]), ReadSetting(Values["SunSky"]), ReadSetting(Values["SunStretch"]), ReadSetting(Values["SunTremble"]));
+                }
+
                 if (Values["SecondGlowCurves"] != null)
                 {
                     SecondGlowCurves = ReadSetting(Values["SecondGlowCurves"]);
@@ -136,10 +185,12 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
         public void ApplyTo(StagePictures Pictures, StageFinish Finish)
         {
-            Pictures.SetSurroundings(ArraySurroundings, Ambient, Weather);
+            Pictures.SetSurroundings(ArraySurroundings, Ambient, Weather, Views);
             if (Colors != null)
             {
-                Finish.SetPlace(Colors, GlowSettings, GlowCurves, EdgeSettings);
+                Finish.SetPlace(Colors, ColorSteps, ColorExposure, GlowSettings, GlowCurves, EdgeSettings);
+                Finish.SetGlowRise(GlowCurves, GlowRise);
+                Finish.SetAir(AirSettings, AirRange.X, AirRange.Y, SunRays);
             }
         }
 

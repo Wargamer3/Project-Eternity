@@ -13,12 +13,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private double RecoveryRemainder;
         private double MealRecoveryRemaining;
         internal double SleepingSeconds;
+        // How many times the usual Hit Points the character regains while it sleeps.
+        public int SleepMultiplier;
+        // The Hit Points a night adds for each of its levels.
+        public int SleepHitPointsPerLevel;
+        private const double NightHours = 8d;
 
         private bool CanRecoverHealth => !Character.LivesByMaster() && !Character.Combat.Incapacitated && Character.MaxHP > 0 && Character.DungeonMind == null && !Character.Movement.DungeonPose && !Character.Combat.IsInCombat;
 
         internal CharacterHealthRecovery(PlayerCharacter Character)
         {
             this.Character = Character;
+            SleepMultiplier = 1;
         }
 
         internal void AdvanceHealthRecovery(double GameHours, bool Sleeping)
@@ -37,13 +43,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             double Rate;
             if (Sleeping)
             {
-                Rate = 0.05d + 0.10d * Happiness;
+                Rate = (0.05d + 0.10d * Happiness) * SleepMultiplier + GetLevelRate();
             }
             else
             {
                 Rate = 0.01d + 0.02d * Happiness;
             }
             RestoreHealth(Character.MaxHP * Rate * GameHours);
+        }
+
+        // The share of its Hit Points its level gives it back in an hour of sleep.
+        private double GetLevelRate()
+        {
+            return SleepHitPointsPerLevel * Character.Level / (NightHours * Character.MaxHP);
         }
 
         // Out of a fight, an unconscious creature that is neither dying nor dead wakes up with 1 HP once the time has passed.
@@ -111,7 +123,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0d;
             }
 
-            double Rate = (0.05d + 0.10d * Motives.Happiness(Character) / 100d) * Character.MaxHP * RecoveryHours(1d);
+            double Rate = ((0.05d + 0.10d * Motives.Happiness(Character) / 100d) * SleepMultiplier + GetLevelRate()) * Character.MaxHP * RecoveryHours(1d);
             if (CanRecoverHealth && Rate > 0d)
             {
                 return (Character.MaxHP - Character.CurrentHP - RecoveryRemainder) / Rate;

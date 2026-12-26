@@ -51,8 +51,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
-            ListSteps.Add(new CombatStrideStep(Owner, Encounter, FightStand.Point(Owner, CombatFrame.PositionSeenBy(Owner, NearestHostile), Distance + PracticeMath.StrideUnits(Owner))));
+            ListSteps.Add(new CombatStrideStep(Owner, Encounter, GetAIRetreatPlace(NearestHostile, Distance)));
             return ListSteps;
+        }
+
+        // Straight away from the hostile. In an action fight, the walls and the furniture turn it to where there is room.
+        private Vector3 GetAIRetreatPlace(PlayerCharacter Hostile, float Distance)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            float RetreatUnits = PracticeMath.StrideUnits(Owner);
+            if (Owner.Combat.CombatEncounter.RealTime)
+            {
+                Vector3 OpenPlace;
+                if (SafePlaceAI.FindPlaceAway(Owner, Hostile, RetreatUnits, out OpenPlace) || SafePlaceAI.FindPlaceAway(Owner, Hostile, RetreatUnits / 2f, out OpenPlace))
+                {
+                    return OpenPlace;
+                }
+            }
+
+            return FightStand.Point(Owner, CombatFrame.PositionSeenBy(Owner, Hostile), Distance + RetreatUnits);
         }
     }
 }

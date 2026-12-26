@@ -13,6 +13,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly int CircumstanceBonus;
         // The offer is the rest of the last action, as the second question of a critical success: it needs no check and isn't an action of its own.
         public readonly bool ContinuesLastAction;
+        // How many questions the rest of the last action has. 0 for an action offered for free.
+        public readonly int QuestionsLeft;
         // Starts once the offer is used. Null for an offer without one.
         private readonly AbilityCooldown Cooldown;
 
@@ -28,7 +30,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // The rest of the last action.
         public FreeActionOffer(string CapabilityPath, PlayerCharacter Target)
+            : this(CapabilityPath, Target, 1)
         {
+        }
+
+        // The rest of the last action, for a character that can ask several questions with it.
+        public FreeActionOffer(string CapabilityPath, PlayerCharacter Target, int QuestionsLeft)
+        {
+            this.QuestionsLeft = QuestionsLeft;
             this.CapabilityPath = CapabilityPath;
             this.Target = Target;
             ItemBonus = 0;

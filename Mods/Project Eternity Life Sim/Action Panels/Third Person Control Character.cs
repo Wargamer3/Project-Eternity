@@ -14,6 +14,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const string PanelName = "ThirdPersonControlCharacter";
         // How far short of the ground in its way the camera stops, so its near plane does not cut into the rock.
         private const float GroundMargin = 6f;
+        // The camera never comes onto what it looks at: it would face nowhere.
+        private const float ClosestBoom = 2f;
         private const float EyeHeightMeters = 1.6f;
         private const float CrouchedEyeHeightMeters = 1.05f;
 
@@ -734,7 +736,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return WantedPosition;
             }
 
-            return LookTarget + Direction * Math.Max(BoomHit.Distance - GroundMargin, 0f);
+            return LookTarget + Direction * Math.Max(BoomHit.Distance - GroundMargin, ClosestBoom);
         }
 
         internal void FrameCharacter()

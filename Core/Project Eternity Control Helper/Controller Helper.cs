@@ -56,5 +56,15 @@ namespace ProjectEternity.Core.ControlHelper
         {
             return CurrentGamePadState.ThumbSticks.Right;
         }
+
+        public float LeftTriggerPosition()
+        {
+            return CurrentGamePadState.Triggers.Left;
+        }
+
+        public float RightTriggerPosition()
+        {
+            return CurrentGamePadState.Triggers.Right;
+        }
     }
 }

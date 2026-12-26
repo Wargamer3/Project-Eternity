@@ -50,7 +50,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The top of the roster in a pane, where the turn menu must end.
         public static int GetRosterTop(int PaneHeight, OverworldEncounter Encounter)
         {
-            return GetFirstRowTop(PaneHeight, GetRosterCombatants(Encounter.Fight, PaneHeight).Count) - RosterPadding;
+            return GetFirstRowTop(PaneHeight, GetRosterCombatants(Encounter.Fight, Encounter.Fight.Acting, PaneHeight).Count) - RosterPadding;
         }
 
         static int GetFirstRowTop(int PaneHeight, int RowCount)
@@ -58,21 +58,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GetControlledBarTop(PaneHeight) - RosterGap - RowCount * RosterRowHeight;
         }
 
-        // The combatants the pane has room for. When some are left out, the rows follow the one acting.
-        static List<PlayerCharacter> GetRosterCombatants(Skirmish Fight, int PaneHeight)
+        // The combatants the pane has room for. When some are left out, the rows follow the one shown in gold.
+        static List<PlayerCharacter> GetRosterCombatants(Skirmish Fight, PlayerCharacter GoldCombatant, int PaneHeight)
         {
             List<PlayerCharacter> ListShownCombatant = GetShownCombatants(Fight);
             int RoomForRows = GetControlledBarTop(PaneHeight) - RosterGap - RosterPadding - HighestRosterTop;
             int RowCount = Math.Min(ListShownCombatant.Count, RoomForRows / RosterRowHeight);
-            int FirstShownCombatant = Math.Max(0, Math.Min(ListShownCombatant.IndexOf(Fight.Acting) - RowCount / 2, ListShownCombatant.Count - RowCount));
+            int FirstShownCombatant = Math.Max(0, Math.Min(ListShownCombatant.IndexOf(GoldCombatant) - RowCount / 2, ListShownCombatant.Count - RowCount));
             return ListShownCombatant.GetRange(FirstShownCombatant, RowCount);
         }
 
-        // The combatants in turn order, the one acting in gold and those out of the fight in gray.
-        public static void DrawRoster(CustomSpriteBatch g, OverworldEncounter Encounter)
+        // The combatants in turn order, and those out of the fight in gray. Without turns, the one its player drives is in gold instead of the one acting.
+        public static void DrawRoster(CustomSpriteBatch g, OverworldEncounter Encounter, PlayerCharacter DrivenCharacter)
         {
+            PlayerCharacter GoldCombatant = Encounter.Fight.Acting;
+            if (Encounter.RealTime)
+            {
+                GoldCombatant = DrivenCharacter;
+            }
+
             Viewport Pane = g.GraphicsDevice.Viewport;
-            List<PlayerCharacter> ListShownCombatant = GetRosterCombatants(Encounter.Fight, Pane.Height);
+            List<PlayerCharacter> ListShownCombatant = GetRosterCombatants(Encounter.Fight, GoldCombatant, Pane.Height);
             int Top = GetFirstRowTop(Pane.Height, ListShownCombatant.Count);
             int BackgroundLeft = Margin - 6;
             int BackgroundHeight = ListShownCombatant.Count * RosterRowHeight + RosterPadding * 2;
@@ -82,7 +88,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PlayerCharacter Combatant = ListShownCombatant[C];
                 int RowTop = Top + C * RosterRowHeight;
                 Color NameColor = Color.White;
-                if (Combatant == Encounter.Fight.Acting)
+                if (Combatant == GoldCombatant && !Combatant.Combat.Incapacitated)
                 {
                     NameColor = Color.Gold;
                 }
@@ -96,7 +102,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 DrawBar(g, new Rectangle(Margin, RowTop + 6, RosterBarWidth, RosterRowHeight - 12), Combatant);
-                TextHelper.DrawText(g, Encounter.GetTurnName(Combatant) + "  " + GetHitPointText(Combatant), new Vector2(Margin + RosterBarWidth + 8, RowTop + 1), NameColor);
+                string RowText = Encounter.GetTurnName(Combatant) + "  " + GetHitPointText(Combatant);
+                string ShownOrder = ActionOrders.GetShownOrder(Combatant);
+                if (Encounter.RealTime && Combatant != GoldCombatant && Combatant.CurrentHP > 0 && ShownOrder.Length > 0)
+                {
+                    RowText += "  " + ShownOrder;
+                }
+
+                TextHelper.DrawText(g, RowText, new Vector2(Margin + RosterBarWidth + 8, RowTop + 1), NameColor);
             }
         }
 
@@ -151,7 +164,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // The absolute top of the head, from the head bones of the skeleton, so short creatures keep their bar on screen.
         // The matrix kept by a drawn body is in the frame of the last pane that drew it, which can be the pane of another player.
-        static Vector3 GetHeadTop(PlayerCharacter Combatant)
+        public static Vector3 GetHeadTop(PlayerCharacter Combatant)
         {
             Matrix BodyWorld = Combatant.Rendering.GetDrawnWorld(ChunkOrigin.Shift(Combatant.SharedMapContex.CurrentMapInfo));
             Vector3 Feet = BodyWorld.Translation;

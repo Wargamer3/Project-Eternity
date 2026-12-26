@@ -24,6 +24,7 @@
     <Compile Include="$(RuntimeSource)Map Triggers\Show Dialogue.cs"><Link>Shared\Map Triggers\Show Dialogue.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Map Triggers\Play Closing Cinematic.cs"><Link>Shared\Map Triggers\Play Closing Cinematic.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Map Triggers\Play Opening Cinematic.cs"><Link>Shared\Map Triggers\Play Opening Cinematic.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Triggers\Play Board Introduction.cs"><Link>Shared\Map Triggers\Play Board Introduction.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Map Triggers\Board Rotation Angles.cs"><Link>Shared\Map Triggers\Board Rotation Angles.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Map Triggers\Rotate Platform.cs"><Link>Shared\Map Triggers\Rotate Platform.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Map Triggers\Rotate Model.cs"><Link>Shared\Map Triggers\Rotate Model.cs</Link></Compile>

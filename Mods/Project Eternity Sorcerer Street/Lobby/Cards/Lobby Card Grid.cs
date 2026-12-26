@@ -51,7 +51,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float Ratio = Constants.Height / 2160f;
             int PreviousFirstVisibleRow = FirstVisibleRow;
             RowScrollbar.Update(gameTime);
-            RowScrollbar.UpdateMouseWheel(GridArea, RowsPerWheelNotch);
+            RowScrollbar.UpdateMouseWheel(RowsPerWheelNotch);
 
             if (MouseHelper.MouseMoved() || FirstVisibleRow != PreviousFirstVisibleRow)
             {

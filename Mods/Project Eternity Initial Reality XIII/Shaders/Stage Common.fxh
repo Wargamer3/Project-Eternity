@@ -1,7 +1,7 @@
 // What every shader of the stage shares: the vertices, the pose and the shadow of the characters.
 // Pictures, lights and the screen use the same colours: nothing is converted on the way.
 
-#define BoneCount 216
+#define BoneCount 240
 #define EffectLightCount 4
 
 cbuffer Pose
@@ -182,16 +182,16 @@ float ReadLitShare(float3 Position, float3 Normal)
 // The brightest colour of the picture before the glow, measured on the game's own pictures. What is over white makes the glow stronger.
 static const float BrightestColor = 1.375;
 
-// FogPart: how much of the fog reaches the material.
-float4 FinishPixelInFog(float3 Color, float Alpha, float3 Position, float FogPart)
+// FogPart: how much of the fog reaches the material. FogLimit: how much of the most it can hide it hides at last.
+float4 FinishPixelInFog(float3 Color, float Alpha, float3 Position, float FogPart, float FogLimit)
 {
     // How far in front of the camera, as the game measures it.
     float Depth = mul(float4(Position, 1), ViewProjection).w;
-    float FogShare = min(pow(saturate((Depth - FogRange.x) / max(0.001, FogRange.y - FogRange.x)), FogRange.w), FogRange.z);
+    float FogShare = min(pow(saturate((Depth - FogRange.x) / max(0.001, FogRange.y - FogRange.x)), FogRange.w), FogRange.z * FogLimit);
     return float4(clamp(lerp(Color, FogColor.rgb, FogShare * FogPart), 0, BrightestColor) * DrawnLight.x, Alpha * Opacity.x);
 }
 
 float4 FinishPixel(float3 Color, float Alpha, float3 Position)
 {
-    return FinishPixelInFog(Color, Alpha, Position, 1);
+    return FinishPixelInFog(Color, Alpha, Position, 1, 1);
 }

@@ -10,17 +10,19 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
     /// </summary>
     public sealed class StageDownpour
     {
-        private const float FramesPerSecond = 60;
-        private const int TrailCount = 6000;
+        // The game has two rains: the one near the camera, then the one behind it.
+        private const int RainCount = 2;
+        // One index has two bytes: this is how many trails can be drawn at once.
+        private const int BatchTrailCount = 16000;
+        // How big the box of the world that a rain fills is beside its end: whichever way the camera looks, all that it sees is in the box.
+        private const float BoxRatio = 1.2f;
         private const int LensDropCount = 14;
-        // The size of the block of rain that follows the camera. The drops that leave it on one side come back on the other.
-        private static readonly Vector3 RainBlock = new Vector3(24, 14, 24);
-        private const float FallSpeed = 9;
-        private const float TrailLength = 1.1f;
-        private const float TrailWidth = 0.003f;
-        // A trail is never thinner than this part of the height of the screen.
-        private const float ThinnestTrail = 0.0022f;
-        private static readonly Vector4 RainColor = new Vector4(0.72f, 0.8f, 0.84f, 1);
+        // How many trails there are at once in a cubic metre, then where each rain begins and ends in front of the camera.
+        private static readonly Vector3[] ArrayRainPlace = new Vector3[]
+        {
+            new Vector3(6, 1, 8),
+            new Vector3(3, 3, 19),
+        };
 
         // Where each kind of drop is in the picture of the drops: its corner, then its size. The first two are the big ones.
         private static readonly Vector4[] ArrayDropPicture = new Vector4[]
@@ -35,6 +37,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly StageEffect RainEffect;
         private readonly VertexBuffer TrailVertexBuffer;
         private readonly IndexBuffer TrailIndexBuffer;
+        private readonly int[] ArrayTrailCount;
         private readonly StageRainVertex[] ArrayDropVertex;
         private readonly short[] ArrayDropIndex;
 
@@ -42,15 +45,23 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         {
             this.Device = Device;
             RainEffect = new StageEffect(Device, Content, "StageDownpour");
-            TrailVertexBuffer = new VertexBuffer(Device, StageRainVertex.Declaration, TrailCount * 4, BufferUsage.WriteOnly);
-            TrailVertexBuffer.SetData(CreateTrails());
-            TrailIndexBuffer = new IndexBuffer(Device, IndexElementSize.SixteenBits, TrailCount * 6, BufferUsage.WriteOnly);
-            TrailIndexBuffer.SetData(CreateIndices(TrailCount));
+            ArrayTrailCount = new int[RainCount];
+            for (int R = 0; R < RainCount; R++)
+            {
+                float BoxSize = ArrayRainPlace[R].Z * BoxRatio;
+                ArrayTrailCount[R] = Convert.ToInt32(BoxSize * BoxSize * BoxSize * ArrayRainPlace[R].X);
+            }
+
+            int MostTrailCount = Math.Max(ArrayTrailCount[0], ArrayTrailCount[1]);
+            TrailVertexBuffer = new VertexBuffer(Device, StageRainVertex.Declaration, MostTrailCount * 4, BufferUsage.WriteOnly);
+            TrailVertexBuffer.SetData(CreateTrails(MostTrailCount));
+            TrailIndexBuffer = new IndexBuffer(Device, IndexElementSize.SixteenBits, BatchTrailCount * 6, BufferUsage.WriteOnly);
+            TrailIndexBuffer.SetData(CreateIndices(BatchTrailCount));
             ArrayDropVertex = new StageRainVertex[LensDropCount * 4];
             ArrayDropIndex = CreateIndices(LensDropCount);
         }
 
-        private static StageRainVertex[] CreateTrails()
+        private static StageRainVertex[] CreateTrails(int TrailCount)
         {
             // Always the same rain.
             Random Lot = new Random(37);
@@ -62,7 +73,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 float SecondLot = (float)Lot.NextDouble();
                 for (int C = 0; C < 4; C++)
                 {
-                    ArrayVertex[T * 4 + C] = new StageRainVertex(Place, new Vector4(C % 2 * 2 - 1, C / 2, FirstLot, SecondLot));
+                    ArrayVertex[T * 4 + C] = new StageRainVertex(Place, new Vector4(C % 2, C / 2, FirstLot, SecondLot));
                 }
             }
 
@@ -87,30 +98,43 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         }
 
         /// <summary>
-        /// Draws the rain over the scene, behind what is nearer than its drops.
+        /// Draws the rain over the scene, behind what is nearer than its drops. Each trail has its own place in the world: the camera turns and moves among them. As in the game, it
+        /// only shows for a few frames and another one comes somewhere else.
         /// </summary>
-        /// <param name="Flash">How bright the lightning is, zero without any.</param>
-        public void Draw(StageWeather Weather, int Frame, Matrix View, Matrix Projection, Vector3 CameraPosition, float DrawnLight, float Flash)
+        public void Draw(StageWeather Weather, int Frame, Matrix View, Matrix Projection, float DrawnLight)
         {
+            float HalfWidth = 1 / Projection.M11;
+            float HalfHeight = 1 / Projection.M22;
             RainEffect.SetValue("ViewProjection", View * Projection);
-            RainEffect.SetValue("CameraPosition", new Vector4(CameraPosition, 1));
-            RainEffect.SetValue("RainBlock", new Vector4(RainBlock, GetFallDistance(Frame)));
-            RainEffect.SetValue("Fall", new Vector4(0, -1, 0, TrailLength));
-            RainEffect.SetValue("Trail", new Vector4(TrailWidth, ThinnestTrail / Projection.M22, Weather.RainStrength * (1 + Flash), 0));
-            RainEffect.SetValue("RainColor", RainColor);
+            Matrix CameraWorld = Matrix.Invert(View);
+            RainEffect.SetValue("CameraPlace", new Vector4(CameraWorld.Translation, 0));
+            RainEffect.SetValue("CameraAhead", new Vector4(CameraWorld.Forward, 0));
+            RainEffect.SetValue("RainTime", new Vector4(Frame, Weather.RainStrength, 0, 0));
             RainEffect.SetValue("RoofPlace", Weather.RoofPlace);
             RainEffect.SetValue("RoofHeight", Weather.RoofHeight);
             RainEffect.SetValue("DrawnLight", new Vector4(DrawnLight, 0, 0, 0));
             RainEffect.SetPicture("RoofPicture", Weather.Roofs);
             RainEffect.SetPicture("DropPicture", Weather.Drops);
+            RainEffect.SetPicture("TrailPicture", Weather.Trails);
+            RainEffect.SetPicture("TrailNoisePicture", Weather.TrailNoise);
 
             Device.BlendState = StageVfxPainter.Over;
             Device.DepthStencilState = DepthStencilState.DepthRead;
             Device.RasterizerState = RasterizerState.CullNone;
-            RainEffect.ApplyTechnique("Rain");
             Device.SetVertexBuffer(TrailVertexBuffer);
             Device.Indices = TrailIndexBuffer;
-            Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, TrailCount * 2);
+            for (int R = 0; R < RainCount; R++)
+            {
+                Vector3 RainPlace = ArrayRainPlace[R];
+                RainEffect.SetValue("RainPlace", new Vector4(RainPlace.Y, RainPlace.Z, R, 0));
+                RainEffect.SetValue("RainBox", GetRainBox(CameraWorld, HalfWidth, HalfHeight, RainPlace.Z));
+                RainEffect.ApplyTechnique("Rain");
+                for (int FirstTrail = 0; FirstTrail < ArrayTrailCount[R]; FirstTrail += BatchTrailCount)
+                {
+                    int TrailCount = Math.Min(BatchTrailCount, ArrayTrailCount[R] - FirstTrail);
+                    Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, FirstTrail * 4, 0, TrailCount * 2);
+                }
+            }
 
             Device.DepthStencilState = DepthStencilState.None;
             RainEffect.ApplyTechnique("LensDrop");
@@ -118,10 +142,28 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             Device.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, ArrayDropVertex, 0, ArrayDropVertex.Length, ArrayDropIndex, 0, LensDropCount * 2, StageRainVertex.Declaration);
         }
 
-        // It starts over before it gets too big to be exact. The speeds of the drops are quarters of each other, so four blocks later they are all where they were.
-        private static float GetFallDistance(int Frame)
+        /// <summary>
+        /// The box of the world that a rain fills: its lowest corner, then its size. It goes with what the camera sees; a trail that leaves it on one side comes back on the other
+        /// one, out of sight, so that all the others stay where they are.
+        /// </summary>
+        private static Vector4 GetRainBox(Matrix CameraWorld, float HalfWidth, float HalfHeight, float RainEnd)
         {
-            return Frame / FramesPerSecond * FallSpeed % (RainBlock.Y * 4);
+            Vector3 CameraPosition = CameraWorld.Translation;
+            Vector3 Lowest = CameraPosition;
+            Vector3 Highest = CameraPosition;
+            for (int C = 0; C < 4; C++)
+            {
+                Vector3 SeenCorner = new Vector3((C % 2 * 2 - 1) * HalfWidth, (C / 2 * 2 - 1) * HalfHeight, -1) * RainEnd;
+                Vector3 Corner = Vector3.Transform(SeenCorner, CameraWorld);
+                Lowest = Vector3.Min(Lowest, Corner);
+                Highest = Vector3.Max(Highest, Corner);
+            }
+
+            // A very wide view does not fit in the box: the rain is then missing far on the sides, never near the camera.
+            float BoxSize = RainEnd * BoxRatio;
+            Vector3 HalfBox = new Vector3(BoxSize / 2);
+            Vector3 Middle = Vector3.Clamp((Lowest + Highest) / 2, CameraPosition - HalfBox, CameraPosition + HalfBox);
+            return new Vector4(Middle - HalfBox, BoxSize);
         }
 
         /// <summary>

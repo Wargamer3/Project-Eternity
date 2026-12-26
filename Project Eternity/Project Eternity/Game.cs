@@ -180,15 +180,16 @@ namespace ProjectEternity
         protected override void Draw(GameTime gameTime)
         {
             UpdateScreenScale();
+            int LowestVisibleScreenIndex = GameScreen.GetLowestVisibleScreenIndex(ListGameScreen);
 
-            for (int S = ListGameScreen.Count - 1; S >= 0; --S)
+            for (int S = LowestVisibleScreenIndex; S >= 0; --S)
                 ListGameScreen[S].BeginDraw(spriteBatch);
 
             GraphicsDevice.SetRenderTarget(null);
             spriteBatch.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend);
             GraphicsDevice.Clear(Color.Black);
 
-            for (int S = ListGameScreen.Count - 1; S >= 0; --S)
+            for (int S = LowestVisibleScreenIndex; S >= 0; --S)
             {
                 if (S == 0)
                     ListGameScreen[S].IsOnTop = true;
@@ -199,7 +200,7 @@ namespace ProjectEternity
                         ListGameScreen[S].Draw(spriteBatch);
             }
 
-            for (int S = ListGameScreen.Count - 1; S >= 0; --S)
+            for (int S = LowestVisibleScreenIndex; S >= 0; --S)
                     ListGameScreen[S].EndDraw(spriteBatch);
 
             spriteBatch.End();

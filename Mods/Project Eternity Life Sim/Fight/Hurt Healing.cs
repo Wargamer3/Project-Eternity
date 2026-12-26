@@ -28,6 +28,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             int HitPointsBefore = Target.CurrentHP;
             Fight.Spells.HealCreature(Target, HealingRules.GetRestoredHitPoints(Fight, Target, HealAmount, Source), false);
+            MagicalHealingMemory.Note(Target, Source);
             Fight.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" regains ").AddNumber(Target.CurrentHP - HitPointsBefore).AddText(" HP from ")
                 .AddAction(Source.SourceSpell.CastSpell.Name).AddText("."));
         }

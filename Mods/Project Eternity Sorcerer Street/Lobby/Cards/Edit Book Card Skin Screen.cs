@@ -36,6 +36,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private readonly Player ActivePlayer;
         private readonly LobbyKeyboard NameKeyboard;
+        private readonly VisibleCardIllustrations CardIllustrations;
         private CardInfo ActiveCard;
         private SorcererStreetUnit PreviewCreaturePiece;
         private LobbyMenuList MenuList;
@@ -47,6 +48,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             RequireDrawFocus = true;
             this.ActivePlayer = ActivePlayer;
             NameKeyboard = new LobbyKeyboard("Change Name", "Enter a new name");
+            CardIllustrations = new VisibleCardIllustrations(Content);
             InitCard(ActiveCard);
         }
 
@@ -75,6 +77,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void InitCard(CardInfo ActiveCard)
         {
             this.ActiveCard = ActiveCard;
+            CardIllustrations.LoadIllustration(ActiveCard.Card);
 
             if (ActiveCard.Card is CreatureCard)
             {
@@ -85,7 +88,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void ShowCreature(CreatureCard Card)
         {
             PreviewCreaturePiece = new SorcererStreetUnit();
-            PreviewCreaturePiece.SetCreatureBoardModel(SorcererStreetGltf.LoadBoardModel(Content, Card.GamePiece.GltfPath));
+            PreviewCreaturePiece.SetCreatureBoardModel(SorcererStreetGltf.LoadBoardModel(Content, Card.GetModelFilePath()));
         }
 
         private void ReleasePreviewCreature()
@@ -297,7 +300,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MenuList.Draw(g);
 
             Rectangle CardRectangle = new Rectangle((int)((CardCenterX - CardWidth / 2) * Ratio), Constants.Height / 2 - (int)(CardHeight * Ratio / 2), (int)(CardWidth * Ratio), (int)(CardHeight * Ratio));
-            g.Draw(ActiveCard.CardSkin.sprCard, CardRectangle, Color.White);
+            g.Draw(CardIllustrations.GetIllustration(ActiveCard.CardSkin), CardRectangle, Color.White);
             SorcererStreetInventoryScreen.DrawCardInformation(g, Symbols, fntMenuTextBigger, ActivePlayer, ActiveCard.CardSkin);
 
             g.DrawStringCentered(fntOxanimumRegular, GetSkinText(), new Vector2((int)(SkinNameX * Ratio), (int)(SkinNameY * Ratio)), ColorText);

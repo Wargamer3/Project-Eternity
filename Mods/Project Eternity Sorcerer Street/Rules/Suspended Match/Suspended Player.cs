@@ -135,7 +135,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ProfilePlayer.Inventory.UseBook(PlayedBook.Book);
             }
 
-            return new Player(ProfilePlayer, Map.SorcererStreetParams);
+            return new Player(ProfilePlayer, Map.SorcererStreetParams, Map.Content);
         }
 
         private static Player GetProfilePlayer(string ProfileName, SorcererStreetMap Map)

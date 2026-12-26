@@ -153,6 +153,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
+        /// Prepares the Strike of a blow that touches its target in an action fight (ActionBlow): it costs no action and doesn't count toward the multiple attack penalty.
+        /// Null when it cannot be made: LastResult says why.
+        /// </summary>
+        public StrikeContext PrepareActionBlow(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, StrikeChoice Choice)
+        {
+            return PrepareStrike(Attacker, Target, Attack, RandomHelper.Next(20) + 1, 0, 0, string.Empty, true, Choice, null, null);
+        }
+
+        // Rolls the prepared blow and deals its damage at once: its swing has already reached the target.
+        public EncounterStrike PlayActionBlow(StrikeContext Context)
+        {
+            return StartEncounterStrike(Context, true);
+        }
+
+        /// <summary>
         /// Starts a Strike a spell has its user make, by the rules of the spell: an activity of the spell's name. Null when the Strike cannot be made: LastResult says why.
         /// </summary>
         public EncounterStrike StartSpellStrike(PlayerCharacter SpellUser, PlayerCharacter Target, Weapon Attack, int Natural, SpellStrike MadeStrike)
@@ -1118,7 +1133,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 int Band = PracticeMath.RangeCircumstancePenalty(Context.Distance, Context.ReachFeet, Attacker.Combat.FarShot, Roll.LastUnpenalizedIncrement,
                     WeaponThrow.GetIncrementPenalty(Attacker, Roll.IsThrown));
-                Roll.RaiseCircumstancePenalty(Band);
+                Roll.RaiseCircumstancePenalty(Math.Max(0, Band - Roll.RangePenaltyReduction));
             }
 
             // The attacker's conditions count as the attack is rolled, after the reactions to it, which can give it a penalty to this attack or to the attacks

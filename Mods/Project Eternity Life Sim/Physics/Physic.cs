@@ -54,6 +54,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The most force a character's legs push its body with along the ground, to speed it up or to brake it.
         private const float CharacterHorizontalForce = 3000f;
         internal const float CharacterMargin = 1f;
+        // How far from the middle of a body the wall beside it is at most.
+        public const float WallReach = CharacterRadius + CharacterMargin + 3f;
         private const float CharacterCenter = CharacterLength * 0.5f;
         internal const float CharacterStepHeight = 10f;
         // How far inside the ground the body of a standing creature can be, in world units.
@@ -662,6 +664,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.TargetVelocity = Target;
         }
 
+        // The body takes the speed it is steered at this fast, instead of at the pace of a stroll, as a fighter that sets off, stops or dodges. One in the air keeps its speed.
+        public void HastenSteps(PlayerCharacter Who, float Acceleration, float Seconds)
+        {
+            if (!IsActive || !DicBodyByCharacter.TryGetValue(Who, out BodyHandle Handle))
+            {
+                return;
+            }
+
+            ref CharacterController Character = ref Characters.GetCharacterByBodyHandle(Handle);
+            if (!Character.Supported)
+            {
+                return;
+            }
+
+            BodyReference Body = PhysicSimulation.Bodies[Handle];
+            Vector3 Change = Character.ViewDirection * Character.TargetVelocity.Y - Body.Velocity.Linear;
+            Change.Y = 0f;
+            float ChangeSpeed = Change.Length();
+            float MaximumChange = Acceleration * Seconds;
+            if (ChangeSpeed > MaximumChange)
+            {
+                Change *= MaximumChange / ChangeSpeed;
+            }
+
+            Body.Velocity.Linear += Change;
+        }
+
         public float HorizontalSpeed(PlayerCharacter Who)
         {
             if (!IsActive || Who == null || !DicBodyByCharacter.TryGetValue(Who, out BodyHandle Handle))
@@ -912,6 +941,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             return Character.Combat.TemporaryStrideSupport && TraversalSurfaces.HasTemporaryWall(Character.SharedMapContex.CurrentMapInfo, Position, -Normal,
                 CharacterRadius + CharacterMargin + 3f);
+        }
+
+        // How far from the middle of the body, in the direction, something stands that is higher than the lowest obstacle. The longest way when nothing does.
+        public float GetRoomAhead(PlayerCharacter Character, Microsoft.Xna.Framework.Vector3 Direction, float LowestObstacle, float LongestWay)
+        {
+            if (!IsActive || !DicBodyByCharacter.ContainsKey(Character))
+            {
+                return LongestWay;
+            }
+
+            Vector3 Feet = GetParkourFeet(Character) + Vector3.UnitY * LowestObstacle;
+            ParkourHit Obstacle = ProbeParkour(Character, Feet, new Vector3(Direction.X, 0f, Direction.Y) * LongestWay, true);
+            if (!Obstacle.Hit || Obstacle.Overlap)
+            {
+                return LongestWay;
+            }
+
+            return Obstacle.Fraction * LongestWay;
+        }
+
+        // True when a wall is within the reach of an arm of the character at the position, on any side.
+        public bool IsBesideWall(PlayerCharacter Character, Microsoft.Xna.Framework.Vector3 Position)
+        {
+            Vector3 Feet = GetParkourFeet(Character) + JumpOffset(Character.Position, Position) + Vector3.UnitY * .1f;
+            foreach (Vector3 WallDirection in ArrayWallDirection)
+            {
+                ParkourHit Wall = ProbeParkour(Character, Feet, WallDirection * WallReach, true);
+                if (Wall.Hit && Math.Abs(Wall.Normal.Y) < .25f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         internal bool IsTraversalStepClear(PlayerCharacter Who, Microsoft.Xna.Framework.Vector3 From, Microsoft.Xna.Framework.Vector3 To, PlayerCharacter PassThrough = null)
@@ -1998,7 +2061,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     MovingBody.Velocity.Linear = WallVelocity;
                     AirCharacter.TargetVelocity = Vector2.Zero;
                     Who.Movement.WallBrace.Reset();
-                    if (Who.Movement.WallRun.ReachingForLedge && Who.Movement.Body.CanLedgeClimb && Who.Movement.TraversalEquipment.Phase == TraversalEquipmentPhases.Idle)
+                    bool HasFreeHands = Who.Movement.TraversalEquipment.Phase == TraversalEquipmentPhases.Idle || Who.Movement.TraversalEquipment.IsWorn;
+                    if (Who.Movement.WallRun.ReachingForLedge && Who.Movement.Body.CanLedgeClimb && HasFreeHands)
                     {
                         ParkourMotion Catch = ParkourMotion.Detect(this, Who, -Who.Movement.WallRun.Normal, true);
                         if (Catch != null)

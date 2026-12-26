@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private const string DirectoryPath = "User data/Saves/Life Sim";
         private const string Signature = "Life Sim Character";
-        private const int Format = 21;
+        private const int Format = 22;
 
         public readonly Guid Id;
         public readonly string World;
@@ -246,6 +246,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Character.Combat.WriteWorldTimers(BW);
                     Character.ActiveSpells.Write(BW, Character.SharedMapContex.RootMapContainer.Home.Party);
                     Character.Story.Write(BW);
+                    Character.Shortcuts.Write(BW);
                     BW.Flush();
                     Stream.Flush(true);
                 }
@@ -324,6 +325,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Character.Combat.ReadWorldTimers(BR);
                 Character.ActiveSpells.Read(BR);
                 Character.Story.Read(BR);
+                Character.Shortcuts.Read(BR);
                 ConditionRules.RestoreDrainedHitPoints(Character);
                 // The prepared spells give their capabilities.
                 Character.UpdateStats();

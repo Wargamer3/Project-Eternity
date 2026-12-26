@@ -151,7 +151,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             int PreviousFirstPortraitRow = FirstPortraitRow;
             PortraitScrollbar.Update(gameTime);
-            PortraitScrollbar.UpdateMouseWheel(PortraitArea, RowsPerWheelNotch);
+            PortraitScrollbar.UpdateMouseWheel(RowsPerWheelNotch);
             if (MouseHelper.MouseMoved() || FirstPortraitRow != PreviousFirstPortraitRow)
             {
                 CursorPortraitIndex = GetCharacterUnderMouse(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y);

@@ -9,6 +9,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class GamepadInput : PlayerInput
     {
         const float Dead = 0.5f;
+        // The sticks steer from this far on in an action fight.
+        private const float StickDeadZone = .2f;
+        // The button of each shortcut, in order.
+        private static readonly Buttons[] ArrayShortcutButton = new Buttons[]
+        {
+            Buttons.A, Buttons.B, Buttons.X, Buttons.Y, Buttons.DPadUp, Buttons.DPadRight, Buttons.DPadDown, Buttons.DPadLeft,
+        };
 
         internal readonly ControllerHelper Pad;
         bool WasLeft;
@@ -39,6 +46,75 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool AttackPressed()
         {
             return Pad != null && Pad.IsButtonPressed(Buttons.LeftShoulder);
+        }
+
+        // Adds the commands of the pad to those of the frame.
+        public void ReadActionInput(ActionInput Input)
+        {
+            if (Pad == null)
+            {
+                return;
+            }
+
+            if (Stick().LengthSquared() > StickDeadZone * StickDeadZone)
+            {
+                Input.Move = Stick();
+            }
+
+            if (Pad.RightStickPosition().LengthSquared() > StickDeadZone * StickDeadZone)
+            {
+                Input.Look = Pad.RightStickPosition();
+            }
+
+            Input.Sprints |= Pad.IsButtonDown(Buttons.LeftStick);
+            Input.Attacks |= AttackPressed();
+            Input.Guards |= Pad.IsButtonDown(Buttons.LeftTrigger);
+            Input.SwitchesTarget |= Pad.IsButtonPressed(Buttons.RightStick);
+            Input.OpensShortcuts |= Pad.IsButtonPressed(Buttons.Back);
+            // The other buttons are the shortcuts while the right shoulder is held.
+            if (!Pad.IsButtonDown(Buttons.RightShoulder))
+            {
+                Input.Dodges |= Pad.IsButtonPressed(Buttons.B);
+                if (Pad.IsButtonPressed(Buttons.DPadLeft))
+                {
+                    Input.CharacterStep = -1;
+                }
+                else if (Pad.IsButtonPressed(Buttons.DPadRight))
+                {
+                    Input.CharacterStep = 1;
+                }
+
+                ReadPartyOrder(Input);
+                return;
+            }
+
+            for (int B = 0; B < ArrayShortcutButton.Length; B++)
+            {
+                if (Pad.IsButtonPressed(ArrayShortcutButton[B]))
+                {
+                    Input.Shortcut = B;
+                }
+            }
+        }
+
+        private void ReadPartyOrder(ActionInput Input)
+        {
+            if (Pad.IsButtonPressed(Buttons.Y))
+            {
+                Input.PartyOrder = ActionOrders.Orders.AttackTarget;
+            }
+            else if (Pad.IsButtonPressed(Buttons.X))
+            {
+                Input.PartyOrder = ActionOrders.Orders.StayClose;
+            }
+            else if (Pad.IsButtonPressed(Buttons.DPadDown))
+            {
+                Input.PartyOrder = ActionOrders.Orders.FallBack;
+            }
+            else if (Pad.IsButtonPressed(Buttons.DPadUp))
+            {
+                Input.PartyOrder = ActionOrders.Orders.FightFreely;
+            }
         }
 
         public bool JumpHeld()

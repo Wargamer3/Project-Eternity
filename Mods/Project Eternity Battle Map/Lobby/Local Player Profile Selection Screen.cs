@@ -87,7 +87,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 ActiveUIElement.Update(gameTime);
             }
 
-            ProfilesScrollbar.UpdateMouseWheel(ProfileListArea, 1);
+            ProfilesScrollbar.UpdateMouseWheel(1);
 
             int HoveredProfileIndex = GetProfileIndexUnderMouse();
             if (HoveredProfileIndex >= 0 && InputHelper.InputConfirmPressed())

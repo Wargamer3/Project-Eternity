@@ -42,7 +42,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private List<Tile3D> ListPathArrow;
         private Dictionary<string, Vector3> DicDamageNumberByPosition;
         private Dictionary<string, SceneryModel> DicTileModelByPath;
-        private Dictionary<string, Animated3DModel> DicCreatureModelByPath;
+        public readonly BoardCreatureModels CreatureModels;
         private List<PlacedTileModel> ListPlacedTileModel;
         private Dictionary<TerrainSorcererStreet, PlacedTileModel> DicPlacedArrowByPathSwitch;
         private SceneryModelDrawBatch TileModelBatch;
@@ -62,7 +62,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ListIgnoredTerrain = new List<DrawableTile>();
             DicTileModelByPath = new Dictionary<string, SceneryModel>();
-            DicCreatureModelByPath = new Dictionary<string, Animated3DModel>();
+            CreatureModels = new BoardCreatureModels(Map);
             ListPlacedTileModel = new List<PlacedTileModel>();
             DicPlacedArrowByPathSwitch = new Dictionary<TerrainSorcererStreet, PlacedTileModel>();
             DicTileBorder = new Dictionary<Texture2D, Tile3DHolder>();
@@ -198,53 +198,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TileModel = new SceneryModel(GameScreen.GraphicsDevice, ContentPaths.GetReadPath("Content/" + TileModelPath), Map.GetModelLighting());
             DicTileModelByPath.Add(TileModelPath, TileModel);
             return TileModel;
-        }
-
-        public void PreloadCreatureModels()
-        {
-            List<SorcererStreetUnit> ListCreaturePiece = new List<SorcererStreetUnit>();
-            foreach (Player BookOwner in Map.ListPlayer)
-            {
-                for (int C = 0; C < BookOwner.ListCardInDeck.Count; C++)
-                {
-                    CreatureCard BookCreature = BookOwner.GetCreatureInDeck(C);
-                    if (BookCreature != null)
-                    {
-                        ListCreaturePiece.Add(BookCreature.GamePiece);
-                    }
-                }
-            }
-
-            // Every file starts being read before the first model is made, so the processors decode them side by side.
-            ModelLibrary CreatureLibrary = new ModelLibrary();
-            foreach (SorcererStreetUnit CreaturePiece in ListCreaturePiece)
-            {
-                CreatureLibrary.Read(CreaturePiece.GltfPath);
-            }
-
-            foreach (SorcererStreetUnit CreaturePiece in ListCreaturePiece)
-            {
-                if (!DicCreatureModelByPath.ContainsKey(CreaturePiece.GltfPath))
-                {
-                    DicCreatureModelByPath.Add(CreaturePiece.GltfPath, SorcererStreetGltf.LoadBoardModel(Map.Content, CreatureLibrary.Read(CreaturePiece.GltfPath)));
-                }
-                BindCreatureModel(CreaturePiece);
-            }
-        }
-
-        public void BindCreatureModel(SorcererStreetUnit CreaturePiece)
-        {
-            Animated3DModel CreatureModel;
-            if (!DicCreatureModelByPath.TryGetValue(CreaturePiece.GltfPath, out CreatureModel))
-            {
-                CreatureModel = SorcererStreetGltf.LoadBoardModel(Map.Content, CreaturePiece.GltfPath);
-                DicCreatureModelByPath.Add(CreaturePiece.GltfPath, CreatureModel);
-            }
-
-            if (CreaturePiece.UnitGltfModel != CreatureModel)
-            {
-                CreaturePiece.SetCreatureBoardModel(CreatureModel);
-            }
         }
 
         protected void CreateMap(SorcererStreetMap Map, MapLayer Owner, int LayerIndex)
@@ -440,6 +393,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     ActivePlayer.GamePiece.UnitGltfModel.Update(gameTime);
                 }
+            }
+
+            if (!Map.IsServer)
+            {
+                CreatureModels.Update();
             }
 
             foreach (SceneryModel ActiveTileModel in DicTileModelByPath.Values)
@@ -780,10 +738,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     TileModel.Dispose();
                 }
 
-                foreach (Animated3DModel CreatureModel in DicCreatureModelByPath.Values)
-                {
-                    CreatureModel.Dispose();
-                }
+                CreatureModels.Unload();
             }
         }
 
@@ -985,6 +940,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             DrawCreatures(g, View);
 
+            DrawGlows(g, View);
+
             DrawDelayedAttacks(g);
 
             DrawPERAttacks(g, View);
@@ -1018,6 +975,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 CameraPosition = Map.Camera3DOverride.CameraPosition3D;
             }
 
+            foreach (MapLayer ShownLayer in GetShownLayers())
+            {
+                DrawItems(g, View, ShownLayer, false);
+            }
+
+            Map.DrawWeatherBehindSquares(g.GraphicsDevice);
+
+            foreach (Tile3DHolder BorderHolder in ListTileBorderHolder)
+            {
+                BorderHolder.Effect3D.Parameters["WorldViewProj"].SetValue(WorldViewProjection);
+                BorderHolder.Effect3D.Parameters["CameraPosition"].SetValue(CameraPosition);
+                BorderHolder.Draw(g.GraphicsDevice);
+            }
+        }
+
+        private List<MapLayer> GetShownLayers()
+        {
+            List<MapLayer> ListShownLayer = new List<MapLayer>();
             if (Map.ShowLayerIndex == -1)
             {
                 int MaxLayerIndex = Map.LayerManager.ListLayer.Count;
@@ -1028,21 +1003,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 for (int L = 0; L < MaxLayerIndex; L++)
                 {
-                    DrawItems(g, View, Map.LayerManager.ListLayer[L], false);
+                    ListShownLayer.Add(Map.LayerManager.ListLayer[L]);
                 }
             }
             else
             {
-                DrawItems(g, View, Map.LayerManager.ListLayer[Map.ShowLayerIndex], false);
+                ListShownLayer.Add(Map.LayerManager.ListLayer[Map.ShowLayerIndex]);
             }
 
-            Map.DrawWeatherBehindSquares(g.GraphicsDevice);
+            return ListShownLayer;
+        }
 
-            foreach (Tile3DHolder BorderHolder in ListTileBorderHolder)
+        /// <summary>
+        /// A flame of the scenery can stand in front of a square or of a creature, so it is drawn after them.
+        /// </summary>
+        private void DrawGlows(CustomSpriteBatch g, Matrix View)
+        {
+            foreach (MapLayer ShownLayer in GetShownLayers())
             {
-                BorderHolder.Effect3D.Parameters["WorldViewProj"].SetValue(WorldViewProjection);
-                BorderHolder.Effect3D.Parameters["CameraPosition"].SetValue(CameraPosition);
-                BorderHolder.Draw(g.GraphicsDevice);
+                if (ShownLayer.IsVisible)
+                {
+                    foreach (InteractiveProp GlowingProp in ShownLayer.ListProp)
+                    {
+                        GlowingProp.Draw3DGlow(g.GraphicsDevice, View);
+                    }
+                }
             }
         }
 
@@ -1110,7 +1095,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             for (int P = 0; P < Owner.ListProp.Count; ++P)
             {
                 Owner.ListProp[P].Projection = PolygonEffect.Projection;
-                Owner.ListProp[P].Draw3D(GameScreen.GraphicsDevice, View, g);
+                Owner.ListProp[P].Draw3DWithoutGlow(GameScreen.GraphicsDevice, View, g);
             }
 
             for (int P = 0; P < Owner.ListAttackPickup.Count; ++P)
@@ -1302,7 +1287,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 SorcererStreetUnit Piece = DefendingTerrain.DefendingCreature.GamePiece;
                 Vector3 VisibleScale = Map.CreatureActions.GetScale(DefendingTerrain.DefendingCreature) * SpellScale;
                 Matrix World = Matrix.CreateScale(VisibleScale) * GetCreatureWorld(Map, DefendingTerrain.DefendingCreature, GetBoardModelScale(Map, DefendingTerrain.DefendingCreature.BoardScale));
-                BindCreatureModel(Piece);
+                CreatureModels.Bind(Piece);
                 if (VisibleScale.X == 0 || VisibleScale.Y == 0 || VisibleScale.Z == 0)
                 {
                     continue;

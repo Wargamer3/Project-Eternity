@@ -124,6 +124,7 @@
     <Compile Include="$(RuntimeSource)Lobby\UI\Box Drop Down Button.cs"><Link>Shared\Lobby\UI\Box Drop Down Button.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Create Room Screen.cs"><Link>Shared\Lobby\Create Room Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Loading Screen.cs"><Link>Shared\Lobby\Loading Screen.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\Match Memory.cs"><Link>Shared\Lobby\Match Memory.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Unlocks\Unlockable Character.cs"><Link>Shared\Lobby\Unlocks\Unlockable Character.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Unlocks\Unlockable Mission.cs"><Link>Shared\Lobby\Unlocks\Unlockable Mission.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Unlocks\Unlockable Unit Alt.cs"><Link>Shared\Lobby\Unlocks\Unlockable Unit Alt.cs</Link></Compile>

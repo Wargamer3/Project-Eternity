@@ -34,6 +34,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private readonly IStorySceneWorld World;
         private CinematicPlayback Playback;
+        private SceneButtonReader ButtonReader;
 
         /// <summary>
         /// The characters the game lends to the scene, by their World Names and by the names the scene gives them.
@@ -216,6 +217,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Light.Restart();
             Rain.Restart();
             Playback = new CinematicPlayback(Scene, Device, Content, string.Empty, string.Empty, string.Empty, World);
+            ButtonReader = new SceneButtonReader();
             Playback.PlayFrom(0);
             PageClock.Restart();
             DissolveFrame = NoFrame;
@@ -566,6 +568,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// Gives the scene the buttons the player presses. Once for each frame of the game, which can have no tick, or several.
+        /// </summary>
+        public void ReadButtons()
+        {
+            ButtonReader.Read(Playback);
+        }
+
+        /// <summary>
         /// Step moves the hand of a choice: -1 up, 1 down.
         /// </summary>
         public void Update(float ElapsedSeconds, bool IsConfirmPressed, int Step)
@@ -575,7 +585,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Playback.MoveAnswerSelection(Step);
             }
 
-            if (IsConfirmPressed && PassLine())
+            if (IsConfirmPressed && !Playback.HoldsButtons && PassLine())
             {
                 IsConfirmPressed = false;
             }

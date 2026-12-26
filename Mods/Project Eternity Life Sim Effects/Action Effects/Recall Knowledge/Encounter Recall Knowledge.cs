@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -56,6 +57,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 User.Combat.CloseFreeActionOffer(Offer);
                 TellAnswer(Fight, User, Creature, Question, CreatureFacts.GetAnswer(Creature, Question));
+                OfferQuestions(Fight, User, Capability, Creature, Offer.QuestionsLeft - 1);
                 return true;
             }
 
@@ -70,6 +72,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             User.Combat.SpendEncounterActions(Cost);
             RecallKnowledgeCheck KnowledgeCheck = Rules.GetEasiestCheck(User, Creature, ItemBonus);
+            if (Rules.IsAssured())
+            {
+                User.Combat.SpendOncePerRound(Capability.RelativePath, Fight.Round);
+                User.Combat.AssuredChecks.Choose(KnowledgeCheck.SkillPath);
+            }
+
             CreatureAction KnowledgeAction = new CreatureAction(Fight, User, CreatureAction.Kinds.Other, CreatureAction.Scopes.Whole, Capability, null);
             Fight.StartAction(KnowledgeAction, new EncounterRecallKnowledgeAction(Encounter, User, Capability, KnowledgeCheck, CircumstanceBonus, Creature, Question, Natural));
             return true;
@@ -89,15 +97,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Degree = StrikeDegree.Failure;
             }
 
+            KnowledgeTraining Training = User.Combat.KnowledgeTraining;
+            if (Degree == StrikeDegree.CriticalFailure && Training.AvoidsLoreMistakes && KnowledgeTraining.IsLore(KnowledgeCheck.SkillPath))
+            {
+                Degree = StrikeDegree.Failure;
+            }
+
             switch (Degree)
             {
                 case StrikeDegree.CriticalSuccess:
                     Attempts.NoteSuccess();
                     TellAnswer(Fight, User, Creature, Question, CreatureFacts.GetAnswer(Creature, Question));
-                    if (GetQuestions(Fight, User, Creature).Count > 0)
-                    {
-                        User.Combat.OfferFreeAction(new FreeActionOffer(Capability.RelativePath, Creature));
-                    }
+                    OfferQuestions(Fight, User, Capability, Creature, Training.GetCriticalQuestions(User, KnowledgeCheck.SkillPath));
                     break;
 
                 case StrikeDegree.Success:
@@ -107,7 +118,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case StrikeDegree.Failure:
                     Attempts.NoteFailure();
-                    Fight.ReportLearned(User, new CombatLogLine().AddCombatant(User).AddText(" recalls nothing about ").AddCombatant(Creature).AddText("."));
+                    if (Training.RecallsDoubtfully && !Attempts.IsMistaken())
+                    {
+                        TellAnswer(Fight, User, Creature, Question, GetDoubtfulAnswer(Creature, Question));
+                    }
+                    else
+                    {
+                        Fight.ReportLearned(User, new CombatLogLine().AddCombatant(User).AddText(" recalls nothing about ").AddCombatant(Creature).AddText("."));
+                    }
                     break;
 
                 default:
@@ -118,6 +136,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             // What the traits and feats of the user do once it knows how well it did, as what a hunter tells its allies about its prey.
             TraitMoment.PlayCheck(Fight, Creature, LifeSimRequirement.AfterRecallKnowledgeRequirementName, new CheckEvent(User, CheckEvent.CheckKinds.Skill, KnowledgeCheck.SkillPath, Degree));
+        }
+
+        // The questions left of a critical success, while there is something left to ask.
+        private static void OfferQuestions(Skirmish Fight, PlayerCharacter User, CharacterCapability Capability, PlayerCharacter Creature, int QuestionCount)
+        {
+            if (QuestionCount > 0 && GetQuestions(Fight, User, Creature).Count > 0)
+            {
+                User.Combat.OfferFreeAction(new FreeActionOffer(Capability.RelativePath, Creature, QuestionCount));
+            }
+        }
+
+        // The true answer and a false one, in an order that tells nothing.
+        private static string GetDoubtfulAnswer(PlayerCharacter Creature, EncounterKnowledge.Questions Question)
+        {
+            string FirstAnswer = CreatureFacts.GetAnswer(Creature, Question);
+            string SecondAnswer = CreatureFacts.GetFalseAnswer(Creature, Question);
+            if (RandomHelper.Next(2) == 0)
+            {
+                string TrueAnswer = FirstAnswer;
+                FirstAnswer = SecondAnswer;
+                SecondAnswer = TrueAnswer;
+            }
+
+            return "either " + FirstAnswer + " Or " + SecondAnswer;
         }
 
         private static bool CanStudy(Skirmish Fight, PlayerCharacter User, CharacterCapability Capability, PlayerCharacter Creature)

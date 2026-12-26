@@ -28,6 +28,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return SpellAreaAI.CreatePlacedAI(Params.Owner, SpellToCast, ActionsSpent, Params.ActivationContext.Target);
             }
 
+            if (Params.Owner.Combat.CombatEncounter != null && Params.Owner.Combat.CombatEncounter.RealTime && Params.ActivationContext.Target != null
+                && SpellToCast.CanAimAtPoint(ActionsSpent) && SpellCastContext.Defense != Spell.Defenses.None)
+            {
+                return SpellAreaAI.CreateSparingAI(Params.Owner, SpellToCast, SpellCastContext, ActionsSpent, Params.ActivationContext.Target);
+            }
+
             return BarrierPlacementAI.CreatePlacedAI(Params.Owner, SpellToCast, Params.ActivationContext.Target);
         }
 

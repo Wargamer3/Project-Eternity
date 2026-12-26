@@ -36,6 +36,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             { "HeightFogRange", new Vector4(0, 1, 0, 0) },
             { "LayerNormalPower", Vector4.One },
             { "NormalPower", Vector4.One },
+            { "OwnLightChannel", new Vector4(0, 1, 0, 0) },
             { "OverColor", Vector4.One },
             { "ReflectionColor", Vector4.One },
             { "ReflectionMaskRange", new Vector4(0, 1, 0, 0) },
@@ -56,6 +57,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         // Filled by the place around the model; null when the shader doesn't show it or the material brings its own picture.
         private readonly EffectParameter SurroundingsSetting;
         private readonly int SurroundingsIndex;
+        // The scenery that reflects the place mixes two views of it; the one that has its own picture sees it twice.
+        private readonly EffectParameter OtherSurroundingsSetting;
+        private readonly bool SeesPlace;
         private readonly EffectParameter AmbientSetting;
         // Those of the weather, which move.
         private readonly List<EffectParameter> ListWeatherSetting;
@@ -90,6 +94,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             IsTwoSided = ReadValue(Values, "TwoSided").X > 0;
             AlphaChannel = ReadValue(Values, "AlphaChannel");
             SurroundingsIndex = ReadSurroundingsIndex(Values);
+            SeesPlace = ReadValue(Values, "SeesPlace").X > 0;
             AlphaPicture = ReadPicture(Textures, "Alpha", FolderPath, Pictures);
             ColorPictureSetting = DrawEffect.Shader.Parameters["ColorPicture"];
             foreach (EffectParameter ShaderSetting in DrawEffect.Shader.Parameters)
@@ -100,6 +105,18 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                     if (Role == "Surroundings" && Textures[Role] == null)
                     {
                         SurroundingsSetting = ShaderSetting;
+                    }
+                    else if (Role == "OtherSurroundings")
+                    {
+                        if (Textures["Surroundings"] == null)
+                        {
+                            OtherSurroundingsSetting = ShaderSetting;
+                        }
+                        else
+                        {
+                            ListPictureSetting.Add(ShaderSetting);
+                            ListPicture.Add(ReadPicture(Textures, "Surroundings", FolderPath, Pictures));
+                        }
                     }
                     else if (Role == "Ambient" && Textures[Role] == null)
                     {
@@ -189,6 +206,16 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             return Pictures.Read(Path.Combine(FolderPath, PicturePath.GetValue<string>()));
         }
 
+        private Texture GetSurroundings(bool IsFirst)
+        {
+            if (SeesPlace)
+            {
+                return Pictures.GetView(IsFirst);
+            }
+
+            return Pictures.GetSurroundings(SurroundingsIndex);
+        }
+
         /// <summary>
         /// Gives the shader the pictures and settings of the material. A replaced colour picture comes from the scene.
         /// </summary>
@@ -206,7 +233,12 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
             if (SurroundingsSetting != null)
             {
-                SurroundingsSetting.SetValue(Pictures.GetSurroundings(SurroundingsIndex));
+                SurroundingsSetting.SetValue(GetSurroundings(true));
+            }
+
+            if (OtherSurroundingsSetting != null)
+            {
+                OtherSurroundingsSetting.SetValue(GetSurroundings(false));
             }
 
             if (AmbientSetting != null)

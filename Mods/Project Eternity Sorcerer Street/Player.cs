@@ -309,7 +309,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Init();
         }
 
-        public Player(Player Clone, SorcererStreetBattleParams Params)
+        public Player(Player Clone, SorcererStreetBattleParams Params, ContentManager Content)
             : base(Clone)
         {
             DicOwnedSymbolCountByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
@@ -335,7 +335,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Abilities = new PlayerAbilities();
             Init();
-            FillDeck(Params);
+            FillDeck(Params, Content);
             Refill(Params);
         }
 
@@ -570,7 +570,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                     else if (ActiveHeaderValues.Item1 == "Card")
                     {
-                        ActiveCard = new CardInfo(Card.LoadCard(ActiveHeaderValues.Item2, GameScreen.ContentFallback, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget), 0);
+                        ActiveCard = new CardInfo(Card.LoadCard(ActiveHeaderValues.Item2, MemoryOptions.GetProfileCardContent(GameScreen.ContentFallback), PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget), 0);
                         ActiveBook.AddCard(ActiveCard);
                     }
                     else if (ActiveHeaderValues.Item1 == "Quantity")
@@ -628,14 +628,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Inventory.ActiveBook = new CardBook(SelectedBot.ActiveBook, SelectedBot.ActiveBook.BookName, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
         }
 
-        public void FillDeck(SorcererStreetBattleParams Params)
+        /// <summary>
+        /// Takes a copy of every card of the active book. The cards of a profile usually have no illustration, so the match loads the ones it plays with.
+        /// </summary>
+        public void FillDeck(SorcererStreetBattleParams Params, ContentManager Content)
         {
             ListCardInDeck.Clear();
             for (int C = 0; C < Inventory.ActiveBook.ListCard.Count; C++)
             {
                 for (int Q = 0; Q < Inventory.ActiveBook.ListCard[C].QuantityOwned; ++Q)
                 {
-                    ListCardInDeck.Add(Inventory.ActiveBook.ListCard[C].Card.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget));
+                    Card DeckCard = Inventory.ActiveBook.ListCard[C].Card.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+                    if (Content != null)
+                    {
+                        DeckCard.LoadMissingCardAssets(Content);
+                    }
+
+                    ListCardInDeck.Add(DeckCard);
                 }
             }
         }
@@ -802,6 +811,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public CreatureCard GetCreatureInDeck(int DeckIndex)
         {
             if (ListCardInDeck[DeckIndex] is CreatureCard Creature)
+            {
+                return Creature;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The creature that will be drawn after UpcomingIndex other cards, or null if that card is something else.
+        /// </summary>
+        public CreatureCard GetUpcomingCreature(int UpcomingIndex)
+        {
+            if (ListRemainingCardInDeck[UpcomingIndex] is CreatureCard Creature)
             {
                 return Creature;
             }

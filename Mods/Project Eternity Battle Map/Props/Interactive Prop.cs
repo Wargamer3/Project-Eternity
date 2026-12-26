@@ -113,6 +113,21 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public abstract void Draw3D(GraphicsDevice GraphicsDevice, Matrix View, CustomSpriteBatch g);
 
+        /// <summary>
+        /// For a map that draws the glows of its props later, over the squares and the pieces.
+        /// </summary>
+        public virtual void Draw3DWithoutGlow(GraphicsDevice GraphicsDevice, Matrix View, CustomSpriteBatch g)
+        {
+            Draw3D(GraphicsDevice, View, g);
+        }
+
+        /// <summary>
+        /// The parts that add their light to what is behind them, such as a flame.
+        /// </summary>
+        public virtual void Draw3DGlow(GraphicsDevice GraphicsDevice, Matrix View)
+        {
+        }
+
         public InteractiveProp Copy(Vector3 Position, int LayerIndex)
         {
             InteractiveProp NewProp = Copy();

@@ -22,6 +22,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Player RewardedPlayer;
         private readonly List<CardInfo> ListPrizeCard;
         private readonly List<CardInfo> ListNewPrizeCard;
+        private readonly VisibleCardIllustrations CardIllustrations;
         private int CursorIndex;
         private int FirstShownRow;
         private bool ShowCardInfo;
@@ -31,6 +32,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ListPrizeCard = new List<CardInfo>();
             ListNewPrizeCard = new List<CardInfo>();
+            CardIllustrations = new VisibleCardIllustrations(Map.Content);
         }
 
         public ActionPanelCardPrizePhase(SorcererStreetMap Map, Player RewardedPlayer, List<Card> ListGivenCard, List<Card> ListNewCard)
@@ -39,6 +41,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.RewardedPlayer = RewardedPlayer;
             ListPrizeCard = new List<CardInfo>();
             ListNewPrizeCard = new List<CardInfo>();
+            CardIllustrations = new VisibleCardIllustrations(Map.Content);
 
             foreach (Card GivenCard in ListGivenCard)
             {
@@ -218,7 +221,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void DrawPrizeCard(CustomSpriteBatch g, CardInfo PrizeCard, Vector2 CardPosition, float Ratio)
         {
-            Texture2D sprCard = PrizeCard.Card.sprCard;
+            Texture2D sprCard = CardIllustrations.LoadIllustration(PrizeCard.Card);
             int DrawnCardWidth = (int)(CardWidth * Ratio);
             int DrawnCardHeight = DrawnCardWidth * sprCard.Height / sprCard.Width;
             g.Draw(sprCard, new Rectangle((int)CardPosition.X, (int)CardPosition.Y, DrawnCardWidth, DrawnCardHeight), Color.White);

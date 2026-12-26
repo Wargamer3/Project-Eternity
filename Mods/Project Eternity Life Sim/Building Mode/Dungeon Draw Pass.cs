@@ -4,12 +4,12 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // One walk over a dungeon floor. Lights only offers candles; Shadow and Depth draw depth with DepthEffect; Color draws the picture;
+    // One walk over a dungeon floor. Lights only offers candles; Shadow draws depth with DepthEffect; Color draws the picture;
     // Lightmap lists the model and pose of every piece of the floor for the Max bake, and whether it is a candle, without drawing.
     // View and Projection are the camera of this pass: the flame for Shadow, the player's camera otherwise.
     public class DungeonDrawPass
     {
-        public enum Kinds { Lights, Shadow, Color, Depth, Lightmap, }
+        public enum Kinds { Lights, Shadow, Color, Lightmap, }
 
         public readonly Kinds Kind;
         public readonly Effect DepthEffect;
@@ -60,13 +60,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool DrawsDepth()
         {
-            return Kind == Kinds.Shadow || Kind == Kinds.Depth;
+            return Kind == Kinds.Shadow;
         }
 
-        // Walls between the camera and the party are left out of the picture and of the camera depth.
+        // Walls between the camera and the party are left out of the picture.
         public bool CutsAway()
         {
-            return Kind == Kinds.Color || Kind == Kinds.Depth;
+            return Kind == Kinds.Color;
         }
     }
 }

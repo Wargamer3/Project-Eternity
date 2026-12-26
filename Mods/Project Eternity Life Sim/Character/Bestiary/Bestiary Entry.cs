@@ -21,6 +21,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private string _CreatureTrait;
         private string _ModelPath;
         private string _FactionId;
+        private string _AIProfilePath;
         private int _Perception;
         private int _ArmorClass;
         private int _Fortitude;
@@ -51,6 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _CreatureTrait = string.Empty;
             _ModelPath = string.Empty;
             _FactionId = string.Empty;
+            _AIProfilePath = string.Empty;
             _ArmorClass = 10;
             _HitPoints = 1;
             _SpeedFeet = 25;
@@ -80,6 +82,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _CreatureTrait = BR.ReadString();
             _ModelPath = BR.ReadString();
             _FactionId = BR.ReadString();
+            _AIProfilePath = BR.ReadString();
             _Perception = BR.ReadInt32();
             _ArmorClass = BR.ReadInt32();
             _Fortitude = BR.ReadInt32();
@@ -140,6 +143,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_CreatureTrait);
             BW.Write(_ModelPath);
             BW.Write(_FactionId);
+            BW.Write(_AIProfilePath);
             BW.Write(_Perception);
             BW.Write(_ArmorClass);
             BW.Write(_Fortitude);
@@ -183,6 +187,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 BW.Write(AbilityPath);
             }
+        }
+
+        // The strike the creature has ready besides its first one: the next on its sheet, or for one that fights from afar, one that is shot or thrown when neither of the
+        // first two is. Null for none.
+        public BestiaryStrike GetSecondStrike(bool FightsFromAfar)
+        {
+            if (_ListStrike.Count < 2)
+            {
+                return null;
+            }
+
+            if (FightsFromAfar && !_ListStrike[0].Ranged)
+            {
+                foreach (BestiaryStrike KnownStrike in _ListStrike)
+                {
+                    if (KnownStrike.Ranged)
+                    {
+                        return KnownStrike;
+                    }
+                }
+            }
+
+            return _ListStrike[1];
         }
 
         public List<string> GetAbilityPaths()
@@ -299,6 +326,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _FactionId = value;
+            }
+        }
+
+        [CategoryAttribute("Creature"),
+        DescriptionAttribute("How the creature thinks: an AI profile of Content/Life Sim/AI Profiles. Empty uses Default."),
+        DefaultValueAttribute(""),
+        TypeConverterAttribute(typeof(AIProfileNameConverter))]
+        public string AIProfilePath
+        {
+            get
+            {
+                return _AIProfilePath;
+            }
+            set
+            {
+                _AIProfilePath = value;
             }
         }
 

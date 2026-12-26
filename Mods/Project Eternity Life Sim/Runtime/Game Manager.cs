@@ -92,6 +92,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly List<GroundRing> ListGroundRing;
         // The paths the panels ask for this frame, drawn on the ground with the rings.
         readonly List<GroundPath> ListGroundPath;
+        readonly List<GroundArea> ListGroundArea;
         readonly List<VertexPositionColor> ListGroundPathVertex;
         // The sections of the spells' barriers the fight asks for this frame, drawn as boxes in the scene.
         readonly List<BarrierBox> ListBarrierBox;
@@ -195,6 +196,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ArrayGroundRing = new VertexPositionColor[GroundRingSegments * 6];
             ListGroundRing = new List<GroundRing>();
             ListGroundPath = new List<GroundPath>();
+            ListGroundArea = new List<GroundArea>();
             ListGroundPathVertex = new List<VertexPositionColor>();
             ListBarrierBox = new List<BarrierBox>();
             ListCollider = new List<PhysicsManager.ColliderOutline>();
@@ -468,6 +470,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // The panels ask again for their rings, paths and barrier boxes as they update.
             ListGroundRing.Clear();
             ListGroundPath.Clear();
+            ListGroundArea.Clear();
             ListBarrierBox.Clear();
             Encounters.AddFieldOverlays(this);
             for (int P = 0; P < ListLocalPlayer.Count; P++)

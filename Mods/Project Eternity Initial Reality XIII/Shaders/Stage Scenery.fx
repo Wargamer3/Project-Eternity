@@ -160,7 +160,7 @@ float4 FinishScenery(PixelInput Input, float3 Light, float StandingShadow)
     float HeightShare = saturate((Input.WorldPosition.w - HeightFogRange.x) / (HeightFogRange.y - HeightFogRange.x));
     float4 HeightFog = lerp(HeightFogTop, HeightFogBottom, HeightShare);
     Light = lerp(Light, HeightFog.rgb, HeightFog.a);
-    return FinishPixelInFog(max(Light, 0), Alpha * Input.Light.a, Input.WorldPosition.xyz, 1 - OwnFog.x);
+    return FinishPixelInFog(max(Light, 0), Alpha * Input.Light.a, Input.WorldPosition.xyz, 1 - OwnFog.x, 1);
 }
 
 float4 SceneryPS(PixelInput Input) : SV_TARGET0

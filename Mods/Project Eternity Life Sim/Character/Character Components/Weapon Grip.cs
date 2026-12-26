@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static bool CanLose(PlayerCharacter Holder, Weapon HeldWeapon)
         {
-            return !IsWorn(HeldWeapon) && !Holder.ActiveSpells.KeepsWeaponInHand(HeldWeapon);
+            return !IsWorn(HeldWeapon) && !Holder.ActiveSpells.KeepsWeaponInHand(HeldWeapon) && !Holder.Combat.ListSecuredWeaponPath.Contains(HeldWeapon.GetBaseWeaponPath());
         }
 
         // More than its two hands when what it holds has just changed and a weapon is still held in both.

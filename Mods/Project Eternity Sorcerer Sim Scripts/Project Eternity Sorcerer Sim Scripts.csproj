@@ -28,6 +28,10 @@
 
   <ItemGroup>
     <Compile Include="Map Conditions\Match Won.cs" />
+    <Compile Include="Map Triggers\Capture Creature.cs" />
+    <Compile Include="Map Triggers\Fight Creature.cs" />
+    <Compile Include="Map Triggers\Give Card.cs" />
+    <Compile Include="Map Triggers\Logic Fight Run.cs" />
     <Compile Include="Map Triggers\Logic Match Run.cs" />
     <Compile Include="Map Triggers\Play Match.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

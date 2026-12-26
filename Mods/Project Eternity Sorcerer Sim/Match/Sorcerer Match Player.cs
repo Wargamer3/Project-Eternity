@@ -12,11 +12,13 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private const int HumanTeamIndex = 0;
 
         private readonly Sorcerer MatchSorcerer;
+        private readonly SorcererStreetMap Board;
 
         public SorcererMatchPlayer(Sorcerer MatchSorcerer, SorcererStreetMap Board)
             : base(string.Empty, MatchSorcerer.Name, PlayerTypes.Player, false, HumanTeamIndex, true, Color.Blue)
         {
             this.MatchSorcerer = MatchSorcerer;
+            this.Board = Board;
             Level = MatchSorcerer.Level;
             EXP = MatchSorcerer.EXP;
             Records.CurrentMoney = MatchSorcerer.Money;
@@ -24,9 +26,27 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             SorcererStreetBattleParams Params = Board.SorcererStreetParams;
             Inventory.Character = new PlayerCharacterInfo(new PlayerCharacter(MatchSorcerer.PiecePath, Board.Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget));
             Inventory.GlobalBook = MatchSorcerer.Collection.CreateMatchBook("Collection", Board.Content);
+            TakeBook();
+        }
+
+        // Shuffles the book of the sorcerer. A hand that was already dealt is dealt again from it.
+        public void TakeBook()
+        {
+            SorcererStreetBattleParams Params = Board.SorcererStreetParams;
             Inventory.UseBook(MatchSorcerer.Book.CreateMatchBook("Book", Board.Content));
-            FillDeck(Params);
+            FillDeck(Params, Board.Content);
+            foreach (FavoriteCreature BookFavorite in MatchSorcerer.GetBookFavorites())
+            {
+                ListCardInDeck.Add(new FavoriteCreatureCard(BookFavorite, Board.Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget));
+            }
+
             Refill(Params);
+            int HandCardCount = ListCardInHand.Count;
+            ListCardInHand.Clear();
+            for (int C = 0; C < HandCardCount; C++)
+            {
+                DrawCard(Params);
+            }
         }
 
         public override void SaveLocally()

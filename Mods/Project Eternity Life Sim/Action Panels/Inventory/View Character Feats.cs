@@ -99,9 +99,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AddTraits(ListAncestryFeats, ActiveCharacter.Ancestry.ListTraits);
             }
 
-            if (ActiveCharacter.Heritage != null)
+            foreach (CharacterHeritage OwnHeritage in ActiveCharacter.GetHeritages())
             {
-                AddTraits(ListAncestryFeats, ActiveCharacter.Heritage.ListTraits);
+                AddTraits(ListAncestryFeats, OwnHeritage.ListTraits);
             }
 
             AddTraits(ListGeneralFeats, ActiveCharacter.Combat.ListCombatTrait);

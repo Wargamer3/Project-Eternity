@@ -32,6 +32,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly string FilterHelp;
         private readonly CardFolderGrid CardGrid;
 
+        private VisibleCardIllustrations CardIllustrations;
         private LobbyQuestionBox QuestionBox;
         private bool ShowsMessage;
         private bool ShowsInformation = true;
@@ -59,6 +60,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             sprFrameTop = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Frame Top");
 
             CardGrid.ShowCards(GetShownCards());
+            CardIllustrations = new VisibleCardIllustrations(Content);
             QuestionBox = new LobbyQuestionBox(sprFrameTop, fntOxanimumRegular);
         }
 
@@ -152,6 +154,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             CardGrid.Update(gameTime);
+            CardIllustrations.Update(CardGrid.GetOpenFolder().ListCard, CardGrid.GetFirstVisibleCard(), CardGrid.GetLastVisibleCard());
 
             if (InputHelper.InputConfirmPressed())
             {
@@ -238,7 +241,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
                 else
                 {
-                    g.Draw(OwnedCard.CardSkin.sprCard, Cell, null, Color.White, 0f, Vector2.Zero, SpriteEffects.None, 0.5f);
+                    g.Draw(CardIllustrations.GetIllustration(OwnedCard.CardSkin), Cell, null, Color.White, 0f, Vector2.Zero, SpriteEffects.None, 0.5f);
                     EditBookCardListScreen.DrawCardCount(g, fntMenuText, QuantityInBook + "/" + OwnedCard.QuantityOwned, Cell, Ratio);
                 }
             }

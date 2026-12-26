@@ -483,7 +483,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool Tick(double DeltaTime)
         {
-            float Remaining = ClimbSpeed * Convert.ToSingle(DeltaTime);
+            float Remaining = ClimbSpeed * Owner.Movement.ClimbPace * Convert.ToSingle(DeltaTime);
             while (Waypoint < Segment.Polyline.Count && Remaining > 0f)
             {
                 Vector3 Target = Segment.Polyline[Waypoint];
@@ -536,7 +536,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class RopeController : LinkController
     {
         public RopeController(PlayerCharacter Owner, PathSegment Segment)
-            : base(Owner, Segment, 10f, 0f)
+            : base(Owner, Segment, 10f * Owner.Movement.ClimbPace, 0f)
         {
         }
     }
@@ -552,7 +552,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class WallClimbController : LinkController
     {
         public WallClimbController(PlayerCharacter Owner, PathSegment Segment)
-            : base(Owner, Segment, 10f, 0f)
+            : base(Owner, Segment, 10f * Owner.Movement.ClimbPace, 0f)
         {
         }
     }

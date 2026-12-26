@@ -91,7 +91,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             AIDegreeOdds Odds = new AIDegreeOdds();
-            Odds.AddRoll(Check.Modifier, Penalty, GetDifficulty(Obstacle, Binding));
+            Odds.AddSkillRoll(Creature, Check.SkillName, Check.Modifier, Penalty, GetDifficulty(Obstacle, Binding));
             return (Odds.GetNaturals(StrikeDegree.Success) + Odds.GetNaturals(StrikeDegree.CriticalSuccess)) * 100 / AIDegreeOdds.NaturalCount;
         }
 
@@ -102,7 +102,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Binding.EscapeDifficulty;
             }
 
-            return 10 + Obstacle.Combat.GetAthleticsModifier() - Obstacle.Combat.CircumstancePenalty("Athletics") + Obstacle.Combat.GetStanceEscapeDifficultyBonus();
+            return 10 + Obstacle.Combat.GetSkillAttackModifier("Athletics") - Obstacle.Combat.CircumstancePenalty("Athletics") + Obstacle.Combat.GetStanceEscapeDifficultyBonus();
         }
 
         // A spell can free the creature from anything but the spells of a higher rank.

@@ -12,10 +12,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<PlayerCharacter> ListTarget;
 
         public SpellCastActivity(OutsideSpellCast CastWay, List<PlayerCharacter> ListTarget)
-            : base("Casting " + CastWay.SpellToCast.CastSpell.Name, CastWay.SpellToCast.GetHoursToCast())
+            : base(GetName(CastWay.SpellToCast.CastSpell), CastWay.SpellToCast.GetHoursToCast())
         {
             this.CastWay = CastWay;
             this.ListTarget = new List<PlayerCharacter>(ListTarget);
+        }
+
+        private static string GetName(Spell CastSpell)
+        {
+            if (CastSpell.IsAction())
+            {
+                return CastSpell.Name;
+            }
+
+            return "Casting " + CastSpell.Name;
         }
 
         public override bool CanGoOn(PlayerCharacter Character)
@@ -36,7 +46,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (ListReached.Count == 0 && CastWay.NeedsTarget())
             {
-                Character.Logs.AddLog(CastWay.SpellToCast.CastSpell.Name + " is not cast: its target is out of reach.");
+                Character.Logs.AddLog(CastWay.SpellToCast.CastSpell.Name + " does nothing: its target is out of reach.");
                 return;
             }
 

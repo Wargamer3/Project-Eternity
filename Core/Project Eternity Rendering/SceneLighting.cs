@@ -54,6 +54,11 @@ namespace ProjectEternity.Core.Rendering
         /// </summary>
         public float BrightestLight { get; set; }
 
+        /// <summary>
+        /// The most the ambient light and the directional lights give without the point lights. At 1, a point light brightens what the other lights already show in full.
+        /// </summary>
+        public float BrightestDirectionalLight { get; set; }
+
         public static SceneLighting Unlit { get; }
 
         public static SceneLighting Default => Unlit;
@@ -70,6 +75,7 @@ namespace ProjectEternity.Core.Rendering
             LightColors = Array.Empty<Vector3>();
             ListPointLight = new List<PointLight>();
             BrightestLight = 1f;
+            BrightestDirectionalLight = float.MaxValue;
         }
 
 
@@ -100,6 +106,7 @@ namespace ProjectEternity.Core.Rendering
                     Light += LightColors[L] * MathF.Max(0, Facing);
                 }
             }
+            Vector3 LitColor = Vector3.Min(UnlitColor * Light, new Vector3(BrightestDirectionalLight));
             if (WorldNormal != Vector3.Zero)
             {
                 WorldNormal.Normalize();
@@ -118,11 +125,11 @@ namespace ProjectEternity.Core.Rendering
                         Facing = MathF.Abs(Facing);
                     }
 
-                    Light += ActivePointLight.Color * (ActivePointLight.GetFalloff(Distance) * MathF.Max(0, Facing));
+                    LitColor += UnlitColor * ActivePointLight.Color * (ActivePointLight.GetFalloff(Distance) * MathF.Max(0, Facing));
                 }
             }
 
-            return Vector3.Lerp(UnlitColor * Light, UnlitColor, SelfIllumination);
+            return Vector3.Lerp(LitColor, UnlitColor, SelfIllumination);
         }
     }
 }

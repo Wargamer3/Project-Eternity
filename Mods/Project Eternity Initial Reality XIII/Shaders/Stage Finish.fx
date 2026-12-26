@@ -22,6 +22,8 @@ FinishPicture(Glow4);
 FinishPicture(Glow5);
 FinishPicture(Amount);
 FinishPicture(Blurred);
+FinishPicture(Air);
+FinishPicture(Rays);
 
 cbuffer Finish
 {
@@ -31,10 +33,24 @@ cbuffer Finish
     float4 BlurStep;
     // Brightness that glows fully, how much light is left out of the glow, and the strength of the glow.
     float4 GlowSettings;
+    // The curve of what is near, one over how much less the one of what is far is, then how much brighter than the threshold the nearest colours must be to glow.
+    float4 GlowRise;
     // Where the edges begin, their curve and how dark they get.
     float4 EdgeSettings;
     // How much brighter the picture is before its glow, then what the picture is multiplied by after it, what is added, and how much of its colours goes away.
     float4 PictureSettings;
+    // How many steps of each colour the cube of the place has, then what the picture is multiplied by before its contrast and it.
+    float4 CubeSettings;
+    // What the air does to the colours of what is far: how much of them stays, the blue and the red it adds to them, and how much of the light stays.
+    float4 AirSettings;
+    // Where the sun is in the picture, how wide the picture is beside its height, then the size of the disc of the sun.
+    float4 SunCenter;
+    // The colour of the sun in its middle.
+    float4 SunDiscColor;
+    // Its colour around the disc, then the distance where the sky starts.
+    float4 SunSkyColor;
+    // How much of the first step of the rays a pixel takes, how much of that each step keeps, how far the rays are turned, then how much of them is seen.
+    float4 SunStrength;
 };
 
 struct FinishPixel
@@ -67,7 +83,8 @@ float4 BrightPS(FinishPixel Input) : SV_TARGET0
     Color += ReadScene(Input.Uv + SourcePixel.xy * float2(-1, 1));
     Color += ReadScene(Input.Uv + SourcePixel.xy * float2(1, 1));
     float Curve = tex2D(CurveSampler, Input.Uv).r;
-    return float4(saturate(pow(max(Color * 0.25 / GlowSettings.x, 0.0001), Curve) - GlowSettings.y) * BrightestColor, 1);
+    float Threshold = GlowSettings.x + GlowRise.z * (1 - saturate((GlowRise.x - Curve) * GlowRise.y));
+    return float4(saturate(pow(max(Color * 0.25 / Threshold, 0.0001), Curve) - GlowSettings.y) * BrightestColor, 1);
 }
 
 float4 CopyPS(FinishPixel Input) : SV_TARGET0
@@ -142,20 +159,106 @@ float3 ReadFocus(float2 Uv)
     return Sharp * saturate(1 - Amount / 0.3) + Soft * 0.2 * SoftShare + Blurred.rgb * BlurredShare;
 }
 
-float4 GetFinished(float3 Color, FinishPixel Input)
+// The light of the sun over what is as far as the sky; the source says how far each point is.
+float4 SunDiscPS(FinishPixel Input) : SV_TARGET0
+{
+    float FromSun = length((Input.Uv - SunCenter.xy) * float2(SunCenter.z, 1));
+    float SkyShare = saturate(tex2D(SourceSampler, Input.Uv).r - SunSkyColor.w);
+    return float4(lerp(SunDiscColor.rgb, SunSkyColor.rgb, saturate(FromSun / SunCenter.w)) * SkyShare, 1);
+}
+
+static const int RayStepCount = 8;
+
+// Each pixel takes some of the light that is between it and the sun, less and less of it.
+float4 SunStretchPS(FinishPixel Input) : SV_TARGET0
+{
+    float2 Step = (SunCenter.xy - Input.Uv) / RayStepCount;
+    float3 Color = tex2D(SourceSampler, Input.Uv).rgb;
+    float Share = SunStrength.x;
+    for (int S = 1; S <= RayStepCount; S++)
+    {
+        Color = lerp(Color, tex2D(SourceSampler, Input.Uv + Step * S).rgb, Share);
+        Share *= SunStrength.y;
+    }
+
+    return float4(Color, 1);
+}
+
+float4 SunSoftenPS(FinishPixel Input) : SV_TARGET0
+{
+    float2 ToSun = SunCenter.xy - Input.Uv;
+    float2 Step = ToSun / max(length(ToSun), 0.0001) * 0.01;
+    float3 Color = tex2D(SourceSampler, Input.Uv).rgb / 3;
+    Color += (tex2D(SourceSampler, Input.Uv + Step).rgb + tex2D(SourceSampler, Input.Uv - Step).rgb) * 0.23333;
+    Color += (tex2D(SourceSampler, Input.Uv + Step * 2).rgb + tex2D(SourceSampler, Input.Uv - Step * 2).rgb) * 0.1;
+    return float4(Color, 1);
+}
+
+// The rays go over the picture without passing white, turned around the sun.
+float3 PutBehindRays(float3 Color, float2 Uv)
+{
+    float Turned;
+    float Kept;
+    sincos(SunStrength.z, Turned, Kept);
+    float2 FromSun = (Uv - SunCenter.xy) * float2(SunCenter.z, 1);
+    FromSun = float2(FromSun.x * Kept + FromSun.y * Turned, FromSun.y * Kept - FromSun.x * Turned);
+    float3 Rays = tex2D(RaysSampler, SunCenter.xy + FromSun / float2(max(SunCenter.z, 0.0001), 1)).rgb;
+    return lerp(Color, saturate(Color + Rays - Color * Rays), SunStrength.w);
+}
+
+// The place can have one colour for each mix of red, green and blue: a cube, whose squares of red and green are side by side, from no blue to all of it.
+float3 ReadCube(float3 Color)
+{
+    float Steps = CubeSettings.x;
+    float3 Place = Color * (Steps - 1);
+    float Square = min(floor(Place.b), Steps - 2);
+    float2 Uv = (Place.rg + 0.5) / float2(Steps * Steps, Steps);
+    float3 LessBlue = tex2D(ColorsSampler, Uv + float2(Square / Steps, 0)).rgb;
+    float3 MoreBlue = tex2D(ColorsSampler, Uv + float2((Square + 1) / Steps, 0)).rgb;
+    return lerp(LessBlue, MoreBlue, Place.b - Square);
+}
+
+// The air changes the light of a colour, its blue and its red apart, on the scale of television (YUV).
+float3 PutBehindAir(float3 Color, float AirShare)
+{
+    float Light = dot(Color, float3(0.299, 0.587, 0.114));
+    float2 BlueRed = (Color.br - Light) * float2(0.492, 0.877);
+    BlueRed = lerp(BlueRed, BlueRed * AirSettings.x + AirSettings.yz, AirShare);
+    Light *= lerp(1, AirSettings.w, AirShare);
+    return max(Light + float3(1.14025 * BlueRed.y, -0.39473 * BlueRed.x - 0.58081 * BlueRed.y, 2.03252 * BlueRed.x), 0);
+}
+
+float4 GetFinished(float3 Color, FinishPixel Input, uniform bool HasCube)
 {
     float3 Glow = tex2D(Glow0Sampler, Input.Uv).rgb + tex2D(Glow1Sampler, Input.Uv).rgb + tex2D(Glow2Sampler, Input.Uv).rgb;
     Glow += tex2D(Glow3Sampler, Input.Uv).rgb + tex2D(Glow4Sampler, Input.Uv).rgb + tex2D(Glow5Sampler, Input.Uv).rgb;
     Glow = saturate(Glow * GlowSettings.z);
     Color = Color + Glow - Color * Glow;
+    if (HasCube)
+    {
+        Color = PutBehindAir(PutBehindRays(Color, Input.Uv), tex2D(AirSampler, Input.Uv).r);
+    }
+
     Color += (dot(Color, float3(0.299, 0.587, 0.114)) - Color) * PictureSettings.w;
+    if (HasCube)
+    {
+        Color *= CubeSettings.y;
+    }
+
     Color = saturate(Color * PictureSettings.y + PictureSettings.z);
 
-    // The picture of the colours has one pixel for each of the 256 values of a channel.
-    float3 Place = (Color * 255 + 0.5) / 256;
-    Color.r = tex2D(ColorsSampler, float2(Place.r, 0.5)).r;
-    Color.g = tex2D(ColorsSampler, float2(Place.g, 0.5)).g;
-    Color.b = tex2D(ColorsSampler, float2(Place.b, 0.5)).b;
+    if (HasCube)
+    {
+        Color = ReadCube(Color);
+    }
+    else
+    {
+        // The picture of the colours has one pixel for each of the 256 values of a channel.
+        float3 Place = (Color * 255 + 0.5) / 256;
+        Color.r = tex2D(ColorsSampler, float2(Place.r, 0.5)).r;
+        Color.g = tex2D(ColorsSampler, float2(Place.g, 0.5)).g;
+        Color.b = tex2D(ColorsSampler, float2(Place.b, 0.5)).b;
+    }
 
     float2 FromCenter = Input.Uv * 2 - 1;
     float Edge = saturate(saturate(dot(FromCenter, FromCenter) + EdgeSettings.x - 1) * 2);
@@ -166,12 +269,22 @@ float4 GetFinished(float3 Color, FinishPixel Input)
 
 float4 FinishPS(FinishPixel Input) : SV_TARGET0
 {
-    return GetFinished(ReadScene(Input.Uv), Input);
+    return GetFinished(ReadScene(Input.Uv), Input, false);
+}
+
+float4 FinishCubePS(FinishPixel Input) : SV_TARGET0
+{
+    return GetFinished(ReadScene(Input.Uv), Input, true);
 }
 
 float4 FinishFocusPS(FinishPixel Input) : SV_TARGET0
 {
-    return GetFinished(ReadFocus(Input.Uv), Input);
+    return GetFinished(ReadFocus(Input.Uv), Input, false);
+}
+
+float4 FinishFocusCubePS(FinishPixel Input) : SV_TARGET0
+{
+    return GetFinished(ReadFocus(Input.Uv), Input, true);
 }
 
 technique Bright
@@ -198,6 +311,33 @@ technique Blur
     {
         VertexShader = compile vs_4_0 FinishVS();
         PixelShader = compile ps_4_0 BlurPS();
+    }
+}
+
+technique SunDisc
+{
+    pass P0
+    {
+        VertexShader = compile vs_4_0 FinishVS();
+        PixelShader = compile ps_4_0 SunDiscPS();
+    }
+}
+
+technique SunStretch
+{
+    pass P0
+    {
+        VertexShader = compile vs_4_0 FinishVS();
+        PixelShader = compile ps_4_0 SunStretchPS();
+    }
+}
+
+technique SunSoften
+{
+    pass P0
+    {
+        VertexShader = compile vs_4_0 FinishVS();
+        PixelShader = compile ps_4_0 SunSoftenPS();
     }
 }
 
@@ -234,5 +374,23 @@ technique FinishFocus
     {
         VertexShader = compile vs_4_0 FinishVS();
         PixelShader = compile ps_4_0 FinishFocusPS();
+    }
+}
+
+technique FinishCube
+{
+    pass P0
+    {
+        VertexShader = compile vs_4_0 FinishVS();
+        PixelShader = compile ps_4_0 FinishCubePS();
+    }
+}
+
+technique FinishFocusCube
+{
+    pass P0
+    {
+        VertexShader = compile vs_4_0 FinishVS();
+        PixelShader = compile ps_4_0 FinishFocusCubePS();
     }
 }

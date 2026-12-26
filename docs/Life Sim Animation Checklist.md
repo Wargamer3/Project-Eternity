@@ -138,7 +138,7 @@ All **85 original requirement rows** are preserved below. Current progress repla
 | Morning star | Planned | Pending / conditional | Weighty windup, swing arcs, recoil and recovery with the equipped model. |
 | War hammer | Base ready | Connected in encounters | One and Two Handed Overhead serve hammers, axes, picks and clubs. Previewed with the arming sword and the battle axe; the equipped hammer model, heavy swings and recoil remain. |
 | Spear | Partial | Connected in encounters | One and Two Handed Thrust serve spears and other piercing weapons. Sweeps, bracing and reach recovery remain. |
-| Unarmed martial arts | Partial | Connected in encounters | Unarmed Strike is a rear-hand punch for fists, gauntlets and agile attacks; heavier ones kick. Flurry of Blows has its own clip. Ready stance and combos remain. |
+| Unarmed martial arts | Partial | Connected in encounters | Unarmed Strike is a rear-hand punch for fists, gauntlets and agile attacks; heavier ones kick. Flurry of Blows has its own clip. In an action fight, bare hands chain Left Jab, Right Cross, Left Hook and High Kick, with raised fists between them (2026-12-26). |
 | Guard and defense | Partial | Raise a Shield and Shield Block connected | Shield Raised blends over the shield arm; Shield Block recoils. Body Block is available but unused. Parry, sword guard and counter remain. |
 | Dodge and acrobatics | Partial | Needs review | Dodging Back is available. Directional dodges, roll, tumble-through and reactive counter remain. |
 | Tactical attacks | Planned | Pending / conditional | Stealth strike, lunge and attack from slide, roll or cover. Include miss, recovery and interruption when visibly distinct. |

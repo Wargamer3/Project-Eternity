@@ -9,8 +9,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private readonly SpellStudy Study;
 
-        public SpellStudyActivity(SpellStudy Study)
-            : base("Learning " + Study.StudiedSpell.Name, Study.Hours)
+        public SpellStudyActivity(SpellStudy Study, PlayerCharacter Student)
+            : base("Learning " + Study.StudiedSpell.Name, Study.GetHours(Student))
         {
             this.Study = Study;
         }

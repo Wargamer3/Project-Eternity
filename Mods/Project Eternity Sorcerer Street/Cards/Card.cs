@@ -708,6 +708,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public abstract void LoadCardAssets(ContentManager Content);
 
+        /// <summary>
+        /// For a copy of a card that was read without its illustration.
+        /// </summary>
+        public void LoadMissingCardAssets(ContentManager Content)
+        {
+            if (sprCard == null)
+            {
+                LoadCardAssets(Content);
+            }
+        }
+
+        public abstract Texture2D LoadIllustration(ContentManager Content);
+
         public bool HasActivationForRequirement(string RequirementName)
         {
             foreach (BaseAutomaticSkill CardSkill in ListActiveSkill)

@@ -25,6 +25,7 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
             InitializeComponent();
             Lighting = new BoardLighting(Map.Lighting);
             cbCameraType.Items.Add(SorcererStreetMap.IsometricCameraType);
+            cbCameraType.Items.Add(SorcererStreetMap.PanoramicCameraType);
             cbCameraType.SelectedItem = Map.CameraType;
             txtMagicAtStart.Value = Map.MagicAtStart;
             txtMagicPerLap.Value = Map.MagicGainPerLap;

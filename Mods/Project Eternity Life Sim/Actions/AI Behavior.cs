@@ -12,6 +12,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class CharacterAIProfile
     {
         public const string ConfigurationFormat = "LifeSimAIProfileV7";
+        public const string FolderPath = "Content/Life Sim/AI Profiles/";
+        public const string Extension = ".peaiprof";
 
         public string Name;
         public string Description;
@@ -31,7 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public CharacterAIProfile(string FilePath)
             : this()
         {
-            using (FileStream FS = new FileStream("Content/Life Sim/AI Profiles/" + FilePath + ".peaiprof", FileMode.Open, FileAccess.Read))
+            using (FileStream FS = new FileStream(FolderPath + FilePath + Extension, FileMode.Open, FileAccess.Read))
             {
                 using (BinaryReader BR = new BinaryReader(FS, Encoding.UTF8))
                 {
@@ -82,6 +84,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 throw new InvalidDataException("AI profile contains unexpected trailing data.");
             }
+        }
+
+        // True for the profile of those who shoot instead of closing in.
+        public bool FightsFromAfar()
+        {
+            foreach (Personality OwnPersonality in ListPersonality)
+            {
+                if (OwnPersonality.HasCombatTaste && OwnPersonality.Taste == CombatTaste.Snipe)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public void LoadBehaviorSets()
@@ -426,6 +442,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// <param name="Map"></param>
         /// <returns></returns>
         public abstract List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map);
+
+        // The plan it was chosen for. A behavior that made its plan to know whether it can act gives that one.
+        public virtual List<AutomatedAction> GetChosenPlan(NavMapGameManager Map)
+        {
+            return GetAIExecutionPlan(Map);
+        }
 
         /// <summary>
         /// //Called when something happen, could be a certain time passed or an interaction.

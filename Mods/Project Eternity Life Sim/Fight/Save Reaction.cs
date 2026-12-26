@@ -7,7 +7,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // a change to the degree, the reactor taking the outcome in the creature's place or sharing it, a prediction of the result, and less damage from the effect.
     public sealed class SaveReaction
     {
-        public enum DegreeChanges : byte { None, OneDegreeBetter, Extreme, BetterSuccess }
+        public enum DegreeChanges : byte { None, OneDegreeBetter, Extreme, BetterSuccess, BetterFailure }
 
         public readonly string Name;
         public readonly PlayerCharacter Reactor;
@@ -28,7 +28,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HasCheck;
         public int CheckNatural;
         public int CheckModifier;
-        // Extreme: a success becomes a critical success, and a failure a critical failure that nothing improves. BetterSuccess: only the success changes.
+        // Extreme: a success becomes a critical success, and a failure a critical failure that nothing improves. BetterFailure: a failure becomes a success. BetterSuccess: only the success changes.
         public DegreeChanges DegreeChange;
         // The reactor takes the outcome of the creature's save in its place, without its own defenses (TakesOutcome), or takes the same outcome as well (SharesOutcome).
         public bool TakesOutcome;

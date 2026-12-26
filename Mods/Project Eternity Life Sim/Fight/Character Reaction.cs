@@ -39,6 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimRequirement.WouldDieRequirementName,
             LifeSimRequirement.DiesRequirementName,
             LifeSimRequirement.LandsFromFallRequirementName,
+            LifeSimRequirement.LandedUnharmedRequirementName,
             LifeSimRequirement.GainsConditionRequirementName,
             LifeSimRequirement.CheckResultRequirementName,
             LifeSimRequirement.RegainsConsciousnessRequirementName,
@@ -252,6 +253,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Trigger.Move != null)
             {
                 return GrantedMoveAI.IsWorthFollowing(Reactor, Trigger.Move);
+            }
+
+            // What a creature does after a fall that didn't hurt it is a move.
+            if (MomentRequirementName == LifeSimRequirement.LandedUnharmedRequirementName)
+            {
+                return GrantedMoveAI.IsWorthApproaching(Reactor);
             }
 
             if (ReactionSpell == null)

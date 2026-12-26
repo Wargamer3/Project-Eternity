@@ -28,6 +28,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private CardInfo ActiveCard;
         private CardInfo GlobalBookActiveCard;
         private SorcererStreetUnit PreviewCreaturePiece;
+        private readonly VisibleCardIllustrations CardIllustrations;
+        private Texture2D sprIllustration;
 
         private byte OriginalCardQuantityInBook;
 
@@ -38,6 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.ActivePlayer = ActivePlayer;
             this.ActiveBook = ActiveBook;
             PlayerGlobalBook = ActivePlayer.Inventory.GlobalBook;
+            CardIllustrations = new VisibleCardIllustrations(Content);
             InitCard(ActiveCard);
         }
 
@@ -63,6 +66,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.ActiveCard = ActiveCard;
             GlobalBookActiveCard = PlayerGlobalBook.DicCardsByType[ActiveCard.Card.CardType][ActiveCard.Card.Path];
             OriginalCardQuantityInBook = ActiveCard.QuantityOwned;
+            sprIllustration = CardIllustrations.LoadIllustration(ActiveCard.CardSkin);
 
             ReleasePreviewCreature();
             if (ActiveCard.Card is CreatureCard)
@@ -74,7 +78,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void ShowCreature(CreatureCard Card)
         {
             PreviewCreaturePiece = new SorcererStreetUnit();
-            PreviewCreaturePiece.SetCreatureBoardModel(SorcererStreetGltf.LoadBoardModel(Content, Card.GamePiece.GltfPath));
+            PreviewCreaturePiece.SetCreatureBoardModel(SorcererStreetGltf.LoadBoardModel(Content, Card.GetModelFilePath()));
         }
 
         private void ReleasePreviewCreature()
@@ -129,12 +133,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 #endif
             else if (KeyboardHelper.KeyReleased(Microsoft.Xna.Framework.Input.Keys.A))
             {
-                ActiveCard.ChangeSkin(1);
+                ChangeSkin(1);
             }
             else if (KeyboardHelper.KeyReleased(Microsoft.Xna.Framework.Input.Keys.D))
             {
-                ActiveCard.ChangeSkin(-1);
+                ChangeSkin(-1);
             }
+        }
+
+        private void ChangeSkin(int SkinOffset)
+        {
+            ActiveCard.ChangeSkin(SkinOffset);
+            sprIllustration = CardIllustrations.LoadIllustration(ActiveCard.CardSkin);
         }
 
         private void RemoveEmptyCard()
@@ -184,7 +194,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float DrawY = (int)(58 * Ratio);
             g.DrawString(fntOxanimumBoldTitle, "BOOK EDIT", new Vector2(DrawX, DrawY), ColorText);
 
-            g.Draw(ActiveCard.CardSkin.sprCard, new Vector2(Constants.Width / 4, Constants.Height / 2), null, Color.White, 0f, new Vector2(ActiveCard.CardSkin.sprCard.Width / 2, ActiveCard.CardSkin.sprCard.Height / 2), 0.8f, SpriteEffects.None, 0f);
+            g.Draw(sprIllustration, new Vector2(Constants.Width / 4, Constants.Height / 2), null, Color.White, 0f, new Vector2(sprIllustration.Width / 2, sprIllustration.Height / 2), 0.8f, SpriteEffects.None, 0f);
             g.DrawStringCentered(fntOxanimumRegular, "Insert how many cards?", new Vector2(Constants.Width / 2, (int)(1660 * Ratio)), ColorText);
             g.DrawStringCentered(fntArial26, ActiveCard.QuantityOwned + " card(s)", new Vector2(Constants.Width / 2, (int)(1760 * Ratio)), ColorText);
             SorcererStreetInventoryScreen.DrawCardInformation(g, Symbols, fntMenuTextBigger, ActivePlayer, ActiveCard.CardSkin);

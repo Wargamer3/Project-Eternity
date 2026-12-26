@@ -16,6 +16,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private enum EquipmentKinds { Weapon, SecondWeapon, Shield }
 
+        private const float GroundStowSeconds = .65f;
+
         public TraversalEquipmentPhases Phase { get; private set; }
         public float Progress { get; private set; }
         public bool Preparing
@@ -26,6 +28,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
         public bool Stored { get; private set; }
+        // On the back until Draw, with the hands free. A climb leaves it there.
+        public bool IsWorn
+        {
+            get
+            {
+                return StaysOnBack && Stored;
+            }
+        }
+        bool StaysOnBack;
         Weapon HeldWeapon;
         WeaponVisual Shield;
         WeaponVisual MainVisual;
@@ -104,12 +115,70 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void Begin(PlayerCharacter Owner)
         {
-            Reset();
-            ParkourMotion Motion = Owner.Movement.Parkour;
-            Weapon Equipped = Owner.Combat.CurrentWeapon();
-            if (Motion.AnimationName == "Low Vault" || Owner.Animation.BodyModel == null || !IsStowable(Equipped))
+            if (IsWorn)
             {
                 return;
+            }
+
+            Reset();
+            ParkourMotion Motion = Owner.Movement.Parkour;
+            if (Motion.AnimationName == "Low Vault" || !TakeEquipment(Owner))
+            {
+                return;
+            }
+
+            PrepareSeconds = GroundStowSeconds;
+            if (Motion.Kind == Traversal.LedgeClimb)
+            {
+                PrepareSeconds = .75f;
+            }
+            if (Motion.WallCatch)
+            {
+                PrepareSeconds = .12f;
+            }
+        
+            Phase = TraversalEquipmentPhases.Stowing;
+        }
+
+        // Puts the held weapon on the back and keeps it there until Draw. Called each frame: it moves for that many seconds of the way.
+        public void Wear(PlayerCharacter Owner, float Seconds)
+        {
+            if (Phase == TraversalEquipmentPhases.Idle)
+            {
+                bool IsClimbing = Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive;
+                if (IsClimbing || Owner.Combat.Incapacitated || !TakeEquipment(Owner))
+                {
+                    return;
+                }
+
+                PrepareSeconds = GroundStowSeconds;
+                StaysOnBack = true;
+                Phase = TraversalEquipmentPhases.Stowing;
+            }
+
+            if (StaysOnBack)
+            {
+                Prepare(Owner, Seconds);
+            }
+        }
+
+        // Takes back in hand a weapon that Wear put on the back.
+        public void Draw(PlayerCharacter Owner)
+        {
+            if (StaysOnBack)
+            {
+                StaysOnBack = false;
+                End(Owner);
+            }
+        }
+
+        // Remembers what the body holds and how it stands. False when it holds nothing that goes on the back.
+        bool TakeEquipment(PlayerCharacter Owner)
+        {
+            Weapon Equipped = Owner.Combat.CurrentWeapon();
+            if (Owner.Animation.BodyModel == null || !IsStowable(Equipped))
+            {
+                return false;
             }
         
             HeldWeapon = Equipped;
@@ -124,7 +193,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (StowTrack < 0 || DrawTrack < 0)
             {
                 Reset();
-                return;
+                return false;
             }
         
             StowDuration = Convert.ToSingle(Body.AnimationDuration(Prefix + "Traversal Stow"));
@@ -154,17 +223,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             RestorePose();
-            PrepareSeconds = .65f;
-            if (Motion.Kind == Traversal.LedgeClimb)
-            {
-                PrepareSeconds = .75f;
-            }
-            if (Motion.WallCatch)
-            {
-                PrepareSeconds = .12f;
-            }
-        
-            Phase = TraversalEquipmentPhases.Stowing;
+            return true;
         }
 
         public bool Prepare(PlayerCharacter Owner, float Seconds)
@@ -211,7 +270,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void End(PlayerCharacter Owner)
         {
             CheckEquipment(Owner);
-            if (Phase == TraversalEquipmentPhases.Idle)
+            if (Phase == TraversalEquipmentPhases.Idle || StaysOnBack)
             {
                 return;
             }
@@ -419,6 +478,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         void Reset()
         {
             Phase = TraversalEquipmentPhases.Idle;
+            StaysOnBack = false;
             Stored = false;
             Progress = 0f;
             HeldWeapon = null;

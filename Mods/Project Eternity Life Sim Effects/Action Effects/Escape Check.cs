@@ -34,13 +34,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             switch (SkillName)
             {
                 case "Acrobatics":
-                    return SkilledCreature.Combat.GetAcrobaticsModifier() - SkilledCreature.Combat.CircumstancePenalty("Acrobatics");
+                    return SkilledCreature.Combat.GetSkillAttackModifier("Acrobatics") - SkilledCreature.Combat.CircumstancePenalty("Acrobatics");
 
                 case "Athletics":
                     return AthleticsManeuverRules.GetEscapeModifier(SkilledCreature);
 
                 default:
-                    return SkilledCreature.Combat.GetSkillCheckModifier(SkillName) - SkilledCreature.Combat.CircumstancePenalty(SkillName);
+                    return SkilledCreature.Combat.GetSkillAttackModifier(SkillName) - SkilledCreature.Combat.CircumstancePenalty(SkillName);
             }
         }
 

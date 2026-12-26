@@ -1,3 +1,7 @@
+using Microsoft.Xna.Framework.Content;
+using ProjectEternity.GameScreens.BattleMapScreen;
+using ProjectEternity.GameScreens.SorcererStreetScreen;
+
 namespace ProjectEternity.GameScreens.SorcererSimScreen
 {
     /// <summary>
@@ -15,6 +19,12 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             this.CardType = CardType;
             this.CardPath = CardPath;
             this.CopyCount = CopyCount;
+        }
+
+        // With its picture, unless Content is null.
+        public Card LoadCard(ContentManager Content)
+        {
+            return Card.FromType(CardType, CardPath, Content, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
         }
     }
 }

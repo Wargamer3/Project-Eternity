@@ -55,6 +55,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The creature can't be flanked, is off-guard to the source of the condition, or gets nothing from flanking it.
         public const string NeverFlankedFlag = "NeverFlanked";
         public const string OffGuardToSourceFlag = "OffGuardToSource";
+        // The creature is off-guard to every creature but the source of the condition, as one that watches it stumble.
+        public const string OffGuardToOthersFlag = "OffGuardToOthers";
         public const string CannotFlankSourceFlag = "CannotFlankSource";
         // The creature flanks nobody, nor helps its allies flank.
         public const string CannotFlankFlag = "CannotFlank";
@@ -62,6 +64,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string ExposedDefenseFlag = "ExposedDefense";
         // The condition ends after the next attack of its source against the creature.
         public const string EndsAfterSourceAttackFlag = "EndsAfterSourceAttack";
+        // The condition ends after the next attack of another creature than its source against the creature.
+        public const string EndsAfterOtherAttackFlag = "EndsAfterOtherAttack";
         // The condition ends after the next attack of its bearer, if its own duration didn't end it before.
         public const string EndsAfterOwnAttackFlag = "EndsAfterOwnAttack";
         // A creature that succeeds at a check to Seek critically succeeds.
@@ -977,11 +981,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ActiveCondition HeldCondition = Target.Combat.Conditions[C];
                 bool EndsAfterSource = HeldCondition.OriginCreature == Attacker && BattleCondition.Listed(HeldCondition.Flag, EndsAfterSourceAttackFlag);
-                if (HeldCondition.Clock == "Attacked" || EndsAfterSource || HelpsAttack(HeldCondition, Attacker))
+                bool EndsAfterOther = HeldCondition.OriginCreature != Attacker && BattleCondition.Listed(HeldCondition.Flag, EndsAfterOtherAttackFlag);
+                if (HeldCondition.Clock == "Attacked" || EndsAfterSource || EndsAfterOther || HelpsAttack(HeldCondition, Attacker))
                 {
                     Target.Combat.EndCondition(HeldCondition);
                 }
             }
+        }
+
+        public static bool IsOffGuardToOther(PlayerCharacter Target, PlayerCharacter Attacker)
+        {
+            foreach (ActiveCondition HeldCondition in Target.Combat.Conditions)
+            {
+                if (HeldCondition.OriginCreature != Attacker && BattleCondition.Listed(HeldCondition.Flag, OffGuardToOthersFlag))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // The circumstance bonus the conditions of the target give to the attack roll of the creature against it.
@@ -1040,7 +1058,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // A full night's rest: each condition whose content says so loses 1 value, ending at 0, or ends. Drained gives back the maximum Hit Points it took.
+        // A full night's rest: each condition whose content says so loses 1 value, ending at 0, or ends. A creature that recovers fast from it loses more.
+        // Drained gives back the maximum Hit Points it took.
         public static void RecoverFromNightRest(PlayerCharacter Creature)
         {
             bool SpeedChanged = false;
@@ -1052,9 +1071,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                if (RestedCondition.Asset.RestRecovery == Condition.RestRecoveries.DecreaseByOne && RestedCondition.Value > 1)
+                int LostValue = 1 + Creature.Combat.GetRestRecovery(RestedCondition.Name);
+                if (RestedCondition.Asset.RestRecovery == Condition.RestRecoveries.DecreaseByOne && RestedCondition.Value > LostValue)
                 {
-                    RestedCondition.Value--;
+                    RestedCondition.Value -= LostValue;
                     continue;
                 }
 
@@ -1104,7 +1124,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (HeldCondition.Asset != null && HeldCondition.Asset.HitPointsLostPerLevel > 0)
                 {
-                    DrainedHitPoints = Math.Max(DrainedHitPoints, HeldCondition.Asset.HitPointsLostPerLevel * HeldCondition.Value * Math.Max(1, Creature.Level));
+                    int CountedValue = Math.Max(0, HeldCondition.Value - Creature.Combat.GetConditionSoftening(HeldCondition.Name));
+                    DrainedHitPoints = Math.Max(DrainedHitPoints, HeldCondition.Asset.HitPointsLostPerLevel * CountedValue * Math.Max(1, Creature.Level));
                 }
             }
 

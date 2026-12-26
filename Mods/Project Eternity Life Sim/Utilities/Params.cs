@@ -479,6 +479,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The section of a spell's barrier the capability is used on instead of a creature, as a wall the AI casts a spell at to break it. Null for none.
         public BarrierSectionTarget TargetSection;
 
+        // Where the user goes, in the frame of its chunk, for a spell that teleports it and that is used without a menu. Nothing without HasDestination.
+        public bool HasDestination;
+        public Vector3 Destination;
+
         // The play session of the player who activates the capability from a menu. Null when the AI activates it.
         public PlaySession Session;
 
@@ -492,6 +496,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public EffectActivationContext(EffectActivationContext Clone)
         {
             ActivatedAction = Clone.ActivatedAction;
+            HasDestination = Clone.HasDestination;
+            Destination = Clone.Destination;
             User = Clone.User;
             Target = Clone.Target;
             Weapon = Clone.Weapon;

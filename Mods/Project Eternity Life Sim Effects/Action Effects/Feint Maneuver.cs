@@ -68,7 +68,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override int GetAIWeakening(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
         {
             AIDegreeOdds Odds = new AIDegreeOdds();
-            Odds.AddRoll(GetFeintBonus(Character), GetFeintPenalty(Character), GetDifficultyClass(Target));
+            Odds.AddSkillRoll(Character, "Deception", GetFeintBonus(Character), GetFeintPenalty(Character), GetDifficultyClass(Target));
             return FeintWeakeningAI.GetAIWeakening(Fight, Character, Target, Odds);
         }
 

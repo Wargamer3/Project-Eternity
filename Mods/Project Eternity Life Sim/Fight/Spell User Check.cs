@@ -16,7 +16,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private readonly PlayerCharacter SpellUser;
         // The skill the user rolls, as the content names it, and the attribute that is all an untrained user adds to it. Empty for a Perception check.
-        private readonly string RolledSkill;
+        private string RolledSkill;
         private readonly PlayerCharacter.CharacterStats SkillAttribute;
         private readonly string Defense;
         // The skill of the creature whose DC counts when higher. Empty for a check against its defense only.
@@ -34,7 +34,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int UntypedPenalty;
         // The Athletics maneuver the check is made for, as a Grapple, whose own bonuses and defenses count. Empty for any other check.
         public string ManeuverName = "";
-        // The check of the maneuver has the multiple attack penalty, and counts for it.
+        // The name of the action the check is made for, as Demoralize, for the feats that answer its result.
+        public string ActionName = "";
+        // The check has the multiple attack penalty, and counts for it.
         public bool IsAttack;
         // The maneuver takes the creature from where it stands.
         public bool MovesCreature;
@@ -43,6 +45,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The circumstance bonus to the DC of the creatures the user remembers under this name, as those it already tried to divert.
         public string WarinessMemory = "";
         public int WarinessBonus;
+        // The DC of a check made for a patient, friends included, as to treat its wounds. Null for a check against a defense of a foe.
+        public SpellCheckDifficulty Difficulty;
+        // The best one counts, with those of the user.
+        public int ItemBonus;
+        public bool SuccessIsCritical;
+        // The skill that turns a critical failure into a failure, against the Perception DC of the patient. Empty for none.
+        public string SofteningSkill = "";
+        // The bonuses that come with the skill it is rolled with (OfferSkill).
+        private int SkillCircumstanceBonus;
+        private int SkillItemBonus;
 
         public SpellUserCheck(PlayerCharacter SpellUser, string RolledSkill, PlayerCharacter.CharacterStats SkillAttribute, string Defense, string SkillProficiency, bool FailureSucceeds,
             bool RollsOnce)
@@ -54,6 +66,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.SkillProficiency = SkillProficiency;
             this.FailureSucceeds = FailureSucceeds;
             this.RollsOnce = RollsOnce;
+        }
+
+        public bool IsForPatient()
+        {
+            return Difficulty != null;
+        }
+
+        // The check is rolled with the other skill, and gets the bonuses that come with it, when its user is trained in it and better with it.
+        public void OfferSkill(string OtherSkill, int OtherCircumstanceBonus, int OtherItemBonus)
+        {
+            if (!SpellUser.DicProficiencyLevelByName.ContainsKey(OtherSkill)
+                || GetSkillBonus(OtherSkill, OtherCircumstanceBonus, OtherItemBonus) <= GetSkillBonus(RolledSkill, SkillCircumstanceBonus, SkillItemBonus))
+            {
+                return;
+            }
+
+            RolledSkill = OtherSkill;
+            SkillCircumstanceBonus = OtherCircumstanceBonus;
+            SkillItemBonus = OtherItemBonus;
         }
 
         // Natural: the d20 of a check rolled once for every creature.
@@ -83,14 +114,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else if (SharedCheck == null)
             {
-                Degree = FightRoll.RollCheck(SpellUser, GetKind(), RolledSkill, Natural, Bonus, Penalty, DifficultyClass);
+                Degree = FightRoll.RollCheck(SpellUser, Creature, GetKind(), RolledSkill, Natural, Bonus, Penalty, DifficultyClass, ActionName);
+                if (IsAttack)
+                {
+                    SpellUser.Combat.CountAttack(Creature);
+                }
             }
             else
             {
-                Degree = PracticeMath.Degree(SharedCheck.RollNatural(), Bonus, Penalty, DifficultyClass);
+                Degree = SharedCheck.GetDegree(Bonus, Penalty, DifficultyClass);
                 if (SharedCheck.RerollsFailure(Degree))
                 {
-                    Degree = PracticeMath.Degree(SharedCheck.RollNatural(), Bonus, Penalty, DifficultyClass);
+                    Degree = SharedCheck.GetDegree(Bonus, Penalty, DifficultyClass);
                 }
 
                 SharedCheck.NoteDegree(Degree);
@@ -103,7 +138,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return StrikeDegree.Success;
             }
 
+            if (Degree == StrikeDegree.Success && SuccessIsCritical)
+            {
+                Fight.ReportOutcome(new CombatLogLine().AddText("It becomes a ").AddDegree(StrikeDegree.CriticalSuccess).AddText("."));
+                return StrikeDegree.CriticalSuccess;
+            }
+
+            if (Degree == StrikeDegree.CriticalFailure && SofteningSkill.Length > 0)
+            {
+                return RollSoftening(Creature, Fight);
+            }
+
             return Degree;
+        }
+
+        // The second check of its user, who stops in time to do no harm.
+        private StrikeDegree RollSoftening(PlayerCharacter Creature, Skirmish Fight)
+        {
+            StrikeDegree Degree = FightRoll.RollCheck(SpellUser, CheckEvent.CheckKinds.Skill, SofteningSkill, RandomHelper.Next(20) + 1, SpellUser.Combat.GetSkillCheckModifier(SofteningSkill),
+                SpellUser.Combat.CircumstancePenalty(SofteningSkill), Creature.Combat.GetPerceptionDC());
+            Fight.ReportOutcome(new CombatLogLine().AddCombatant(SpellUser).AddText(" rolled ").AddAction(SofteningSkill).AddText(" to do no harm: ").AddDegree(Degree).AddText("."));
+            if (Degree >= StrikeDegree.Success)
+            {
+                return StrikeDegree.Failure;
+            }
+
+            return StrikeDegree.CriticalFailure;
         }
 
         // Once every creature is compared to the one roll, the others are asked about its worst degree.
@@ -118,12 +178,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public AIDegreeOdds GetAIDegreeOdds(PlayerCharacter Creature)
         {
             AIDegreeOdds Odds = new AIDegreeOdds();
-            Odds.AddRoll(GetBonus(Creature), GetPenalty(Creature), GetDifficultyClass(Creature));
+            Odds.AddSkillRoll(SpellUser, RolledSkill, GetBonus(Creature), GetPenalty(Creature), GetDifficultyClass(Creature));
             if (FailureSucceeds)
             {
                 int FailingNaturals = Odds.GetNaturals(StrikeDegree.Failure);
                 Odds.Add(StrikeDegree.Failure, -FailingNaturals);
                 Odds.Add(StrikeDegree.Success, FailingNaturals);
+            }
+
+            if (SuccessIsCritical)
+            {
+                int SucceedingNaturals = Odds.GetNaturals(StrikeDegree.Success);
+                Odds.Add(StrikeDegree.Success, -SucceedingNaturals);
+                Odds.Add(StrikeDegree.CriticalSuccess, SucceedingNaturals);
             }
 
             return Odds;
@@ -157,19 +224,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int MarkedBonus = SpellUser.ActiveSpells.GetExtraSkillBonusAgainst(RolledSkill, Creature);
-            MarkedBonus += Math.Max(0, CircumstanceBonus - SpellUser.ActiveSpells.GetBonus("Circumstance", RolledSkill));
+            MarkedBonus += Math.Max(0, Math.Max(CircumstanceBonus, SkillCircumstanceBonus) - SpellUser.ActiveSpells.GetBonus("Circumstance", RolledSkill));
             if (ManeuverName.Length > 0)
             {
                 return GetManeuverBonus(Creature) + MarkedBonus;
             }
 
-            if (SpellUser.DicProficiencyLevelByName.ContainsKey(RolledSkill))
+            return GetSkillModifier(RolledSkill) + MarkedBonus + GetAddedItemBonus(RolledSkill, Math.Max(ItemBonus, SkillItemBonus));
+        }
+
+        // The modifier to a check with the skill and bonuses for this check alone. Only the best bonus of a kind counts.
+        private int GetSkillBonus(string Skill, int AddedCircumstanceBonus, int AddedItemBonus)
+        {
+            return GetSkillModifier(Skill) + Math.Max(0, AddedCircumstanceBonus - SpellUser.ActiveSpells.GetBonus("Circumstance", Skill)) + GetAddedItemBonus(Skill, AddedItemBonus);
+        }
+
+        private int GetAddedItemBonus(string Skill, int AddedItemBonus)
+        {
+            int OwnItemBonus = Math.Max(SpellUser.GetProficiencyItemBonus(Skill), SpellUser.ActiveSpells.GetBonus("Item", Skill));
+            return Math.Max(0, AddedItemBonus - OwnItemBonus);
+        }
+
+        private int GetSkillModifier(string Skill)
+        {
+            if (SpellUser.DicProficiencyLevelByName.ContainsKey(Skill))
             {
-                return SpellUser.Combat.GetSkillCheckModifier(RolledSkill) + MarkedBonus;
+                if (IsAttack)
+                {
+                    return SpellUser.Combat.GetSkillAttackModifier(Skill);
+                }
+
+                return SpellUser.Combat.GetSkillCheckModifier(Skill);
             }
 
-            int StatusPenalty = Math.Max(SpellUser.Combat.StatusPenalty(RolledSkill), SpellUser.Combat.StatusPenalty(SkillAttribute.ToString()));
-            return SpellUser.GetAttributeModifier(SkillAttribute) + SpellUser.ActiveSpells.GetSkillBonus(RolledSkill) + MarkedBonus - StatusPenalty;
+            int StatusPenalty = Math.Max(SpellUser.Combat.StatusPenalty(Skill), SpellUser.Combat.StatusPenalty(SkillAttribute.ToString()));
+            return SpellUser.GetAttributeModifier(SkillAttribute) + SpellUser.Combat.GetUntrainedBonus(Skill) + SpellUser.ActiveSpells.GetSkillBonus(Skill) - StatusPenalty;
         }
 
         private int GetManeuverBonus(PlayerCharacter Creature)
@@ -209,6 +298,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Penalty = UnknownLanguagePenalty;
             }
 
+            if (IsAttack)
+            {
+                Penalty += AthleticsManeuverRules.GetMultipleAttackPenalty(SpellUser, null);
+            }
+
             return Penalty + UntypedPenalty;
         }
 
@@ -245,6 +339,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private int GetDefenseDC(PlayerCharacter Creature)
         {
+            if (IsForPatient() && !Difficulty.IsOwnDefense())
+            {
+                return Difficulty.GetDC(Creature);
+            }
+
             if (Defense == PerceptionDefense)
             {
                 return Creature.Combat.GetPerceptionDC() + Creature.ActiveSpells.GetExtraBonusAgainst("Status", RollNames.Perception, SpellUser);

@@ -24,7 +24,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 string CardPath = IniStarterBook.ReadField(CardKey, "Path");
                 byte CardQuantity = byte.Parse(IniStarterBook.ReadField(CardKey, "Quantity"));
-                Card StarterCard = Card.LoadCard(CardPath, GameScreen.ContentFallback, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
+                Card StarterCard = Card.LoadCard(CardPath, MemoryOptions.GetProfileCardContent(GameScreen.ContentFallback), PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
 
                 ListCard.Add(new CardInfo(StarterCard, CardQuantity));
             }

@@ -45,7 +45,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Player NewPlayer = new Player(string.Empty, PlayerBot.Name, OnlinePlayerBase.PlayerTypes.Bot, false, _PlayerTeam, false, Color.White);
             NewPlayer.Inventory.Character = new PlayerCharacterInfo(PlayerBot.Character);
             NewPlayer.Inventory.UseBook(PlayerBot.ActiveBook);
-            NewPlayer.FillDeck(Params);
+            NewPlayer.FillDeck(Params, ChapterMap.Content);
             NewPlayer.Refill(Params);
 
             if (_PlayerTeam < ChapterMap.ListMultiplayerColor.Count)

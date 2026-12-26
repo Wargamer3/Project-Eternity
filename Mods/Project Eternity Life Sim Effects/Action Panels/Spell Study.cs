@@ -24,7 +24,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Student.TimedActivity.CanBegin())
             {
-                Student.TimedActivity.Begin(new SpellStudyActivity(OfferedStudy));
+                Student.TimedActivity.Begin(new SpellStudyActivity(OfferedStudy, Student));
             }
 
             CloseMenus();
@@ -53,14 +53,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override string ToString()
         {
-            string Hours = OfferedStudy.Hours + " hours";
-            if (OfferedStudy.Hours == 1)
-            {
-                Hours = "1 hour";
-            }
-
             return OfferedStudy.StudiedSpell.Name + " from " + OfferedStudy.SourceWriting.GetDisplayName() + " for " + OfferedStudy.SourceName + " (" + OfferedStudy.Price + " coins, DC "
-                + OfferedStudy.Difficulty + ", " + Hours + ")";
+                + OfferedStudy.Difficulty + ", " + WorldTimeText.GetText(OfferedStudy.GetHours(Student)) + ")";
         }
 
         public override void Draw(CustomSpriteBatch g)

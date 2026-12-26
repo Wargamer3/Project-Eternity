@@ -54,8 +54,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             PlayerCharacter Student = Params.Owner;
             List<SpellStudy> ListStudy = new List<SpellStudy>();
-            ProficiencyLink Training;
-            if (!Student.DicProficiencyLevelByName.TryGetValue(_SkillProficiency, out Training) || Training.ProficiencyRank == Proficiency.ProficiencyRanks.None)
+            string UsableSkillPath = Student.Combat.GetUsableSkill(_SkillProficiency);
+            if (Student.Combat.GetSkillRank(UsableSkillPath) == Proficiency.ProficiencyRanks.None)
             {
                 return ListStudy;
             }
@@ -72,7 +72,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Spell WrittenSpell = SourceWriting.GetStoredSpell();
                     if (WrittenSpell.SpellType == Spell.SpellTypes.Focus || !WrittenSpell.IsInTradition(StudySource.Tradition) || IsOffered(ListStudy, WrittenSpell, SourceName)
-                        || IsAvailableFromSource(Student, WrittenSpell, SourceName, StudySource) || Student.StudiedSpells.HasFailedAtLevel(WrittenSpell.RelativePath, SourceName, Student.Level))
+                        || IsAvailableFromSource(Student, WrittenSpell, SourceName, StudySource) || Student.StudiedSpells.MustWait(Student, WrittenSpell.RelativePath, SourceName))
                     {
                         continue;
                     }
@@ -84,7 +84,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    ListStudy.Add(new SpellStudy(WrittenSpell, SourceName, SourceWriting, _SkillProficiency, GetDifficulty(WrittenSpell), Price, Math.Max(1, SpellRank) * _HoursPerRank));
+                    ListStudy.Add(new SpellStudy(WrittenSpell, SourceName, SourceWriting, UsableSkillPath, GetDifficulty(WrittenSpell), Price, Math.Max(1, SpellRank) * _HoursPerRank));
                 }
             }
 

@@ -463,7 +463,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Who = Practice.Fighter;
             }
 
-            bool Now = !InDungeon && HasFight(Who);
+            // A player that drives its own character in a real-time fight keeps its view behind it (ActionPanelOverworldEncounterAction).
+            bool Now = !InDungeon && HasFight(Who) && !ActionCombat.HasPlayer(Who);
             if (Now && !Fighting)
             {
                 if (View == CameraStyle.Free)

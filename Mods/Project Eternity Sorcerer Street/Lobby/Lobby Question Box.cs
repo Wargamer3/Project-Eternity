@@ -29,6 +29,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int CursorIndex;
         public int ChosenIndex;
         private bool WaitsForButtonRelease;
+        private int PressedChoiceIndex;
 
         public LobbyQuestionBox(Texture2D sprFrameTop, SpriteFont fntText)
         {
@@ -38,6 +39,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ArrayQuestionLine = new string[0];
             ListChoice = new List<string>();
             ChosenIndex = NothingChosen;
+            PressedChoiceIndex = NothingChosen;
         }
 
         public void Ask(string Question, int CancelChoiceIndex)
@@ -47,6 +49,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListChoice.Clear();
             CursorIndex = 0;
             ChosenIndex = NothingChosen;
+            PressedChoiceIndex = NothingChosen;
             WaitsForButtonRelease = true;
         }
 
@@ -56,6 +59,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (WaitsForButtonRelease)
             {
                 WaitsForButtonRelease = InputHelper.InputConfirmHold() || InputHelper.InputCancelHold();
+                if (!WaitsForButtonRelease)
+                {
+                    ChosenIndex = PressedChoiceIndex;
+                }
+
                 return;
             }
 
@@ -73,11 +81,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (InputHelper.InputConfirmPressed())
             {
-                ChosenIndex = CursorIndex;
+                ChooseOnRelease(CursorIndex);
             }
             else if (InputHelper.InputCancelPressed())
             {
-                ChosenIndex = CancelChoiceIndex;
+                ChooseOnRelease(CancelChoiceIndex);
             }
             else if (InputHelper.InputUpPressed())
             {
@@ -95,6 +103,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     CursorIndex = 0;
                 }
             }
+        }
+
+        /// <summary>
+        /// A menu button behind the box is clicked when the button is released, so the box stays open until then.
+        /// </summary>
+        private void ChooseOnRelease(int ChoiceIndex)
+        {
+            PressedChoiceIndex = ChoiceIndex;
+            WaitsForButtonRelease = true;
         }
 
         private Rectangle GetBox(float Ratio)

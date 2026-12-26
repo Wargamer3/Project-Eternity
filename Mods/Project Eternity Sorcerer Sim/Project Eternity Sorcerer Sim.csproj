@@ -33,9 +33,17 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="Cards\Book Draft.cs" />
     <Compile Include="Cards\Card Pile.cs" />
     <Compile Include="Cards\Card Resources.cs" />
     <Compile Include="Cards\Card Stack.cs" />
+    <Compile Include="Cards\Collection Card Comparer.cs" />
+    <Compile Include="Cards\Collection Card.cs" />
+    <Compile Include="Cards\Favorite Creature Card.cs" />
+    <Compile Include="Cards\Favorite Creature.cs" />
+    <Compile Include="Cards\Favorite Picture.cs" />
+    <Compile Include="Fights\Fight Creature.cs" />
+    <Compile Include="Fights\Fight Run.cs" />
     <Compile Include="Match\Board Approach.cs" />
     <Compile Include="Match\Board Place.cs" />
     <Compile Include="Match\Match Run.cs" />
@@ -45,6 +53,9 @@
     <Compile Include="Match\World Backdrop Camera.cs" />
     <Compile Include="Match\World Backdrop.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Screens\Book Screen.cs" />
+    <Compile Include="Screens\Card Filter Tabs.cs" />
+    <Compile Include="Screens\Card Grid.cs" />
     <Compile Include="Screens\Sorcerer Sim Load Screen.cs" />
     <Compile Include="Screens\Sorcerer Sim Title Screen.cs" />
     <Compile Include="Sorcerers\Playing Sorcerers.cs" />

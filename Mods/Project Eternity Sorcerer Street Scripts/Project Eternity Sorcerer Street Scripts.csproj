@@ -36,6 +36,7 @@
     <Compile Include="Map Triggers\Show Dialogue.cs" />
     <Compile Include="Map Triggers\Play Closing Cinematic.cs" />
     <Compile Include="Map Triggers\Play Opening Cinematic.cs" />
+    <Compile Include="Map Triggers\Play Board Introduction.cs" />
     <Compile Include="Map Triggers\Board Rotation Angles.cs" />
     <Compile Include="Map Triggers\Rotate Platform.cs" />
     <Compile Include="Map Triggers\Rotate Model.cs" />

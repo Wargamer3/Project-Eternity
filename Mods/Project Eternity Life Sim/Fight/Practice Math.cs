@@ -50,16 +50,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int Speed = 25;
+            int PenaltyFeet = Who.Combat.SpeedPenaltyFeet + Who.Combat.GetStanceSpeedPenaltyFeet();
             if (Who.BattleForm.HasForm())
             {
                 Speed = Who.BattleForm.GetLandSpeedFeet();
             }
-            else if (Who.Ancestry != null && Who.Ancestry.Speed > 0)
+            else
             {
-                Speed = Who.Ancestry.Speed;
+                if (Who.Ancestry != null && Who.Ancestry.Speed > 0)
+                {
+                    Speed = Who.Ancestry.Speed;
+                }
+
+                if (Who.Movement.Swimming.Active && Who.Combat.SwimSpeedFeet > 0)
+                {
+                    Speed = Who.Combat.SwimSpeedFeet;
+                }
+                else
+                {
+                    Speed += Who.Combat.GetRunningSpeedFeet();
+                }
+
+                Speed += Who.AutomaticBonuses.GetSpeedBonusFeet();
+                // The armor and the shield never slow it under 5 feet.
+                PenaltyFeet += System.Math.Min(Who.Combat.GetGearSpeedPenaltyFeet(), System.Math.Max(0, Speed - 5));
             }
 
-            int PenaltyFeet = Who.Combat.SpeedPenaltyFeet + Who.Combat.GetStanceSpeedPenaltyFeet();
             GrantedMove Move = GrantedMoveQueue.GetMoveOf(Who);
             if (Move != null && Move.Rules.IgnoresSpeedPenalties)
             {
@@ -149,6 +165,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Proficiency.ProficiencyRanks Rank = GetWeaponProficiencyRank(Who, Weapon);
+            if (Rank == Proficiency.ProficiencyRanks.None && Who.Combat.AddsLevelWhenUntrained)
+            {
+                return Ability + Who.Level + Who.AutomaticBonuses.AttackBonus;
+            }
+
             if (Rank == Proficiency.ProficiencyRanks.None)
             {
                 return Ability + Who.AutomaticBonuses.AttackBonus;
@@ -527,6 +548,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Faces < 4)
             {
                 return Faces;
+            }
+
+            if (Steps < 0)
+            {
+                return System.Math.Max(4, Faces + Steps * 2);
             }
 
             return System.Math.Max(Faces, System.Math.Min(12, Faces + Steps * 2));
@@ -914,7 +940,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Proficiency.ProficiencyRanks TrainingRank = Who.Combat.GetWeaponTrainingRank(Weapon);
             // The proficiency in a whole weapon group is one rank lower for its advanced weapons, unless a training has the character use them as martial ones.
-            bool IsLowerInGroup = Weapon.WeaponCategory == Weapon.WeaponCategories.Advanced && TrainingRank == Proficiency.ProficiencyRanks.None;
+            bool IsFamiliar = Who.Combat.IsFamiliarWith(Weapon);
+            bool IsLowerInGroup = Weapon.WeaponCategory == Weapon.WeaponCategories.Advanced && TrainingRank == Proficiency.ProficiencyRanks.None && !IsFamiliar;
             foreach (KeyValuePair<string, ProficiencyLink> WeaponProficiencyEntry in Who.DicProficiencyLevelByName)
             {
                 if (WeaponProficiencyEntry.Value == null || !AppliesToWeapon(WeaponProficiencyEntry.Key, WeaponProficiencyEntry.Value, Weapon))
@@ -948,6 +975,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            if (IsFamiliar)
+            {
+                Proficiency.ProficiencyRanks FamiliarRank = GetFamiliarRank(Who, Weapon);
+                if (FamiliarRank > Best)
+                {
+                    Best = FamiliarRank;
+                }
+            }
+
             if (Who.UnarmedAttacks.UsesBestProficiency(Weapon))
             {
                 foreach (Weapon.WeaponCategories Category in System.Enum.GetValues<Weapon.WeaponCategories>())
@@ -957,6 +993,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         Best = CategoryRank;
                     }
+                }
+            }
+
+            return Best;
+        }
+
+        // Its proficiency with a weapon it uses as one of a simpler category: a martial one as a simple weapon, an advanced one as a martial weapon.
+        private static Proficiency.ProficiencyRanks GetFamiliarRank(PlayerCharacter Who, Weapon FamiliarWeapon)
+        {
+            if (FamiliarWeapon.WeaponCategory == Weapon.WeaponCategories.Advanced && !Who.Combat.UsesAsSimple(FamiliarWeapon))
+            {
+                return GetCategoryProficiencyRank(Who, Weapon.WeaponCategories.Martial.ToString());
+            }
+
+            return GetCategoryProficiencyRank(Who, Weapon.WeaponCategories.Simple.ToString());
+        }
+
+        // The rank of the creature with the weapons it is best with, whichever they are.
+        public static Proficiency.ProficiencyRanks GetBestWeaponRank(PlayerCharacter Who)
+        {
+            Proficiency.ProficiencyRanks Best = Proficiency.ProficiencyRanks.None;
+            foreach (ProficiencyLink KnownProficiency in Who.DicProficiencyLevelByName.Values)
+            {
+                if (KnownProficiency.LinkedProficiency.Category == Proficiency.ProficiencyCategories.Weapon && KnownProficiency.ProficiencyRank > Best)
+                {
+                    Best = KnownProficiency.ProficiencyRank;
                 }
             }
 

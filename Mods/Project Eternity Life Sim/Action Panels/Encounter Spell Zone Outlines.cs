@@ -6,6 +6,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // Shows on the ground the zones that spells leave on the field during an encounter, each frame.
     public static class EncounterSpellZoneOutlines
     {
+        private const int RingPointCount = 48;
+        private const float LookOpacity = .6f;
+
         private static readonly Color ZoneColor = new Color(170, 110, 255, 170);
         private static readonly Color MovedZoneColor = new Color(120, 255, 160, 200);
         private static readonly Color DifficultZoneColor = new Color(255, 170, 60, 190);
@@ -16,19 +19,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (SpellZone ActiveZone in Fight.GetSpellZones())
             {
                 // A zone along a barrier is drawn with the barrier.
-                if (ActiveZone.AlongBarrier != SpellZone.BarrierParts.None)
-                {
-                    continue;
-                }
-
-                if (ActiveZone.Secrecy != null && !IsKnown(Fight, ActiveZone, ListViewer))
+                if (ActiveZone.AlongBarrier != SpellZone.BarrierParts.None || !IsSeen(Fight, ActiveZone, ListViewer))
                 {
                     continue;
                 }
 
                 MapInfo Frame = ActiveZone.SourceSpell.SpellUser.SharedMapContex.CurrentMapInfo;
                 Color OutlineColor = ZoneColor;
-                if (ActiveZone.SlowsMovement())
+                if (ActiveZone.SourceSpell.Look != null)
+                {
+                    OutlineColor = new Color(new Vector4(ActiveZone.SourceSpell.Look.LightColor, LookOpacity));
+                }
+                else if (ActiveZone.SlowsMovement())
                 {
                     OutlineColor = DifficultZoneColor;
                 }
@@ -49,6 +51,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     AddArea(ActiveZone.GetArea(Frame), Frame, MapManager, OutlineColor);
                 }
             }
+        }
+
+        // True unless it is hidden from the viewers.
+        public static bool IsSeen(Skirmish Fight, SpellZone ShownZone, List<PlayerCharacter> ListViewer)
+        {
+            return ShownZone.Secrecy == null || IsKnown(Fight, ShownZone, ListViewer);
         }
 
         private static bool IsKnown(Skirmish Fight, SpellZone HiddenZone, List<PlayerCharacter> ListViewer)
@@ -143,6 +151,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ListPoint.Add(ListPoint[0]);
             MapManager.AddGroundPath(ListPoint, 3f, OutlineColor);
+        }
+
+        // The outline of an area on the ground, in its own frame: the corners of a cube, a line or a cone, or points all around a sphere.
+        public static List<Vector3> GetEdge(SpellDamageArea ZoneArea)
+        {
+            if (ZoneArea.Shape != SpellDamageArea.Shapes.Sphere)
+            {
+                return GetCorners(ZoneArea);
+            }
+
+            List<Vector3> ListPoint = new List<Vector3>();
+            for (int P = 0; P < RingPointCount; P++)
+            {
+                float Angle = P * MathHelper.TwoPi / RingPointCount;
+                ListPoint.Add(ZoneArea.Origin + new Vector3(System.MathF.Cos(Angle), System.MathF.Sin(Angle), 0f) * ZoneArea.Size);
+            }
+
+            return ListPoint;
         }
 
         // The corners of a cube, a line or a cone on the ground, in the frame of the area.

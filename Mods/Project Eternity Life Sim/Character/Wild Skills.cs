@@ -26,6 +26,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly NaturalSurroundings Surroundings;
         private readonly PlayerCharacter Creature;
         private readonly List<TerrainBenefit> ListTerrainBenefit;
+        private readonly List<TerrainStealth> ListTerrainStealth;
         // In natural terrain it can Hide and Sneak without cover nor concealment, and Sneaks at its full Speed.
         public bool HidesAnywhere;
         public bool SneaksAtFullSpeed;
@@ -38,12 +39,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Creature = Creature;
             Surroundings = new NaturalSurroundings(Creature);
             ListTerrainBenefit = new List<TerrainBenefit>();
+            ListTerrainStealth = new List<TerrainStealth>();
             SparedSpellPath = string.Empty;
         }
 
         public void Clear()
         {
             ListTerrainBenefit.Clear();
+            ListTerrainStealth.Clear();
             HidesAnywhere = false;
             SneaksAtFullSpeed = false;
             IsConcealed = false;
@@ -53,6 +56,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void AddTerrainBenefit(NaturalSurroundings.Terrains Terrain, int IgnoredMoveCost, int SpeedBonusFeet, int FlySpeedBonusFeet)
         {
             ListTerrainBenefit.Add(new TerrainBenefit(Terrain, IgnoredMoveCost, SpeedBonusFeet, FlySpeedBonusFeet));
+        }
+
+        public void AddTerrainStealth(TerrainStealth KnownTerrain)
+        {
+            ListTerrainStealth.Add(KnownTerrain);
         }
 
         public bool IsInFavoredTerrain()
@@ -115,14 +123,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool CanHideAnywhere()
         {
-            return HidesAnywhere && Surroundings.IsNatural();
+            if (HidesAnywhere && Surroundings.IsNatural())
+            {
+                return true;
+            }
+
+            foreach (TerrainStealth KnownTerrain in ListTerrainStealth)
+            {
+                if (KnownTerrain.HidesWithoutCover && Surroundings.IsIn(KnownTerrain.Terrain))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // What lets the creature Sneak a short way without a check where it is. Null for nothing.
+        public TerrainStealth GetUncheckedSneak()
+        {
+            foreach (TerrainStealth KnownTerrain in ListTerrainStealth)
+            {
+                if (KnownTerrain.UncheckedSneakFeet > 0 && Surroundings.IsIn(KnownTerrain.Terrain))
+                {
+                    return KnownTerrain;
+                }
+            }
+
+            return null;
         }
 
         // How much of its Speed the creature Sneaks: half, or all of it.
         public float GetSneakSpeedFeet()
         {
             float SpeedFeet = PracticeMath.LandSpeedFeet(Creature);
-            if (SneaksAtFullSpeed && Surroundings.IsNatural())
+            if (Creature.Combat.SneaksAtFullSpeed || (SneaksAtFullSpeed && Surroundings.IsNatural()))
             {
                 return SpeedFeet;
             }

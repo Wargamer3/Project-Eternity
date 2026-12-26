@@ -13,12 +13,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The previews of the plan under way, which asks for the same ones several times while nothing changes in the fight. Empty between two plans.
         private readonly Dictionary<CharacterCapability, Dictionary<PlayerCharacter, AIActionPreview>> DicPlanPreviewByCapability;
         private bool KeepsPreviews;
+        // The plan that made it eligible.
+        private List<AutomatedAction> ListPlannedStep;
 
         protected CombatTurnBehavior(string BehaviorName, int PlannedWeight)
             : base(BehaviorName)
         {
             this.PlannedWeight = PlannedWeight;
             DicPlanPreviewByCapability = new Dictionary<CharacterCapability, Dictionary<PlayerCharacter, AIActionPreview>>();
+            ListPlannedStep = new List<AutomatedAction>();
         }
 
         protected void StartKeepingPreviews()
@@ -35,7 +38,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
-            if (GetAIExecutionPlan(Map).Count == 0)
+            ListPlannedStep = GetAIExecutionPlan(Map);
+            if (ListPlannedStep.Count == 0)
             {
                 EligibilityWeight = 0;
             }
@@ -43,6 +47,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 EligibilityWeight = PlannedWeight;
             }
+        }
+
+        public override List<AutomatedAction> GetChosenPlan(NavMapGameManager Map)
+        {
+            return ListPlannedStep;
         }
 
         protected bool IsInEncounter()

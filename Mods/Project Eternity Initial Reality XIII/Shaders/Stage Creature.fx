@@ -166,9 +166,6 @@ float4 SoftCreaturePS(PixelInput Input, bool IsBehind : SV_IsFrontFace, out uint
     return FinishPixel(GetCreatureColor(Input, IsBehind, false), 1, Input.WorldPosition.xyz);
 }
 
-// How bright a light looks, for the ambient light to leave it its place.
-static const float3 LightShare = float3(0.1047, 0.20548, 0.039916);
-
 // FF13-2 adds the lights as the eye does: their squares, then the root of the sum.
 float3 GetSquaredLight(LitSurface Surface)
 {

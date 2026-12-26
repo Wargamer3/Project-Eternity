@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<string> ListSlotTraitPath = new List<string>(_TraitPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
             foreach (string OwnerTraitGroup in _OwnerTraitGroups.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
-                ListSlotTraitPath.AddRange(FeatOwner.GetCreatureTraitPathsInGroup(OwnerTraitGroup));
+                ListSlotTraitPath.AddRange(FeatOwner.GetFeatSlotTraitPaths(OwnerTraitGroup));
             }
 
             List<PlayerCharacter.CharacterStats> ListSkillAttribute = new List<PlayerCharacter.CharacterStats>();

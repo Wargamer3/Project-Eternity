@@ -864,7 +864,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         /// <summary>
         /// The capability that restores the most Hit Points to a creature that is not hostile and is at half its Hit Points or less, the owner included, or null.
-        /// A creature that fell is one of them, for a capability that reaches it.
+        /// A creature that fell is one of them, for a capability that reaches it, and the actions every creature has, as first aid, count while one is dying.
         /// </summary>
         private CombatCapabilityStep PlanAIHealingCapability()
         {
@@ -872,7 +872,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
             CombatCapabilityStep BestHealingStep = null;
             int MostHealing = 0;
-            foreach (CharacterCapability EncounterCapability in Owner.GetEncounterCapabilities())
+            List<CharacterCapability> ListHealingCapability = new List<CharacterCapability>(Owner.GetEncounterCapabilities());
+            if (HasDyingFriend(Owner, Encounter.Fight))
+            {
+                ListHealingCapability.AddRange(Encounter.ListSharedCapability);
+            }
+
+            foreach (CharacterCapability EncounterCapability in ListHealingCapability)
             {
                 if (Owner.Combat.ActionsLeft < Owner.Combat.GetDiscountedActionCost(EncounterCapability))
                 {
@@ -897,6 +903,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return BestHealingStep;
+        }
+
+        private static bool HasDyingFriend(PlayerCharacter Owner, Skirmish Fight)
+        {
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                if (Combatant.CurrentHP <= 0 && Combatant.Combat.DyingValue > 0 && !Combatant.Combat.Dead && !Fight.Relations.IsEnemy(Owner, Combatant))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

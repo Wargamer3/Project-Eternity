@@ -15,7 +15,7 @@ namespace ProjectEternity.Core.Rendering
 {
     public partial class Animated3DModel : IPosedModel, IDisposable
     {
-        public enum DrawStages { All, Solid, Blended }
+        public enum DrawStages { All, Solid, Blended, WithoutGlow, Glow }
 
         public readonly struct AnimationPoseSample
         {
@@ -67,12 +67,16 @@ namespace ProjectEternity.Core.Rendering
         internal const int RenderModeAdditiveWithAlpha = 3;
         private const float ShadowDepthBias = -0.00001f;
         private const float ShadowSlopeScaleDepthBias = -1f;
+        // The part of the height of a model that UpperReach measures: the head and the shoulders.
+        private const float UpperPart = 0.4f;
 
         internal List<MeshPart> ListPart;
         private Vector3 Center;
         private float Radius = 1;
         // Height of the highest vertex, before any animation.
         public float Top { get; private set; }
+        // How far the upper part goes to the sides from the middle of the model, before any animation.
+        public float UpperReach { get; private set; }
         private ModelPreviewCamera _Camera;
         // The file of an effect whose preview camera nobody asked for yet; null once it is framed.
         private string UnframedEffectPath;
@@ -92,6 +96,7 @@ namespace ProjectEternity.Core.Rendering
         internal readonly List<AnimatedPart> ListAnimatedPart;
         private readonly Dictionary<IDrawableTemplate, IGeometryTransform> DrawableTransforms;
         private readonly Dictionary<int, GltfMeshGeometry> DicGeometryByMesh;
+        private readonly Dictionary<GltfPrimitiveGeometry, MorphTargetData> DicMorphTargetByGeometry;
         private readonly Dictionary<string, Node> BillboardNodes;
         private readonly Dictionary<string, BillboardTrack[]> BillboardTracks;
         private double AppliedAnimationTime = double.NaN;
@@ -111,6 +116,7 @@ namespace ProjectEternity.Core.Rendering
         private readonly Dictionary<string, string> BillboardModes;
         public VisualEffectAnimation Definition { get; internal set; }
         internal readonly List<MaterialColorTrack> ListMaterialColorTrack;
+        private readonly List<ModelPointLight> ListLight;
         internal readonly Dictionary<int, RawOpacityTrack> RawOpacityTracks;
         private Effect MaterialEffect;
         // Standard opaque materials need original RGB even under zero alpha. Keep a model's shared images in one convention.
@@ -269,6 +275,7 @@ namespace ProjectEternity.Core.Rendering
         {
             public int AnimationIndex;
             public int MaterialIndex;
+            public bool ChangesOpacity;
             public ICurveSampler<System.Numerics.Vector4> Sampler;
         }
 
@@ -316,6 +323,7 @@ namespace ProjectEternity.Core.Rendering
             ListAnimatedPart = new List<AnimatedPart>();
             DrawableTransforms = new Dictionary<IDrawableTemplate, IGeometryTransform>();
             DicGeometryByMesh = new Dictionary<int, GltfMeshGeometry>();
+            DicMorphTargetByGeometry = new Dictionary<GltfPrimitiveGeometry, MorphTargetData>();
             BillboardNodes = new Dictionary<string, Node>();
             BillboardTracks = new Dictionary<string, BillboardTrack[]>();
             AnimationDurations = Array.Empty<float>();
@@ -324,6 +332,7 @@ namespace ProjectEternity.Core.Rendering
             ImageTextures = Array.Empty<Texture2D>();
             BillboardModes = new Dictionary<string, string>(StringComparer.Ordinal);
             ListMaterialColorTrack = new List<MaterialColorTrack>();
+            ListLight = new List<ModelPointLight>();
             RawOpacityTracks = new Dictionary<int, RawOpacityTrack>();
             ListTranslucentPart = new List<AnimatedPart>();
             ListTranslucentClusterDepth = new List<TranslucentClusterDepth>();
@@ -567,6 +576,10 @@ namespace ProjectEternity.Core.Rendering
                     {
                         DicGeometryByMesh.Add(FileGeometry.Key, FileGeometry.Value);
                     }
+                    foreach (KeyValuePair<GltfPrimitiveGeometry, MorphTargetData> FileTargets in File.DicMorphTargetByGeometry)
+                    {
+                        DicMorphTargetByGeometry.Add(FileTargets.Key, FileTargets.Value);
+                    }
                 }
                 else
                 {
@@ -591,6 +604,7 @@ namespace ProjectEternity.Core.Rendering
                 }
 
                 LoadBillboardTracks(GLTFModel);
+                LoadLights(ModelData);
                 AnimationDurations = ModelData.ArrayAnimationDuration;
                 ApplyEffectTracks(GraphicsDevice);
                 DefaultAnimationIndex = Definition.DefaultAnimationIndex;
@@ -663,6 +677,7 @@ namespace ProjectEternity.Core.Rendering
         {
             Center = Minimum * 0.5f + Maximum * 0.5f;
             Top = Maximum.Y;
+            UpperReach = GetUpperReach(Maximum.Y - (Maximum.Y - Minimum.Y) * UpperPart);
             float Radius = Vector3.Distance(Center, Maximum);
 
             if (!FloatingPoint.IsFinite(Radius))
@@ -681,6 +696,23 @@ namespace ProjectEternity.Core.Rendering
             {
                 PlayAnimation(DefaultAnimationIndex);
             }
+        }
+
+        private float GetUpperReach(float LowestHeight)
+        {
+            float Reach = 0f;
+            foreach (AnimatedPart ActivePart in ListAnimatedPart)
+            {
+                foreach (VertexPositionColorTexture ActiveVertex in ActivePart.Vertices)
+                {
+                    if (ActiveVertex.Position.Y >= LowestHeight)
+                    {
+                        Reach = Math.Max(Reach, Math.Abs(ActiveVertex.Position.X));
+                    }
+                }
+            }
+
+            return Reach;
         }
 
         // The model whose vertices are posed and lit here instead of on the GPU.
@@ -1005,6 +1037,32 @@ namespace ProjectEternity.Core.Rendering
             AppliedAnimationIndex = int.MinValue;
         }
 
+        private void LoadLights(GltfSceneData ModelData)
+        {
+            foreach (Node LightNode in ModelData.Root.LogicalNodes)
+            {
+                if (LightNode.PunctualLight != null && LightNode.PunctualLight.LightType == PunctualLightType.Point)
+                {
+                    int NodeIndex = GetAttachedNodes(new List<string>() { LightNode.Name })[0];
+                    ListLight.Add(new ModelPointLight(LightNode.PunctualLight, NodeIndex, ModelData.ListLightAnimation));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Adds the lights of the model, as they are now, to the ones that light other models. The shader has room for a few, the ones that come after are left out.
+        /// </summary>
+        public void AddLights(SceneLighting LitScene, Matrix World)
+        {
+            foreach (ModelPointLight ActiveLight in ListLight)
+            {
+                if (LitScene.ListPointLight.Count < MaxGpuPointLights)
+                {
+                    LitScene.ListPointLight.Add(ActiveLight.GetPointLight(this, World));
+                }
+            }
+        }
+
         public Matrix GetNodeModelTransform(int NodeIndex)
         {
             ApplyAnimationFrame();
@@ -1272,6 +1330,7 @@ namespace ProjectEternity.Core.Rendering
                     ListMaterialColorTrack.Add(new MaterialColorTrack {
                         AnimationIndex = Curve.AnimationIndex,
                         MaterialIndex = Material.Index,
+                        ChangesOpacity = ChangesOpacity(Curve),
                         Sampler = new EffectColorCurve(Curve)
                     });
                 }
@@ -1310,6 +1369,19 @@ namespace ProjectEternity.Core.Rendering
             }
 
             MaterialEffect = Content.Load<Effect>("Shaders/RawOpacity").Clone();
+        }
+
+        private static bool ChangesOpacity(VisualEffectAnimation.EffectCurve4 ColorCurve)
+        {
+            foreach (Vector4 KeyColor in ColorCurve.Values)
+            {
+                if (KeyColor.W < 1)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private sealed class EffectColorCurve : ICurveSampler<System.Numerics.Vector4>
@@ -1915,16 +1987,17 @@ namespace ProjectEternity.Core.Rendering
                     ListPart.Add(NewMeshPart);
                     int MaterialIndex = -1;
                     RawOpacityTrack MaterialRawOpacity = null;
-                    bool HasAnimatedColor = false;
+                    bool HasAnimatedOpacity = false;
                     if (ActiveMeshPrimitive.Material != null)
                     {
                         MaterialIndex = ActiveMeshPrimitive.Material.LogicalIndex;
                         RawOpacityTracks.TryGetValue(MaterialIndex, out MaterialRawOpacity);
                         foreach (MaterialColorTrack ColorTrack in ListMaterialColorTrack)
                         {
-                            if (ColorTrack.MaterialIndex == MaterialIndex)
+                            // Sorting the triangles of a solid model at each frame is slow, so a color that only changes its shade keeps it solid.
+                            if (ColorTrack.MaterialIndex == MaterialIndex && (IsEffectAsset || ColorTrack.ChangesOpacity))
                             {
-                                HasAnimatedColor = true;
+                                HasAnimatedOpacity = true;
                                 break;
                             }
                         }
@@ -1953,7 +2026,7 @@ namespace ProjectEternity.Core.Rendering
                         IsAdditive = RenderMode == RenderModeAdditive || RenderMode == RenderModeAdditiveWithAlpha,
                         RenderMode = RenderMode,
                         IsShadowDecal = MaterialTexture != null && ShadowTextureIndices.Contains(MaterialTexture.LogicalIndex),
-                        IsTranslucent = HasAnimatedColor || ColorMultiplier.W < 1 || IsBlended(RenderMode, MaterialOpacity, TextureHasTransparency, ArraySourceVertexColor)
+                        IsTranslucent = HasAnimatedOpacity || ColorMultiplier.W < 1 || IsBlended(RenderMode, MaterialOpacity, TextureHasTransparency, ArraySourceVertexColor)
                     };
                     NewAnimatedPart.MaterialAlphaMode = VisualEffectAnimation.MaterialAlphaModes.Opaque;
                     NewAnimatedPart.AlphaCutoff = MaterialData.AlphaCutoff;
@@ -2285,6 +2358,7 @@ namespace ProjectEternity.Core.Rendering
 
         /// <summary>
         /// Draws a part of the model's passes, for a scene whose models are all solid before any of them blends: Solid does the first pass, Blended the ones after it.
+        /// Glow is only the parts that add their light, such as a flame, for a scene that draws them over everything else, and WithoutGlow is the rest.
         /// Returns whether the model has parts that blend.
         /// </summary>
         public bool DrawStage(GraphicsDevice GraphicsDevice, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Matrix World, float Opacity, DrawStages Stage)
@@ -2304,7 +2378,7 @@ namespace ProjectEternity.Core.Rendering
                 return false;
             }
 
-            bool DrawsSolid = Stage != DrawStages.Blended;
+            bool DrawsSolid = Stage != DrawStages.Blended && Stage != DrawStages.Glow;
             BlendState PreviousBlend = GraphicsDevice.BlendState;
             DepthStencilState PreviousDepth = GraphicsDevice.DepthStencilState;
             RasterizerState PreviousRaster = GraphicsDevice.RasterizerState;
@@ -2403,7 +2477,7 @@ namespace ProjectEternity.Core.Rendering
                 }
 
                 GraphicsDevice.DepthStencilState = DepthStencilState.DepthRead;
-                if (ListTranslucentPart.Count > 0)
+                if (ListTranslucentPart.Count > 0 && Stage != DrawStages.Glow)
                 {
                     SortTranslucentParts(ModelView);
                     GraphicsDevice.BlendState = BlendState.AlphaBlend;
@@ -2441,7 +2515,7 @@ namespace ProjectEternity.Core.Rendering
                 }
 
 
-                if (ListAdditivePart.Count == 0)
+                if (ListAdditivePart.Count == 0 || Stage == DrawStages.WithoutGlow)
                 {
                     return HasBlendedPart;
                 }
@@ -2923,6 +2997,7 @@ namespace ProjectEternity.Core.Rendering
             ListAnimatedPart.Clear();
             DrawableTransforms.Clear();
             DicGeometryByMesh.Clear();
+            DicMorphTargetByGeometry.Clear();
             ListGltfUvAnimation.Clear();
             ListMaterialColorTrack.Clear();
             RawOpacityTracks.Clear();

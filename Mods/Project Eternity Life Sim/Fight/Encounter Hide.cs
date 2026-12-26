@@ -38,7 +38,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void RollAgainstObservers(Skirmish Fight, PlayerCharacter Creature, string ActionName, int Natural)
         {
             Fight.Report(new CombatLogLine().AddCombatant(Creature).AddText(" used ").AddAction(ActionName).AddText("."));
-            CheckAgainstEachDC StealthCheck = new CheckAgainstEachDC(Creature, CheckEvent.CheckKinds.Skill, "Stealth", Natural);
+            CheckAgainstEachDC StealthCheck = new CheckAgainstEachDC(Creature, CheckEvent.CheckKinds.Skill, "Stealth", Natural, "Hide");
+            // The result that counts is the one against its foes, when some can see it: an ally that still does changes nothing.
+            bool HidesFromFoes = HasHostileObserver(Fight, Creature);
             foreach (PlayerCharacter Observer in Fight.Bodies)
             {
                 if (!CanHideFrom(Fight, Observer, Creature))
@@ -47,13 +49,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 int CoverBonus = StealthRules.GetCoverBonus(Fight, Observer, Creature);
-                StrikeDegree Degree = StealthRules.RollStealth(Creature, StealthCheck.RollNatural(), CoverBonus, Observer);
+                StrikeDegree Degree = StealthRules.RollStealth(Creature, StealthCheck, CoverBonus, Observer);
                 if (StealthCheck.RerollsFailure(Degree))
                 {
-                    Degree = StealthRules.RollStealth(Creature, StealthCheck.RollNatural(), CoverBonus, Observer);
+                    Degree = StealthRules.RollStealth(Creature, StealthCheck, CoverBonus, Observer);
                 }
 
-                StealthCheck.NoteDegree(Degree);
+                if (!HidesFromFoes || Fight.Relations.IsHostile(Creature, Observer))
+                {
+                    StealthCheck.NoteDegree(Degree);
+                }
+
                 if (Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess)
                 {
                     Fight.Awareness.NoteStealth(Observer, Creature, EncounterAwareness.DetectionStates.Hidden);
@@ -61,6 +67,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             StealthCheck.OfferResult();
+        }
+
+        private static bool HasHostileObserver(Skirmish Fight, PlayerCharacter Creature)
+        {
+            foreach (PlayerCharacter Observer in Fight.Bodies)
+            {
+                if (Fight.Relations.IsHostile(Creature, Observer) && CanHideFrom(Fight, Observer, Creature))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // Another living combatant that observes the creature, which has cover against it or is concealed from it.

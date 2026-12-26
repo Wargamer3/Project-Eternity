@@ -96,7 +96,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 RollWithFortune();
                 RerollNumber();
-                PlayerCharacter Lender = Effect.Reactions.GetModifierLender(Defender, Save, Bonus);
+                PlayerCharacter Lender = Effect.Reactions.GetModifierLender(Defender, Save, GetOwnModifier());
                 if (Lender != null)
                 {
                     Fight.ReportOutcome(new CombatLogLine().AddCombatant(Defender).AddText(" uses ").AddCombatant(Lender).AddText("'s ").AddAction(Save).AddText(" modifier."));
@@ -240,7 +240,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SaveReactions Reactions = Effect.Reactions;
             StrikeDegree Degree = Reactions.GetBetterCheckDegree(Defender, RolledResult.Degree, DC);
             Degree = Effect.AdjustDegree(Defender, Degree, Reactions.GetIncapacitationLevels(Defender));
-            if (Degree == StrikeDegree.Success && Defender.ActiveSpells.ImprovesSaveSuccess(Effect.ListTraitPath))
+            if (Degree == StrikeDegree.Success && (Defender.ActiveSpells.ImprovesSaveSuccess(Effect.ListTraitPath) || Defender.Afflictions.ImprovesSaveSuccess(Effect.AfflictionPath)))
             {
                 Degree = StrikeDegree.CriticalSuccess;
             }
@@ -249,13 +249,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return new SavingThrowResult(Degree, RolledResult.DamageDivisor);
         }
 
+        // An armor that covers the defender well enough stands for its quickness against damage.
+        private int GetOwnModifier()
+        {
+            if (Effect.ListDamageType.Count == 0)
+            {
+                return Bonus;
+            }
+
+            return Bonus + Defender.Combat.GetCoveringBonus(Save);
+        }
+
         // The roll's own result with the reactions' bonuses and penalties: a lent modifier when it is better, their status and circumstance bonuses, and a status
         // penalty beyond the defender's own.
         private SavingThrowResult GetRolledResult(int RolledNatural)
         {
             SaveReactions Reactions = Effect.Reactions;
-            int SaveModifier = Bonus;
-            PlayerCharacter Lender = Reactions.GetModifierLender(Defender, Save, Bonus);
+            int SaveModifier = GetOwnModifier();
+            PlayerCharacter Lender = Reactions.GetModifierLender(Defender, Save, SaveModifier);
             if (Lender != null)
             {
                 SaveModifier = Lender.Combat.GetSaveModifier(Save, 0);
@@ -266,8 +277,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StatusBonus = Math.Max(StatusBonus, Defender.ActiveSpells.GetBonusAgainst("Status", Save, Effect.Source));
             int CircumstanceBonus = Math.Max(Reactions.GetCircumstanceBonus(Defender), Defender.ActiveSpells.GetCircumstanceDefense(Effect.ListTraitPath));
             CircumstanceBonus = Math.Max(CircumstanceBonus, RerollBonus);
+            CircumstanceBonus = Math.Max(CircumstanceBonus, Defender.Afflictions.GetCareBonus(Effect.AfflictionPath));
+            if (Effect.Spell != null)
+            {
+                CircumstanceBonus = Math.Max(CircumstanceBonus, Effect.Spell.GetRecognitionBonus(Defender));
+            }
+
+            int CircumstancePenalty = Math.Max(Penalty, Defender.Afflictions.GetCarePenalty(Effect.AfflictionPath));
             CircumstanceBonus = Math.Max(CircumstanceBonus, Defender.ActiveSpells.GetBonusAgainst("Circumstance", Save, Effect.Source));
-            return Defender.Combat.GetSaveResult(Save, RolledNatural, SaveModifier, Penalty + ExtraStatusPenalty, DC, StatusBonus, CircumstanceBonus);
+            return Defender.Combat.GetSaveResult(Save, RolledNatural, SaveModifier, CircumstancePenalty + ExtraStatusPenalty, DC, StatusBonus, CircumstanceBonus);
         }
 
         // How many of the 20 natural rolls would succeed at the save as its reactions stand now, for the AI to judge a reaction by.

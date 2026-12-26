@@ -53,7 +53,6 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private Model ModelToDraw;
         private Animated3DModel GltfModelToDraw;
         private AlphaTestEffect GltfEffect;
-        private GameTime GltfDrawTime;
 
         private string _ModelPath;
         private Vector3 _Offset;
@@ -66,7 +65,6 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             this.Map = Map;
 
             _ModelPath = string.Empty;
-            GltfDrawTime = new GameTime();
 
             Scale = Vector3.One;
         }
@@ -163,6 +161,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             if (GltfModelToDraw != null)
             {
                 GltfModelToDraw.Update(gameTime);
+                Map.AddModelLights(GltfModelToDraw, GetWorld());
             }
         }
 
@@ -207,6 +206,17 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public override void Draw3D(GraphicsDevice GraphicsDevice, Matrix View, CustomSpriteBatch g)
         {
+            Draw3DWithoutGlow(GraphicsDevice, View, g);
+            Draw3DGlow(GraphicsDevice, View);
+        }
+
+        public override void Draw3DGlow(GraphicsDevice GraphicsDevice, Matrix View)
+        {
+            DrawGltfModel(GraphicsDevice, View, Animated3DModel.DrawStages.Glow);
+        }
+
+        private void DrawGltfModel(GraphicsDevice GraphicsDevice, Matrix View, Animated3DModel.DrawStages Stage)
+        {
             if (GltfModelToDraw != null && Map.Show3DObjects)
             {
                 if (GltfEffect == null || GltfEffect.IsDisposed || GltfEffect.GraphicsDevice != GraphicsDevice)
@@ -214,8 +224,13 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                     GltfEffect = new AlphaTestEffect(GraphicsDevice);
                 }
 
-                GltfModelToDraw.Draw(GraphicsDevice, GltfDrawTime, GltfEffect, View, Projection, GetWorld());
+                GltfModelToDraw.DrawStage(GraphicsDevice, GltfEffect, View, Projection, GetWorld(), 1f, Stage);
             }
+        }
+
+        public override void Draw3DWithoutGlow(GraphicsDevice GraphicsDevice, Matrix View, CustomSpriteBatch g)
+        {
+            DrawGltfModel(GraphicsDevice, View, Animated3DModel.DrawStages.WithoutGlow);
 
             if (ModelToDraw != null && Map.Show3DObjects)
             {

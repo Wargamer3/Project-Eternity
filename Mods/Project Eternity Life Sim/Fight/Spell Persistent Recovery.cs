@@ -38,12 +38,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             CombatLogLine RecoveryLine = new CombatLogLine().AddCombatant(Creature);
             int FlatCheck = RandomHelper.Next(20) + 1;
+            int HelpedDifficulty = Creature.ActiveSpells.GetHelpedPersistentDifficulty(HelpedDamage.Type, DifficultyClass);
             if (DifficultyClass > 0)
             {
-                RecoveryLine.AddText(" rolled ").AddNumber(FlatCheck).AddText(" against DC ").AddNumber(DifficultyClass).AddText(":");
+                RecoveryLine.AddText(" rolled ").AddNumber(FlatCheck).AddText(" against DC ").AddNumber(HelpedDifficulty).AddText(":");
             }
 
-            if (DifficultyClass <= 0 || FlatCheck >= DifficultyClass)
+            if (DifficultyClass <= 0 || FlatCheck >= HelpedDifficulty)
             {
                 FightRoll.EndPersistentDamage(Creature, HelpedDamage);
                 Fight.ReportOutcome(RecoveryLine.AddText(" the " + DamageName + " ends."));

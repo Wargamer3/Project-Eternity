@@ -19,6 +19,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Every natural roll of a skill check of the creature, or the one result of a check it wouldn't roll.
+        public void AddSkillRoll(PlayerCharacter Creature, string SkillPath, int Bonus, int Penalty, int DifficultyClass)
+        {
+            if (Creature.Combat.AssuredChecks.IsBetterAI(SkillPath, Bonus, Penalty, DifficultyClass))
+            {
+                Add(Creature.Combat.AssuredChecks.GetDegree(SkillPath, DifficultyClass), NaturalCount);
+            }
+            else
+            {
+                AddRoll(Bonus, Penalty, DifficultyClass);
+            }
+        }
+
         public void Add(StrikeDegree Degree, int AddedNaturals)
         {
             switch (Degree)

@@ -1,8 +1,6 @@
 using System.Collections.Generic;
-using System.IO;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
-using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -11,8 +9,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     /// </summary>
     public static class ScreenOptions
     {
-        private const string OptionsFolder = "User data/Profiles/Sorcerer Street/";
-        private const string OptionsFileName = "Options.ini";
         private const string ScreenHeader = "Screen";
         private const string SizeField = "Size";
 
@@ -66,7 +62,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             SelectedScreenSize = NewScreenSize;
             ApplyScreenSize();
-            SaveOptions();
+            OptionsFile.WriteValue(ScreenHeader, SizeField, SelectedScreenSize.GetName());
         }
 
         public static void ApplyScreenSize()
@@ -80,13 +76,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void LoadOptions()
         {
-            string OptionsPath = ContentPaths.GetUserPath(OptionsFolder + OptionsFileName);
-            if (!File.Exists(OptionsPath))
-            {
-                return;
-            }
-
-            string SavedSizeName = IniFile.ReadFromFile(OptionsPath).ReadField(ScreenHeader, SizeField);
+            string SavedSizeName = OptionsFile.ReadValue(ScreenHeader, SizeField);
             foreach (ScreenSize AvailableScreenSize in GetAvailableScreenSizes())
             {
                 if (AvailableScreenSize.GetName() == SavedSizeName)
@@ -94,14 +84,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     SelectedScreenSize = AvailableScreenSize;
                 }
             }
-        }
-
-        private static void SaveOptions()
-        {
-            Directory.CreateDirectory(ContentPaths.GetUserPath(OptionsFolder));
-            IniFile OptionsIni = new IniFile();
-            OptionsIni.AddValue(ScreenHeader, SizeField, SelectedScreenSize.GetName());
-            OptionsIni.SaveToFile(ContentPaths.GetUserPath(OptionsFolder + OptionsFileName));
         }
     }
 }

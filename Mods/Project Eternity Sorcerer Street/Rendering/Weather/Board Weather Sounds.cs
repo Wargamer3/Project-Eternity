@@ -5,18 +5,22 @@ using FMOD;
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     /// <summary>
-    /// The rain that is heard over a board, from light to heavy, and the thunder.
+    /// The rain that is heard over a board, from light to heavy, the thunder and the wind of a sandstorm.
     /// </summary>
     public class BoardWeatherSounds
     {
         private const string SoundFolder = "Content/SFX/Weather/Rain/";
+        private const string SandstormPath = "Content/SFX/Weather/Wind/Sandstorm.wav";
         private const float RainVolume = 0.6f;
         private const float ThunderVolume = 0.8f;
+        private const float SandstormVolume = 0.45f;
 
         // From the lightest rain to the heaviest.
         private readonly List<FMODSound> ListRainSound;
         private readonly List<FMODSound> ListThunderSound;
+        private FMODSound SandstormSound;
         private bool IsRainPlaying;
+        private bool IsSandstormPlaying;
 
         public BoardWeatherSounds()
         {
@@ -50,6 +54,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 ListThunderSound.Add(new FMODSound(GameScreen.FMODSystem, SoundFolder + ThunderName + ".wav", FMODSound.LoadingModes.Background));
             }
+        }
+
+        public void LoadSandstorm()
+        {
+            if (SandstormSound != null)
+            {
+                return;
+            }
+
+            SandstormSound = new FMODSound(GameScreen.FMODSystem, SandstormPath, FMODSound.LoadingModes.Background);
+            SandstormSound.SetLoop(true);
         }
 
         public void UpdateRain(float Rain)
@@ -98,6 +113,37 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public void UpdateSandstorm(float Sand)
+        {
+            if (Sand <= 0)
+            {
+                StopSandstorm();
+                return;
+            }
+
+            // An editor shows the weather without its sounds.
+            if (SandstormSound == null || SandstormSound.IsLoading())
+            {
+                return;
+            }
+
+            if (!IsSandstormPlaying)
+            {
+                SandstormSound.Play(0f);
+                IsSandstormPlaying = true;
+            }
+            SandstormSound.SetVolume(Sand * SandstormVolume);
+        }
+
+        public void StopSandstorm()
+        {
+            if (IsSandstormPlaying)
+            {
+                IsSandstormPlaying = false;
+                SandstormSound.Stop();
+            }
+        }
+
         public void PlayThunder(Random ThunderRandom)
         {
             // An editor shows the weather without its sounds.
@@ -113,6 +159,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public void Unload()
         {
             StopRain();
+            StopSandstorm();
+            if (SandstormSound != null)
+            {
+                SoundSystem.ReleaseSound(SandstormSound);
+                SandstormSound = null;
+            }
             foreach (FMODSound RainSound in ListRainSound)
             {
                 SoundSystem.ReleaseSound(RainSound);

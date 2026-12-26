@@ -1755,7 +1755,6 @@
 /build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Soul Hunt.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Soul Hunt
 /build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Spirit Walk.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Spirit Walk
 /build:Sorcerer Street/Ressources/Cross.png;Sorcerer Street/Ressources/Cross
-/build:Sorcerer Street/Ressources/Weather/Clouds.png;Sorcerer Street/Ressources/Weather/Clouds
 /build:Sorcerer Street/Ressources/Land/Air Tile.png;Sorcerer Street/Ressources/Land/Air Tile
 /build:Sorcerer Street/Ressources/Land/Castle.png;Sorcerer Street/Ressources/Land/Castle
 /build:Sorcerer Street/Ressources/Land/Earth Tile.png;Sorcerer Street/Ressources/Land/Earth Tile
@@ -1930,6 +1929,9 @@
 /build:Animations/Ressources/Left Counter.png;Animations/Ressources/Left Counter
 /build:Animations/Ressources/Left Defense.png;Animations/Ressources/Left Defense
 /build:Animations/Ressources/Left Evasion.png;Animations/Ressources/Left Evasion
+/processorParam:GenerateMipmaps=True
+/build:Sorcerer Street/Ressources/Weather/Clouds.png;Sorcerer Street/Ressources/Weather/Clouds
+/build:Sorcerer Street/Ressources/Weather/Leaves.png;Sorcerer Street/Ressources/Weather/Leaves
 /importer:EffectImporter
 /processor:EffectProcessor
 /build:Shaders/Default Shader 3D Flat Linear.fx;Shaders/Default Shader 3D Flat Linear
@@ -1939,6 +1941,7 @@
 /build:Shaders/Outline.fx;Shaders/Outline
 /build:Shaders/Grayscale.fx;Shaders/Grayscale
 /build:Shaders/Board Weather.fx;Shaders/Board Weather
+/build:Shaders/Billboard System.fx;Shaders/Billboard System
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /build:../../Project Eternity Xbox/Content/Fonts/Arial30.spritefont;Fonts/Arial30

@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
-using ProjectEternity.GameScreens.BattleMapScreen;
-using ProjectEternity.GameScreens.SorcererStreetScreen;
 
 namespace ProjectEternity.GameScreens.SorcererSimScreen
 {
@@ -55,8 +53,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             CardPile FirstBook = new CardPile();
             foreach (KeyValuePair<string, string> CopyCountByCardPath in IniStart.ReadHeader(CardsHeader))
             {
-                Card StarterCard = Card.LoadCard(CopyCountByCardPath.Key, null, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
-                FirstBook.AddCopies(StarterCard.CardType, StarterCard.Path, int.Parse(CopyCountByCardPath.Value));
+                FirstBook.AddCard(CopyCountByCardPath.Key, int.Parse(CopyCountByCardPath.Value));
             }
 
             return FirstBook;

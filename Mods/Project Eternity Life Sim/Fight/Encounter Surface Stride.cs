@@ -7,7 +7,7 @@ using ProjectEternity.Core.Online;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // A Stride over temporary supports, such as a flimsy floor. Its points are in the frame of the chunk the mover stood in when it planned the route;
+    // A Stride over temporary supports, such as water or a flimsy floor. Its points are in the frame of the chunk the mover stood in when it planned the route;
     // the mover may cross into another chunk on the way.
     public sealed class EncounterSurfaceStride : AutomatedAction
     {
@@ -37,11 +37,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<Vector3> ListPoint = new List<Vector3>();
             Vector3 Previous = Start;
             bool UsesTemporarySupport = false;
+            // How far it runs over the ground, which gives it the momentum to cross water.
+            float GroundDistance = 0f;
             for (int S = 1; S <= Segments; S++)
             {
                 Vector3 Point = Vector3.Lerp(Start, Destination, S / (float)Segments);
                 Point.Z = Previous.Z;
-                if (!TraversalSurfaces.GetGround(Character, CombatFrame.ChunksToward(Character, Point), Point, out Vector3 Ground, out bool Temporary, out _))
+                if (!TraversalSurfaces.GetGround(Character, CombatFrame.ChunksToward(Character, Point), Point, out Vector3 Ground, out bool Temporary, out BuildingItem FlimsyFloor))
                 {
                     // It walks on thin air to the other side, where the ground is.
                     if (!Character.Combat.StridesOverAir || S == Segments)
@@ -53,7 +55,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Temporary = true;
                 }
 
+                // The momentum of a run carries it over water alone.
+                if (FlimsyFloor != null && !Character.Combat.TemporaryStrideSupport)
+                {
+                    return null;
+                }
+
                 float SegmentDistance = Vector3.Distance(Previous, Ground);
+                if (!Temporary)
+                {
+                    GroundDistance += SegmentDistance;
+                }
+
                 if (Budget.Advance(Previous, Ground, true) < SegmentDistance - .001f || !Character.Movement.Physics.IsTraversalStepClear(Character, Previous, Ground))
                 {
                     return null;
@@ -62,7 +75,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Previous = Ground;
                 UsesTemporarySupport |= Temporary;
             }
-            if (UsesTemporarySupport)
+            if (UsesTemporarySupport && (Character.Combat.TemporaryStrideSupport || Character.Combat.HasWaterMomentum(GroundDistance)))
             {
                 return new EncounterSurfaceStride(Character, Frame, ListPoint);
             }

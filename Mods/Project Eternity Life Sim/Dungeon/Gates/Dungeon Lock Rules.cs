@@ -27,10 +27,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GateLock.LiftedPins >= PinCount;
         }
 
+        // Tries the pins one after the other, as many times as the character can in one go, until the lock opens or a pick breaks in it.
+        public static void WorkOnLock(PlayerCharacter Character, DungeonLock GateLock)
+        {
+            for (int T = 0; T < Character.Combat.LockTries && !IsPicked(GateLock) && CanPick(Character, GateLock); T++)
+            {
+                Character.Logs.AddLog(Pick(Character, GateLock));
+            }
+        }
+
         // Returns what to tell the player.
         public static string Pick(PlayerCharacter Character, DungeonLock GateLock)
         {
-            switch (Roll(Character, PickSkill, PickTools, 0, CounteractRules.GetLevelDifficulty(GateLock.Level)))
+            switch (Roll(Character, PickSkill, PickTools, Character.Combat.GetSkillCheckModifier(PickSkill), 0, CounteractRules.GetLevelDifficulty(GateLock.Level)))
             {
                 case StrikeDegree.CriticalSuccess:
                     GateLock.LiftedPins = PinCount;
@@ -60,7 +69,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static bool Lift(PlayerCharacter Character, DungeonLock GateLock)
         {
             int Difficulty = CounteractRules.GetLevelDifficulty(GateLock.Level) + LiftAdjustment;
-            StrikeDegree Degree = Roll(Character, LiftSkill, LiftTools, GateLock.LiftPenalty, Difficulty);
+            // Forcing something open is an attack, which the armor doesn't hinder.
+            StrikeDegree Degree = Roll(Character, LiftSkill, LiftTools, Character.Combat.GetSkillAttackModifier(LiftSkill), GateLock.LiftPenalty, Difficulty);
             if (Degree == StrikeDegree.CriticalFailure)
             {
                 GateLock.LiftPenalty += BotchPenalty;
@@ -69,9 +79,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Degree >= StrikeDegree.Success;
         }
 
-        static StrikeDegree Roll(PlayerCharacter Character, string SkillName, string ToolsName, int Penalty, int Difficulty)
+        static StrikeDegree Roll(PlayerCharacter Character, string SkillName, string ToolsName, int Bonus, int Penalty, int Difficulty)
         {
-            int Bonus = Character.Combat.GetSkillCheckModifier(SkillName);
             if (!Character.Inventory.IsCarrying(ToolsName))
             {
                 Bonus -= MissingToolsPenalty;

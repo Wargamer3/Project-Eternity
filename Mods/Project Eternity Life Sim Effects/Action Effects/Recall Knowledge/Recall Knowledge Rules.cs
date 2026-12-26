@@ -18,45 +18,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<KnowledgeSkill> ListSkill;
         // What the DC changes by with a Lore, which is narrower than a skill.
         private readonly int LoreAdjustment;
+        // The only skills the attempt can use, whose check isn't rolled. Empty for a usual attempt.
+        private readonly List<string> ListAssuredSkillPath;
 
         public RecallKnowledgeRules(List<KnowledgeSkill> ListSkill, int LoreAdjustment)
+            : this(ListSkill, LoreAdjustment, new List<string>())
+        {
+        }
+
+        // An attempt that costs nothing, once each round, with one of the skills the learner is sure of.
+        public RecallKnowledgeRules(List<KnowledgeSkill> ListSkill, int LoreAdjustment, List<string> ListAssuredSkillPath)
         {
             this.ListSkill = ListSkill;
             this.LoreAdjustment = LoreAdjustment;
+            this.ListAssuredSkillPath = ListAssuredSkillPath;
+        }
+
+        public bool IsAssured()
+        {
+            return ListAssuredSkillPath.Count > 0;
+        }
+
+        // True when one of the skills the attempt can use tells about the creature.
+        public bool TellsAbout(PlayerCharacter Learner, PlayerCharacter Creature)
+        {
+            return GetChecks(Learner, Creature, 0).Count > 0;
         }
 
         // OfferedItemBonus: the item bonus of what offered the action, which counts over the one of the skill. 0 for none.
         public RecallKnowledgeCheck GetEasiestCheck(PlayerCharacter Learner, PlayerCharacter Creature, int OfferedItemBonus)
         {
-            List<string> ListTraitName = GetTraitNames(Creature);
-            int DifficultyClass = GetDifficultyClass(Creature, ListTraitName);
-            List<RecallKnowledgeCheck> ListCheck = new List<RecallKnowledgeCheck>();
-            foreach (KnowledgeSkill ListedSkill in ListSkill)
-            {
-                if (ListedSkill.CoversAny(ListTraitName))
-                {
-                    ListCheck.Add(CreateCheck(Learner, ListedSkill.SkillPath, OfferedItemBonus, DifficultyClass));
-                }
-            }
-
-            foreach (string LorePath in GetLorePaths(Learner, ListTraitName))
-            {
-                ListCheck.Add(CreateCheck(Learner, LorePath, OfferedItemBonus, DifficultyClass + LoreAdjustment));
-            }
-
-            if (ListCheck.Count == 0)
-            {
-                foreach (KnowledgeSkill ListedSkill in ListSkill)
-                {
-                    ListCheck.Add(CreateCheck(Learner, ListedSkill.SkillPath, OfferedItemBonus, DifficultyClass));
-                }
-            }
-
-            foreach (string AnyCreatureSkillPath in Learner.Combat.ListAnyCreatureKnowledgeSkillPath)
-            {
-                ListCheck.Add(CreateCheck(Learner, AnyCreatureSkillPath, OfferedItemBonus, DifficultyClass));
-            }
-
+            List<RecallKnowledgeCheck> ListCheck = GetChecks(Learner, Creature, OfferedItemBonus);
             RecallKnowledgeCheck EasiestCheck = ListCheck[0];
             foreach (RecallKnowledgeCheck AllowedCheck in ListCheck)
             {
@@ -69,32 +61,75 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return EasiestCheck;
         }
 
+        // The checks that tell about the creature.
+        private List<RecallKnowledgeCheck> GetChecks(PlayerCharacter Learner, PlayerCharacter Creature, int OfferedItemBonus)
+        {
+            List<string> ListTraitName = GetTraitNames(Creature);
+            int DifficultyClass = GetDifficultyClass(Creature, ListTraitName);
+            List<RecallKnowledgeCheck> ListCheck = new List<RecallKnowledgeCheck>();
+            foreach (KnowledgeSkill ListedSkill in ListSkill)
+            {
+                if (ListedSkill.CoversAny(ListTraitName))
+                {
+                    AddChecks(ListCheck, Learner, ListedSkill.SkillPath, OfferedItemBonus, DifficultyClass);
+                }
+            }
+
+            foreach (string LorePath in GetLorePaths(Learner, ListTraitName))
+            {
+                ListCheck.Add(CreateCheck(Learner, LorePath, OfferedItemBonus, DifficultyClass + LoreAdjustment));
+            }
+
+            foreach (TraitKnowledge LearnedKnowledge in Learner.Combat.KnowledgeTraining.GetTraitKnowledge(ListTraitName))
+            {
+                int LoweredRarity = Math.Max(0, GetRarityAdjustment(ListTraitName) - LearnedKnowledge.RarityReduction);
+                ListCheck.Add(CreateCheck(Learner, LearnedKnowledge.SkillPath, OfferedItemBonus, CounteractRules.GetLevelDifficulty(Creature.Level) + LoweredRarity + LoreAdjustment));
+            }
+
+            if (ListCheck.Count == 0)
+            {
+                foreach (KnowledgeSkill ListedSkill in ListSkill)
+                {
+                    AddChecks(ListCheck, Learner, ListedSkill.SkillPath, OfferedItemBonus, DifficultyClass);
+                }
+            }
+
+            foreach (string AnyCreatureSkillPath in Learner.Combat.ListAnyCreatureKnowledgeSkillPath)
+            {
+                ListCheck.Add(CreateCheck(Learner, AnyCreatureSkillPath, OfferedItemBonus, DifficultyClass));
+            }
+
+            if (IsAssured())
+            {
+                for (int C = ListCheck.Count - 1; C >= 0; C--)
+                {
+                    if (!ListAssuredSkillPath.Contains(ListCheck[C].SkillPath))
+                    {
+                        ListCheck.RemoveAt(C);
+                    }
+                }
+            }
+
+            return ListCheck;
+        }
+
+        // The check with the skill, and those with the skills the learner uses instead of it.
+        private static void AddChecks(List<RecallKnowledgeCheck> ListCheck, PlayerCharacter Learner, string SkillPath, int OfferedItemBonus, int DifficultyClass)
+        {
+            ListCheck.Add(CreateCheck(Learner, SkillPath, OfferedItemBonus, DifficultyClass));
+            foreach (string SubstitutePath in Learner.Combat.GetSubstituteSkills(SkillPath))
+            {
+                ListCheck.Add(CreateCheck(Learner, SubstitutePath, OfferedItemBonus, DifficultyClass));
+            }
+        }
+
         private static RecallKnowledgeCheck CreateCheck(PlayerCharacter Learner, string SkillPath, int OfferedItemBonus, int DifficultyClass)
         {
             int AddedItemBonus = Math.Max(0, OfferedItemBonus - Learner.GetProficiencyItemBonus(SkillPath));
             List<string> ListCheckName = new List<string>();
             ListCheckName.Add(RollNames.RecallKnowledge);
             int AddedBonus = AddedItemBonus + Learner.ActiveSpells.GetExtraSkillBonus(SkillPath, ListCheckName);
-            return new RecallKnowledgeCheck(SkillPath, GetSkillModifier(Learner, SkillPath) + AddedBonus, Learner.Combat.CircumstancePenalty(SkillPath), DifficultyClass);
-        }
-
-        // A character that isn't trained in the skill still adds the attribute of the skill.
-        private static int GetSkillModifier(PlayerCharacter Learner, string SkillPath)
-        {
-            if (Learner.DicProficiencyLevelByName.TryGetValue(SkillPath, out ProficiencyLink Training) && Training.ProficiencyRank > Proficiency.ProficiencyRanks.None)
-            {
-                return Learner.Combat.GetSkillCheckModifier(SkillPath);
-            }
-
-            int Modifier = Learner.GetProficiencyItemBonus(SkillPath) + Learner.ActiveSpells.GetSkillBonus(SkillPath);
-            int StatusPenalty = Learner.Combat.StatusPenalty(SkillPath);
-            foreach (PlayerCharacter.CharacterStats SkillAttribute in LifeSimCharacterParams.DicProficiencyByPath[SkillPath].ListStatModifier)
-            {
-                Modifier += Learner.GetAttributeModifier(SkillAttribute);
-                StatusPenalty = Math.Max(StatusPenalty, Learner.Combat.StatusPenalty(SkillAttribute.ToString()));
-            }
-
-            return Modifier - StatusPenalty;
+            return new RecallKnowledgeCheck(SkillPath, Learner.Combat.GetSkillCheckModifier(SkillPath) + AddedBonus, Learner.Combat.CircumstancePenalty(SkillPath), DifficultyClass);
         }
 
         // The Lores the learner is trained in that are named after a trait of the creature, such as Dragon Lore.
@@ -117,23 +152,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The DC of the level of the creature, higher for one of an uncommon kind.
         private static int GetDifficultyClass(PlayerCharacter Creature, List<string> ListTraitName)
         {
-            int DifficultyClass = CounteractRules.GetLevelDifficulty(Creature.Level);
+            return CounteractRules.GetLevelDifficulty(Creature.Level) + GetRarityAdjustment(ListTraitName);
+        }
+
+        private static int GetRarityAdjustment(List<string> ListTraitName)
+        {
             if (ListTraitName.Contains(UniqueTrait))
             {
-                return DifficultyClass + UniqueAdjustment;
+                return UniqueAdjustment;
             }
 
             if (ListTraitName.Contains(RareTrait))
             {
-                return DifficultyClass + RareAdjustment;
+                return RareAdjustment;
             }
 
             if (ListTraitName.Contains(UncommonTrait))
             {
-                return DifficultyClass + UncommonAdjustment;
+                return UncommonAdjustment;
             }
 
-            return DifficultyClass;
+            return 0;
         }
 
         // The names of the traits of the creature: those of its stat block, or those of the ancestry and heritage of a character.
@@ -147,9 +186,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             AddTraitNames(ListTraitName, Creature.Ancestry.ListTraitsRelativePath);
-            if (Creature.Heritage != null)
+            foreach (CharacterHeritage OwnHeritage in Creature.GetHeritages())
             {
-                AddTraitNames(ListTraitName, Creature.Heritage.ListTraitsRelativePath);
+                AddTraitNames(ListTraitName, OwnHeritage.ListTraitsRelativePath);
             }
 
             return ListTraitName;

@@ -53,7 +53,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AttributeChange = Character.GetAttributeModifier(OtherAttribute) - Character.GetAttributeModifier(PlayerCharacter.CharacterStats.STR);
             }
 
-            return Character.Combat.GetSkillCheckModifier(RolledSkill) + AttributeChange + Character.ActiveSpells.GetExtraSkillBonus(RolledSkill, ListCheckName)
+            return Character.Combat.GetSkillAttackModifier(RolledSkill) + AttributeChange + Character.ActiveSpells.GetExtraSkillBonus(RolledSkill, ListCheckName)
                 - Character.Combat.CircumstancePenalty(RolledSkill);
         }
     }

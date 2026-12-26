@@ -14,6 +14,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsDamagePrevented;
         // The feet the fall counts for less.
         public int IgnoredFeet;
+        // It takes half of what is left of the damage.
+        public bool IsHalved;
         public bool LandsOnFeet;
 
         public FallLanding(PlayerCharacter Creature, float FallFeet, int FallDamage)
@@ -26,7 +28,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A fall deals half its feet.
         public int GetDamage()
         {
-            return Math.Max(0, FallDamage - IgnoredFeet / 2);
+            int Damage = Math.Max(0, FallDamage - IgnoredFeet / 2);
+            if (IsHalved)
+            {
+                Damage /= 2;
+            }
+
+            return Damage;
         }
     }
 }

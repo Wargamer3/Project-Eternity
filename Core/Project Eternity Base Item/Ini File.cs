@@ -82,6 +82,15 @@ namespace ProjectEternity.Core.Item
             DicFieldValueByHeader[Header].Add(Field, Value);
         }
 
+        /// <summary>
+        /// Adds the value, or replaces the one the field already has.
+        /// </summary>
+        public void SetValue(string Header, string Field, string Value)
+        {
+            ReadHeader(Header).Remove(Field);
+            AddValue(Header, Field, Value);
+        }
+
         public void SaveToFile(string FilePath)
         {
             FileStream FS = new FileStream(FilePath, FileMode.Create, FileAccess.Write);

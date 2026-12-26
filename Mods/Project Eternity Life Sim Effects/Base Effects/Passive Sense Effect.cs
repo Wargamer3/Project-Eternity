@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool _IsPrecise = false;
         private string _NeededTraitPaths = "";
         private string _ExcludedTraitPaths = "";
+        private string _ExcludedImmunities = "";
         private bool _NeedsGroundMovement = false;
 
         public PassiveSenseEffect()
@@ -32,6 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _IsPrecise = BR.ReadBoolean();
             _NeededTraitPaths = BR.ReadString();
             _ExcludedTraitPaths = BR.ReadString();
+            _ExcludedImmunities = BR.ReadString();
             _NeedsGroundMovement = BR.ReadBoolean();
         }
 
@@ -41,6 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_IsPrecise);
             BW.Write(_NeededTraitPaths);
             BW.Write(_ExcludedTraitPaths);
+            BW.Write(_ExcludedImmunities);
             BW.Write(_NeedsGroundMovement);
         }
 
@@ -51,7 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.BattleContext.Self.Combat.ListPassiveSense.Add(new ActiveSpellSense(_RangeFeet, _IsPrecise, _NeededTraitPaths, "", _ExcludedTraitPaths, _NeedsGroundMovement));
+            Params.BattleContext.Self.Combat.ListPassiveSense.Add(new ActiveSpellSense(_RangeFeet, _IsPrecise, _NeededTraitPaths, "", _ExcludedTraitPaths, _ExcludedImmunities, _NeedsGroundMovement));
             return "Senses " + _RangeFeet + " feet";
         }
 
@@ -62,6 +65,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewEffect._IsPrecise = _IsPrecise;
             NewEffect._NeededTraitPaths = _NeededTraitPaths;
             NewEffect._ExcludedTraitPaths = _ExcludedTraitPaths;
+            NewEffect._ExcludedImmunities = _ExcludedImmunities;
             NewEffect._NeedsGroundMovement = _NeedsGroundMovement;
             return NewEffect;
         }
@@ -73,6 +77,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _IsPrecise = CopyEffect._IsPrecise;
             _NeededTraitPaths = CopyEffect._NeededTraitPaths;
             _ExcludedTraitPaths = CopyEffect._ExcludedTraitPaths;
+            _ExcludedImmunities = CopyEffect._ExcludedImmunities;
             _NeedsGroundMovement = CopyEffect._NeedsGroundMovement;
         }
 
@@ -139,6 +144,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _ExcludedTraitPaths = value;
+            }
+        }
+
+        [Category("Sense")]
+        [Description("The immunities, separated by |, that keep a creature from being sensed, as Bleed for a sense of blood.")]
+        [DefaultValue("")]
+        public string ExcludedImmunities
+        {
+            get
+            {
+                return _ExcludedImmunities;
+            }
+
+            set
+            {
+                _ExcludedImmunities = value;
             }
         }
 

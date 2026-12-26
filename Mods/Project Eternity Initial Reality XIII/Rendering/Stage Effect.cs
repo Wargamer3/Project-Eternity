@@ -83,6 +83,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 case "FogRange":
                 case "LampColor":
                 case "LampPlace":
+                case "LightRoot":
                 case "Opacity":
                 case "PlaceLampNumber":
                 case "ScreenPixel":
@@ -90,6 +91,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 case "ShadowLight":
                 case "ShadowSettings":
                 case "UvOffset":
+                case "ViewMix":
                 case "WeatherMove":
                     return false;
 

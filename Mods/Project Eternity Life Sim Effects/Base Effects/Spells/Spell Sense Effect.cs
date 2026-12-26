@@ -54,7 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             LifeSimSpellCastContext SpellCastContext = Params.SpellCastContext;
-            SpellCastContext.LastingSpell.ListSense.Add(new ActiveSpellSense(_RangeFeet, _IsPrecise, _NeededTraitPaths, _NeededArmorGroups, _ExcludedTraitPaths, _NeedsGroundMovement));
+            SpellCastContext.LastingSpell.ListSense.Add(new ActiveSpellSense(_RangeFeet, _IsPrecise, _NeededTraitPaths, _NeededArmorGroups, _ExcludedTraitPaths, string.Empty, _NeedsGroundMovement));
             return "A sense out to " + _RangeFeet + " feet";
         }
 

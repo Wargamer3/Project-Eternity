@@ -13,6 +13,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float DropFeet = 3f;
         // In world units.
         private const float LandingClearance = .25f;
+        // The sides on which the jumper looks for room beside the wall it aims at.
+        private const int WallSides = 8;
 
         private readonly OverworldEncounter Encounter;
         private readonly EncounterJump Jump;
@@ -26,10 +28,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly bool CanEndInAir;
         private readonly PlayerOverseer StrikeChooser;
         private readonly JumpLandingProtection LandingProtection;
+        // It jumps off a wall: it can come down to the ground far below, which is a fall.
+        private readonly bool LeavesWall;
         private bool Walking;
         private bool Crouching;
         private bool Flying;
         private bool AirEndpoint;
+        // The jump ends beside a wall, which the jumper holds onto until its next jump.
+        private bool HoldsWall;
         private bool StrikeDeclined;
         // For a jump with several Strikes, asked about as foes come within reach (EncounterJumpStrikes): those left, and those made that don't count toward the multiple
         // attack penalty yet.
@@ -70,6 +76,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListPassedFoe = new List<PlayerCharacter>();
             StrikeChooser = Owner.SharedMapContex.User;
             this.LandingProtection = LandingProtection;
+            LeavesWall = Encounter.IsHoldingWall(Owner);
         }
 
         public bool CheckStandingLanding()
@@ -364,10 +371,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            int KeptNatural = FightRoll.RollCheckNatural(Owner, "Athletics", Natural);
-            if (KeptNatural != Natural)
+            if (Owner.Combat.AssuredChecks.IsChosen("Athletics"))
             {
-                Outcome = Jump.GetOutcome(Owner, Vertical, RunUpFeet, KeptNatural);
+                Owner.Combat.AssuredChecks.Take("Athletics");
+            }
+            else
+            {
+                int KeptNatural = FightRoll.RollCheckNatural(Owner, "Athletics", Natural);
+                if (KeptNatural != Natural)
+                {
+                    Outcome = Jump.GetOutcome(Owner, Vertical, RunUpFeet, KeptNatural);
+                }
             }
 
             FightRoll.OfferCheckResult(new CheckEvent(Owner, CheckEvent.CheckKinds.Skill, "Athletics", Outcome.CheckDegree));
@@ -389,6 +403,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Duration = Math.Clamp(Vector3.Distance(Start, Landing) / 200f, .45f, .9f);
             FaceJump(Landing - Start);
             Flying = true;
+            Encounter.LeaveAirEndpoint(Owner);
             Owner.Animation.Leap.TakeOff();
             Owner.Combat.Fall.BeginTraversal(Owner, Start.Z, LandingProtection);
             Owner.Movement.CurrentPose = Pose.MidAir;
@@ -419,7 +434,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return false;
             }
-            if (!AllowShorter && (FlatDistance > Reach + .01f || Offset.Z > Rise + .01f || Offset.Z < -PracticeMath.ToUnits(DropFeet)))
+            if (!AllowShorter && (FlatDistance > Reach + .01f || Offset.Z > Rise + .01f || Target.Z < GetLowestLanding()))
             {
                 return false;
             }
@@ -435,7 +450,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Desired.Z = Math.Min(Desired.Z, Start.Z + Rise);
             }
-            if (FindSurface(Physics, Desired, Rise) && IsArcClear(Physics))
+            if ((FindSurface(Physics, Desired, Rise) && IsArcClear(Physics)) || FindWallHold(Physics, Desired, Rise))
             {
                 return true;
             }
@@ -459,11 +474,58 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        private float GetLowestLanding()
+        {
+            if (LeavesWall)
+            {
+                return float.MinValue;
+            }
+
+            return Start.Z - PracticeMath.ToUnits(DropFeet);
+        }
+
+        // The place in the air beside the wall the jump reaches, for a jumper that can hold onto it: as close to the wall as its body fits.
+        private bool FindWallHold(PhysicsManager Physics, Vector3 Point, float Rise)
+        {
+            bool IsInReach = Point.Z <= Start.Z + Rise + .01f && Point.Z >= GetLowestLanding();
+            // Nobody waits on a wall for its next action in a fight without turns.
+            if (JumpStrike != null || !IsInReach || Encounter.RealTime || !Owner.Combat.WallHolds.CanHold())
+            {
+                return false;
+            }
+
+            Arc = PracticeMath.ToUnits(2f);
+            for (float G = 0f; G <= PhysicsManager.WallReach; G += 1f)
+            {
+                for (int S = 0; S < WallSides; S++)
+                {
+                    float Angle = S * MathHelper.TwoPi / WallSides;
+                    Landing = Point + new Vector3(MathF.Cos(Angle), MathF.Sin(Angle), 0f) * G;
+                    bool IsBesideWall = Physics.IsBesideWall(Owner, CombatFrame.PointForCreature(Owner, Landing, Frame));
+                    if (IsBesideWall && Vector3.DistanceSquared(Start, Landing) > 1f && IsArcClear(Physics))
+                    {
+                        AirEndpoint = true;
+                        HoldsWall = true;
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         private bool FindSurface(PhysicsManager Physics, Vector3 Point, float Rise)
         {
             AirEndpoint = false;
-            float LowestLanding = Start.Z - PracticeMath.ToUnits(DropFeet);
-            bool HasGround = Physics.GetRestingPoint(Owner, CombatFrame.PointForCreature(Owner, Point, Frame), out Vector3 Ground);
+            HoldsWall = false;
+            float LowestLanding = GetLowestLanding();
+            Vector3 OwnerPoint = CombatFrame.PointForCreature(Owner, Point, Frame);
+            bool HasGround = Physics.GetRestingPoint(Owner, OwnerPoint, out Vector3 Ground);
+            if (!HasGround && LeavesWall)
+            {
+                HasGround = LandingSpace.GetGround(Owner, OwnerPoint, out Ground);
+            }
+
             // Just over the ground, for what the body touches there not to stop the jump.
             Landing = CombatFrame.PointFromCreature(Owner, Ground, Frame) + Vector3.UnitZ * LandingClearance;
             if (!HasGround || Landing.Z > Start.Z + Rise + .01f || Landing.Z < LowestLanding)
@@ -542,6 +604,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Outcome.FallProne)
             {
                 Owner.Combat.Prone = true;
+            }
+            else if (Flying && HoldsWall)
+            {
+                Owner.Combat.WallHolds.NoteHold();
+                Encounter.HoldAirEndpoint(Owner, new EncounterWallHold());
             }
 
             if (ReportOutcome)

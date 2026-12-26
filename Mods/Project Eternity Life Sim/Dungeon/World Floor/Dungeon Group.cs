@@ -187,7 +187,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Picker.Logs.AddLog(DungeonLockRules.Pick(Picker, GateLock));
+            DungeonLockRules.WorkOnLock(Picker, GateLock);
             if (DungeonLockRules.IsPicked(GateLock))
             {
                 Place.OpenLock(GateLock);

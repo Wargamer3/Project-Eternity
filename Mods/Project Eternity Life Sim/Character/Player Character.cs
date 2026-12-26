@@ -77,9 +77,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public CharacterStats KeyAttribute { get; private set; } = CharacterStats.Free;
         public CharacterDeity Deity;
         public CharacterHeritage Heritage;
+        // The heritages its feats give it besides its own.
+        private readonly List<CharacterHeritage> ListGrantedHeritage;
         public int Age;
         public CharacterSexes CharacterSex;
         public List<Language> ListLanguage;
+        // Those its feats let it learn, by path under Life Sim/Languages.
+        public readonly List<string> ListLearnedLanguagePath;
 
         public string ID;
         public int Level;
@@ -138,6 +142,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The feats the character has taken. Its level-up choices give them, so reading the traits from nothing gives them again.
         public readonly List<Feat> ListFeat;
         private readonly List<Trait> ListGrantedLevelUpTrait;
+        // The traits whose feats its feat slots offer though it doesn't have them.
+        private readonly List<FeatSlotTrait> ListFeatSlotTrait;
         private readonly List<LevelUpChoice> ListLevelUpChoice;
         private readonly List<string> ListAppliedLevelUpChoiceName;
         // An update checks what the character chose. It lists what a feat or a spell choice could be only for that choice or for every choice, when something asks for it:
@@ -205,6 +211,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly UncommandedActions Uncommanded;
         public readonly KnownSpells Spells;
         public readonly StudiedSpells StudiedSpells;
+        // What it has under its number keys in an action fight.
+        public readonly ActionShortcuts Shortcuts;
         public readonly CharacterStory Story;
         public readonly CharacterBattleForm BattleForm;
         public readonly CharacterUnarmedAttacks UnarmedAttacks;
@@ -247,6 +255,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Uncommanded = new UncommandedActions();
             Spells = new KnownSpells();
             StudiedSpells = new StudiedSpells();
+            Shortcuts = new ActionShortcuts();
             Story = new CharacterStory();
             BattleForm = new CharacterBattleForm(this);
             ActiveSpells = new CharacterActiveSpells(this);
@@ -273,7 +282,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicTrainingSourceCountByPath = new Dictionary<string, int>(StringComparer.Ordinal);
             DicReplaceableTrainingCountByPath = new Dictionary<string, int>(StringComparer.Ordinal);
             ListFeat = new List<Feat>();
+            ListLearnedLanguagePath = new List<string>();
             ListGrantedLevelUpTrait = new List<Trait>();
+            ListGrantedHeritage = new List<CharacterHeritage>();
+            ListFeatSlotTrait = new List<FeatSlotTrait>();
             ListLevelUpChoice = new List<LevelUpChoice>();
             ListAppliedLevelUpChoiceName = new List<string>();
             ListTraitCapability = new List<CharacterCapability>();
@@ -308,18 +320,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.Side = SkirmishSide.Monster;
             Combat.CombatFactionId = Creature.FactionId;
             Combat.CreatureTrait = Creature.CreatureTrait;
-            Combat.AddBestiaryDefenses(Creature);
-            for (int S = 0; S < Creature.ListStrike.Count; S++)
+            AI.AIProfilePath = Creature.AIProfilePath;
+            if (Creature.AIProfilePath.Length > 0)
             {
-                if (S == 0)
-                {
-                    Combat.Equip(Creature.ListStrike[S].CreateWeapon());
-                }
-                else if (S == 1)
-                {
-                    Combat.Hold(Creature.ListStrike[S].CreateWeapon());
-                }
+                AI.AIProfile = new CharacterAIProfile(Creature.AIProfilePath);
+                AI.AIProfile.LoadBehaviorSets();
             }
+
+            Combat.AddBestiaryDefenses(Creature);
+            if (Creature.ListStrike.Count > 0)
+            {
+                Combat.Equip(Creature.ListStrike[0].CreateWeapon());
+            }
+
+            BestiaryStrike SecondStrike = Creature.GetSecondStrike(AI.AIProfile != null && AI.AIProfile.FightsFromAfar());
+            if (SecondStrike != null)
+            {
+                Combat.Hold(SecondStrike.CreateWeapon());
+            }
+
             foreach (string AbilityPath in Creature.GetAbilityPaths())
             {
                 Combat.ListCombatTrait.Add(new Trait(AbilityPath));
@@ -350,6 +369,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Uncommanded = new UncommandedActions();
             Spells = new KnownSpells();
             StudiedSpells = new StudiedSpells();
+            Shortcuts = new ActionShortcuts();
             Story = new CharacterStory();
             BattleForm = new CharacterBattleForm(this);
             ActiveSpells = new CharacterActiveSpells(this);
@@ -376,7 +396,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicTrainingSourceCountByPath = new Dictionary<string, int>(StringComparer.Ordinal);
             DicReplaceableTrainingCountByPath = new Dictionary<string, int>(StringComparer.Ordinal);
             ListFeat = new List<Feat>();
+            ListLearnedLanguagePath = new List<string>();
             ListGrantedLevelUpTrait = new List<Trait>();
+            ListGrantedHeritage = new List<CharacterHeritage>();
+            ListFeatSlotTrait = new List<FeatSlotTrait>();
             ListLevelUpChoice = new List<LevelUpChoice>();
             ListAppliedLevelUpChoiceName = new List<string>();
             ListTraitCapability = new List<CharacterCapability>();
@@ -690,6 +713,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 AncestryHP = Ancestry.BaseHP;
             }
+
+            AncestryHP += AutomaticBonuses.GetHitPointBonus();
             int ClassHP;
             if (Class == null)
             {
@@ -960,6 +985,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ListGrantedLevelUpTrait.Clear();
             ListFeat.Clear();
+            ListGrantedHeritage.Clear();
+            ListLearnedLanguagePath.Clear();
+            ListFeatSlotTrait.Clear();
             ListTraitCapability.Clear();
             ListLevelUpChoice.Clear();
             DailyChoices.Clear();
@@ -979,6 +1007,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CreatureSize.ClearTraitSizes();
                 MasterStatistics.ClearMasterStatistics();
                 Combat.NaturalArmor = null;
+                Combat.BodyArmor = null;
                 ListNaturalAttack.Clear();
                 ExtraHitPointsPerLevel = 0;
                 AutomaticBonuses.Clear();
@@ -1079,6 +1108,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
             while (TraitUnlockGranted);
+            Combat.WearBodyArmor();
             Companions.ReleaseUnclaimed();
         }
 
@@ -1195,6 +1225,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return DicTraitProficiencyByName.TryGetValue(ProficiencyPath, out ProficiencyLink UnlockedLink) && UnlockedLink.ProficiencyRank >= Proficiency.ProficiencyRanks.Trained;
         }
 
+        // Its own heritage and those its feats give it.
+        public List<CharacterHeritage> GetHeritages()
+        {
+            List<CharacterHeritage> ListHeritage = new List<CharacterHeritage>();
+            if (Heritage != null)
+            {
+                ListHeritage.Add(Heritage);
+            }
+
+            ListHeritage.AddRange(ListGrantedHeritage);
+            return ListHeritage;
+        }
+
+        public bool HasHeritage(string HeritagePath)
+        {
+            foreach (CharacterHeritage OwnHeritage in GetHeritages())
+            {
+                if (string.Equals(OwnHeritage.RelativePath, HeritagePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public void GrantHeritage(CharacterHeritage GrantedHeritage)
+        {
+            ListGrantedHeritage.Add(GrantedHeritage);
+            TraitUnlockGranted = true;
+        }
+
         // The unlockables of the ancestry, heritage, background, class and deity, such as the class advancement table.
         private List<Unlockable> GetCharacterOptionUnlockables()
         {
@@ -1204,9 +1266,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListCharacterOptionUnlockable.AddRange(Ancestry.ListUnlockable);
             }
 
-            if (Heritage != null)
+            foreach (CharacterHeritage OwnHeritage in GetHeritages())
             {
-                ListCharacterOptionUnlockable.AddRange(Heritage.ListUnlockable);
+                ListCharacterOptionUnlockable.AddRange(OwnHeritage.ListUnlockable);
             }
 
             if (Background != null)
@@ -1233,9 +1295,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListOwnedTrait.AddRange(Ancestry.ListTraits);
             }
 
-            if (Heritage != null)
+            foreach (CharacterHeritage OwnHeritage in GetHeritages())
             {
-                ListOwnedTrait.AddRange(Heritage.ListTraits);
+                ListOwnedTrait.AddRange(OwnHeritage.ListTraits);
             }
 
             if (Background != null)
@@ -1309,6 +1371,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TraitUnlockGranted = true;
         }
 
+        // The feat slots of the trait group offer the feats of the trait too, until the traits are read from nothing again.
+        public void OpenFeatSlots(string TraitGroup, string TraitPath)
+        {
+            foreach (FeatSlotTrait OpenedTrait in ListFeatSlotTrait)
+            {
+                if (OpenedTrait.TraitGroup == TraitGroup && OpenedTrait.TraitPath == TraitPath)
+                {
+                    return;
+                }
+            }
+
+            ListFeatSlotTrait.Add(new FeatSlotTrait(TraitGroup, TraitPath));
+            TraitUnlockGranted = true;
+        }
+
+        // The traits whose feats a slot of the trait group offers: the character's own, then those it learned from others.
+        public List<string> GetFeatSlotTraitPaths(string TraitGroup)
+        {
+            List<string> ListSlotTraitPath = GetCreatureTraitPathsInGroup(TraitGroup);
+            foreach (FeatSlotTrait OpenedTrait in ListFeatSlotTrait)
+            {
+                if (OpenedTrait.TraitGroup == TraitGroup)
+                {
+                    ListSlotTraitPath.Add(OpenedTrait.TraitPath);
+                }
+            }
+
+            return ListSlotTraitPath;
+        }
+
         // An attack the character's ancestry or traits give its body. A second attack of the same name is ignored.
         public void GrantNaturalAttack(NaturalAttack GrantedAttack)
         {
@@ -1336,6 +1428,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // FeatPath is the feat's path under Life Sim/Feats, without the extension.
+        // True for a language of its ancestry, of its heritage or of its class, or one it learned.
+        public bool SpeaksLanguage(string LanguagePath)
+        {
+            return GetLanguagePaths().Contains(LanguagePath);
+        }
+
+        public List<string> GetLanguagePaths()
+        {
+            List<string> ListLanguagePath = new List<string>();
+            if (Ancestry != null)
+            {
+                ListLanguagePath.AddRange(Ancestry.ListLanguageRelativePath);
+            }
+
+            foreach (CharacterHeritage OwnHeritage in GetHeritages())
+            {
+                ListLanguagePath.AddRange(OwnHeritage.ListLanguageRelativePath);
+            }
+
+            if (Class != null)
+            {
+                ListLanguagePath.AddRange(Class.ListLanguageRelativePath);
+            }
+
+            ListLanguagePath.AddRange(ListLearnedLanguagePath);
+            return ListLanguagePath;
+        }
+
         public bool HasFeat(string FeatPath)
         {
             foreach (Feat OwnedFeat in ListFeat)
@@ -1350,6 +1470,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The feat taken for this subject, such as Additional Lore for Elf Lore. An empty subject is the feat without subjects.
+        // What the character took the feat for, each time it did.
+        public List<string> GetFeatSubjects(string FeatPath)
+        {
+            List<string> ListSubject = new List<string>();
+            foreach (Feat OwnedFeat in ListFeat)
+            {
+                if (string.Equals(OwnedFeat.RelativePath, FeatPath, StringComparison.OrdinalIgnoreCase) && OwnedFeat.Subject.Length > 0)
+                {
+                    ListSubject.Add(OwnedFeat.Subject);
+                }
+            }
+
+            return ListSubject;
+        }
+
         public bool HasFeat(string FeatPath, string Subject)
         {
             foreach (Feat OwnedFeat in ListFeat)
@@ -1652,8 +1787,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A trait the ancestry, heritage, background or class lists in its own file, such as an ancestry's low-light vision, and not one an unlockable granted.
         public bool HasInnateCreatureTrait(string Path)
         {
+            foreach (CharacterHeritage OwnHeritage in GetHeritages())
+            {
+                if (HasCreatureTraitPath(OwnHeritage.ListTraitsRelativePath, Path))
+                {
+                    return true;
+                }
+            }
+
             return Ancestry != null && HasCreatureTraitPath(Ancestry.ListTraitsRelativePath, Path)
-                || Heritage != null && HasCreatureTraitPath(Heritage.ListTraitsRelativePath, Path)
                 || Background != null && HasCreatureTraitPath(Background.ListTraitsRelativePath, Path)
                 || Class != null && HasCreatureTraitPath(Class.ListTraitsRelativePath, Path);
         }
@@ -1667,9 +1809,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AddTraitPathsInGroup(Ancestry.ListTraits, Group, ListGroupTraitPath);
             }
 
-            if (Heritage != null)
+            foreach (CharacterHeritage OwnHeritage in GetHeritages())
             {
-                AddTraitPathsInGroup(Heritage.ListTraits, Group, ListGroupTraitPath);
+                AddTraitPathsInGroup(OwnHeritage.ListTraits, Group, ListGroupTraitPath);
             }
 
             if (Background != null)
@@ -1746,6 +1888,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.FlanksFromAnySide = false;
             Combat.CannotFlank = false;
             Combat.ListPassiveSense.Clear();
+            Combat.ListPersistentTolerance.Clear();
+            Combat.ListTreatmentAid.Clear();
+            Combat.ListPatientCare.Clear();
+            Combat.TrueSight = null;
+            Combat.AddedDyingLimit = 0;
+            Combat.RecoveryDifficultyReduction = 0;
+            Combat.RecoversSteadily = false;
+            Combat.ListPassiveRollBonus.Clear();
+            Combat.ListSeekBonus.Clear();
+            Combat.ListRunningSpeed.Clear();
+            Combat.ListCoverTerrain.Clear();
+            Combat.SwimSpeedFeet = 0;
+            Combat.StepsIntoDifficultTerrain = false;
+            Combat.OwnInitiativeBonus = 0;
+            Combat.WinsInitiativeTies = false;
+            Combat.ClearConditionSoftenings();
+            Combat.ClearRestRecoveries();
+            Combat.ClearConditionDecreases();
+            Afflictions.ListRecovery.Clear();
+            HealthRecovery.SleepMultiplier = 1;
+            HealthRecovery.SleepHitPointsPerLevel = 0;
             Combat.ListUnderstandingTraitPath.Clear();
             Combat.FlanksWithCompanions = false;
             Combat.PointedOutDifficulty = 0;
@@ -1756,6 +1919,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.SneaksSurely = false;
             Combat.HidesInFog = false;
             Combat.HidesInPlainSight = false;
+            Combat.ArmorStealthReduction = 0;
+            Combat.CrawlSpeedPercent = 0;
+            Combat.GuardsWhileProne = false;
+            Combat.SneaksAtFullSpeed = false;
+            Combat.ClearEscapeAttackPenalties();
+            Combat.LongJumpMultiplier = 1;
+            Combat.HighJumpsAsFar = false;
+            Combat.WallHolds.Clear();
+            Combat.ClearWaterStride();
+            Combat.LockTries = 1;
+            Combat.AssuredChecks.Clear();
+            Combat.KnowledgeTraining.Clear();
+            Combat.ClearSkillSubstitutes();
+            Combat.StudyMinutes = 0;
+            Combat.ImprovesStudySuccess = false;
+            Combat.StudyRetryDays = 0;
             Combat.InterferingReactionName = "";
             Combat.IsReadyToInterfere = false;
             Combat.DisarmsWithThievery = false;
@@ -1799,10 +1978,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ApplyPassiveTraits(Ancestry.ListTraits, AppliedTraits, AppliedTraitPaths);
             }
-            if (Heritage != null)
+
+            foreach (CharacterHeritage OwnHeritage in GetHeritages())
             {
-                ApplyPassiveTraits(Heritage.ListTraits, AppliedTraits, AppliedTraitPaths);
+                ApplyPassiveTraits(OwnHeritage.ListTraits, AppliedTraits, AppliedTraitPaths);
             }
+
             if (Background != null)
             {
                 ApplyPassiveTraits(Background.ListTraits, AppliedTraits, AppliedTraitPaths);
@@ -1939,9 +2120,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AddTraitSkills(Ancestry.ListTraits, AddedTraits, AddedTraitPaths, ListTraitSkill);
             }
 
-            if (Heritage != null)
+            foreach (CharacterHeritage OwnHeritage in GetHeritages())
             {
-                AddTraitSkills(Heritage.ListTraits, AddedTraits, AddedTraitPaths, ListTraitSkill);
+                AddTraitSkills(OwnHeritage.ListTraits, AddedTraits, AddedTraitPaths, ListTraitSkill);
             }
 
             if (Background != null)

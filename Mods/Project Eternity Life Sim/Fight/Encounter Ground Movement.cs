@@ -36,6 +36,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly SpaceCrossing Crossing;
         // How much of the distance of the move the path spends, with what the terrain adds, in world units.
         public float SpentUnits;
+        // The mover goes on its hands and knees: being prone doesn't stop it.
+        public bool IsCrawl;
 
         // How far the path planned goes, whatever the terrain adds.
         public float GetPlannedLength()
@@ -137,7 +139,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     StopAtEdge(NewBarringZone);
                 }
-                else if (Owner.CurrentHP <= 0 || Owner.Combat.Prone || Owner.Combat.Immobilized || Crossing.IsBarred())
+                else if (Owner.CurrentHP <= 0 || (Owner.Combat.Prone && !IsCrawl) || Owner.Combat.Immobilized || Crossing.IsBarred())
                 {
                     StopWalking();
                 }
@@ -322,7 +324,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override AutomatedAction Copy()
         {
-            return new EncounterGroundMovement(Fight, Owner, Segments, Frame, SpeedDistance, Crossing);
+            EncounterGroundMovement CopiedMovement = new EncounterGroundMovement(Fight, Owner, Segments, Frame, SpeedDistance, Crossing);
+            CopiedMovement.IsCrawl = IsCrawl;
+            return CopiedMovement;
         }
     }
 }

@@ -55,26 +55,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
             fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
 
-            CardIllustrations = new VisibleCardIllustrations(Content, CardGrid);
-        }
-
-        public override void Unload()
-        {
-            CardIllustrations.Release();
+            CardIllustrations = new VisibleCardIllustrations(Content);
         }
 
         public override void Update(GameTime gameTime)
         {
             SorcererStreetInventoryScreen.CubeBackground.Update(gameTime);
             CardGrid.Update(gameTime);
-            CardIllustrations.Update();
+            CardIllustrations.Update(CardGrid.GetOpenFolder().ListCard, CardGrid.GetFirstVisibleCard(), CardGrid.GetLastVisibleCard());
 
             if (InputHelper.InputConfirmPressed())
             {
                 if (CardGrid.IsCardSelected())
                 {
                     Card SelectedCard = CardGrid.GetSelectedCard().Card;
-                    CardIllustrations.LoadIllustration(SelectedCard);
                     PushScreen(new ShopConfirmBuyCardScreen(ActivePlayer, Money, SelectedCard, Stock.GetPrice(SelectedCard)));
                 }
                 else
@@ -115,7 +109,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 Rectangle Cell = CardGrid.GetCardRectangle(C, Ratio);
-                g.Draw(VisibleCardIllustrations.GetIllustration(ListShownCard[C].Card), Cell, null, ColorCard, 0f, Vector2.Zero, SpriteEffects.None, 0.5f);
+                g.Draw(CardIllustrations.GetIllustration(ListShownCard[C].Card), Cell, null, ColorCard, 0f, Vector2.Zero, SpriteEffects.None, 0.5f);
                 EditBookCardListScreen.DrawCardCount(g, fntMenuText, Price + " cr", Cell, Ratio);
             }
 

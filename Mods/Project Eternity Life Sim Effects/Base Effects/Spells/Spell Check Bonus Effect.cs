@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -38,7 +39,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.SpellCastContext.Outcome.UserCheck.CircumstanceBonus = _Bonus;
+            SpellUserCheck UserCheck = Params.SpellCastContext.Outcome.UserCheck;
+            UserCheck.CircumstanceBonus = Math.Max(UserCheck.CircumstanceBonus, _Bonus);
             return "+" + _Bonus + " to the check";
         }
 

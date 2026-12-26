@@ -59,7 +59,12 @@ cbuffer Lights
     // Where a lamp is, then how fast it fades; its colour, then 0 without a lamp for this model, 1 with one, 2 when it is the one that casts the shadow.
     float4 LampPlace;
     float4 LampColor;
+    // 1 in a place where the squares of the lights add up, as in FF13-2.
+    float4 LightRoot;
 };
+
+// How bright a light looks, for the ambient light to leave it its place.
+static const float3 LightShare = float3(0.1047, 0.20548, 0.039916);
 
 // The settings that every material of a character has.
 cbuffer CharacterMaterial
@@ -141,9 +146,17 @@ float4 ReadReflection(LitSurface Surface)
     return Reflection;
 }
 
+// FF13 adds the lights as they are. FF13-2 adds them as the eye does: their squares and the one of the ambient light, then the root of the sum.
+float3 AddUp(LitSurface Surface, float3 Light, float3 SquaredLight)
+{
+    float3 Whole = sqrt(SquaredLight + Surface.Ambient * Surface.Ambient * saturate(1 - dot(SquaredLight, LightShare)));
+    return lerp(Light, Whole - Surface.Ambient, LightRoot.x);
+}
+
 float3 GetPlainLight(LitSurface Surface)
 {
     float3 Light = Surface.LampLight * saturate(dot(Surface.Normal, Surface.LampDirection)) * Surface.LampLitShare;
+    float3 SquaredLight = Light * Surface.LampLight;
     for (int L = 0; L < LightCount; L++)
     {
         float LitShare = saturate(dot(Surface.Normal, LightDirections[L].xyz));
@@ -153,9 +166,10 @@ float3 GetPlainLight(LitSurface Surface)
         }
 
         Light += LightColors[L].rgb * LitShare;
+        SquaredLight += LightColors[L].rgb * LightColors[L].rgb * LitShare;
     }
 
-    return Light;
+    return AddUp(Surface, Light, SquaredLight);
 }
 
 // ToneShare mixes the plain light with the tone picture, which softens the edge of the shade.
@@ -163,6 +177,7 @@ float3 GetPlainLight(LitSurface Surface)
 float3 GetTonedLight(LitSurface Surface, float ToneShare, float ShadowTone)
 {
     float3 Light = 0;
+    float3 SquaredLight = 0;
     [branch]
     if (LampColor.w > 0)
     {
@@ -170,6 +185,7 @@ float3 GetTonedLight(LitSurface Surface, float ToneShare, float ShadowTone)
         float LampToneFacing = 0.5 * (LampFacing + 1) * lerp(ShadowTone, 1, Surface.LampLitShare);
         float3 LampTone = tex2Dlod(ToneSampler, float4(1 - LampToneFacing, 0.5, 0, 0)).rgb;
         Light = Surface.LampLight * lerp(saturate(LampFacing) * Surface.LampLitShare, LampTone, ToneShare);
+        SquaredLight = Light * Surface.LampLight;
     }
 
     for (int L = 0; L < LightCount; L++)
@@ -183,10 +199,12 @@ float3 GetTonedLight(LitSurface Surface, float ToneShare, float ShadowTone)
 
         float ToneFacing = 0.5 * (Facing + 1) * lerp(ShadowTone, 1, LitShare);
         float3 Tone = tex2Dlod(ToneSampler, float4(1 - ToneFacing, 0.5, 0, 0)).rgb;
-        Light += LightColors[L].rgb * lerp(saturate(Facing) * LitShare, Tone, ToneShare);
+        float3 AddedLight = LightColors[L].rgb * lerp(saturate(Facing) * LitShare, Tone, ToneShare);
+        Light += AddedLight;
+        SquaredLight += LightColors[L].rgb * AddedLight;
     }
 
-    return Light;
+    return AddUp(Surface, Light, SquaredLight);
 }
 
 float3 GetSpecular(LitSurface Surface, float Power)

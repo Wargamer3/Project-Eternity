@@ -619,6 +619,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The ground a foot of the body finds at a point of its map.
+        public static GroundContact GetFootGround(PlayerCharacter Who, float MapX, float MapY)
+        {
+            return FootGround(Who, Who.Movement.TownGround, MapX, MapY);
+        }
+
         static GroundContact FootGround(PlayerCharacter Who, GroundSample Ground, float MapX, float MapY)
         {
             GroundContact Contact = Ground(MapX, MapY);

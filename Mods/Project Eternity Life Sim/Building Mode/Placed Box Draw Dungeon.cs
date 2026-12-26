@@ -132,14 +132,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Visit(Floor, new DungeonDrawPass(DungeonDrawPass.Kinds.Color, null, View, Projection), Eye, Focus, Run, FloorIndex);
         }
 
-        public static void DungeonDepth(GraphicsDevice GraphicsDevice, DungeonFloor Floor, Matrix View, Matrix Projection, Vector3 Eye, Vector3 Focus, DungeonRun Run, int FloorIndex)
-        {
-            LifeSimRenderResources.Get(GraphicsDevice).Shadows.DrawSceneDepth(GraphicsDevice, Depth =>
-            {
-                Visit(Floor, new DungeonDrawPass(DungeonDrawPass.Kinds.Depth, Depth, View, Projection), Eye, Focus, Run, FloorIndex);
-            });
-        }
-
         static void Visit(DungeonFloor Floor, DungeonDrawPass Pass, Vector3 Eye, Vector3 Focus, DungeonRun Run, int FloorIndex)
         {
             if (Pass.Kind == DungeonDrawPass.Kinds.Lights)

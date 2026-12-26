@@ -67,7 +67,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CardBook StoryBook = new CardBook(BookName);
             foreach (KeyValuePair<string, string> QuantityByCardPath in IniStoryAI.ReadHeader(CardsHeader))
             {
-                Card LoadedCard = Card.LoadCard(QuantityByCardPath.Key, Content, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+                Card LoadedCard = Card.LoadCard(QuantityByCardPath.Key, MemoryOptions.GetProfileCardContent(Content), DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
                 StoryBook.AddCard(new CardInfo(LoadedCard, byte.Parse(QuantityByCardPath.Value)));
             }
 

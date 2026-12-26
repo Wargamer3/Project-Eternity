@@ -11,6 +11,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public class Armor
     {
+        private const int CoveringDexterity = 3;
+
         public readonly string RelativePath = string.Empty;
         public string Name;
         public string Description;
@@ -26,6 +28,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The proficiency the armor uses: Unarmored, Light Armor, Medium Armor or Heavy Armor.
         public string Category = "";
         public string Group = "";
+        // The paths of its traits under Life Sim/Traits, as Noisy or Flexible.
+        public List<string> ListTraitsRelativePath;
 
         public List<string> ListSpecialEffect;
 
@@ -35,6 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Description = string.Empty;
 
             ListSpecialEffect = new List<string>();
+            ListTraitsRelativePath = new List<string>();
         }
 
         public Armor(string ArmorPath, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
@@ -58,6 +63,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrengthRequirement = BR.ReadInt32();
             Category = BR.ReadString();
             Group = BR.ReadString();
+            int TraitCount = BR.ReadByte();
+            for (int T = 0; T < TraitCount; T++)
+            {
+                ListTraitsRelativePath.Add(BR.ReadString());
+            }
         }
 
         public void Write(BinaryWriter BW)
@@ -72,16 +82,94 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(StrengthRequirement);
             BW.Write(Category);
             BW.Write(Group);
+            BW.Write(Convert.ToByte(ListTraitsRelativePath.Count));
+            foreach (string TraitPath in ListTraitsRelativePath)
+            {
+                BW.Write(TraitPath);
+            }
         }
 
         public int GetSpeedPenaltyFeet(int Strength)
         {
+            int PenaltyFeet = SpeedPenaltyFeet;
             if (SpeedPenaltyFeet > 0 && Strength >= StrengthRequirement)
             {
-                return SpeedPenaltyFeet - 5;
+                PenaltyFeet -= 5;
             }
 
-            return SpeedPenaltyFeet;
+            // An armor so bulky that it slows anyone, however strong.
+            if (HasTrait("Hindering"))
+            {
+                PenaltyFeet += 5;
+            }
+
+            return PenaltyFeet;
+        }
+
+        public bool HasTrait(string TraitName)
+        {
+            return SaveEffect.HasTraitName(ListTraitsRelativePath, TraitName);
+        }
+
+        // The penalty to a Strength or Dexterity skill check that isn't an attack. A strong enough wearer has none.
+        public int GetCheckPenalty(int Strength)
+        {
+            if (Strength >= StrengthRequirement)
+            {
+                return 0;
+            }
+
+            return CheckPenalty;
+        }
+
+        // The penalty to Stealth. A noisy armor is heard however strong its wearer is.
+        // QuietReduction: how much lower a wearer that knows how to quiet the armor makes it. A noisy one then only makes the noise of another armor.
+        public int GetStealthPenalty(int Strength, int QuietReduction)
+        {
+            if (!HasTrait("Noisy"))
+            {
+                return Math.Max(0, GetCheckPenalty(Strength) - QuietReduction);
+            }
+
+            if (QuietReduction > 0)
+            {
+                return GetCheckPenalty(Strength);
+            }
+
+            return CheckPenalty;
+        }
+
+        // The penalty to Acrobatics and Athletics, which a flexible armor doesn't have, nor one made for the water while its wearer is in it.
+        public int GetAgilityPenalty(int Strength, bool IsInWater)
+        {
+            if (HasTrait("Flexible") || (IsInWater && HasTrait("Aquadynamic")))
+            {
+                return 0;
+            }
+
+            return GetCheckPenalty(Strength);
+        }
+
+        // What the armor adds to a Reflex save to avoid damage, as it covers its wearer so well that it needs no quickness: it counts as that much Dexterity.
+        public int GetCoveringBonus(int Dexterity)
+        {
+            if (!HasTrait("Bulwark"))
+            {
+                return 0;
+            }
+
+            return Math.Max(0, CoveringDexterity - Dexterity);
+        }
+
+        // The penalty to initiative of an armor whose moving parts take time.
+        public int GetInitiativePenalty(int Strength)
+        {
+            if (!HasTrait("Ponderous"))
+            {
+                return 0;
+            }
+
+            return Math.Max(1, GetCheckPenalty(Strength));
         }
     }
 }

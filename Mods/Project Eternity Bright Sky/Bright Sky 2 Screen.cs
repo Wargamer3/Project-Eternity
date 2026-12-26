@@ -7882,6 +7882,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Pad.IsDownPressed |= InputHelper.InputDownPressed();
             Pad.IsLeftPressed |= InputHelper.InputLeftPressed();
             Pad.IsRightPressed |= InputHelper.InputRightPressed();
+            if (EditedStory.IsPlaying)
+            {
+                EditedStory.ReadButtons();
+            }
+
             StoryEventSpheda Spheda = StoryEvents.Scene.Spheda;
             if (Spheda.IsMapShown && KeyboardHelper.KeyPressed(Keys.Tab))
             {

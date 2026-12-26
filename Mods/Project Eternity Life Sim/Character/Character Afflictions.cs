@@ -14,14 +14,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const double HoursPerRound = 6d / 3600d;
         // What is left of a duration once it is over, for the rounding of the hours.
         private const double TimeOver = 1e-9;
+        // The circumstance bonus to the saves against an affliction the character was inoculated against, and the start of the name of that immunity.
+        private const int InoculationBonus = 2;
+        private const string InoculationPrefix = "Inoculated:";
 
         private readonly PlayerCharacter Owner;
         public readonly List<ActiveAffliction> ListAffliction;
+        // The afflictions its successes bring down faster than usual.
+        public readonly List<AfflictionRecovery> ListRecovery;
 
         public CharacterAfflictions(PlayerCharacter Owner)
         {
             this.Owner = Owner;
             ListAffliction = new List<ActiveAffliction>();
+            ListRecovery = new List<AfflictionRecovery>();
         }
 
         public ActiveAffliction GetAffliction(Affliction Asset)
@@ -168,14 +174,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<string> ListTraitPath = new List<string>();
             ListTraitPath.Add(Asset.ImmunityType);
             int Modifier = Owner.Combat.GetSaveModifier(Asset.Save, StatusPenalty);
-            int CircumstanceBonus = Owner.ActiveSpells.GetCircumstanceDefense(ListTraitPath);
-            StrikeDegree Degree = Owner.Combat.GetSaveResult(Asset.Save, RandomHelper.Next(20) + 1, Modifier, 0, HeldAffliction.DifficultyClass, StatusBonus, CircumstanceBonus).Degree;
+            int CircumstanceBonus = Math.Max(Owner.ActiveSpells.GetCircumstanceDefense(ListTraitPath), GetCareBonus(Asset.RelativePath));
+            int CircumstancePenalty = GetCarePenalty(Asset.RelativePath);
+            StrikeDegree Degree = Owner.Combat.GetSaveResult(Asset.Save, RandomHelper.Next(20) + 1, Modifier, CircumstancePenalty, HeldAffliction.DifficultyClass, StatusBonus,
+                CircumstanceBonus).Degree;
             if (HeldAffliction.IncapacitationRank > 0 && Owner.Level > HeldAffliction.IncapacitationRank * 2)
             {
                 Degree = PracticeMath.Improve(Degree);
             }
 
-            if (Degree == StrikeDegree.Success && Owner.ActiveSpells.ImprovesSaveSuccess(ListTraitPath))
+            if (Degree == StrikeDegree.Success && (Owner.ActiveSpells.ImprovesSaveSuccess(ListTraitPath) || ImprovesSaveSuccess(Asset.RelativePath)))
             {
                 Degree = StrikeDegree.CriticalSuccess;
             }
@@ -381,8 +389,121 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
             ListTarget.Add(Owner);
-            return new SaveEffect(HeldAffliction.SourceCreature, Asset.Name, ListTraitPath, ListConditionName, true, false, ListTarget, HeldAffliction.IncapacitationRank * 2, null, null,
-                false, null);
+            SaveEffect StageEffect = new SaveEffect(HeldAffliction.SourceCreature, Asset.Name, ListTraitPath, ListConditionName, true, false, ListTarget, HeldAffliction.IncapacitationRank * 2,
+                null, null, false, null);
+            StageEffect.AfflictionPath = Asset.RelativePath;
+            return StageEffect;
+        }
+
+        // The care the character gets against the affliction, once it has it.
+        private List<AfflictionCare> GetCares(string AfflictionPath)
+        {
+            List<AfflictionCare> ListCare = new List<AfflictionCare>();
+            foreach (ActiveAffliction HeldAffliction in ListAffliction)
+            {
+                if (HeldAffliction.Asset.RelativePath == AfflictionPath)
+                {
+                    Owner.ActiveSpells.AddAfflictionCaresTo(ListCare, HeldAffliction.Asset);
+                    if (IsTreatedWell(ListCare))
+                    {
+                        AddPatientCaresTo(ListCare, HeldAffliction.Asset);
+                    }
+                }
+            }
+
+            return ListCare;
+        }
+
+        // True when someone treated the affliction for its next save, and well.
+        private static bool IsTreatedWell(List<AfflictionCare> ListCare)
+        {
+            foreach (AfflictionCare GivenCare in ListCare)
+            {
+                if (GivenCare.EndsAfterSave && GivenCare.CircumstanceModifier > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // What the character makes itself of such a treatment.
+        private void AddPatientCaresTo(List<AfflictionCare> ListCare, Affliction Asset)
+        {
+            foreach (AfflictionCare OwnCare in Owner.Combat.ListPatientCare)
+            {
+                if (OwnCare.IsFor(Asset))
+                {
+                    ListCare.Add(OwnCare);
+                }
+            }
+        }
+
+        // The circumstance bonus to a save against the affliction from the care given to the character, or from its last cure. AfflictionPath: empty for another effect.
+        public int GetCareBonus(string AfflictionPath)
+        {
+            int BestBonus = 0;
+            if (AfflictionPath.Length > 0 && Owner.Combat.HasTemporaryImmunity(InoculationPrefix + AfflictionPath))
+            {
+                BestBonus = InoculationBonus;
+            }
+
+            foreach (AfflictionCare GivenCare in GetCares(AfflictionPath))
+            {
+                BestBonus = Math.Max(BestBonus, GivenCare.CircumstanceModifier);
+            }
+
+            return BestBonus;
+        }
+
+        // The circumstance penalty of a care that does harm.
+        public int GetCarePenalty(string AfflictionPath)
+        {
+            int WorstPenalty = 0;
+            foreach (AfflictionCare GivenCare in GetCares(AfflictionPath))
+            {
+                WorstPenalty = Math.Max(WorstPenalty, -GivenCare.CircumstanceModifier);
+            }
+
+            return WorstPenalty;
+        }
+
+        public bool ImprovesSaveSuccess(string AfflictionPath)
+        {
+            foreach (AfflictionCare GivenCare in GetCares(AfflictionPath))
+            {
+                if (GivenCare.ImprovesSuccess)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The care that cured the character keeps the same affliction away for a while.
+        private void Inoculate(Affliction Asset)
+        {
+            foreach (AfflictionCare GivenCare in GetCares(Asset.RelativePath))
+            {
+                if (GivenCare.InoculationHours > 0)
+                {
+                    Owner.Combat.SetTemporaryImmunity(InoculationPrefix + Asset.RelativePath, GivenCare.InoculationHours);
+                }
+            }
+        }
+
+        // The care that was for one save ends with it.
+        private void EndSaveCares(Affliction Asset)
+        {
+            foreach (ActiveSpell AffectingSpell in new List<ActiveSpell>(Owner.ActiveSpells.GetAffectingSpells()))
+            {
+                if (AffectingSpell.IsSaveCareFor(Asset))
+                {
+                    AffectingSpell.SpellUser.ActiveSpells.EndForCreature(AffectingSpell, Owner);
+                }
+            }
         }
 
         // The degree of the save at the end of the stage moves the affliction's stage, and the next stage starts.
@@ -396,6 +517,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 .AddText(", stage ").AddNumber(HeldAffliction.Stage).AddText(" to ").AddNumber(Math.Max(0, NextStage)).AddText("."));
             if (NextStage <= 0)
             {
+                Inoculate(Asset);
+            }
+
+            EndSaveCares(Asset);
+            if (NextStage <= 0)
+            {
                 End(HeldAffliction, Fight, " is cured.");
                 return;
             }
@@ -405,26 +532,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             HeldAffliction.HoursUntilSave += HoursOver;
         }
 
-        // How the save moves the stage. A virulent affliction needs two successes in a row to go down, and a critical success lowers it by 1 only.
-        private static int GetStageChange(ActiveAffliction HeldAffliction, StrikeDegree Degree)
+        // How the save moves the stage. A virulent affliction needs two successes in a row to go down, and a critical success lowers it by 1 only. A creature that recovers fast
+        // brings it down at its first success, and lowers any other by more.
+        private int GetStageChange(ActiveAffliction HeldAffliction, StrikeDegree Degree)
         {
             bool Virulent = HeldAffliction.Asset.Virulent;
             bool SucceededBefore = HeldAffliction.SucceededLastSave;
             HeldAffliction.SucceededLastSave = false;
+            int AddedStages = GetAddedRecovery(HeldAffliction.Asset);
             switch (Degree)
             {
                 case StrikeDegree.CriticalSuccess:
                     if (Virulent)
                     {
-                        return -1;
+                        return -1 - AddedStages;
                     }
 
-                    return -2;
+                    return -2 - AddedStages;
 
                 case StrikeDegree.Success:
+                    if (Virulent && AddedStages > 0)
+                    {
+                        return -AddedStages;
+                    }
+
                     if (!Virulent || SucceededBefore)
                     {
-                        return -1;
+                        return -1 - AddedStages;
                     }
 
                     HeldAffliction.SucceededLastSave = true;
@@ -436,6 +570,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 default:
                     return 2;
             }
+        }
+
+        private int GetAddedRecovery(Affliction Asset)
+        {
+            int AddedStages = 0;
+            foreach (AfflictionRecovery OwnRecovery in ListRecovery)
+            {
+                if (OwnRecovery.IsFor(Asset))
+                {
+                    AddedStages = Math.Max(AddedStages, OwnRecovery.AddedStages);
+                }
+            }
+
+            return AddedStages;
         }
 
         // The creature reaches the stage of the affliction: it takes the stage's damage, its conditions replace the previous stage's, and the stage's duration starts.
@@ -534,6 +682,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             RemoveStageConditions(HeldAffliction);
             ListAffliction.Remove(HeldAffliction);
+            if (GetAfflictions(HeldAffliction.Asset.ImmunityType).Count == 0)
+            {
+                EndSaveCares(HeldAffliction.Asset);
+            }
+
             ConditionRules.RefreshDrainedHitPoints(Owner);
             Report(Fight, new CombatLogLine().AddCombatant(Owner).AddText("'s ").AddAction(HeldAffliction.Asset.Name).AddText(Reason));
         }

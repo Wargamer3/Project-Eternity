@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using Microsoft.Xna.Framework.Content;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Skill;
 
@@ -16,9 +17,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public readonly BattleTesterSide Invader;
         public readonly BattleTesterSide Defender;
         public int TerrainHPBonus;
+        private readonly ContentManager Content;
 
-        public BattleTesterSetup(CardBook PlayerBook)
+        public BattleTesterSetup(CardBook PlayerBook, ContentManager Content)
         {
+            this.Content = Content;
             AllCardsBook = CardBook.LoadAllCardsBook();
             Params = new SorcererStreetBattleParams(new SorcererStreetBattleContext());
             Params.ActiveParser = new BattleTesterFormulaParser(Params);
@@ -93,6 +96,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 for (int C = 0; C < BookCard.QuantityOwned; ++C)
                 {
                     Card DeckCard = CopyCard(BookCard.Card);
+                    DeckCard.LoadMissingCardAssets(Content);
                     SideOwner.ListCardInDeck.Add(DeckCard);
                     SideOwner.ListRemainingCardInDeck.Add(CopyCard(DeckCard));
                 }

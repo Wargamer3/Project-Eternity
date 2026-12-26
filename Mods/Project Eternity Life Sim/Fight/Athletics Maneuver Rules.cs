@@ -97,7 +97,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<string> ListCheckName = new List<string>();
             ListCheckName.Add(RollNames.AthleticsAttack);
             ListCheckName.Add(ManeuverName);
-            int Modifier = Character.Combat.GetAthleticsModifier() + Character.ActiveSpells.GetExtraSkillBonus("Athletics", ListCheckName) - Penalty;
+            int Modifier = Character.Combat.GetSkillAttackModifier("Athletics") + Character.ActiveSpells.GetExtraSkillBonus("Athletics", ListCheckName) - Penalty;
             // The best of the skills it can use for the maneuver counts.
             foreach (ManeuverSkill OtherSkill in Character.Combat.ListManeuverSkill)
             {
@@ -122,7 +122,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Penalty = Math.Max(Character.Combat.CircumstancePenalty("Thievery"), Character.Combat.GetWeaponGripPenalty(DisarmWeapon));
             List<string> ListCheckName = new List<string>();
             ListCheckName.Add(RollNames.Disarm);
-            return Character.Combat.GetSkillCheckModifier("Thievery") + Character.ActiveSpells.GetExtraSkillBonus("Thievery", ListCheckName) - Penalty;
+            return Character.Combat.GetSkillAttackModifier("Thievery") + Character.ActiveSpells.GetExtraSkillBonus("Thievery", ListCheckName) - Penalty;
         }
 
         public static int GetDisarmModifier(PlayerCharacter Character, Weapon DisarmWeapon)
@@ -139,7 +139,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<string> ListCheckName = new List<string>();
             ListCheckName.Add(RollNames.AthleticsAttack);
             ListCheckName.Add(RollNames.Escape);
-            return Character.Combat.GetAthleticsModifier() + Character.ActiveSpells.GetExtraSkillBonus("Athletics", ListCheckName)
+            return Character.Combat.GetSkillAttackModifier("Athletics") + Character.ActiveSpells.GetExtraSkillBonus("Athletics", ListCheckName)
                 - Character.Combat.CircumstancePenalty("Athletics");
         }
 
@@ -187,7 +187,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static AIDegreeOdds GetAIGrappleOdds(PlayerCharacter Character, PlayerCharacter Target, Weapon GripWeapon)
         {
             AIDegreeOdds Odds = new AIDegreeOdds();
-            Odds.AddRoll(GetGrappleModifier(Character, GripWeapon), GetMultipleAttackPenalty(Character, GripWeapon), SaveDifficulty.GetManeuverDC(Target, "Fortitude", "Grapple"));
+            Odds.AddSkillRoll(Character, "Athletics", GetGrappleModifier(Character, GripWeapon), GetMultipleAttackPenalty(Character, GripWeapon), SaveDifficulty.GetManeuverDC(Target, "Fortitude", "Grapple"));
             return Odds;
         }
 

@@ -20,6 +20,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<PlayerCharacter> ListControlledCharacter;
         private KnowledgeContainer Knowledge;
         public Camera3D Camera;
+        // The view of the fight the player drives its character in. Null outside of one.
+        private ActionCamera ActionView;
         FightCamera FightView;
         bool WheelUsedByMenu;
         // A right press that moves less than this before release is a click that cancels; more is a drag that turns the camera.
@@ -45,6 +47,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         WorldEditHistory EditorHistory;
 
         const double EncounterNoticeDuration = 4d;
+        // The foes of a fight in real time are already on their way.
+        const double RealTimeEncounterNoticeDuration = 1.5d;
         const int WaitingLogHeight = 480;
         OverworldEncounter ObservedEncounter;
         bool EncounterNoticeShown;
@@ -665,6 +669,152 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // The player drives its character in an action fight, seen from behind it.
+        public ActionCamera StartActionView(PlayerCharacter Fighter)
+        {
+            // It goes on with another character of its group: the view already follows it.
+            if (ActionView != null)
+            {
+                return ActionView;
+            }
+
+            ActionView = new ActionCamera(MapManager, Fighter, Camera, Session.View);
+            Camera = ActionView.Camera;
+            Session.View = CameraStyle.Orbit;
+            return ActionView;
+        }
+
+        // The player leaves the character it drives in an action fight to the AI, and goes on with another one of its group, in the fight and after it.
+        public void DriveInFight(PlayerCharacter NextFighter)
+        {
+            Session.TakeCharacter(NextFighter);
+            Session.View = CameraStyle.Orbit;
+            ActiveControlledCharacter = NextFighter;
+            foreach (ActionPanel OpenPanel in ActionHolder.GetActionPanels())
+            {
+                if (OpenPanel is ActionPanelThirdPersonControlCharacter)
+                {
+                    ActionHolder.Remove(OpenPanel);
+                    ActionHolder.AddToPanelListAndSelect(new ActionPanelThirdPersonControlCharacter(this, NextFighter, MapManager, ActionHolder));
+                    // It looks through a camera of its own once the fight is over.
+                    ActionView.CameraBeforeFight = Camera;
+                }
+            }
+
+            ActionView.Follow(NextFighter);
+            Camera = ActionView.Camera;
+        }
+
+        public bool IsInActionFight()
+        {
+            return ActionView != null;
+        }
+
+        // The fight is over: the player gets back the view it had, which goes to its place from where the fight was seen.
+        public void EndActionView()
+        {
+            if (ActionView == null)
+            {
+                return;
+            }
+
+            Camera = ActionView.CameraBeforeFight;
+            Camera.CameraPosition3D = ActionView.Camera.CameraPosition3D;
+            Camera.LookAtTarget = ActionView.Camera.LookAtTarget;
+            WorldAnchor.Look(Camera);
+            Session.View = ActionView.ViewBeforeFight;
+            ActionView = null;
+        }
+
+        // The commands of an action fight held or pressed this frame.
+        public ActionInput ReadActionInput(KeyboardState Held)
+        {
+            ActionInput Input = new ActionInput();
+            if (ActiveInputManager != _deviceInput)
+            {
+                return Input;
+            }
+
+            // The keys chosen to move, and the letters under the hand that leaves the mouse to the other.
+            if (ActiveInputManager.InputLeftHold() || (OwnsKeyboard && Held.IsKeyDown(Keys.A)))
+            {
+                Input.Move.X = -1f;
+            }
+            else if (ActiveInputManager.InputRightHold() || (OwnsKeyboard && Held.IsKeyDown(Keys.D)))
+            {
+                Input.Move.X = 1f;
+            }
+
+            if (ActiveInputManager.InputUpHold() || (OwnsKeyboard && Held.IsKeyDown(Keys.W)))
+            {
+                Input.Move.Y = 1f;
+            }
+            else if (ActiveInputManager.InputDownHold() || (OwnsKeyboard && Held.IsKeyDown(Keys.S)))
+            {
+                Input.Move.Y = -1f;
+            }
+
+            if (OwnsKeyboard)
+            {
+                Input.Sprints = Held.IsKeyDown(Keys.LeftShift) || Held.IsKeyDown(Keys.RightShift);
+                Input.Attacks = MouseHelper.InputLeftButtonPressed();
+                Input.Guards = MouseHelper.InputRightButtonHold();
+                Input.Dodges = KeyPressed(Keys.Space, Held);
+                Input.SwitchesTarget = KeyPressed(Keys.Tab, Held);
+                Input.OpensShortcuts = KeyPressed(Keys.K, Held);
+                if (KeyPressed(Keys.Q, Held))
+                {
+                    Input.CharacterStep = -1;
+                }
+                else if (KeyPressed(Keys.E, Held))
+                {
+                    Input.CharacterStep = 1;
+                }
+
+                Input.PartyOrder = ReadPartyOrder(Held);
+                for (int S = 0; S < ActionShortcuts.SlotCount; S++)
+                {
+                    if (KeyPressed(Keys.D1 + S, Held) || KeyPressed(Keys.NumPad1 + S, Held))
+                    {
+                        Input.Shortcut = S;
+                    }
+                }
+            }
+
+            foreach (GamepadInput Pad in Pads)
+            {
+                Pad.ReadActionInput(Input);
+            }
+
+            return Input;
+        }
+
+        // The keys around the hand that moves the character.
+        private ActionOrders.Orders ReadPartyOrder(KeyboardState Held)
+        {
+            if (KeyPressed(Keys.F, Held))
+            {
+                return ActionOrders.Orders.AttackTarget;
+            }
+
+            if (KeyPressed(Keys.R, Held))
+            {
+                return ActionOrders.Orders.StayClose;
+            }
+
+            if (KeyPressed(Keys.C, Held))
+            {
+                return ActionOrders.Orders.FallBack;
+            }
+
+            if (KeyPressed(Keys.V, Held))
+            {
+                return ActionOrders.Orders.FightFreely;
+            }
+
+            return ActionOrders.Orders.None;
+        }
+
         public bool PausePressed()
         {
             if (KeyPressed(Keys.P))
@@ -1123,6 +1273,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (InLocalEncounter && !EncounterNoticeShown)
             {
                 EncounterNoticeRemaining = EncounterNoticeDuration;
+                if (Encounter.RealTime)
+                {
+                    EncounterNoticeRemaining = RealTimeEncounterNoticeDuration;
+                }
+
                 EncounterNoticeShown = true;
             }
         }
@@ -1146,7 +1301,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             if (InLocalEncounter && ObservedEncounter != null)
             {
-                HealthBars.DrawRoster(g, ObservedEncounter);
+                HealthBars.DrawRoster(g, ObservedEncounter, Session.Controlled);
                 if (!HasEncounterPanel())
                 {
                     DrawWaitingLog(g, ObservedEncounter);
@@ -1237,6 +1392,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Announcing)
             {
                 Selectedy = Height * 0.2f;
+                if (ObservedEncounter != null && ObservedEncounter.RealTime)
+                {
+                    // Over the foe that runs in, not across it.
+                    Selectedy = Height * 0.06f;
+                }
             }
             else
             {

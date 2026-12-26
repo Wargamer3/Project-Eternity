@@ -10,7 +10,7 @@ using SharpGLTF.Schema2;
 namespace ProjectEternity.Core.Rendering
 {
     /// <summary>
-    /// A model file read in the background: the parsed file, its scene, the geometry of its meshes, its effect definition and its decoded pictures.
+    /// A model file read in the background: the parsed file, its scene, the geometry of its meshes, their morph targets, its effect definition and its decoded pictures.
     /// Every model made from it gets its own GPU resources and its own animation, and the file is read only once.
     /// </summary>
     public sealed class ModelFile
@@ -30,6 +30,7 @@ namespace ProjectEternity.Core.Rendering
         // The pictures by their index in the definition.
         internal GltfPreparedImage[] ArrayImage;
         internal readonly Dictionary<int, GltfMeshGeometry> DicGeometryByMesh;
+        public readonly Dictionary<GltfPrimitiveGeometry, MorphTargetData> DicMorphTargetByGeometry;
 
         /// <summary>
         /// Starts reading the file. The files sharing a DiskLock come off the disk one after the other: a hard disk reading several at once spends its time moving between them.
@@ -41,6 +42,7 @@ namespace ProjectEternity.Core.Rendering
             WriteTime = File.GetLastWriteTimeUtc(FilePath);
             ReadLock = new object();
             DicGeometryByMesh = new Dictionary<int, GltfMeshGeometry>();
+            DicMorphTargetByGeometry = new Dictionary<GltfPrimitiveGeometry, MorphTargetData>();
             ThreadPool.QueueUserWorkItem(Read);
         }
 
@@ -93,7 +95,9 @@ namespace ProjectEternity.Core.Rendering
             Definition = VisualEffectAnimation.FromModel(Scene, NeutralEffectMetadata.Instance);
             foreach (Mesh ModelMesh in Scene.Root.LogicalMeshes)
             {
-                DicGeometryByMesh.Add(ModelMesh.LogicalIndex, new GltfMeshGeometry(Scene, ModelMesh));
+                GltfMeshGeometry MeshGeometry = new GltfMeshGeometry(Scene, ModelMesh);
+                DicGeometryByMesh.Add(ModelMesh.LogicalIndex, MeshGeometry);
+                PrepareMorphTargets(MeshGeometry);
             }
 
             ArrayImage = new GltfPreparedImage[Definition.Images.Count];
@@ -112,6 +116,17 @@ namespace ProjectEternity.Core.Rendering
             Parallel.ForEach(ListTexture, DecodeOptions, PrepareImage);
         }
 
+        private void PrepareMorphTargets(GltfMeshGeometry MeshGeometry)
+        {
+            foreach (GltfPrimitiveGeometry ActivePrimitive in MeshGeometry.ListPrimitive)
+            {
+                if (ActivePrimitive.MorphTargetCount > 0 && ActivePrimitive.ArrayPositionDelta.Length <= MorphTargetData.MaximumPositionCount)
+                {
+                    DicMorphTargetByGeometry.Add(ActivePrimitive, new MorphTargetData(ActivePrimitive));
+                }
+            }
+        }
+
         private void PrepareImage(Texture ModelTexture)
         {
             GltfImage.ColorProcessings ColorProcessing = GltfImage.ColorProcessings.Premultiplied;
@@ -122,6 +137,17 @@ namespace ProjectEternity.Core.Rendering
 
             int ImageIndex = Definition.TextureToImage[ModelTexture.LogicalIndex];
             ArrayImage[ImageIndex] = new GltfPreparedImage(string.Empty, Definition.Images[ImageIndex].Name, ModelTexture.PrimaryImage.Content.Content, ColorProcessing, 0f, false);
+        }
+
+        /// <summary>
+        /// True once a model can be made from the file without waiting.
+        /// </summary>
+        public bool IsRead()
+        {
+            lock (ReadLock)
+            {
+                return ReadEnded;
+            }
         }
 
         /// <summary>

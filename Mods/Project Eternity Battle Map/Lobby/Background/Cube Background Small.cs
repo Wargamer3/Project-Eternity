@@ -13,7 +13,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private Texture2D sprBarLeft;
         private Texture2D sprBarMiddle;
 
-        private RenderTarget2D CubeRenderTarget;
+        //Every screen draws its cube again before showing it, so they all share one picture.
+        private static RenderTarget2D CubeRenderTarget;
         private BlendState CubeTargetBlend;
         private Model Cube;
 
@@ -36,16 +37,24 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             sprBarMiddle = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Shop/Bar Middle");
 
             Cube = Content.Load<Model>("Deathmatch/Lobby Menu/Cube thing");
-
-            int CubeTargetHeight = 900;
-            CubeRenderTarget = new RenderTarget2D(GameScreen.GraphicsDevice, (int)(CubeTargetHeight * 1.777777f), CubeTargetHeight, false,
-                GameScreen.GraphicsDevice.PresentationParameters.BackBufferFormat, DepthFormat.Depth24, 16, RenderTargetUsage.DiscardContents);
         }
 
         public void Unload()
         {
-            CubeRenderTarget.Dispose();
+            ReleasePicture();
             CubeTargetBlend.Dispose();
+        }
+
+        /// <summary>
+        /// Gives back the memory of the picture. The next screen that shows a cube creates it again.
+        /// </summary>
+        public static void ReleasePicture()
+        {
+            if (CubeRenderTarget != null)
+            {
+                CubeRenderTarget.Dispose();
+                CubeRenderTarget = null;
+            }
         }
 
         public void Update(GameTime gameTime)
@@ -54,6 +63,13 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public void BeginDraw(CustomSpriteBatch g)
         {
+            if (CubeRenderTarget == null)
+            {
+                int CubeTargetHeight = 900;
+                CubeRenderTarget = new RenderTarget2D(GameScreen.GraphicsDevice, (int)(CubeTargetHeight * 1.777777f), CubeTargetHeight, false,
+                    GameScreen.GraphicsDevice.PresentationParameters.BackBufferFormat, DepthFormat.Depth24, 16, RenderTargetUsage.DiscardContents);
+            }
+
             g.GraphicsDevice.SetRenderTarget(CubeRenderTarget);
             g.GraphicsDevice.Clear(Color.Transparent);
             float aspectRatio = 1f;

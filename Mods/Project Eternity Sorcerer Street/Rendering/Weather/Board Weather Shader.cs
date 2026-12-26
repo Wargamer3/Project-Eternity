@@ -17,6 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Effect WeatherEffect;
         public float SquareSize;
         private Texture2D sprClouds;
+        private Texture2D sprLeaves;
         private SamplerState PreviousSamplerState;
 
         public void Begin(GraphicsDevice g, ContentManager Content, Camera3D BoardCamera, float SquareSize, Vector3 Light, float BoardHeight, bool IsBoardIn3D)
@@ -25,6 +26,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 WeatherEffect = Content.Load<Effect>("Shaders/Board Weather");
                 sprClouds = Content.Load<Texture2D>("Sorcerer Street/Ressources/Weather/Clouds");
+                sprLeaves = Content.Load<Texture2D>("Sorcerer Street/Ressources/Weather/Leaves");
             }
 
             this.SquareSize = SquareSize;
@@ -38,6 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             WeatherEffect.Parameters["SquareSize"].SetValue(SquareSize);
             WeatherEffect.Parameters["Light"].SetValue(Light);
             WeatherEffect.Parameters["CloudTexture"].SetValue(sprClouds);
+            WeatherEffect.Parameters["LeafTexture"].SetValue(sprLeaves);
 
             PreviousSamplerState = g.SamplerStates[0];
             g.BlendState = BlendState.AlphaBlend;

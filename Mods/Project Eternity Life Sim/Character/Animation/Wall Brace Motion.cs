@@ -105,6 +105,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
         
+            // The hands of a fighter that dodges into a wall stay on its guard.
+            if (Owner.Combat.CombatEncounter != null && Owner.Combat.CombatEncounter.RealTime)
+            {
+                return false;
+            }
+
             if (Owner.Combat.CarriedShieldVisual() != null || Owner.Animation.SecondWeapon.HoldsWeapon())
             {
                 return false;

@@ -57,7 +57,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             int PreviousFirstVisibleRowIndex = FirstVisibleRowIndex;
             RowScrollbar.Update(gameTime);
-            RowScrollbar.UpdateMouseWheel(RowListArea, RowsPerWheelNotch);
+            RowScrollbar.UpdateMouseWheel(RowsPerWheelNotch);
 
             bool RowUnderMouseChanged = MouseHelper.MouseMoved() || FirstVisibleRowIndex != PreviousFirstVisibleRowIndex;
             if (RowUnderMouseChanged && RowListArea.Contains(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y))

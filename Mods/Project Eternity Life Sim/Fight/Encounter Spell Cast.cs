@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<PlayerCharacter> ListReachedCreature;
         // Null until it took effect.
         private EncounterOrderedSequences FollowUps;
-        // The moment the spell leaves its user's hands.
+        // The moment the spell reaches its targets.
         private StrikeContact Release;
         // The moves that are part of the spell, those that come before what it does and those that come after. Null until they start.
         private EncounterGrantedMoves EarlierMoves;
@@ -151,6 +151,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
 
+                if (SpellToCast.SpellUser.Combat.CombatEncounter.RealTime)
+                {
+                    SpellToCast = SpellToCast.CreateHoldingAim(ListTarget, SpellCastContext);
+                }
+
                 Release = SpellToCast.SpellUser.Combat.CombatEncounter.StartSpellMotion(SpellToCast, ListTarget, SpellCastContext, Trigger != null);
                 Stage = Stages.WaitForRelease;
             }
@@ -203,6 +208,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Stage == Stages.ApplyCast)
             {
                 ListReachedCreature.AddRange(GetReachedCreatures());
+                ShowLanding();
                 SpellToCast.ApplyCast(Fight, ListTarget, ActionsSpent, Natural, Trigger, SpellCastContext, ListStartedSequence);
                 OfferTouches();
                 Stage = Stages.WaitForStartedSequences;
@@ -218,6 +224,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
 
+                FinishShownEffect();
                 SpellCastContext.LastingSpell.AddStruckCreatures(ListReachedCreature);
                 foreach (PlayerCharacter UnchangedCreature in SpellCastContext.LastingSpell.ListUnchangedCreature)
                 {
@@ -259,18 +266,51 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellToCast.OfferUserReactions(SpellCastContext.Outcome.CastingSpell);
         }
 
-        // In real time, a foe that fell to another blow while the spell was on its way is spared. False when nobody is left to target: the spell does nothing.
+        // What the spell does is seen on each creature it reaches. An attack is seen on the one it hits (EncounterSpellAttack), and the Strikes of its user by themselves.
+        private void ShowLanding()
+        {
+            SpellEffect ShownEffect = SpellCastContext.Outcome.CastingSpell.ShownEffect;
+            if (ShownEffect == null || SpellCastContext.Outcome.CastingSpell.Counteracted || SpellCastContext.IsSpellAttack() || SpellCastContext.HasUserActions())
+            {
+                return;
+            }
+
+            SpellDamageArea CastArea = SpellToCast.GetCastArea(ListTarget, SpellCastContext);
+            if (CastArea != null)
+            {
+                ShownEffect.LandInArea(CastArea);
+            }
+
+            foreach (PlayerCharacter ReachedCreature in SpellToCast.GetReachedCreatures(Fight, ListTarget, SpellCastContext))
+            {
+                ShownEffect.LandOn(ReachedCreature);
+            }
+        }
+
+        private void FinishShownEffect()
+        {
+            if (SpellCastContext.Outcome.CastingSpell.ShownEffect != null)
+            {
+                SpellCastContext.Outcome.CastingSpell.ShownEffect.Finish();
+            }
+        }
+
+        // In real time, a foe that fell to another blow while the spell was on its way is spared, and so is one that dodges a spell that flies at it. False when nobody is
+        // left to target: the spell does nothing.
         private bool SpareFallenFoes()
         {
             OverworldEncounter Encounter = SpellToCast.SpellUser.Combat.CombatEncounter;
-            if (!Encounter.RealTime)
+            // An area goes off where it is, whoever is still there.
+            if (!Encounter.RealTime || CastableSpell.HasArea(SpellCastContext.Area))
             {
                 return true;
             }
 
+            SpellEffect ShownEffect = SpellCastContext.Outcome.CastingSpell.ShownEffect;
             foreach (PlayerCharacter Foe in ListStandingFoe)
             {
-                if (Foe.CurrentHP <= 0)
+                bool IsDodged = ShownEffect != null && ShownEffect.CanBeDodged() && Encounter.Action.GetFighter(Foe).IsEvading();
+                if (Foe.CurrentHP <= 0 || IsDodged)
                 {
                     ListTarget.Remove(Foe);
                     if (ListTarget.Count == 0)
@@ -355,6 +395,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The spell does nothing, and what it cost is spent.
         private void LoseSpell(string Result)
         {
+            FinishShownEffect();
             if (EarlierMoves != null)
             {
                 EarlierMoves.EndFlights();

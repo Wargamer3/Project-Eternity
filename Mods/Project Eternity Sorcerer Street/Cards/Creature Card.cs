@@ -326,8 +326,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void LoadCardAssets(ContentManager Content)
         {
-            sprCard = Content.Load<Texture2D>("Sorcerer Street/Creature Cards/" + Path);
-            GamePiece.GltfPath = ContentPaths.GetReadPath(System.IO.Path.Combine("Content", ModelPath + ".glb"));
+            sprCard = LoadIllustration(Content);
+            GamePiece.GltfPath = GetModelFilePath();
+        }
+
+        public override Texture2D LoadIllustration(ContentManager Content)
+        {
+            return Content.Load<Texture2D>("Sorcerer Street/Creature Cards/" + Path);
+        }
+
+        public string GetModelFilePath()
+        {
+            return ContentPaths.GetReadPath(System.IO.Path.Combine("Content", ModelPath + ".glb"));
         }
 
         /// <summary>

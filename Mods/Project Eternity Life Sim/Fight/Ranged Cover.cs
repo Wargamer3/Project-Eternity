@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public abstract int GetCreatureArmorBonus(int SizeDifference);
     }
 
-    internal readonly struct RangedCover
+    public readonly struct RangedCover
     {
         public const int LesserCoverBonus = 1;
         internal readonly bool Blocked;
@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // fight it can't see through, as a wall of ice; or when the viewer sees the point through the eyes of a barrier it raised, as a wall of flesh. Like a measure
         // of cover, a field without ground or without a cover rule blocks nothing. The point is in the frame of the viewer's chunk. A point in a neighboring chunk is
         // checked against that chunk's solids too.
-        internal static bool HasClearSight(PlayerCharacter Viewer, Vector3 Point)
+        public static bool HasClearSight(PlayerCharacter Viewer, Vector3 Point)
         {
             return HasDirectSight(Viewer, Point) || SeesThroughBarrierEyes(Viewer, Point);
         }

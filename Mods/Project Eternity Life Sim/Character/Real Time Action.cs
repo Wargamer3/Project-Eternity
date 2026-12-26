@@ -4,7 +4,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // The timing of a character's actions in real-time combat: when it may decide, the wind-up of a strike up to its impact, and the recovery after it.
     // Whoever runs the character applies its own rule at the impact, then calls FinishStrike.
-    // An action that its own steps time, such as a move or a spell, goes from BeginAction to FinishAction instead.
     public sealed class CharacterRealTimeAction
     {
         public const double StrikeImpactFraction = 1d / 3d;
@@ -23,9 +22,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private double RecoverySeconds;
         private double DecisionRemaining;
         private bool _StrikeAnimationPlaying;
-        private bool ActionInProgress;
-        private double ActionElapsedSeconds;
-        private int StartingActions;
 
         public bool StrikeAnimationPlaying { get { return _StrikeAnimationPlaying; } }
 
@@ -36,7 +32,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool IsFree()
         {
-            return !WindingUp && RecoveryRemaining <= 0d && !ActionInProgress;
+            return !WindingUp && RecoveryRemaining <= 0d;
         }
 
         public bool IsWindingUp()
@@ -134,43 +130,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 RecoveryRemaining = 0d;
             }
-        }
-
-        // How many actions the character has as it decides: those it uses set how long it recovers.
-        public void NoteActions(int Actions)
-        {
-            StartingActions = Actions;
-        }
-
-        public int GetStartingActions()
-        {
-            return StartingActions;
-        }
-
-        public void BeginAction()
-        {
-            ActionInProgress = true;
-            ActionElapsedSeconds = 0d;
-        }
-
-        public bool IsActing()
-        {
-            return ActionInProgress;
-        }
-
-        public void AdvanceAction(double Seconds)
-        {
-            if (ActionInProgress)
-            {
-                ActionElapsedSeconds += Seconds;
-            }
-        }
-
-        // Ends the action; the character recovers for what is left of MinimumSeconds once it is over.
-        public void FinishAction(double MinimumSeconds)
-        {
-            ActionInProgress = false;
-            RecoveryRemaining = Math.Max(RecoveryRemaining, MinimumSeconds - ActionElapsedSeconds);
         }
 
         // Counts down to the next decision and returns true when one is due, starting the next interval.

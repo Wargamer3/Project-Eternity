@@ -7,16 +7,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class AutomaticBonuses
     {
         public enum Statistics { AttackRolls, WeaponDice, ArmorClass, SavingThrows, Fortitude, Reflex, Will, Perception, SpellAttackRolls, SpellDC, ClassDC }
-        public enum PermanentStatistics : byte { ArmorClass, SavingThrows, Perception, SpellAttackRolls, SpellDC }
+        public enum PermanentStatistics : byte { ArmorClass, SavingThrows, Perception, SpellAttackRolls, SpellDC, SpeedFeet, HitPoints, UntrainedSkills }
 
         public int AttackBonus;
         // How many damage dice its weapons and unarmed attacks have at least, 0 for those of the weapon.
         public int WeaponDiceCount;
         public int ArmorClassBonus;
         public int ClassDCBonus;
+        // What it adds to the checks of the skills it isn't trained in.
+        public int UntrainedSkillBonus;
         private readonly Dictionary<string, int> DicBonusByProficiencyPath;
         // Bonuses over the ones above, which all add up.
         private int PermanentArmorClassBonus;
+        private int PermanentSpeedBonusFeet;
+        // What it adds to the Hit Points of the ancestry.
+        private int PermanentHitPointBonus;
+        private int PermanentUntrainedSkillBonus;
         private readonly Dictionary<string, int> DicPermanentBonusByProficiencyPath;
 
         public AutomaticBonuses()
@@ -31,8 +37,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WeaponDiceCount = 0;
             ArmorClassBonus = 0;
             ClassDCBonus = 0;
+            UntrainedSkillBonus = 0;
             DicBonusByProficiencyPath.Clear();
             PermanentArmorClassBonus = 0;
+            PermanentSpeedBonusFeet = 0;
+            PermanentHitPointBonus = 0;
+            PermanentUntrainedSkillBonus = 0;
             DicPermanentBonusByProficiencyPath.Clear();
         }
 
@@ -107,6 +117,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ArmorClassBonus + PermanentArmorClassBonus;
         }
 
+        public int GetSpeedBonusFeet()
+        {
+            return PermanentSpeedBonusFeet;
+        }
+
+        public int GetHitPointBonus()
+        {
+            return PermanentHitPointBonus;
+        }
+
+        // What it adds to the checks of the skills it isn't trained in.
+        public int GetUntrainedSkillBonus()
+        {
+            return UntrainedSkillBonus + PermanentUntrainedSkillBonus;
+        }
+
         // A bonus over all the others, as that of an iconic trait.
         public void Add(PermanentStatistics Statistic, int Amount)
         {
@@ -133,6 +159,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case PermanentStatistics.SpellDC:
                     AddToProficiency("Spell DC", Amount);
                     break;
+
+                case PermanentStatistics.SpeedFeet:
+                    PermanentSpeedBonusFeet += Amount;
+                    break;
+
+                case PermanentStatistics.HitPoints:
+                    PermanentHitPointBonus += Amount;
+                    break;
+
+                case PermanentStatistics.UntrainedSkills:
+                    PermanentUntrainedSkillBonus += Amount;
+                    break;
             }
         }
 
@@ -148,6 +186,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WeaponDiceCount = Source.WeaponDiceCount;
             ArmorClassBonus = Source.ArmorClassBonus;
             ClassDCBonus = Source.ClassDCBonus;
+            UntrainedSkillBonus = Source.UntrainedSkillBonus;
             DicBonusByProficiencyPath.Clear();
             foreach (KeyValuePair<string, int> SourceBonus in Source.DicBonusByProficiencyPath)
             {
@@ -155,6 +194,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             PermanentArmorClassBonus = Source.PermanentArmorClassBonus;
+            PermanentSpeedBonusFeet = Source.PermanentSpeedBonusFeet;
+            PermanentHitPointBonus = Source.PermanentHitPointBonus;
+            PermanentUntrainedSkillBonus = Source.PermanentUntrainedSkillBonus;
             DicPermanentBonusByProficiencyPath.Clear();
             foreach (KeyValuePair<string, int> SourcePermanentBonus in Source.DicPermanentBonusByProficiencyPath)
             {

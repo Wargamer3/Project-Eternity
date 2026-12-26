@@ -764,6 +764,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int HitPointsBefore = Target.CurrentHP;
             Field.Report(OpeningLine);
             HealCreature(Target, Target.Vitality.CountOnce(Target, Source.SourceSpell, true, HealingRules.GetRestoredHitPoints(Field, Target, HealAmount, Source)), false);
+            if (Target.CurrentHP > HitPointsBefore)
+            {
+                MagicalHealingMemory.Note(Target, Source);
+            }
+
             Field.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" regained ").AddNumber(Target.CurrentHP - HitPointsBefore).AddText(" HP."));
         }
 
@@ -871,6 +876,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             CreatedEffect.HasBasicSave = FightRoll.HasBasic(Roll);
+            if (Outcome.ListAffliction.Count > 0)
+            {
+                CreatedEffect.AfflictionPath = Outcome.ListAffliction[0].AfflictionPath;
+            }
+
             return CreatedEffect;
         }
 

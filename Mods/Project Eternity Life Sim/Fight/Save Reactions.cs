@@ -174,6 +174,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Degree = StrikeDegree.CriticalSuccess;
                     }
                 }
+                else if (UsedReaction.DegreeChange == SaveReaction.DegreeChanges.BetterFailure)
+                {
+                    if (Degree == StrikeDegree.Failure)
+                    {
+                        Degree = StrikeDegree.Success;
+                    }
+                }
                 else if (UsedReaction.DegreeChange == SaveReaction.DegreeChanges.OneDegreeBetter)
                 {
                     IsImproved = true;

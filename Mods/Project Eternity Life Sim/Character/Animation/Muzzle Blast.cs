@@ -9,6 +9,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float LongestWaitSeconds = .1f;
         // The smoke gathers this far ahead of the barrel.
         private const float CloudMeters = .8f;
+        private const float LightMeters = 6f;
+        private const float LightStrength = 1.4f;
+        private const float LightSeconds = .14f;
 
         private readonly PlayerCharacter Shooter;
         private readonly Weapon Gun;
@@ -52,7 +55,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Matrix Muzzle = Matrix.CreateScale(1f / PracticeMath.UnitsPerMeter) * Visual.GetMuzzle(Resources) * Shooter.Animation.GetWeaponWorld(Gun);
             Vector3 Mouth = WorldAnchor.Absolute(Muzzle.Translation);
             Muzzle.Translation = Vector3.Zero;
-            WorldBursts.Add(WorldBursts.GunFlash, Mouth, Muzzle);
+            WorldBurst Flash = new WorldBurst(WorldBursts.GunFlash, Mouth, Muzzle);
+            Flash.Light = new BurstLight(new Vector3(1f, .72f, .38f) * LightStrength, LightMeters * PracticeMath.UnitsPerMeter, Vector3.Zero, LightSeconds);
+            WorldBursts.Add(Flash);
             Vector3 Cloud = Mouth + Muzzle.Up * (CloudMeters * PracticeMath.UnitsPerMeter);
             WorldBursts.Add(WorldBursts.GunSmoke, Cloud, Matrix.CreateScale(Muzzle.Up.Length()));
         }

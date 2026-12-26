@@ -19,6 +19,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public SorcererStreetLobby(bool UseOnline)
             : base(UseOnline)
         {
+            MemoryOptions.LoadOptions();
             MapInfo.MapInfoTemplate = new SorcererStreetMapInfo();
             Card.Init();
             MenuHelper.Init(Content);
@@ -132,11 +133,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void OpenOptions()
         {
-            if (ScreenOptions.CanChooseScreenSize())
-            {
-                PushScreen(new ChooseScreenSizeScreen());
-                sndButtonClick.Play();
-            }
+            PushScreen(new LobbyOptionsScreen());
+            sndButtonClick.Play();
         }
     }
 }

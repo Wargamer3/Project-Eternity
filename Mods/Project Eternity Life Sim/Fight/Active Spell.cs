@@ -23,6 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool EndsWhenWeaponReleased;
         // The weapon can't leave the hand of the creature, as metal welded to it.
         public bool KeepsWeaponInHand;
+        // How it is seen while it lasts. Null for one that shows nothing.
+        public SpellLook Look;
         // The creature the spell was cast at, the first of its targets. Null for a spell cast at none.
         public PlayerCharacter CastTarget;
         // The DC of the spell user's spells when it cast the spell, which a counteract check is against. 0 for a spell user without a spellcasting source.
@@ -212,10 +214,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<ActiveSpellHealingCheck> ListHealingCheck;
         // The flat checks that end persistent damage it makes easier for the creatures it affects.
         public readonly List<ActiveSpellPersistentCheck> ListPersistentCheck;
+        // For an illusion: whether each creature with true sight that checked it sees through it.
+        public readonly Dictionary<PlayerCharacter, bool> DicSeenThroughByObserver;
         // The fortune it gives the creatures it affects on their next roll of a kind.
         public readonly List<ActiveSpellRollFortune> ListRollFortune;
         // The effects a success against becomes a critical success for the creatures it affects: those with one of these traits.
         public readonly List<string> ListImprovedSaveTraitPath;
+        // The care it gives the creatures it affects against their afflictions, as a treated poison.
+        public readonly List<AfflictionCare> ListAfflictionCare;
         // The spell ends for a creature it affects once the creature made one of these rolls (RollNames), as a bonus to its next attack. Empty for a spell that stays.
         public string EndsAfterRolls;
         // The attack rolls of the creatures it affects ignore circumstance penalties and the flat checks against concealed or hidden creatures.
@@ -395,8 +401,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListHealingReduction = new List<ActiveSpellHealingReduction>();
             ListHealingCheck = new List<ActiveSpellHealingCheck>();
             ListPersistentCheck = new List<ActiveSpellPersistentCheck>();
+            DicSeenThroughByObserver = new Dictionary<PlayerCharacter, bool>();
             ListRollFortune = new List<ActiveSpellRollFortune>();
             ListImprovedSaveTraitPath = new List<string>();
+            ListAfflictionCare = new List<AfflictionCare>();
             EndsAfterRolls = string.Empty;
             ListSummoned = new List<PlayerCharacter>();
             ListAnchored = new List<PlayerCharacter>();
@@ -762,6 +770,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // True for a care that lasts until the next save against the affliction.
+        public bool IsSaveCareFor(Affliction Asset)
+        {
+            foreach (AfflictionCare GivenCare in ListAfflictionCare)
+            {
+                if (GivenCare.EndsAfterSave && GivenCare.IsFor(Asset))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // True when the effects of the spell gave it something that lasts. A spell without them ends once it is cast.
         public bool HasLastingEffects()
         {
@@ -773,7 +795,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool ChangesBody = Form != null || ListUnarmedAttack.Count > 0 || ListReach.Count > 0 || MinimumReachFeet > 0 || GivesSize || ConjuredWeapon != null
                 || AttackTraitPath.Length > 0;
             bool ChangesFoes = ListMarkModifier.Count > 0 || ListStruckDamage.Count > 0 || ListWardModifier.Count > 0 || ListConditionRelief.Count > 0 || ListAddedTrait.Count > 0;
-            bool ChangesRecovery = ListHealingBonus.Count > 0 || ListHealingReduction.Count > 0 || ListHealingCheck.Count > 0 || ListPersistentCheck.Count > 0 || HoldsAffliction;
+            bool ChangesRecovery = ListHealingBonus.Count > 0 || ListHealingReduction.Count > 0 || ListHealingCheck.Count > 0 || ListPersistentCheck.Count > 0 || HoldsAffliction
+                || ListAfflictionCare.Count > 0;
             bool ChangesActions = FlightRule != null || ListStrikeDamage.Count > 0 || ForcesLethalStrikes || ListModifier.Count > 0 || ListUntrainedSkill.Count > 0
                 || GrantedSpellPath.Length > 0 || ListRollFortune.Count > 0 || IgnoresAttackHindrances || GivesReactions || ListGrantedFeat.Count > 0
                 || DamageShare != null || RollNudge > 0 || RerolledNumber > 0 || IgnoredMoveCost > 0 || CrossesSpaces || LeapFeet > 0 || LiftedConditionName.Length > 0

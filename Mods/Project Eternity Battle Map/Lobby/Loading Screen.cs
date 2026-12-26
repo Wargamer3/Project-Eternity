@@ -49,6 +49,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                     ScreenToLoad.TogglePreview(true);
                     RemoveScreen(this);
                     ListGameScreen.Insert(0, ScreenToLoad);
+                    MatchMemory.ReleaseLobbyAndLoading();
                 }
             }
         }

@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const string ReflexSave = "Reflex";
         private const int StandardCoverBonus = 2;
         private const int GreaterCoverBonus = 4;
-        private const float WallFeet = 5f;
+        public const float WallFeet = 5f;
 
         public static bool IsTaken(PlayerCharacter Creature)
         {
@@ -35,16 +35,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // True for a creature that is prone, stands beside a wall or already has cover from a foe.
+        // True for a creature that is prone, stands beside a wall, already has cover from a foe, or is where it finds cover anywhere.
         public static bool CanTake(Skirmish Fight, PlayerCharacter Creature)
         {
-            return Creature.Combat.Prone || HasCover(Fight, Creature);
+            return Creature.Combat.Prone || IsInCoverTerrain(Creature) || HasCover(Fight, Creature);
+        }
+
+        private static bool IsInCoverTerrain(PlayerCharacter Creature)
+        {
+            foreach (NaturalSurroundings.Terrains CoverTerrain in Creature.Combat.ListCoverTerrain)
+            {
+                if (Creature.Combat.WildSkills.Surroundings.IsIn(CoverTerrain))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // True for a creature that stands beside a wall or behind something that covers it from a foe.
         public static bool HasCover(Skirmish Fight, PlayerCharacter Creature)
         {
-            if (WallContact.IsBesideWall(Fight, Creature, WallFeet))
+            if (Fight.AISurroundings.IsBesideWall(Creature))
             {
                 return true;
             }
@@ -94,7 +107,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return GreaterCoverBonus;
             }
 
-            if (CoverBonus > 0 || WallContact.IsBesideWall(Fight, Creature, WallFeet))
+            if (CoverBonus > 0 || Fight.AISurroundings.IsBesideWall(Creature))
             {
                 return StandardCoverBonus;
             }

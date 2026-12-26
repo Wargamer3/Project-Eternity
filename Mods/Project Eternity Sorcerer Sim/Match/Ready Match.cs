@@ -47,6 +47,22 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             return File.Exists(ContentPaths.GetReadPath(BoardsPath + BoardPath + MapExtension));
         }
 
+        // Adds cards to the collection the results of the match show and give back.
+        public void AddToCollection(CardPile AddedPile)
+        {
+            foreach (CardInfo AddedCard in AddedPile.CreateMatchBook(string.Empty, Board.Content).ListCard)
+            {
+                MatchPlayer.Inventory.GlobalBook.AddCopies(AddedCard.Card, AddedCard.QuantityOwned);
+            }
+        }
+
+        // Deals again from the book the sorcerer has now. The visuals of its spells load here, not in the middle of the match.
+        public void ChangeBook()
+        {
+            MatchPlayer.TakeBook();
+            Board.SpellVisuals.Preload(MatchPlayer);
+        }
+
         // Puts the match on screen.
         public void Start(List<GameScreen> ListGameScreen)
         {

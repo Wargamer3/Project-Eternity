@@ -22,6 +22,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // A motion eases into the next one that fast, and a body that was already on the ground settles more slowly.
         private const float TransitionSeconds = .2f;
+        // How long a body that moves on still shows the recoil from a blow.
+        private const double ShownRecoilSeconds = .35d;
         private const float GroundTransitionSeconds = .55f;
         private const float ReleaseTransitionSeconds = .4f;
         private const string CatchClipName = "Catch One Handed";
@@ -42,6 +44,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Weapon StrikeClipWeapon;
         private string StrikeClip;
         private bool CombatMotionPaused;
+        // Where the combat clip stands while an action fight times it (ActionFighter), in seconds. Negative when it plays on its own.
+        private double ActionClipSeconds = -1d;
         internal SwingBuiltDoorAction DoorMotion;
         internal bool DoorMotionPlaying => DoorMotion != null;
         private ParkourContactPose ParkourEntryPose;
@@ -56,9 +60,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A landed hit whose sparks wait for the swing to reach the body, as its reaction does.
         private bool HitSparksPending;
         public readonly CharacterProjectiles Projectiles;
+        public readonly CharacterSpellEffects SpellEffects;
+        private readonly CharacterLastingEffects LastingEffects;
         public readonly HangingWeaponMotion HangingWeapon;
         public readonly BowDrawMotion BowDraw;
         public readonly SecondWeaponMotion SecondWeapon;
+        private readonly ActionGuardPose GuardPose;
+        private readonly ActionFootwork Footwork;
         // Set while the body lies downed: the collapse, then the downed idle, pose every bone, so the walking layers leave it alone.
         internal bool Downed;
         public readonly ProneMotion ProneBody;
@@ -126,9 +134,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FlyingPose = new FlyingPoseMotion(Character);
             ConditionIdle = new ConditionIdleMotion(Character);
             Projectiles = new CharacterProjectiles(Character);
+            SpellEffects = new CharacterSpellEffects(Character);
+            LastingEffects = new CharacterLastingEffects(Character);
             HangingWeapon = new HangingWeaponMotion(Character, false);
             BowDraw = new BowDrawMotion(Character);
             SecondWeapon = new SecondWeaponMotion(Character);
+            GuardPose = new ActionGuardPose(Character);
+            Footwork = new ActionFootwork(Character);
             ListPreparedStep = new List<AutomatedAction>();
         }
 
@@ -355,7 +367,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PlayClipForBodyState(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 PosedYaw = ThirdPersonRig.YawOf(Character.RotationMatrix);
                 double PreviousSeconds = BodyModel.AnimationSeconds;
-                BodyModel.Update(gameTime);
+                if (ActionClipSeconds >= 0d && CombatMotionPlaying)
+                {
+                    BodyModel.SetAnimationSeconds(Math.Min(ActionClipSeconds, CombatMotionEndSeconds));
+                }
+                else
+                {
+                    BodyModel.Update(gameTime);
+                }
                 if (!HasHumanSkeleton())
                 {
                     CreatureSteps.FollowGround(BodyModel, PreviousSeconds, gameTime.ElapsedGameTime.TotalSeconds, GroundSpeed / BodyScale);
@@ -382,7 +401,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Character.Movement.ShieldMovement.PoseBody(Character, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     SecondWeapon.PoseBody(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     GrappleHold.PoseGrip(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                    GuardPose.FollowBlow();
                     EaseCombatTransition(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                    PoseFootwork(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     PoseSprings();
                     PoseFace(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     return;
@@ -417,6 +438,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Character.Movement.TwoHandedMovement.PoseBody(Character, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 Character.Movement.ShieldMovement.PoseBody(Character, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 SecondWeapon.PoseBody(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                GuardPose.PoseBody(BodyModel, GetHandsName(), Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                Footwork.LeaveGround();
                 Character.Movement.TraversalEquipment.PoseBody(Character, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 FootPlant.Apply(Character, Shift);
                 Character.Movement.WallBrace.PoseBody(Character);
@@ -602,6 +625,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CombatMotionClip = Clip;
             CombatMotionEndSeconds = Math.Min(EndSeconds, BodyModel.AnimationDuration(Clip));
             CombatMotionPaused = false;
+            ActionClipSeconds = -1d;
             SecondWeapon.EndMotion();
             BodyModel.IsLooping = false;
             BodyModel.PlayAnimation(Clip);
@@ -631,6 +655,73 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CombatMotionPaused = true;
                 BodyModel.SetAnimationSeconds(Seconds);
             }
+        }
+
+        // An attack of an action fight, posed by SetActionClipSeconds until LetActionClipPlay. A body without the clip makes the usual one of the weapon.
+        public void PlayActionAttack(Weapon AttackWeapon, string ClipName)
+        {
+            string Clip = FindClip(BodyModel, ClipName);
+            if (Clip == null)
+            {
+                Clip = GetWeaponStrikeClip(AttackWeapon, null);
+            }
+
+            if (Clip == null)
+            {
+                return;
+            }
+
+            PlayCombatMotion(Clip);
+            StrikeClipWeapon = AttackWeapon;
+            StrikeClip = Clip;
+            SecondWeapon.BeginMotion(AttackWeapon);
+        }
+
+        // The blow of an action fight carries the body forward: its feet stay on the ground.
+        private void PoseFootwork(float Seconds)
+        {
+            OverworldEncounter Encounter = Character.Combat.CombatEncounter;
+            if (Encounter == null || !Encounter.RealTime || !CombatClipOwnsPose || CombatMotionClip != StrikeClip)
+            {
+                Footwork.LeaveGround();
+                return;
+            }
+
+            Footwork.PoseLegs(BodyModel.Armature, Seconds);
+        }
+
+        // A motion of an action fight that keeps the weapon as it is held, as a dodge. False for a body without the clip.
+        public bool PlayActionMotion(string ClipName)
+        {
+            string Clip = FindClip(BodyModel, ClipName);
+            if (Clip == null)
+            {
+                return false;
+            }
+
+            PlayCombatMotion(Clip);
+            return true;
+        }
+
+        public void SetActionClipSeconds(double Seconds)
+        {
+            ActionClipSeconds = Seconds;
+        }
+
+        public void LetActionClipPlay()
+        {
+            ActionClipSeconds = -1d;
+        }
+
+        // The body goes back to its legs, before the end of the clip it was playing. The recoil from a blow shows for a moment first.
+        public void EndActionMotion()
+        {
+            if (CombatMotionClip == null || (CombatMotionClip == RecoilClip && BodyModel.AnimationSeconds < ShownRecoilSeconds))
+            {
+                return;
+            }
+
+            EndCombatMotion(CombatMotionClip);
         }
 
         internal void ResumeCombatMotion(string Clip)
@@ -750,6 +841,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             PlayRecoil(Clip);
+        }
+
+        // The body stops a blow with its shield, or else with what it holds. Sparks fly where they meet when the blow is turned aside.
+        public void MeetBlow(bool IsTurnedAside)
+        {
+            if (Character.Combat.HasShield)
+            {
+                BlockWithShield();
+            }
+            else if (!Character.Combat.Incapacitated)
+            {
+                string Clip = FindClip(BodyModel, "Parry " + GetHandsName());
+                if (Clip != null)
+                {
+                    PlayRecoil(Clip);
+                }
+            }
+
+            if (IsTurnedAside)
+            {
+                StartHitSparks();
+            }
         }
 
         // The body was moved by force from the place given, in the world, and staggers from there to where it stands now.
@@ -873,6 +986,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BodyModel.PrepareAnimation(FindClip(BodyModel, "Prone " + GetHandsName()));
             BodyModel.PrepareAnimation(FindClip(BodyModel, "Strike Down " + GetHandsName()));
             BodyModel.PrepareAnimation(FindClip(BodyModel, "Heavy Stagger " + GetHandsName()));
+            if (IsInRealTimeFight())
+            {
+                PrepareActionClips();
+            }
+
             BodyModel.PrepareAnimation(FindClip(BodyModel, "Grabbed " + GetHandsName()));
             Leap.PrepareClips();
             if (Character.Combat.HasShield)
@@ -886,6 +1004,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     BodyModel.PrepareAnimation(FindClip(BodyModel, CastMotion.ClipName));
                 }
             }
+        }
+
+        // What the body does in an action fight only: the attacks it chains, its dodges, its guard and its parry.
+        private void PrepareActionClips()
+        {
+            foreach (ActionAttack ChainedAttack in ActionMoveset.GetChain(ActionMoveset.GetWeapon(Character), Character.Combat.HasShield))
+            {
+                BodyModel.PrepareAnimation(FindClip(BodyModel, ChainedAttack.ClipName));
+            }
+
+            foreach (string DodgeClipName in ActionDodge.GetClipNames(GetHandsName()))
+            {
+                BodyModel.PrepareAnimation(FindClip(BodyModel, DodgeClipName));
+            }
+
+            BodyModel.PrepareAnimation(FindClip(BodyModel, ActionGuardPose.GuardClipPrefix + GetHandsName()));
+            BodyModel.PrepareAnimation(FindClip(BodyModel, ActionGuardPose.RaisedFistsClipPrefix + GetHandsName()));
+            BodyModel.PrepareAnimation(FindClip(BodyModel, "Parry " + GetHandsName()));
         }
 
         private void PrepareStrikeClips(Weapon StrikeWeapon)
@@ -1244,6 +1380,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Where a bone of the body was last drawn, in the render frame of the body. A body without the bone has its chest there.
         public Vector3 GetBonePosition(string BoneName)
         {
+            return GetBonePosition(BoneName, Character.WorldMatrix);
+        }
+
+        // Where a bone of the body is now in absolute space, even while nothing draws it.
+        public Vector3 GetAbsoluteBonePosition(string BoneName)
+        {
+            return WorldAnchor.Absolute(GetBonePosition(BoneName, GetCurrentBodyWorld()));
+        }
+
+        // Where its feet are now, in absolute space.
+        public Vector3 GetAbsoluteFeet()
+        {
+            return WorldAnchor.Absolute(GetCurrentBodyWorld().Translation);
+        }
+
+        private Matrix GetCurrentBodyWorld()
+        {
+            return Character.Rendering.GetBodyWorld(ChunkOrigin.Near(Character.SharedMapContex.CurrentMapInfo));
+        }
+
+        private Vector3 GetBonePosition(string BoneName, Matrix BodyWorld)
+        {
             if (BodyModel != null)
             {
                 foreach (NodeInstance ActiveNode in BodyModel.Armature.LogicalNodes)
@@ -1251,12 +1409,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     if (ActiveNode.Name == BoneName || (ActiveNode.Name != null && ActiveNode.Name.EndsWith(":" + BoneName, StringComparison.Ordinal)))
                     {
                         System.Numerics.Vector3 BonePosition = ActiveNode.ModelMatrix.Translation;
-                        return Vector3.Transform(new Vector3(BonePosition.X, BonePosition.Y, BonePosition.Z), Character.WorldMatrix);
+                        return Vector3.Transform(new Vector3(BonePosition.X, BonePosition.Y, BonePosition.Z), BodyWorld);
                     }
                 }
             }
 
-            return Character.WorldMatrix.Translation + Vector3.Up * (SpeechBubbles.HeadClearance * .7f);
+            return BodyWorld.Translation + Vector3.Up * (SpeechBubbles.HeadClearance * .7f);
         }
 
         private void AddShownWeapon(List<Weapon> ListShownWeapon, Weapon HeldWeapon, WeaponVisual Shield)
@@ -1475,7 +1633,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.Movement.TraversalEquipment.PosePreparationBody(Character);
             if (!Character.Movement.TraversalEquipment.Preparing)
             {
-                if (ParkourEntryPose != null && !Character.Movement.TraversalEquipment.Stored)
+                // Stowing the weapon already led the body into the climb.
+                bool HasStowedWeapon = Character.Movement.TraversalEquipment.Stored && !Character.Movement.TraversalEquipment.IsWorn;
+                if (ParkourEntryPose != null && !HasStowedWeapon)
                 {
                     ParkourEntryPose.ApplyEntry(BodyModel.Armature, Motion.AnimationProgress);
                 }
@@ -1528,6 +1688,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MeasureGroundSpeed(Seconds);
             PrepareStepClips();
             Projectiles.Advance(Seconds);
+            SpellEffects.Advance(Seconds);
+            LastingEffects.Advance(Seconds);
             HangingWeapon.Advance(Seconds);
             BowDraw.Advance(Seconds);
             SecondWeapon.HangingWeapon.Advance(Seconds);

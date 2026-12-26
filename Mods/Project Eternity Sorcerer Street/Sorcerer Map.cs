@@ -65,6 +65,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const string IsometricCameraType = "Isometric";
         private const float IsometricCameraPitchAngle = 60f;
         private const float IsometricCameraViewHeightInSquares = 4.949747f;
+        // Lower and wider than the usual camera, for a board whose scenery is all around it.
+        public const string PanoramicCameraType = "Panoramic";
+        private const float PanoramicCameraFieldOfView = 0.8377580f;
+        private const float PanoramicCameraDistance = 374.0158f;
+        private const float PanoramicCameraPitchAngle = 67f;
 
         #region Ressources
 
@@ -152,7 +157,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public string CardSeries;//Series of the cards given after the match and recommended for the books, empty for every series
         public BoardLighting Lighting;
         public BoardCardReward CardReward;
-        private readonly SceneLighting BoardModelLighting;
+        public readonly BoardModelLights ModelLights;
         private readonly BoardDaylight Daylight;
         private readonly BoardWeather ShownWeather;
         public readonly MatchWeather Weather;
@@ -280,7 +285,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CardSeries = string.Empty;
             Lighting = new BoardLighting();
             CardReward = new BoardCardReward();
-            BoardModelLighting = new SceneLighting();
+            ModelLights = new BoardModelLights();
             Daylight = new BoardDaylight();
             ShownWeather = new BoardWeather(this);
             Weather = new MatchWeather();
@@ -292,6 +297,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicTemporaryTerrain = new Dictionary<Vector3, TerrainSorcererStreet>();
 
             RequireDrawFocus = false;
+            CoversScreensBelow = true;
             ListActionMenuChoice = new ActionPanelHolderSorcererStreet(this);
             Pathfinder = new MovementAlgorithmSorcererStreet(this);
             DicTeam = new Dictionary<int, Team>();
@@ -407,12 +413,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void UpdateModelLighting()
         {
-            Lighting.UpdateSceneLighting(BoardModelLighting, Daylight.Tint);
+            Lighting.UpdateSceneLighting(ModelLights.SceneryLighting, Daylight.Tint);
         }
 
         private void UpdateWeather(GameTime gameTime)
         {
-            if (IsCinematicCoveringBoard())
+            if (IsCinematicCoveringBoard() && !IsBoardIntroductionPlaying())
             {
                 ShownWeather.StopSounds();
                 return;
@@ -445,7 +451,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override SceneLighting GetModelLighting()
         {
-            return BoardModelLighting;
+            return ModelLights.SceneryLighting;
+        }
+
+        public override void AddModelLights(Animated3DModel LitModel, Matrix World)
+        {
+            ModelLights.AddModelLights(LitModel, World);
         }
 
         private void SaveSquareRoads(BinaryWriter BW)
@@ -588,9 +599,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Camera3DDistance = BoardCameraDistance * NativeToBoardScale;
             Camera3DPitchAngle = BoardCameraPitchAngle;
             Camera3DYawAngle = BoardCameraYawAngle;
+            float FieldOfView = BoardCameraFieldOfView;
             if (CameraType == IsometricCameraType)
             {
                 Camera3DPitchAngle = IsometricCameraPitchAngle;
+            }
+            else if (CameraType == PanoramicCameraType)
+            {
+                Camera3DDistance = PanoramicCameraDistance * NativeToBoardScale;
+                Camera3DPitchAngle = PanoramicCameraPitchAngle;
+                FieldOfView = PanoramicCameraFieldOfView;
             }
 
             if (IsServer)
@@ -605,7 +623,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else
             {
-                Camera3D = new DefaultCamera(GraphicsDevice, BoardCameraFieldOfView, BoardCameraNearPlane * NativeToBoardScale, FarPlane);
+                Camera3D = new DefaultCamera(GraphicsDevice, FieldOfView, BoardCameraNearPlane * NativeToBoardScale, FarPlane);
             }
         }
 
@@ -718,7 +736,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     if (PlayerManager.OnlinePlayerID == PlayerID)
                     {
-                        NewPlayer = new Player(ActivePlayer, SorcererStreetParams);
+                        NewPlayer = new Player(ActivePlayer, SorcererStreetParams, Content);
                         NewPlayer.TeamIndex = PlayerTeam;
                         NewPlayer.Color = PlayerColor;
                         AddLocalCharacter(NewPlayer);
@@ -735,7 +753,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         if (ActivePlayer.ConnectionID == PlayerID)
                         {
-                            NewPlayer = new Player(ActivePlayer, SorcererStreetParams);
+                            NewPlayer = new Player(ActivePlayer, SorcererStreetParams, Content);
                             ListAllPlayer.Add(NewPlayer);
                             PlayerMovements.AddPlayer(NewPlayer);
                             break;
@@ -961,6 +979,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (NewPlayer.Inventory.Character.Character.GLTFModel != null)
                 {
                     NewPlayer.GamePiece.UnitGltfModel = NewPlayer.Inventory.Character.Character.GLTFModel;
+                    NewPlayer.GamePiece.UnitGltfModel.Lighting = ModelLights.PieceLighting;
                 }
             }
 
@@ -1410,6 +1429,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
 
                     OpeningCinematic = null;
+                    Camera3DOverride = null;
+                    RequireFocus = true;
                     StartOpeningTurn();
                 }
                 if (ClosingCinematic != null)
@@ -2087,7 +2108,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return GlobalSorcererStreetBattleContext.Background != null && GlobalSorcererStreetBattleContext.Background.Opacity >= 1;
         }
 
-        private void DrawBoard(CustomSpriteBatch g)
+        /// <summary>
+        /// The board without the panels of the match.
+        /// </summary>
+        public void DrawBoard(CustomSpriteBatch g)
         {
             if (ListBackground.Count > 0 && Show3DObjects)
             {
@@ -2173,6 +2197,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ClosingCinematic != null && ClosingCinematic.Alive;
         }
 
+        // The introduction films the board, so its weather goes on.
+        private bool IsBoardIntroductionPlaying()
+        {
+            return OpeningCinematic != null && OpeningCinematic.IsFilmingWorld();
+        }
+
         public Player GetStoryPlayer()
         {
             foreach (Player LocalPlayer in ListPlayer)
@@ -2210,6 +2240,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             string ScenePath = ContentPaths.GetReadPath(Path.Combine("Content/Scenes/Sorcerer Street", SceneFile));
             OpeningCinematic = new SorcererStreetCinematicScreen(ScenePath, GetStoryPlayer());
+            PushScreen(OpeningCinematic);
+            return OpeningCinematic;
+        }
+
+        /// <summary>
+        /// Films the board before the first turn. The music of the board starts with it and goes on in the match.
+        /// </summary>
+        public SorcererStreetCinematicScreen PlayBoardIntroduction(string SceneFile)
+        {
+            string ScenePath = ContentPaths.GetReadPath(Path.Combine("Content/Scenes/Sorcerer Street", SceneFile));
+            BoardSceneWorld FilmedBoard = new BoardSceneWorld(this);
+            OpeningCinematic = new SorcererStreetCinematicScreen(ScenePath, GetStoryPlayer(), FilmedBoard);
+            Camera3DOverride = FilmedBoard.SceneCamera;
+            // Under the scene, the board still moves with its fires, its water and its weather.
+            RequireFocus = false;
+            SorcererStreetAudio.PlayBoardMusic(this);
             PushScreen(OpeningCinematic);
             return OpeningCinematic;
         }
@@ -2567,7 +2613,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void DoAddLocalPlayer(OnlinePlayerBase NewPlayer)
         {
-            Player NewDeahtmatchPlayer = new Player((Player)NewPlayer, SorcererStreetParams);
+            Player NewDeahtmatchPlayer = new Player((Player)NewPlayer, SorcererStreetParams, Content);
 
             AddPlayer(NewDeahtmatchPlayer);
         }
@@ -3236,6 +3282,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Unload()
         {
+            // The lobby shows the same models of the characters.
+            ModelLights.RemoveModelLights();
+
             foreach (Player LocalPlayer in ListPlayer)
             {
                 int ControllerIndex = LocalPlayer.GetLocalControllerIndex();

@@ -9960,6 +9960,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
 
                 EventPadDownBits |= GetEventPadDownBits();
+                if (EditedScene.IsPlaying)
+                {
+                    EditedScene.ReadButtons();
+                }
+
                 RunTicks(gameTime, false);
                 return;
             }

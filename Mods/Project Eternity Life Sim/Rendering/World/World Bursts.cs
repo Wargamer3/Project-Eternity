@@ -19,15 +19,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string GunFlash = "Gun Flash";
         public const string GunSmoke = "Gun Smoke";
 
+        // The widest ones, as a spell that bursts, stay within this of their center.
+        public const float LargestRadius = 2.5f * PracticeMath.UnitsPerMeter;
+
         // Bursts past the oldest leave when the list is full.
-        const int MaximumBursts = 256;
+        const int MaximumBursts = 700;
         // Bursts farther than this from the eye are not drawn.
         const float DrawReach = 120f * PracticeMath.UnitsPerMeter;
-        // The widest one, a cloud of gun smoke, stays within this of its center.
-        const float LargestRadius = 1.5f * PracticeMath.UnitsPerMeter;
 
         static readonly List<WorldBurst> ListBursts = new List<WorldBurst>();
         static readonly List<WorldBurst> ListVisible = new List<WorldBurst>();
+        static readonly List<float> ListLightWorth = new List<float>();
         static readonly Dictionary<string, WorldAnimation> DicAnimationByName = new Dictionary<string, WorldAnimation>(StringComparer.OrdinalIgnoreCase);
         // Names whose file is missing or has no length, so the game does not read them again each burst.
         static readonly HashSet<string> SetMissingAnimation = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -48,7 +50,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Turn: how the effect is turned and how big it is, 1 for its own size.
         public static void Add(string AnimationName, Vector3 WorldPosition, Matrix Turn)
         {
-            if (SetMissingAnimation.Contains(AnimationName))
+            Add(new WorldBurst(AnimationName, WorldPosition, Turn));
+        }
+
+        // For a burst its maker moves while it plays.
+        public static void Add(WorldBurst NewBurst)
+        {
+            Add(NewBurst, 0f);
+        }
+
+        // DelaySeconds: how long before it plays.
+        public static void Add(WorldBurst NewBurst, float DelaySeconds)
+        {
+            if (SetMissingAnimation.Contains(NewBurst.AnimationName))
             {
                 return;
             }
@@ -58,9 +72,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListBursts.RemoveAt(0);
             }
 
-            WorldBurst NewBurst = new WorldBurst(AnimationName, WorldPosition, Turn);
-            NewBurst.Born = SkyDraw.CloudClock;
+            NewBurst.Born = SkyDraw.CloudClock + DelaySeconds;
             ListBursts.Add(NewBurst);
+        }
+
+        // Ends a burst before the end of its animation.
+        public static void Remove(WorldBurst EndedBurst)
+        {
+            ListBursts.Remove(EndedBurst);
+        }
+
+        // True when the effect has a file.
+        public static bool HasAnimation(string AnimationName)
+        {
+            if (DicAnimationByName.ContainsKey(AnimationName))
+            {
+                return true;
+            }
+
+            if (SetMissingAnimation.Contains(AnimationName))
+            {
+                return false;
+            }
+
+            if (File.Exists(TavernEffects.GetAnimationFile(AnimationName)))
+            {
+                return true;
+            }
+
+            SetMissingAnimation.Add(AnimationName);
+            return false;
         }
 
         public static void Clear()
@@ -84,8 +125,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
+                if (Now < ActiveBurst.Born)
+                {
+                    continue;
+                }
+
                 Vector3 Center = RenderCenter(ActiveBurst);
-                if (Vector3.Distance(Center, Eye) > DrawReach || Sight.Contains(new BoundingSphere(Center, LargestRadius)) == ContainmentType.Disjoint)
+                if (Vector3.Distance(Center, Eye) > DrawReach || Sight.Contains(new BoundingSphere(Center, ActiveBurst.Radius)) == ContainmentType.Disjoint)
                 {
                     continue;
                 }
@@ -100,6 +146,53 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WorldAnimation Animation = DicAnimationByName[VisibleBurst.AnimationName];
                 Animation.AdvanceLoopTo(Math.Max(0f, Now - VisibleBurst.Born));
                 Animation.Draw(Device, VisibleBurst.Turn * Matrix.CreateTranslation(RenderCenter(VisibleBurst)), View, Projection);
+            }
+        }
+
+        // The lights of the effects that play now, the strongest from the eye first, in render space: their place and how far they reach, and their color.
+        public static void CollectLights(ContentManager Content, List<Vector4> ListPlace, List<Vector3> ListColor, Vector3 Eye, int MostLights)
+        {
+            ListPlace.Clear();
+            ListColor.Clear();
+            ListLightWorth.Clear();
+            float Now = SkyDraw.CloudClock;
+            foreach (WorldBurst ActiveBurst in ListBursts)
+            {
+                float Seconds = Now - ActiveBurst.Born;
+                if (ActiveBurst.Light == null || Seconds < 0f)
+                {
+                    continue;
+                }
+
+                WorldAnimation Animation = GetAnimation(Content, ActiveBurst.AnimationName);
+                if (Animation == null || Seconds >= Animation.Duration)
+                {
+                    continue;
+                }
+
+                Vector3 Color = ActiveBurst.Light.GetColor(Seconds, Convert.ToSingle(Animation.Duration));
+                Vector3 Place = RenderCenter(ActiveBurst) + ActiveBurst.Light.GetOffset();
+                float Worth = (Color.X + Color.Y + Color.Z) * ActiveBurst.Light.Radius / (Vector3.Distance(Place, Eye) + ActiveBurst.Light.Radius);
+                if (Worth <= .01f)
+                {
+                    continue;
+                }
+
+                int Rank = ListLightWorth.Count;
+                while (Rank > 0 && Worth > ListLightWorth[Rank - 1])
+                {
+                    Rank--;
+                }
+
+                ListLightWorth.Insert(Rank, Worth);
+                ListPlace.Insert(Rank, new Vector4(Place, ActiveBurst.Light.Radius));
+                ListColor.Insert(Rank, Color);
+                if (ListPlace.Count > MostLights)
+                {
+                    ListLightWorth.RemoveAt(MostLights);
+                    ListPlace.RemoveAt(MostLights);
+                    ListColor.RemoveAt(MostLights);
+                }
             }
         }
 

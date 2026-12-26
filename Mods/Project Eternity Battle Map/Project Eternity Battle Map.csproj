@@ -159,6 +159,7 @@
     <Compile Include="Lobby\UI\Box Drop Down Button.cs" />
     <Compile Include="Lobby\Create Room Screen.cs" />
     <Compile Include="Lobby\Loading Screen.cs" />
+    <Compile Include="Lobby\Match Memory.cs" />
     <Compile Include="Lobby\Unlocks\Unlockable Character.cs" />
     <Compile Include="Lobby\Unlocks\Unlockable Mission.cs" />
     <Compile Include="Lobby\Unlocks\Unlockable Unit Alt.cs" />

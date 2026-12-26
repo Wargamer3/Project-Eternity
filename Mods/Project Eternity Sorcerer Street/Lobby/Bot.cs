@@ -46,7 +46,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 string BookModel = BR.ReadString();
                 string BookProfile = BR.ReadString();
                 DateTime LastModification = new DateTime(BR.ReadInt64());
-                CardBook LoadedBook = new CardBook(BR, Content, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+                CardBook LoadedBook = new CardBook(BR, MemoryOptions.GetProfileCardContent(Content), DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
 
                 LoadedBook.BookName = BookName;
                 LoadedBook.BookModel = BookModel;

@@ -2023,10 +2023,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // The DC of the flat check that ends a persistent damage of the type: the lowest the spells affecting the character give, never above the usual one.
+        // The DC of the flat check that ends a persistent damage of the type: the lowest its own endurance and the spells affecting the character give, never above the usual one.
         public int GetPersistentCheckDifficulty(string DamageType, int UsualDifficulty)
         {
             int Difficulty = UsualDifficulty;
+            foreach (PersistentTolerance OwnTolerance in Character.Combat.ListPersistentTolerance)
+            {
+                if (DamageTypeGroups.CoversAny(OwnTolerance.DamageTypes, DamageType))
+                {
+                    Difficulty = Math.Min(Difficulty, OwnTolerance.DifficultyClass);
+                }
+            }
+
             foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
             {
                 foreach (ActiveSpellPersistentCheck PersistentCheck in AffectingSpell.ListPersistentCheck)
@@ -2035,6 +2043,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         Difficulty = Math.Min(Difficulty, PersistentCheck.DifficultyClass);
                     }
+                }
+            }
+
+            return Difficulty;
+        }
+
+        // The DC of that flat check when the character has effective help.
+        public int GetHelpedPersistentDifficulty(string DamageType, int UsualDifficulty)
+        {
+            int Difficulty = UsualDifficulty;
+            foreach (PersistentTolerance OwnTolerance in Character.Combat.ListPersistentTolerance)
+            {
+                if (DamageTypeGroups.CoversAny(OwnTolerance.DamageTypes, DamageType))
+                {
+                    Difficulty = Math.Min(Difficulty, OwnTolerance.HelpedDifficultyClass);
                 }
             }
 
@@ -2220,10 +2243,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        public void AddAfflictionCaresTo(List<AfflictionCare> ListCare, Affliction Asset)
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                foreach (AfflictionCare GivenCare in AffectingSpell.ListAfflictionCare)
+                {
+                    if (GivenCare.IsFor(Asset))
+                    {
+                        ListCare.Add(GivenCare);
+                    }
+                }
+            }
+        }
+
         // The best bonus of the kind, such as Status, that the spells affecting the character give to the roll. 0 when none does.
         public int GetBonus(string Kind, string Roll)
         {
-            int Best = GetTimedBonus(Kind, Roll, null);
+            int Best = Math.Max(GetTimedBonus(Kind, Roll, null), Character.Combat.GetPassiveRollBonus(Kind, Roll));
             foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
             {
                 // A spell whose bonuses are for one attack gives them only to that attack (GetAttackBonus).
@@ -2541,12 +2578,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // The flat check DC the spells of the character give to target it: 5 while one conceals it, 0 otherwise. Its invisibility is ConditionRules.IsInvisible.
         // Hiding counts only the concealment the character can Hide or Sneak with.
-        public int GetVisibilityCheck(bool Moving, bool IgnoreConcealment, bool InBrightLight, bool Hiding)
+        public int GetVisibilityCheck(PlayerCharacter Observer, bool Moving, bool IgnoreConcealment, bool InBrightLight, bool Hiding)
         {
             int Difficulty = 0;
             foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
             {
-                if (Hiding && AffectingSpell.LeavesLocationObvious)
+                if ((Hiding && AffectingSpell.LeavesLocationObvious) || TrueSight.SeesThrough(Observer, Character, AffectingSpell))
                 {
                     continue;
                 }

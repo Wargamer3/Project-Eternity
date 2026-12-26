@@ -7,7 +7,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// creatures in the fight's order once it did, when it would die, once it died and once it gained a condition; every creature, the falling one first, when it lands
     /// from a fall, the waking one first when it regains consciousness after dying, and the one that rolled last about a check; the creature another one touches or grabs;
     /// and the others once it finished a move. A creature a polymorph effect makes bigger, whose Seek failed to find some it can't detect, that another one is about to
-    /// move, or that completed the last action of its turn, is alone asked about it.
+    /// move, that landed from a fall without damage, or that completed the last action of its turn, is alone asked about it.
     /// Each creature is asked about its reactions in turn until it uses one or declines them all, and a reaction used is over before the next creature is asked
     /// (EncounterReactionFollowUp). What the reactions do is kept on the hurt (HurtEvent), the death (CreatureDeath) or the landing (FallLanding), and the asking stops
     /// once a reaction kept the creature from 0 Hit Points, from dying or from the fall's damage.
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public enum CreatureMoments
         {
             WouldBeReducedToZeroHitPoints, ReducedToZeroHitPoints, WouldDie, Dies, LandsFromFall, GainsCondition, CheckResult, RegainsConsciousness, Touches, Grabs, FinishesMove,
-            FinishesOwnMove, Grows, SeekFails, WouldBeMoved, CompletesLastAction, CastsOwnSpell, MadeStrikePair
+            FinishesOwnMove, Grows, SeekFails, WouldBeMoved, CompletesLastAction, CastsOwnSpell, MadeStrikePair, LandedUnharmed
         }
 
         private readonly Skirmish Fight;
@@ -59,6 +59,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public EncounterCreatureReactionOffer(Skirmish Fight, FallLanding Landing)
             : this(Fight, CreatureMoments.LandsFromFall, Landing.Creature, null, null, Landing, null, null, null)
         {
+        }
+
+        // Moment: LandedUnharmed, which only the creature that fell answers.
+        public EncounterCreatureReactionOffer(Skirmish Fight, CreatureMoments Moment, FallLanding Landing)
+            : this(Fight, Moment, Landing.Creature, null, null, Landing, null, null, null)
+        {
+            ListReactor.Clear();
+            ListReactor.Add(Landing.Creature);
         }
 
         public EncounterCreatureReactionOffer(Skirmish Fight, PlayerCharacter Creature, ActiveCondition GainedCondition)
@@ -193,6 +201,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case CreatureMoments.LandsFromFall:
                     return LifeSimRequirement.LandsFromFallRequirementName;
+
+                case CreatureMoments.LandedUnharmed:
+                    return LifeSimRequirement.LandedUnharmedRequirementName;
 
                 case CreatureMoments.GainsCondition:
                     return LifeSimRequirement.GainsConditionRequirementName;
@@ -358,6 +369,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case CreatureMoments.LandsFromFall:
                     return Creature.Name + " lands from a fall of " + Landing.FallFeet.ToString("0") + " feet.";
+
+                case CreatureMoments.LandedUnharmed:
+                    return Creature.Name + " landed unharmed from a fall of " + Landing.FallFeet.ToString("0") + " feet.";
 
                 case CreatureMoments.GainsCondition:
                     return Creature.Name + " becomes " + GainedCondition.Name.ToLowerInvariant() + ".";

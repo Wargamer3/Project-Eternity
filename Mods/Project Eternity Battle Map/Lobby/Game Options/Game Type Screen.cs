@@ -190,7 +190,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public override void Update(GameTime gameTime)
         {
             GametypeScrollbar.Update(gameTime);
-            GametypeScrollbar.UpdateMouseWheel(GametypeListArea, GametypesPerWheelNotch);
+            GametypeScrollbar.UpdateMouseWheel(GametypesPerWheelNotch);
 
             if (InputHelper.InputConfirmPressed())
             {

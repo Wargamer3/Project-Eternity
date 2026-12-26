@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     /// <summary>
-    /// The fog and the gusts of a strong wind. Both are flat layers of the same clouds, carried by the wind.
+    /// The fog, the dust of a sandstorm and the gusts of a strong wind. They are flat layers of the same clouds, carried by the wind.
     /// </summary>
     public class BoardCloudLayers
     {
@@ -15,6 +15,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const float FogLayerStrength = 0.25f;
         private const float VeilLayerStrength = 0.09f;
         private const float GustLayerStrength = 0.28f;
+        private const float SandLayerStrength = 0.3f;
         private const float DarkestFogShade = 0.7f;
         // In squares, from the lowest square and from the highest one.
         private const float FogDepth = 3f;
@@ -24,6 +25,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         // The fog also moves a little without wind.
         private const float FogSpeed = 0.12f;
         private const float FogWind = 0.09f;
+        private const float SandWind = 0.4f;
         private const float GustWind = 0.9f;
         // Sizes of the clouds in the shader, in squares.
         private const double WideFogCloud = 11d;
@@ -40,7 +42,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void Update(float ElapsedSeconds, BoardWeatherValues ShownValues)
         {
-            Vector2 FogMovement = (new Vector2(FogSpeed, FogSpeed / 2f) + ShownValues.Wind * FogWind) * ElapsedSeconds;
+            float CarriedByWind = MathHelper.Lerp(FogWind, SandWind, ShownValues.Sand);
+            Vector2 FogMovement = (new Vector2(FogSpeed, FogSpeed / 2f) + ShownValues.Wind * CarriedByWind) * ElapsedSeconds;
             FogTraveledX += FogMovement.X;
             FogTraveledY += FogMovement.Y;
             GustTraveled += ShownValues.Wind.Length() * GustWind * ElapsedSeconds;
@@ -70,7 +73,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Effect WeatherEffect = Shader.WeatherEffect;
             float LowestLayer = Squares.HighestHeight + VeilLowestHeight * Shader.SquareSize;
             float HighestLayer = Squares.HighestHeight + VeilHighestHeight * Shader.SquareSize;
-            if (ShownValues.Fog > 0)
+            if (ShownValues.GetFogStrength() > 0)
             {
                 DrawFogLayers(g, Shader, VeilQuads, ShownValues, LowestLayer, HighestLayer, VeilLayerStrength);
             }
@@ -80,7 +83,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 WeatherEffect.Parameters["LowestLayer"].SetValue(LowestLayer);
                 WeatherEffect.Parameters["HighestLayer"].SetValue(HighestLayer);
-                WeatherEffect.Parameters["LayerStrength"].SetValue(GustLayerStrength);
+                WeatherEffect.Parameters["LayerStrength"].SetValue(MathHelper.Lerp(GustLayerStrength, SandLayerStrength, ShownValues.Sand));
+                WeatherEffect.Parameters["GustColor"].SetValue(ShownValues.GetGustColor());
                 WeatherEffect.Parameters["WindDirection"].SetValue(WindDirection);
                 WeatherEffect.Parameters["WideOffset"].SetValue(new Vector2(GetCloudOffset(GustTraveled, WideGustCloud), 0f));
                 WeatherEffect.Parameters["FineOffset"].SetValue(new Vector2(GetCloudOffset(GustTraveled, FineGustCloud), 0f));
@@ -97,8 +101,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             WeatherEffect.Parameters["LayerStrength"].SetValue(LayerStrength);
             WeatherEffect.Parameters["WideOffset"].SetValue(new Vector2(GetCloudOffset(FogTraveledX, WideFogCloud), GetCloudOffset(FogTraveledY, WideFogCloud)));
             WeatherEffect.Parameters["FineOffset"].SetValue(new Vector2(GetCloudOffset(FogTraveledX, FineFogCloud), GetCloudOffset(FogTraveledY, FineFogCloud)));
-            WeatherEffect.Parameters["Strength"].SetValue(ShownValues.Fog);
-            WeatherEffect.Parameters["FogBrightness"].SetValue(1f - ShownValues.CloudDarkness * DarkestFogShade);
+            WeatherEffect.Parameters["Strength"].SetValue(ShownValues.GetFogStrength());
+            WeatherEffect.Parameters["FogColor"].SetValue(ShownValues.GetFogColor() * (1f - ShownValues.CloudDarkness * DarkestFogShade));
             LayerQuads.Draw(g, WeatherEffect, "Fog", LayerQuads.Count);
         }
 

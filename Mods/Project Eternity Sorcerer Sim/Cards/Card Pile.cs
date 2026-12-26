@@ -56,6 +56,13 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             ListStack.Add(new CardStack(CardType, CardPath, AddedCount));
         }
 
+        // CardPath: the folder of its card type, then its path in that folder, without its extension.
+        public void AddCard(string CardPath, int CopyCount)
+        {
+            Card AddedCard = Card.LoadCard(CardPath, null, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
+            AddCopies(AddedCard.CardType, AddedCard.Path, CopyCount);
+        }
+
         public void AddPile(CardPile AddedPile)
         {
             foreach (CardStack AddedStack in AddedPile.ListStack)
@@ -75,17 +82,35 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             return CardCount;
         }
 
+        public int GetCopyCount(string CardType, string CardPath)
+        {
+            foreach (CardStack CountedStack in ListStack)
+            {
+                if (CountedStack.CardType == CardType && CountedStack.CardPath == CardPath)
+                {
+                    return CountedStack.CopyCount;
+                }
+            }
+
+            return 0;
+        }
+
         // The pile as the matches read it, with the pictures of its cards: the results show the cards they give from the collection.
         public CardBook CreateMatchBook(string BookName, ContentManager Content)
         {
             CardBook MatchBook = new CardBook(BookName);
             foreach (CardStack PlayedStack in ListStack)
             {
-                Card PlayedCard = Card.FromType(PlayedStack.CardType, PlayedStack.CardPath, Content, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
-                MatchBook.AddCard(new CardInfo(PlayedCard, Convert.ToByte(PlayedStack.CopyCount)));
+                MatchBook.AddCard(new CardInfo(PlayedStack.LoadCard(Content), Convert.ToByte(PlayedStack.CopyCount)));
             }
 
             return MatchBook;
+        }
+
+        public void ReplaceWith(CardPile NewPile)
+        {
+            ListStack.Clear();
+            AddPile(NewPile);
         }
 
         // Takes the cards of a book a match changed, such as the collection it gave cards to.

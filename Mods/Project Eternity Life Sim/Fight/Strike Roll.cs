@@ -24,6 +24,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int Count;
         public int Faces;
         public int Bonus;
+
+        public int Roll()
+        {
+            int Total = Bonus;
+            for (int D = 0; D < Count; D++)
+            {
+                Total += RandomHelper.Next(Faces) + 1;
+            }
+
+            return Total;
+        }
+
+        public int GetAverage()
+        {
+            return Count * (Faces + 1) / 2 + Bonus;
+        }
     }
 
     public class DamagePacket
@@ -324,6 +340,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int EarlierHitsOnTarget;
         // The range increment up to which the attack takes no penalty.
         public int LastUnpenalizedIncrement = 1;
+        // How much lower the penalty beyond the first range increment is.
+        public int RangePenaltyReduction;
         // The attacker hadn't attacked the target since its turn started (RoundStrikes).
         public bool IsFirstAttackOnTarget;
         // The attack roll made the hit critical by itself, not a rule that turns a hit into a critical one.

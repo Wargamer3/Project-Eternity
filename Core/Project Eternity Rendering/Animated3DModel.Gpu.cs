@@ -2,8 +2,6 @@ using ProjectEternity.Core.Graphics;
 using System;
 using System.IO;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Graphics.PackedVector;
@@ -95,6 +93,7 @@ namespace ProjectEternity.Core.Rendering
             public readonly EffectParameter SelfIllumination;
             public readonly ShaderNumber LightingEnabled;
             public readonly ShaderNumber BrightestLight;
+            public readonly ShaderNumber BrightestDirectionalLight;
             public readonly ShaderVector Ambient;
             public readonly EffectParameter LightCount;
             public readonly EffectParameter LightDirections;
@@ -140,6 +139,7 @@ namespace ProjectEternity.Core.Rendering
                 SelfIllumination = Parameters["SelfIllumination"];
                 LightingEnabled = new ShaderNumber(Parameters["LightingEnabled"]);
                 BrightestLight = new ShaderNumber(Parameters["BrightestLight"]);
+                BrightestDirectionalLight = new ShaderNumber(Parameters["BrightestDirectionalLight"]);
                 Ambient = new ShaderVector(Parameters["Ambient"]);
                 LightCount = Parameters["LightCount"];
                 LightDirections = Parameters["LightDirections"];
@@ -237,23 +237,17 @@ namespace ProjectEternity.Core.Rendering
         }
 
 
-        private static MorphTargetTexture AcquireMorphTargetTexture(GraphicsDevice Device, int Width, int Height, ushort[] ArrayFraction)
+        private static MorphTargetTexture AcquireMorphTargetTexture(GraphicsDevice Device, MorphTargetData Targets)
         {
-            using IncrementalHash Hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-#if WINDOWS_UAP
-            Hash.AppendData(MemoryMarshal.AsBytes(ArrayFraction.AsSpan()).ToArray());
-#else
-            Hash.AppendData(MemoryMarshal.AsBytes(ArrayFraction.AsSpan()));
-#endif
-            MorphTextureKey Key = new MorphTextureKey(Device, Width, Height, BitConverter.ToString(Hash.GetHashAndReset()).Replace("-", string.Empty));
+            MorphTextureKey Key = new MorphTextureKey(Device, Targets.Width, Targets.Height, Targets.Digest);
             lock (MorphTextureCache)
             {
                 if (!MorphTextureCache.TryGetValue(Key, out MorphTargetTexture Entry))
                 {
                     Entry = new MorphTargetTexture();
                     Entry.Key = Key;
-                    Entry.Texture = new Texture2D(Device, Width, Height, false, SurfaceFormat.Rgba64);
-                    Entry.Texture.SetData(ArrayFraction);
+                    Entry.Texture = new Texture2D(Device, Targets.Width, Targets.Height, false, SurfaceFormat.Rgba64);
+                    Entry.Texture.SetData(Targets.ArrayFraction);
                     MorphTextureCache.Add(Key, Entry);
                 }
 
@@ -358,7 +352,7 @@ namespace ProjectEternity.Core.Rendering
                     return;
                 }
 
-                if (Part.Geometry.ArrayPositionDelta.Length > 4 * 1024 * 1024)
+                if (Part.Geometry.ArrayPositionDelta.Length > MorphTargetData.MaximumPositionCount)
                 {
                     GpuFallbackReason = "Morph data exceeds the per-primitive 64 MiB GPU budget.";
                     return;
@@ -388,6 +382,7 @@ namespace ProjectEternity.Core.Rendering
                     }
                 }
                 DicGeometryByMesh.Clear();
+                DicMorphTargetByGeometry.Clear();
             }
             catch
             {
@@ -435,7 +430,7 @@ namespace ProjectEternity.Core.Rendering
 
             if (Gpu.TargetCount > 0)
             {
-                BuildMorphTargets(Device, Part.Geometry, Gpu, KeepsPosedPositions(Part));
+                LoadMorphTargets(Device, Part.Geometry, Gpu, KeepsPosedPositions(Part));
             }
 
             int[] ArrayFirstCorner = ShareVertices(Part, Count);
@@ -531,81 +526,25 @@ namespace ProjectEternity.Core.Rendering
             ShaderParameters.SelfIllumination.SetValue(Part.SelfIllumination);
         }
 
-        // One texture holds the positions of every target, then their normals, as 16-bit fractions of the part's range.
-        private static void BuildMorphTargets(GraphicsDevice Device, GltfPrimitiveGeometry Geometry, GpuGeometry Gpu, bool KeepSortPositions)
+        private void LoadMorphTargets(GraphicsDevice Device, GltfPrimitiveGeometry Geometry, GpuGeometry Gpu, bool KeepSortPositions)
         {
-            int Count = Gpu.BasePositions.Length;
-            Vector3 PositionMinimum = new Vector3(float.MaxValue);
-            Vector3 PositionMaximum = new Vector3(float.MinValue);
-            Vector3 NormalMinimum = new Vector3(float.MaxValue);
-            Vector3 NormalMaximum = new Vector3(float.MinValue);
-            foreach (System.Numerics.Vector3 SourceDelta in Geometry.ArrayPositionDelta)
+            if (!DicMorphTargetByGeometry.TryGetValue(Geometry, out MorphTargetData Targets))
             {
-                Vector3 PositionDelta = ToXna(SourceDelta);
-                PositionMinimum = Vector3.Min(PositionMinimum, PositionDelta);
-                PositionMaximum = Vector3.Max(PositionMaximum, PositionDelta);
+                Targets = new MorphTargetData(Geometry);
+                DicMorphTargetByGeometry.Add(Geometry, Targets);
             }
 
-            foreach (System.Numerics.Vector3 SourceDelta in Geometry.ArrayNormalDelta)
-            {
-                Vector3 NormalDelta = ToXna(SourceDelta);
-                NormalMinimum = Vector3.Min(NormalMinimum, NormalDelta);
-                NormalMaximum = Vector3.Max(NormalMaximum, NormalDelta);
-            }
-
-            int TargetTexels = Geometry.ArrayPositionDelta.Length;
-            Gpu.MorphPositionMinimum = PositionMinimum;
-            Gpu.MorphPositionScale = PositionMaximum - PositionMinimum;
-            Gpu.MorphNormalMinimum = NormalMinimum;
-            Gpu.MorphNormalScale = NormalMaximum - NormalMinimum;
-            Gpu.MorphNormalOffset = TargetTexels;
+            Gpu.MorphPositionMinimum = Targets.PositionMinimum;
+            Gpu.MorphPositionScale = Targets.PositionScale;
+            Gpu.MorphNormalMinimum = Targets.NormalMinimum;
+            Gpu.MorphNormalScale = Targets.NormalScale;
+            Gpu.MorphNormalOffset = Targets.NormalOffset;
             if (KeepSortPositions)
             {
-                Gpu.ArraySortMorphPosition = new ushort[TargetTexels * 3];
+                Gpu.ArraySortMorphPosition = Targets.GetPositionFractions();
             }
 
-            int Texels = TargetTexels * 2;
-            int Width = Math.Min(4096, Texels);
-            int Height = (Texels + Width - 1) / Width;
-            ushort[] ArrayFraction = new ushort[Width * Height * 4];
-            for (int V = 0; V < Count; V++)
-            {
-                for (int T = 0; T < Gpu.TargetCount; T++)
-                {
-                    int Texel = T * Count + V;
-                    System.Numerics.Vector3 PositionDelta = Geometry.ArrayPositionDelta[V * Gpu.TargetCount + T];
-                    ushort FractionX = ToMorphFraction(PositionDelta.X, Gpu.MorphPositionMinimum.X, Gpu.MorphPositionScale.X);
-                    ushort FractionY = ToMorphFraction(PositionDelta.Y, Gpu.MorphPositionMinimum.Y, Gpu.MorphPositionScale.Y);
-                    ushort FractionZ = ToMorphFraction(PositionDelta.Z, Gpu.MorphPositionMinimum.Z, Gpu.MorphPositionScale.Z);
-                    ArrayFraction[Texel * 4] = FractionX;
-                    ArrayFraction[Texel * 4 + 1] = FractionY;
-                    ArrayFraction[Texel * 4 + 2] = FractionZ;
-                    if (Gpu.ArraySortMorphPosition != null)
-                    {
-                        Gpu.ArraySortMorphPosition[Texel * 3] = FractionX;
-                        Gpu.ArraySortMorphPosition[Texel * 3 + 1] = FractionY;
-                        Gpu.ArraySortMorphPosition[Texel * 3 + 2] = FractionZ;
-                    }
-
-                    int NormalTexel = Gpu.MorphNormalOffset + Texel;
-                    System.Numerics.Vector3 NormalDelta = Geometry.ArrayNormalDelta[V * Gpu.TargetCount + T];
-                    ArrayFraction[NormalTexel * 4] = ToMorphFraction(NormalDelta.X, Gpu.MorphNormalMinimum.X, Gpu.MorphNormalScale.X);
-                    ArrayFraction[NormalTexel * 4 + 1] = ToMorphFraction(NormalDelta.Y, Gpu.MorphNormalMinimum.Y, Gpu.MorphNormalScale.Y);
-                    ArrayFraction[NormalTexel * 4 + 2] = ToMorphFraction(NormalDelta.Z, Gpu.MorphNormalMinimum.Z, Gpu.MorphNormalScale.Z);
-                }
-            }
-
-            Gpu.Morph = AcquireMorphTargetTexture(Device, Width, Height, ArrayFraction);
-        }
-
-        private static ushort ToMorphFraction(float Value, float Minimum, float Scale)
-        {
-            if (Scale == 0)
-            {
-                return 0;
-            }
-
-            return Convert.ToUInt16((Value - Minimum) / Scale * ushort.MaxValue);
+            Gpu.Morph = AcquireMorphTargetTexture(Device, Targets);
         }
 
         // Blended parts are drawn back to front, so their posed positions stay on the CPU.
@@ -636,6 +575,21 @@ namespace ProjectEternity.Core.Rendering
                 return Index;
             }
         }
+        /// <summary>
+        /// Shapes that move the base shape by an offset leave it whole, whatever their weights add up to. SharpGLTF gives the base its share only when that sum is below 1: above it, the model would grow with the sum.
+        /// </summary>
+        private static SparseWeight8 GetMorphWeights(MorphTransform Morph)
+        {
+            SparseWeight8 Weights = Morph.MorphWeights;
+            if (Morph.AbsoluteMorphTargets || Weights.WeightSum <= 1)
+            {
+                return Weights;
+            }
+
+            SparseWeight8 BaseWeight = SparseWeight8.Create((MorphTransform.COMPLEMENT_INDEX, 1 - Weights.WeightSum));
+            return SparseWeight8.Add(Weights, BaseWeight);
+        }
+
         internal static Vector3 ToXna(System.Numerics.Vector3 V)
         {
             return new Vector3(V.X, V.Y, V.Z);
@@ -696,7 +650,7 @@ namespace ProjectEternity.Core.Rendering
                 SparseWeight8 MorphWeights = default;
                 if (MorphPose != null)
                 {
-                    MorphWeights = MorphPose.MorphWeights;
+                    MorphWeights = GetMorphWeights(MorphPose);
                 }
                 ValidateMorphWeight(Gpu, MorphWeights.Index0, MorphWeights.Weight0);
                 ValidateMorphWeight(Gpu, MorphWeights.Index1, MorphWeights.Weight1);
@@ -983,7 +937,7 @@ namespace ProjectEternity.Core.Rendering
                 SparseWeight8 Weights;
                 if (Transform is MorphTransform Morph)
                 {
-                    Weights = Morph.MorphWeights;
+                    Weights = GetMorphWeights(Morph);
                 }
                 else
                 {
@@ -1052,6 +1006,7 @@ namespace ProjectEternity.Core.Rendering
             ShaderParameters.IsTranslucent.SetValue(Convert.ToSingle(IsPartTranslucent(Part, ReferenceEffect.Alpha)));
             ShaderParameters.LightingEnabled.SetValue(Convert.ToSingle(CurrentLighting.Enabled));
             ShaderParameters.BrightestLight.SetValue(CurrentLighting.BrightestLight);
+            ShaderParameters.BrightestDirectionalLight.SetValue(CurrentLighting.BrightestDirectionalLight);
             ShaderParameters.Ambient.SetValue(CurrentLighting.Ambient);
             ShaderParameters.PointLightCount.SetValue(CurrentLighting.ListPointLight.Count);
             float AlphaPass;
