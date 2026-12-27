@@ -22,14 +22,16 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         public readonly string BoardPath;
         public readonly SorcererStreetMap Board;
         public readonly SorcererMatchPlayer MatchPlayer;
+        public readonly MatchFavorites Favorites;
         private readonly SorcererStreetBattleParams Params;
 
         public ReadyMatch(string BoardPath, Sorcerer MatchSorcerer)
         {
             this.BoardPath = BoardPath;
+            Favorites = new MatchFavorites(MatchSorcerer);
             CardResources.Prepare();
             Params = SorcererStreetBattleParams.DicParams[string.Empty];
-            Board = new SorcererStreetMap(BoardsPathFromMaps + BoardPath, new ArcadeGameInfo(true, null), Params);
+            Board = new SorcererStreetMap(BoardsPathFromMaps + BoardPath, new SorcererSimGameInfo(this), Params);
             Params.Map = Board;
             Board.CanSuspend = false;
             Board.Load();

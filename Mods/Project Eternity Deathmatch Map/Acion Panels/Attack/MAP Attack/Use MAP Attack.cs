@@ -98,7 +98,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             ListAttackChoice = new List<MovementAlgorithmTile>(AttackChoiceCount);
             for (int A = 0; A < AttackChoiceCount; ++A)
             {
-                ListAttackChoice.Add(Map.GetTerrain(new Vector3(BR.ReadInt32(), BR.ReadInt32(), BR.ReadInt32())));
+                ListAttackChoice.Add(Map.GetTerrainAtGridPosition(BR.ReadInt32(), BR.ReadInt32(), BR.ReadInt32()));
             }
 
             CurrentAttack = ActiveSquad.CurrentLeader.CurrentAttack;
@@ -113,9 +113,10 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             for (int A = 0; A < ListAttackChoice.Count; ++A)
             {
-                BW.AppendFloat(ListAttackChoice[A].GridPosition.X);
-                BW.AppendFloat(ListAttackChoice[A].GridPosition.Y);
-                BW.AppendInt32(ListAttackChoice[A].LayerIndex);
+                Vector3 AttackGridPosition = Map.GetGridPosition(ListAttackChoice[A]);
+                BW.AppendInt32((int)AttackGridPosition.X);
+                BW.AppendInt32((int)AttackGridPosition.Y);
+                BW.AppendInt32((int)AttackGridPosition.Z);
             }
         }
 

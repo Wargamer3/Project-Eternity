@@ -431,7 +431,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        private bool IsAnyDrawn(Vector3 PlayerPosition)
+        public bool IsAnyDrawn(Vector3 PlayerPosition)
         {
             foreach (DungeonTrapCircle ActiveCircle in ListCircle)
             {

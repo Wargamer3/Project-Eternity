@@ -58,6 +58,12 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 Vector3 NextPosition = ActiveUnitMap.Value[0] + new Vector3(Map.TileSize.X / 2, Map.TileSize.Y / 2, 0);
                 Vector3 UpdatedPosition = DicMovingMapUnitByPosition[ActiveUnitMap.Key];
 
+                if (Map.HasTeleporterBetween(UpdatedPosition, NextPosition))
+                {
+                    UpdatedPosition.X = NextPosition.X;
+                    UpdatedPosition.Y = NextPosition.Y;
+                }
+
                 if (UpdatedPosition.X < NextPosition.X)
                 {
                     UpdatedPosition.X += MovementSpeed;
@@ -92,7 +98,13 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                     UpdatedPosition.Y = NextPosition.Y;
                 }
 
-                UpdatedPosition = Map.GetNextPosition(DicMovingMapUnitByPosition[ActiveUnitMap.Key], UpdatedPosition - DicMovingMapUnitByPosition[ActiveUnitMap.Key]);
+                Vector3 Movement = UpdatedPosition - DicMovingMapUnitByPosition[ActiveUnitMap.Key];
+                if (UpdatedPosition.X == NextPosition.X && UpdatedPosition.Y == NextPosition.Y)
+                {
+                    Movement.Z = NextPosition.Z - DicMovingMapUnitByPosition[ActiveUnitMap.Key].Z;
+                }
+
+                UpdatedPosition = Map.GetNextPosition(DicMovingMapUnitByPosition[ActiveUnitMap.Key], Movement);
 
                 DicMovingMapUnitByPosition[ActiveUnitMap.Key] = UpdatedPosition;
 
@@ -100,7 +112,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 {
                     if (ActiveUnitMap.Value.Count > 1)
                     {
-                        NextPosition = ActiveUnitMap.Value[1];
+                        NextPosition = ActiveUnitMap.Value[1] + new Vector3(Map.TileSize.X / 2, Map.TileSize.Y / 2, 0);
                         if (UpdatedPosition.X < NextPosition.X)
                         {
                             ActiveUnitMap.Key.Direction = UnitMapComponent.DirectionRight;

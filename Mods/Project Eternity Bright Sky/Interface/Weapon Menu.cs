@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Graphics;
-using ProjectEternity.Core.ControlHelper;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -69,6 +68,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float ScreenCentreY = 224f;
 
         private readonly BrightSkyInterface Interface;
+        private readonly PlayerPad Pad;
         private readonly ItemPack Pack;
         private readonly MenuMessages Messages;
         private readonly WeaponStatusBoard StatusBoard;
@@ -100,16 +100,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public PageStates State;
 
-        public WeaponMenu(BrightSkyInterface Interface, ItemPack Pack, MenuMessages Messages, Random MenuRandom, Item RepairPowder, Item PowerUpPowder)
+        public WeaponMenu(BrightSkyInterface Interface, PlayerPad Pad, ItemPack Pack, MenuMessages Messages, Random MenuRandom, Item RepairPowder, Item PowerUpPowder)
         {
+            this.Pad = Pad;
             this.Interface = Interface;
             this.Pack = Pack;
             this.Messages = Messages;
             this.RepairPowder = RepairPowder;
             this.PowerUpPowder = PowerUpPowder;
             StatusBoard = new WeaponStatusBoard(Interface, Messages);
-            Customizer = new WeaponCustomizer(Interface, Pack, Messages);
-            Commands = new WeaponCommandMenu(Interface, Pack, Messages, MenuRandom);
+            Customizer = new WeaponCustomizer(Interface, Pad, Pack, Messages);
+            Commands = new WeaponCommandMenu(Interface, Pad, Pack, Messages, MenuRandom);
             ArrayModel = new CharacterModel[WeaponStock.Capacity];
             ArrayModelPath = new string[WeaponStock.Capacity];
             ArrayMember = new DungeonPartyMember[0];
@@ -189,6 +190,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void Close()
         {
             State = PageStates.Closed;
+        }
+
+        public void CloseAtOnce()
+        {
+            Customizer.PutDown();
+            Close();
         }
 
         private void ShowMember(int NewMember)
@@ -274,7 +281,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case PageStates.Warning:
-                    if (InputHelper.InputConfirmPressed() || InputHelper.InputCancelPressed())
+                    if (Pad.InputConfirmPressed() || Pad.InputCancelPressed())
                     {
                         ShownMessage = MenuMessages.NoMessage;
                         State = PageStates.List;
@@ -299,13 +306,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void UpdateList()
         {
             ++BlinkCount;
-            if (InputHelper.InputCancelPressed())
+            if (Pad.InputCancelPressed())
             {
                 ShownMember.Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 State = PageStates.Closing;
                 Ticks = 0;
             }
-            else if (InputHelper.InputConfirmPressed())
+            else if (Pad.InputConfirmPressed())
             {
                 if (SelectedWeapon != null)
                 {
@@ -313,20 +320,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     OpenCommands(WeaponCommandMenu.Commands.Equip);
                 }
             }
-            else if (MenuKeys.IsPreviousPressed() && ArrayMember.Length > 1)
+            else if (MenuKeys.IsPreviousPressed(Pad) && ArrayMember.Length > 1)
             {
                 ChangeCharacter(ArrayMember.Length - 1);
             }
-            else if (MenuKeys.IsNextPressed() && ArrayMember.Length > 1)
+            else if (MenuKeys.IsNextPressed(Pad) && ArrayMember.Length > 1)
             {
                 ChangeCharacter(1);
             }
-            else if (InputHelper.InputLeftPressed() && Slot > 0)
+            else if (Pad.InputLeftPressed() && Slot > 0)
             {
                 --Slot;
                 ShownMember.Player.Sounds.Play(DungeonSoundNumbers.MenuCursor);
             }
-            else if (InputHelper.InputRightPressed() && Slot < WeaponStock.Capacity - 1)
+            else if (Pad.InputRightPressed() && Slot < WeaponStock.Capacity - 1)
             {
                 ++Slot;
                 ShownMember.Player.Sounds.Play(DungeonSoundNumbers.MenuCursor);

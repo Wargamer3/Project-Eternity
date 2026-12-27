@@ -89,6 +89,11 @@ namespace ProjectEternity.Core.Attacks
             effectViewParameter.SetValue(View);
         }
 
+        public void SetProjectionMatrix(Matrix Projection)
+        {
+            effectProjectionParameter.SetValue(Projection);
+        }
+
         public void SetPosition(float X, float Y, float Z)
         {
             Vector3 Position = new Vector3(X, Y, Z);

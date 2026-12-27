@@ -8,10 +8,100 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class CharacterUnarmedAttacks
     {
         private readonly PlayerCharacter Character;
+        // What the traits and feats of the character make better in the attacks of its body.
+        private readonly List<UnarmedAttackImprovement> ListImprovement;
+        // The names of the attacks of its body it can't use now, as those of a tail it shed.
+        private readonly List<string> ListLostAttackName;
+        // The fist once improved, in place of the one it was made from. Null until it is needed.
+        private Weapon ImprovedFist;
+        private Weapon PlainFist;
 
         public CharacterUnarmedAttacks(PlayerCharacter Character)
         {
             this.Character = Character;
+            ListImprovement = new List<UnarmedAttackImprovement>();
+            ListLostAttackName = new List<string>();
+        }
+
+        // Before the traits and feats of the character say again what they improve.
+        public void ClearImprovements()
+        {
+            ListImprovement.Clear();
+            ImprovedFist = null;
+        }
+
+        public void AddImprovement(UnarmedAttackImprovement AddedImprovement)
+        {
+            ListImprovement.Add(AddedImprovement);
+        }
+
+        // Once every trait and feat was read: one can improve an attack that another gives.
+        public void ImproveNaturalAttacks()
+        {
+            foreach (NaturalAttack OwnedAttack in Character.ListNaturalAttack)
+            {
+                Improve(OwnedAttack.GetWeapon());
+            }
+        }
+
+        // The fist is improved on a copy, as every character with the same fist shares it.
+        public void ImproveFist()
+        {
+            Weapon Fist = Character.Combat.UnarmedAttack;
+            if (Fist == null || !HasImprovementFor(Fist))
+            {
+                return;
+            }
+
+            if (ImprovedFist == null || PlainFist != Fist)
+            {
+                PlainFist = Fist;
+                ImprovedFist = new Weapon(Fist.RelativePath, null);
+                Improve(ImprovedFist);
+            }
+
+            Character.Combat.UnarmedAttack = ImprovedFist;
+        }
+
+        // Before the passive bonuses of the character say again which attacks it can't use.
+        public void RecoverAttacks()
+        {
+            ListLostAttackName.Clear();
+        }
+
+        // AttackNames: separated by |.
+        public void LoseAttacks(string AttackNames)
+        {
+            ListLostAttackName.AddRange(AttackNames.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        public bool IsLost(NaturalAttack OwnedAttack)
+        {
+            return ListLostAttackName.Contains(OwnedAttack.GetWeapon().Name);
+        }
+
+        private bool HasImprovementFor(Weapon Attack)
+        {
+            foreach (UnarmedAttackImprovement OwnedImprovement in ListImprovement)
+            {
+                if (OwnedImprovement.IsFor(Attack))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void Improve(Weapon Attack)
+        {
+            foreach (UnarmedAttackImprovement OwnedImprovement in ListImprovement)
+            {
+                if (OwnedImprovement.IsFor(Attack))
+                {
+                    OwnedImprovement.Improve(Attack);
+                }
+            }
         }
 
         // The attacks the character can Strike with now.
@@ -42,7 +132,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (NaturalAttack OwnedAttack in Character.ListNaturalAttack)
             {
-                AddAttack(ListAttack, OwnedAttack.GetWeapon());
+                if (!IsLost(OwnedAttack))
+                {
+                    AddAttack(ListAttack, OwnedAttack.GetWeapon());
+                }
             }
 
             return ListAttack;

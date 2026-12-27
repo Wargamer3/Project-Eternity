@@ -163,9 +163,10 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 DestructibleTerrain NewDestructibleTerrain = new DestructibleTerrain();
                 _ReplacementTerrain = new Terrain(BR, (int)Position.X, (int)Position.Y, Map.TileSize.X, Map.TileSize.Y, (int)Position.Z, Map.LayerHeight, Depth);
                 _ReplacementTerrain.Owner = Map;
-                _ReplacementTerrain.WorldPosition.Z = _ReplacementTerrain.Height + Position.Z;
+                _ReplacementTerrain.WorldPosition.Z = (_ReplacementTerrain.Height + Position.Z) * Map.LayerHeight;
+                NewDestructibleTerrain.OwnerProp = this;
                 NewDestructibleTerrain.ReplacementTerrain = _ReplacementTerrain;
-                Map.DicTemporaryTerrain.Add(Position, NewDestructibleTerrain);
+                Map.DicTemporaryTerrain[Position] = NewDestructibleTerrain;
             }
 
             if (!string.IsNullOrEmpty(_SpritePath))
@@ -187,11 +188,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         {
             Unit3D = new UnitMap3D(GameScreen.GraphicsDevice, Map.Content.Load<Effect>("Shaders/Billboard 3D"), sprFlag, 1, 0f);
 
-            float TerrainZ = Map.GetTerrain(Position).WorldPosition.Z;
+            float TerrainZ = Map.GetTerrainAtGridPosition((int)Position.X, (int)Position.Y, (int)Position.Z).WorldPosition.Z;
 
             Unit3D.SetPosition(
                 (Position.X + 0.5f) * Map.TileSize.X,
-                TerrainZ * Map.LayerHeight,
+                TerrainZ,
                 (Position.Y + 0.5f) * Map.TileSize.Y);
         }
 
@@ -238,28 +239,28 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void OnMovedOverBeforeStop(Squad SelectedUnit, Vector3 PositionMovedOn, Vector3 PositionStoppedOn)
         {
-            if (PositionMovedOn.X == Position.X && PositionMovedOn.Y == Position.Y)
+            if (IsOnSameTile(Map, PositionMovedOn))
             {
             }
         }
 
         public override void OnMovedOverBeforeStop(Unit SelectedUnit, Vector3 PositionMovedOn, UnitMapComponent PositionStoppedOn)
         {
-            if (PositionMovedOn.X == Position.X && PositionMovedOn.Y == Position.Y)
+            if (IsOnSameTile(Map, PositionMovedOn))
             {
             }
         }
 
         public override void OnUnitStop(Squad StoppedUnit)
         {
-            if (StoppedUnit.X == Position.X && StoppedUnit.Y == Position.Y)
+            if (IsOnSameTile(Map, StoppedUnit.Position))
             {
             }
         }
 
         public override void OnUnitStop(Unit StoppedUnit, UnitMapComponent UnitPosition)
         {
-            if (UnitPosition.X == Position.X && UnitPosition.Y == Position.Y)
+            if (IsOnSameTile(Map, UnitPosition.Position))
             {
             }
         }
@@ -274,8 +275,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            float PosX = (Position.X - Map.Camera2DPosition.X) * Map.TileSize.X;
-            float PosY = (Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y;
+            float PosX = Position.X * Map.TileSize.X - Map.Camera2DPosition.X;
+            float PosY = Position.Y * Map.TileSize.Y - Map.Camera2DPosition.Y;
 
             if (sprFlag == null)
             {

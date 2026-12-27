@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -9,8 +10,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     public class MonsterScriptContext
     {
         public const int GlobalIntegerCount = 10;
+        private const float KeptTargetRate = 0.7f;
 
-        public readonly DungeonPlayer Player;
+        /// <summary>
+        /// The player the monster of the moment is after, and all those on the floor.
+        /// </summary>
+        public DungeonPlayer Player;
+        public readonly List<DungeonPlayer> ListPlayer;
         public readonly DungeonCollision Collision;
         public readonly Random MonsterRandom;
         public readonly List<DungeonMonster> ListMonster;
@@ -40,11 +46,44 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Dictionary<int, DungeonShotEffect> DicShotEffectByNumber)
         {
             this.Player = Player;
+            ListPlayer = new List<DungeonPlayer>();
+            ListPlayer.Add(Player);
             this.Collision = Collision;
             this.MonsterRandom = MonsterRandom;
             this.ListMonster = ListMonster;
             this.DicShotEffectByNumber = DicShotEffectByNumber;
             ArrayGlobalInteger = new int[GlobalIntegerCount];
+        }
+
+        /// <summary>
+        /// The nearest living player, but a monster only leaves the one it is after for another clearly nearer.
+        /// </summary>
+        public void ChoosePlayer(DungeonMonster ActiveMonster)
+        {
+            DungeonPlayer NearestPlayer = null;
+            float NearestDistance = 0f;
+            foreach (DungeonPlayer FloorPlayer in ListPlayer)
+            {
+                float Distance = Vector3.Distance(FloorPlayer.Position, ActiveMonster.Position);
+                if (FloorPlayer == ActiveMonster.TargetPlayer)
+                {
+                    Distance *= KeptTargetRate;
+                }
+
+                if (FloorPlayer.HP > 0 && (NearestPlayer == null || Distance < NearestDistance))
+                {
+                    NearestPlayer = FloorPlayer;
+                    NearestDistance = Distance;
+                }
+            }
+
+            if (NearestPlayer == null)
+            {
+                NearestPlayer = ListPlayer[0];
+            }
+
+            ActiveMonster.TargetPlayer = NearestPlayer;
+            Player = NearestPlayer;
         }
     }
 }

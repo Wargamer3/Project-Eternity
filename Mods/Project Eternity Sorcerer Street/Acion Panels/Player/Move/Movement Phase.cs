@@ -200,7 +200,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             FinalPosition = Map.GetFinalPosition(FinalPosition);
             Map.MovementAnimation.Add(ActivePlayer.GamePiece, ActivePlayer.GamePiece.Position, FinalPosition);
             ActivePlayer.GamePiece.SetPosition(FinalPosition + new Vector3(Map.TileSize.X / 2, Map.TileSize.Y / 2, 0));
-            if (NextTerrain.PlayerOwner == ActivePlayer)
+            //A long move on a short loop passes the same land twice.
+            if (NextTerrain.PlayerOwner == ActivePlayer && !Map.ListPassedTerrain.Contains(NextTerrain))
             {
                 Map.ListPassedTerrain.Add(NextTerrain);
                 Map.ListHighlightedTerrain.Add(NextTerrain);

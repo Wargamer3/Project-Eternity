@@ -226,7 +226,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public Matrix View;
         public Matrix Projection;
 
-        private readonly float AspectRatio;
+        /// <summary>
+        /// The game's picture, 512 pixels wide.
+        /// </summary>
+        private const float HalfFrameWidth = 256f;
+
+        private float AspectRatio;
+        private float LensScale;
         private readonly List<CollisionTriangle> ListNearTriangle;
         private readonly List<CollisionTriangle> ListHitTriangle;
         private readonly List<Vector3> ListHitPoint;
@@ -259,12 +265,41 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void SetProjection(float Scale)
         {
+            LensScale = Scale;
             Projection = CreateProjection(Scale, ActiveNearPlane, ActiveFarPlane);
+        }
+
+        /// <summary>
+        /// The shape of the part of the screen the camera shows, which changes when two players share it.
+        /// </summary>
+        public void SetAspectRatio(float NewAspectRatio)
+        {
+            if (NewAspectRatio != AspectRatio)
+            {
+                AspectRatio = NewAspectRatio;
+                SetProjection(LensScale);
+            }
+        }
+
+        /// <summary>
+        /// What the place gave the other player's camera.
+        /// </summary>
+        public void CopyLens(GridFloorCamera OtherCamera)
+        {
+            ActiveNearPlane = OtherCamera.ActiveNearPlane;
+            ActiveFarPlane = OtherCamera.ActiveFarPlane;
+            SetProjection(ProjectionScale);
         }
 
         public Matrix CreateProjection(float Scale, float NearDistance, float FarDistance)
         {
             float FieldOfView = 2f * (float)Math.Atan(HalfFrameHeight / Scale);
+            if (AspectRatio < HalfFrameWidth / HalfFrameHeight)
+            {
+                // A player's half of the screen is as wide as the game's picture and shows more above and below.
+                FieldOfView = 2f * (float)Math.Atan(HalfFrameWidth / Scale / AspectRatio);
+            }
+
             return Matrix.CreatePerspectiveFieldOfView(FieldOfView, AspectRatio, NearDistance, FarDistance);
         }
 

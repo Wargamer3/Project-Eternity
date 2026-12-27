@@ -1074,6 +1074,17 @@ namespace ProjectEternity.Core.Rendering
         }
 
         /// <summary>
+        /// Where a node is when no animation moves the model.
+        /// </summary>
+        public Matrix GetNodeRestTransform(int NodeIndex)
+        {
+            AnimatedScene.Armature.SetPoseTransforms();
+            AppliedAnimationIndex = int.MinValue;
+
+            return ToXna(AnimatedScene.Armature.LogicalNodes[NodeIndex].ModelMatrix);
+        }
+
+        /// <summary>
         /// Turns nodes in their own space on top of their animated pose, as a game bends a bone toward a target: each node's local matrix
         /// becomes its turn times the one the animation (or the node poses) gave it. The dictionary is read at each pose, keyed by node
         /// index; null removes the turns. The pose is built again at the next read or draw.

@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Text;
 using System.ComponentModel;
-using System.Drawing.Design;
 using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
@@ -958,7 +957,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [Editor("System.Windows.Forms.Design.StringCollectionEditor, System.Design", typeof(UITypeEditor)),
+        [Editor("System.Windows.Forms.Design.StringCollectionEditor, System.Design", "System.Drawing.Design.UITypeEditor, System.Drawing"),
         DesignerSerializationVisibility(DesignerSerializationVisibility.Content),
         DisplayName("Build Up Weapons"),
         Category("Build Up"),
@@ -1181,7 +1180,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [Editor("System.Windows.Forms.Design.StringCollectionEditor, System.Design", typeof(UITypeEditor)),
+        [Editor("System.Windows.Forms.Design.StringCollectionEditor, System.Design", "System.Drawing.Design.UITypeEditor, System.Drawing"),
         DesignerSerializationVisibility(DesignerSerializationVisibility.Content),
         DisplayName("Weapon Effects"),
         Category("Dark Cloud 2"),

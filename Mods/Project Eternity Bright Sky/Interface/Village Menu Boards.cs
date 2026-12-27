@@ -284,7 +284,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private static int GetConditionHeight(string Text)
         {
-            if (Text.Contains('\n'))
+            if (Text.Contains("\n"))
             {
                 return WideConditionHeight;
             }

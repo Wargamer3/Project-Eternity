@@ -7,7 +7,8 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
     /// </summary>
     public sealed class CollectionCard
     {
-        public readonly Card Card;
+        // The one of a favorite creature is made again when its sorcerer changes it.
+        public Card Card;
         // Null for a common card.
         public readonly FavoriteCreature Favorite;
         public readonly BoardCardReward.RewardCategories Category;

@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public BattleMap Map => PlatformMap;
 
         public AIContainer PlatformAI;
-        public Vector3 Position;
+        public Vector3 WorldPosition;//The smallest corner of the platform in the parent map, before any turn.
         public float Yaw;
         public float Pitch;
         public float Roll;
@@ -36,7 +36,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             Matrix PitchMatrix = Matrix.CreateRotationX(Pitch);
             Matrix RollMatrix = Matrix.CreateRotationZ(Roll);
 
-            Matrix ToFinalPosition = Matrix.CreateTranslation(new Vector3(Position.X + OffsetX - PlatformMap.TileSize.X / 2, Position.Y, Position.Z + OffsetY - PlatformMap.TileSize.Y / 2));
+            Matrix ToFinalPosition = Matrix.CreateTranslation(new Vector3(WorldPosition.X + OffsetX, WorldPosition.Z, WorldPosition.Y + OffsetY));
 
             PlatformMap.SetWorld(ToOrigin * YawMatrix * PitchMatrix * RollMatrix * ToFinalPosition);
         }

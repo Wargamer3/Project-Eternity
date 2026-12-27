@@ -218,6 +218,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// The player is taken elsewhere: the menu is gone at once.
+        /// </summary>
+        public void CloseAtOnce()
+        {
+            ActiveStep = Steps.Closed;
+        }
+
         private static Texture2D LoadSheet(GraphicsDevice Device, string SheetName, List<string> ListLoadError)
         {
             return BrightSky2Interface.LoadSheet(Device, BrightSky2Content.GetTexturePath(BrightSky2Content.MonsterBookTextureFolder, SheetName), ListLoadError);

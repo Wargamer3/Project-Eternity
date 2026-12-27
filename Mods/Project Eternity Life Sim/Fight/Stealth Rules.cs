@@ -24,6 +24,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Observer.Combat.GetPerceptionDC() + Observer.ActiveSpells.GetExtraBonusAgainst("Status", RollNames.Perception, Creature));
         }
 
+        // What a circumstance bonus to Sneak alone adds to the bonus the creature has for every Stealth check.
+        public static int GetSneakBonus(PlayerCharacter Creature)
+        {
+            return Math.Max(0, Creature.Combat.GetPassiveRollBonus("Circumstance", RollNames.Sneak) - Creature.ActiveSpells.GetBonus("Circumstance", "Stealth"));
+        }
+
         // The modifier of the observer's Perception checks, its bonuses less its penalties.
         public static int GetPerceptionModifier(PlayerCharacter Observer)
         {
@@ -31,10 +37,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // A Perception check against the creature's Stealth DC.
-        public static StrikeDegree RollPerception(PlayerCharacter Observer, int Natural, PlayerCharacter Creature)
+        // ActionBonus: the circumstance bonus to the action that asks for it, as a Seek with sharper senses.
+        public static StrikeDegree RollPerception(PlayerCharacter Observer, int Natural, PlayerCharacter Creature, int ActionBonus)
         {
+            int SeekBonus = Math.Max(ActionBonus, Observer.Combat.GetSeekBonus(Creature));
             int Modifier = GetPerceptionModifier(Observer) + Observer.ActiveSpells.GetExtraBonusAgainst("Status", RollNames.Perception, Creature)
-                + Math.Max(Observer.Combat.GetSeekBonus(Creature), Observer.ActiveSpells.GetExtraBonusAgainst("Circumstance", RollNames.Perception, Creature));
+                + Math.Max(SeekBonus, Observer.ActiveSpells.GetExtraBonusAgainst("Circumstance", RollNames.Perception, Creature));
             StrikeDegree Degree = PracticeMath.Degree(Natural, Modifier, 0, GetStealthDC(Creature));
             if (Degree == StrikeDegree.Success && Observer.Combat.HasFlag(ConditionRules.SeeksCriticallyFlag))
             {
@@ -59,12 +67,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return GreaterCoverBonus;
             }
 
-            if (Cover.ArmorBonus < StandardCoverBonus)
+            int BestCover = Math.Max(Cover.ArmorBonus, Creature.ActiveSpells.GetBonusAgainst("Circumstance", RollNames.Cover, Observer));
+            if (BestCover < StandardCoverBonus)
             {
                 return 0;
             }
 
-            return Math.Min(Cover.ArmorBonus, GreaterCoverBonus);
+            return Math.Min(BestCover, GreaterCoverBonus);
         }
 
         // Concealed by its conditions, the light, a zone or a spell, or seen only through its invisibility, in a way it can Hide with: not by a spell
@@ -83,7 +92,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True when the creature has cover or greater cover against the observer, is concealed from it or blends in the wild: what Hide needs, and what keeps it hidden.
         public static bool CanHideFrom(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
         {
-            return NeedsNoHidingPlace(Creature) || GetCoverBonus(Fight, Observer, Creature) > 0 || IsConcealedFrom(Fight, Observer, Creature);
+            return NeedsNoHidingPlace(Creature) || GetCoverBonus(Fight, Observer, Creature) > 0 || IsConcealedFrom(Fight, Observer, Creature)
+                || IsBehindCreature(Fight, Observer, Creature, false);
+        }
+
+        // True when one of the creatures between the two, whose cover isn't enough for others, hides it: a larger one, or an ally for a creature that isn't Sneaking.
+        public static bool IsBehindCreature(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature, bool IsSneaking)
+        {
+            bool UsesAllies = Creature.Combat.HidesBehindAllies && !IsSneaking;
+            if (!UsesAllies && !Creature.Combat.HidesBehindLargerCreatures)
+            {
+                return false;
+            }
+
+            foreach (PlayerCharacter CoveringCreature in RangedCover.GetCoveringCreatures(Observer, Creature))
+            {
+                bool IsLarger = Creature.Combat.HidesBehindLargerCreatures && CoveringCreature.CreatureSize.GetSize() > Creature.CreatureSize.GetSize();
+                if (IsLarger || (UsesAllies && Fight.Relations.IsAllied(Creature, CoveringCreature)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True for a creature that can end a Sneak where nothing hides it.
+        public static bool CanSneakInOpen(Skirmish Fight, PlayerCharacter Creature)
+        {
+            return Creature.Combat.SneaksInOpen || (Creature.Combat.SneaksInDimLight && EncounterLight.GetLightLevel(Fight, Creature) != EncounterLight.LightLevels.Bright);
         }
     }
 }

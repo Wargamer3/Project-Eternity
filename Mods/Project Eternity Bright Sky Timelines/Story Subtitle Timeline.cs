@@ -149,6 +149,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return NewSubtitle;
         }
 
+#if !WINDOWS_UAP
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame,
             System.Drawing.Point MousePosition)
         {
@@ -159,6 +160,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             NewSubtitle.Add(KeyFrame, new VisibleAnimationObjectKeyFrame(Vector2.Zero, true, -1));
             return new List<VisibleTimeline> { NewSubtitle };
         }
+#endif
 
         /// <summary>
         /// One frame of the box: new words open the line, then they are written. When the player asks for all of them at once the scene has them first.

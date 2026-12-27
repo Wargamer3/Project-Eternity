@@ -37,7 +37,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void Load()
         {
-            sprSpiritMenuHighlight = Content.Load<Texture2D>("Spirit Screen/Highlight");
+            sprSpiritMenuHighlight = Content.Load<Texture2D>("Deathmatch/Spirit Screen/Highlight");
 
             fntBattleNumberSmall = Content.Load<SpriteFont>("Fonts/Battle Numbers Small");
             fntBattleNumberSmall.Spacing = -3;

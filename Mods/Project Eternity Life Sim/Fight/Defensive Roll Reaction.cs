@@ -30,6 +30,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int SelectedNatural;
         // The circumstance bonus the reaction gives the natural it keeps, 0 when that is the first one.
         public int CircumstanceBonus;
+        // The number the reaction makes the roll count as, with the proficiency bonus alone. 0 for one that rolls again.
+        public int SureNatural;
+        // The status bonus the reaction gives the save it rolls again, 0 for none.
+        public int StatusBonus;
+        // The critical failure is only a failure, without another roll.
+        public bool SoftensCriticalFailure;
+        // The Strike whose attack roll failed, for a reaction that changes what a failure does. Null for another roll.
+        public StrikeRoll FailedStrike;
 
         public DefensiveRollChoice(CharacterReaction Reaction, PlayerCharacter Source, PlayerCharacter Defender, DefensiveRollKinds RollKind,
             StrikeDegree Degree, int Natural, bool UsesFortune, string MomentRequirementName, ReactionTrigger Trigger, DefensiveSave Save)

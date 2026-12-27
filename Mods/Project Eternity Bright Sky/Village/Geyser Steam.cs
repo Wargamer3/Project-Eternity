@@ -129,11 +129,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     ArrayOpacity[P] = 1f;
                     ArrayHeight[P] = 0f;
-                    ArrayRiseSpeed[P] = 2.6f + 0.4f * SteamRandom.NextSingle();
+                    ArrayRiseSpeed[P] = 2.6f + 0.4f * (float)SteamRandom.NextDouble();
                     ArrayScale[P] = 1f;
-                    ArraySway[P] = new Vector2(4f * SteamRandom.NextSingle() - 2f, 4f * SteamRandom.NextSingle() - 2f);
+                    ArraySway[P] = new Vector2(4f * (float)SteamRandom.NextDouble() - 2f, 4f * (float)SteamRandom.NextDouble() - 2f);
                     ArrayPhase[P] = 0f;
-                    ArrayPhaseSpeed[P] = 0.1f + 0.1f * SteamRandom.NextSingle();
+                    ArrayPhaseSpeed[P] = 0.1f + 0.1f * (float)SteamRandom.NextDouble();
                     return;
                 }
             }

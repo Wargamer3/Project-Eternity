@@ -34,10 +34,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private CinematicScene EditedScene;
         private SceneOpening Opening;
         // Null until the people of the scene are ready.
-        private CinematicPlayback Playback;
+        private SceneViewPlayer ViewPlayer;
         private List<CinematicWorldCharacter> ListLentCharacter;
         private byte[] ArrayCastByte;
-        private bool IsPlaying;
 
         // DicSceneEventByType: every kind of event a scene can hold. Library: keeps the model files from one version of the scene to the next.
         public ActionPanelShowEditedScene(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, Dictionary<string, SceneEvent> DicSceneEventByType,
@@ -86,15 +85,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ShowWhenReady(gameTime);
                 }
             }
-            else if (Playback != null)
+            else if (ViewPlayer != null)
             {
-                Playback.FreeCamera = AskedView.FreeCamera;
-                // The same frame asked again only needs another picture, and playing from it is asked until the scene shows.
-                bool IsRepeatedFrame = IsSameRequest && (AskedView.Order == SceneViewRequest.Orders.Show || AskedView.Order == SceneViewRequest.Orders.Play);
-                if (!IsRepeatedFrame)
-                {
-                    FollowOrder();
-                }
+                ViewPlayer.Follow(AskedView, IsSameRequest);
             }
         }
 
@@ -127,93 +120,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Playback = Opening.CreateEditedPlayback(Library);
+            CinematicPlayback Playback = Opening.CreateEditedPlayback(Library);
             Library.ForgetUnusedFiles();
             ListLentCharacter = Opening.SceneWorld.GetLentCharacters();
             ViewCast.ReadWorld(Opening.SceneWorld, ListLentCharacter);
             ArrayCastByte = ViewCast.Write();
-            Playback.FreeCamera = AskedView.FreeCamera;
-            // What was playing before the scene was taken again isn't anymore.
-            if (AskedView.Order == SceneViewRequest.Orders.Play)
-            {
-                FollowOrder();
-            }
-            else
-            {
-                ShowAnswers();
-                ShowFrame();
-            }
-        }
-
-        private void FollowOrder()
-        {
-            switch (AskedView.Order)
-            {
-                case SceneViewRequest.Orders.Show:
-                    IsPlaying = false;
-                    ShowAnswers();
-                    ShowFrame();
-                    break;
-
-                case SceneViewRequest.Orders.Play:
-                    IsPlaying = true;
-                    ShowAnswers();
-                    PlayFromFrame();
-                    break;
-
-                case SceneViewRequest.Orders.Confirm:
-                    Confirm();
-                    break;
-
-                case SceneViewRequest.Orders.ChooseAnswer:
-                    Playback.ChooseAnswer(AskedView.GivenAnswerIndex);
-                    break;
-            }
-        }
-
-        private void ShowAnswers()
-        {
-            Playback.ListStoryAnswer.Clear();
-            Playback.ListStoryAnswer.AddRange(AskedView.ListStoryAnswer);
-            Playback.ShowAnswers(AskedView.GetShownAnswers(EditedScene), AskedView.GetOpenAnswer(EditedScene));
-        }
-
-        private void ShowFrame()
-        {
-            SceneDialogue PageDialogue = AskedView.GetDialogue(EditedScene);
-            if (PageDialogue == null)
-            {
-                Playback.ScrubTo(AskedView.Frame);
-            }
-            else
-            {
-                Playback.ScrubToPage(PageDialogue, AskedView.PageIndex, AskedView.Frame);
-            }
-        }
-
-        private void PlayFromFrame()
-        {
-            SceneDialogue PageDialogue = AskedView.GetDialogue(EditedScene);
-            if (PageDialogue == null)
-            {
-                Playback.PlayFrom(AskedView.Frame);
-            }
-            else
-            {
-                Playback.PlayFromPage(PageDialogue, AskedView.PageIndex, AskedView.Frame);
-            }
-        }
-
-        private void Confirm()
-        {
-            if (Playback.PendingSignal.Length > 0)
-            {
-                Playback.CompleteSignal(Playback.PendingSignal);
-            }
-            else if (IsPlaying)
-            {
-                Playback.Update(0d, true);
-            }
+            ViewPlayer = new SceneViewPlayer(Playback, EditedScene, AskedView);
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -226,29 +138,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (Playback == null)
+            if (ViewPlayer == null)
             {
                 ShowWhenReady(gameTime);
             }
             else
             {
                 Opening.SceneWorld.Update(gameTime);
-                AdvanceScene(gameTime);
+                ViewPlayer.Update(gameTime.ElapsedGameTime.TotalSeconds);
             }
 
             if (IsRefused())
             {
                 RemoveFromPanelList(this);
-            }
-        }
-
-        // The workbench only edits one scene: it stops where that one goes on to another.
-        private void AdvanceScene(GameTime gameTime)
-        {
-            if (IsPlaying)
-            {
-                Playback.Update(gameTime.ElapsedGameTime.TotalSeconds, false);
-                IsPlaying = !Playback.Finished && Playback.PlayingScenePath.Length == 0;
             }
         }
 
@@ -259,25 +161,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return new SceneViewAnswer(SceneViewAnswer.States.Refused, Refusal);
             }
 
-            if (Playback == null)
+            if (ViewPlayer == null)
             {
                 return new SceneViewAnswer(SceneViewAnswer.States.GettingReady, Place.Name);
             }
 
-            return new SceneViewAnswer(Place.Name, ArrayCastByte, ListLentCharacter, Playback, EditedScene, IsPlaying);
+            return ViewPlayer.CreateAnswer(Place.Name, ArrayCastByte, ListLentCharacter);
         }
 
         private void PutSceneBack()
         {
-            if (Playback != null)
+            if (ViewPlayer != null)
             {
-                Playback.ReturnCharactersToWorld();
+                ViewPlayer.Playback.ReturnCharactersToWorld();
                 Opening.SceneWorld.PutBack();
-                Playback.Dispose();
-                Playback = null;
+                ViewPlayer.Playback.Dispose();
+                ViewPlayer = null;
             }
-
-            IsPlaying = false;
         }
 
         protected override void OnCancelPanel()
@@ -299,13 +199,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            if (Playback == null)
+            if (ViewPlayer == null)
             {
                 MapManager.DrawChunks(g, Owner.Camera, null, null, Owner.Session);
             }
             else
             {
-                Playback.Draw(g, new Rectangle(0, 0, Owner.Pane.Width, Owner.Pane.Height));
+                ViewPlayer.Playback.Draw(g, new Rectangle(0, 0, Owner.Pane.Width, Owner.Pane.Height));
             }
         }
     }

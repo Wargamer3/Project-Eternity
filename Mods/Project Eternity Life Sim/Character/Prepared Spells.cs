@@ -376,7 +376,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 foreach (PreparedSpellSlot ActiveSlot in ListSlot)
                 {
-                    if (ActiveSlot.Rank == R && ActiveSlot.IsSpent && !ListSpentName.Contains(GetSlotName(ActiveSlot)))
+                    if (ActiveSlot.Rank == R && ActiveSlot.IsSpent && ActiveSlot.SpellPath.Length > 0 && !ListSpentName.Contains(GetSlotName(ActiveSlot)))
                     {
                         ListSpentName.Add(GetSlotName(ActiveSlot));
                     }
@@ -409,7 +409,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (PreparedSpellSlot ActiveSlot in ListSlot)
             {
-                if (ActiveSlot.IsSpent && GetSlotName(ActiveSlot) == SpentName)
+                if (ActiveSlot.IsSpent && ActiveSlot.SpellPath.Length > 0 && GetSlotName(ActiveSlot) == SpentName)
                 {
                     ActiveSlot.IsSpent = false;
                     return;

@@ -185,9 +185,12 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             public override void Update(GameTime gameTime)
             {
                 bool IsFinished = !Map.UpdateCamera(gameTime);
+                float RemainingSteps = Math.Max(Math.Abs(_CursorPosition.X - Map.CursorPosition.X) / Map.TileSize.X, Math.Abs(_CursorPosition.Y - Map.CursorPosition.Y) / Map.TileSize.Y);
+                Map.CursorPosition.Z += (_CursorPosition.Z - Map.CursorPosition.Z) / Math.Max(1f, RemainingSteps);
+
                 if (Map.CursorPosition.X < _CursorPosition.X)
                 {
-                    Map.CursorPosition.X++;
+                    Map.CursorPosition.X += Map.TileSize.X;
                     IsFinished = false;
 
                     if (Map.CursorPosition.X > _CursorPosition.X)
@@ -197,7 +200,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 }
                 else if (Map.CursorPosition.X > _CursorPosition.X)
                 {
-                    Map.CursorPosition.X--;
+                    Map.CursorPosition.X -= Map.TileSize.X;
                     IsFinished = false;
 
                     if (Map.CursorPosition.X < _CursorPosition.X)
@@ -208,7 +211,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
                 if (Map.CursorPosition.Y < _CursorPosition.Y)
                 {
-                    Map.CursorPosition.Y++;
+                    Map.CursorPosition.Y += Map.TileSize.Y;
                     IsFinished = false;
 
                     if (Map.CursorPosition.Y > _CursorPosition.Y)
@@ -218,7 +221,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 }
                 else if (Map.CursorPosition.Y > _CursorPosition.Y)
                 {
-                    Map.CursorPosition.Y--;
+                    Map.CursorPosition.Y -= Map.TileSize.Y;
                     IsFinished = false;
 
                     if (Map.CursorPosition.Y < _CursorPosition.Y)

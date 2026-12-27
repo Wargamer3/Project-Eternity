@@ -317,6 +317,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Bonus = Math.Max(Bonus, CreatureBonus);
             }
 
+            if (Target.Combat.ImprovesCreatureCover)
+            {
+                return Math.Min(StealthRules.GreaterCoverBonus, Bonus * 2);
+            }
+
             return Bonus;
         }
 

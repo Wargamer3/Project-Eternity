@@ -69,6 +69,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The traits its weapon has at least one of, and the groups it can be from instead. Both empty for any weapon.
         public readonly List<string> ListWeaponTraitPath;
         public readonly List<string> ListWeaponGroup;
+        // The names its attack can have, as Horns. Empty for any.
+        public readonly List<string> ListAttackName;
         // Its weapon wasn't reloaded since the last turn of its holder.
         public bool NeedsEarlierReload;
         // The spell user draws the weapon it strikes with as part of the spell. Null when it has none to draw.
@@ -97,6 +99,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListDamageType = new List<string>();
             ListWeaponTraitPath = new List<string>();
             ListWeaponGroup = new List<string>();
+            ListAttackName = new List<string>();
             ListSparedTraitPath = new List<string>();
             ListFlanker = new List<PlayerCharacter>();
         }
@@ -312,7 +315,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // The attacks of a companion's body are in its hands, but aren't weapons it holds.
             foreach (NaturalAttack OwnedAttack in Striker.ListNaturalAttack)
             {
-                if (!ListAttack.Contains(OwnedAttack.GetWeapon()))
+                if (!ListAttack.Contains(OwnedAttack.GetWeapon()) && !Striker.UnarmedAttacks.IsLost(OwnedAttack))
                 {
                     ListAttack.Add(OwnedAttack.GetWeapon());
                 }
@@ -324,6 +327,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool Fits(PlayerCharacter Striker, Weapon StrikeAttack, ActiveSpell StrikingSpell)
         {
             if (!DealsNeededDamage(Striker, StrikeAttack))
+            {
+                return false;
+            }
+
+            if (ListAttackName.Count > 0 && !ListAttackName.Contains(StrikeAttack.Name))
             {
                 return false;
             }

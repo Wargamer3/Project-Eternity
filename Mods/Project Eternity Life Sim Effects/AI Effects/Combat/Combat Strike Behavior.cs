@@ -191,6 +191,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CombatTurnStep LastStep = PlanAIStrikeFollowUp(AITarget);
                 if (LastStep == null)
                 {
+                    LastStep = PlanAIAid(StrikeWeapon);
+                }
+
+                if (LastStep == null)
+                {
                     LastStep = PlanAIDefensiveAction(StrikeWeapon);
                 }
 
@@ -410,6 +415,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // Preparing to Aid an ally near, when the next Strike of that ally gains more from it than the owner does from its best defense. Null when not.
+        private CombatCapabilityStep PlanAIAid(Weapon StrikeWeapon)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
+            PlayerCharacter HelpedAlly = CombatAidAI.GetAIBestAlly(Encounter.Fight, Owner, out int AidWorth);
+            if (HelpedAlly == null || AidWorth <= GetAIDefensiveWorth(StrikeWeapon))
+            {
+                return null;
+            }
+
+            foreach (CharacterCapability EncounterCapability in Encounter.GetCapabilitiesInEncounter(Owner))
+            {
+                if (EncounterCapability.RelativePath == CombatAidAI.AidPath)
+                {
+                    EncounterCapability.Init(Params);
+                    if (CanUseNowAI(EncounterCapability))
+                    {
+                        return new CombatCapabilityStep(Owner, Encounter, EncounterCapability, HelpedAlly, null);
+                    }
+                }
+            }
+
+            return null;
         }
 
         /// <summary>

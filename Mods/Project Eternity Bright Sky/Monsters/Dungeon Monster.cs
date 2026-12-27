@@ -199,6 +199,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public string HeldKeyName;
         public bool IsKilledByWeapon;
+
+        /// <summary>
+        /// The hit that felled it: the character times 10 plus the attack.
+        /// </summary>
+        public int KillerHitId;
         public bool IsDead;
 
         /// <summary>
@@ -312,6 +317,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private bool IsShadowEnabled;
         private int LastHitDamage;
         private int LastHitId;
+
+        /// <summary>
+        /// The player it is after, when there are two.
+        /// </summary>
+        public DungeonPlayer TargetPlayer;
         private Vector3 PaletteTarget;
         private float PaletteBlend;
         private float PaletteStep;
@@ -509,6 +519,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             HP = Definition.MaximumHP;
             HeldKeyName = string.Empty;
             IsKilledByWeapon = false;
+            KillerHitId = -1;
             IsDead = false;
             StolenMoney = 0;
             GroundDistance = 0f;
@@ -555,6 +566,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListTextureStroke = new List<MonsterTextureStroke>();
             Textures = null;
             LastHitDamage = -1;
+            TargetPlayer = null;
             LastHitId = -1;
             PaletteTarget = Vector3.Zero;
             PaletteBlend = 0f;
@@ -709,7 +721,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (FreezeTicks <= 0)
             {
-                UpdateDamageSpheres(Context.Player);
+                foreach (DungeonPlayer FloorPlayer in Context.ListPlayer)
+                {
+                    UpdateDamageSpheres(FloorPlayer);
+                }
             }
             else
             {
@@ -788,7 +803,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (CollisionOffTicks <= 0)
             {
-                StopBeforePlayer(Context.Player);
+                foreach (DungeonPlayer FloorPlayer in Context.ListPlayer)
+                {
+                    StopBeforePlayer(FloorPlayer);
+                }
+
                 StopBeforeMonsters(Context.ListMonster);
             }
 
@@ -1343,6 +1362,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (HP == 0)
             {
                 IsKilledByWeapon = true;
+                KillerHitId = HitId;
             }
         }
 

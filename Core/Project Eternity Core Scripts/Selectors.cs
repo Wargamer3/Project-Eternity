@@ -260,6 +260,28 @@ namespace ProjectEternity.Core.Scripts
             }
         }
 
+        public class MapWithTypeSelector : UITypeEditor
+        {
+            public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext context)
+            {
+                return UITypeEditorEditStyle.Modal;
+            }
+
+            public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
+            {
+                IWindowsFormsEditorService svc = (IWindowsFormsEditorService) provider.GetService(typeof(IWindowsFormsEditorService));
+                if (svc != null)
+                {
+                    List<string> ListItems = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathMaps);
+                    if (ListItems != null)
+                    {
+                        value = EditorHelper.GetMapPathWithType(ListItems[0]);
+                    }
+                }
+                return value;
+            }
+        }
+
         public class MapBackgroundSelector : UITypeEditor
         {
             public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext context)

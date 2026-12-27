@@ -36,6 +36,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool AirEndpoint;
         // The jump ends beside a wall, which the jumper holds onto until its next jump.
         private bool HoldsWall;
+        // The creature it holds onto as if it were a wall. Null for a wall.
+        private PlayerCharacter HeldCreature;
         private bool StrikeDeclined;
         // For a jump with several Strikes, asked about as foes come within reach (EncounterJumpStrikes): those left, and those made that don't count toward the multiple
         // attack penalty yet.
@@ -103,6 +105,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Vector3 Here = CombatFrame.PositionIn(Owner, Frame);
             FaceJump(Target - Here);
+            if (LeavesWall)
+            {
+                Owner.Combat.WallHolds.SpringOff();
+            }
+
             Crouching = true;
             Owner.Animation.Leap.Crouch();
         }
@@ -371,17 +378,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (Owner.Combat.AssuredChecks.IsChosen("Athletics"))
+            // An ally beside it can help with the jump, which changes the check and how far it goes.
+            Owner.Combat.JumpHelper = JumpBoost.SpendHelp(Encounter.Fight, Owner);
+            bool IsAssured = Owner.Combat.AssuredChecks.IsChosen("Athletics");
+            int KeptNatural = Natural;
+            if (!IsAssured)
+            {
+                KeptNatural = FightRoll.RollCheckNatural(Owner, "Athletics", Natural);
+            }
+
+            Outcome = Jump.GetOutcome(Owner, Vertical, RunUpFeet, KeptNatural);
+            Owner.Combat.JumpHelper = null;
+            if (IsAssured)
             {
                 Owner.Combat.AssuredChecks.Take("Athletics");
-            }
-            else
-            {
-                int KeptNatural = FightRoll.RollCheckNatural(Owner, "Athletics", Natural);
-                if (KeptNatural != Natural)
-                {
-                    Outcome = Jump.GetOutcome(Owner, Vertical, RunUpFeet, KeptNatural);
-                }
             }
 
             FightRoll.OfferCheckResult(new CheckEvent(Owner, CheckEvent.CheckKinds.Skill, "Athletics", Outcome.CheckDegree));
@@ -501,9 +511,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     float Angle = S * MathHelper.TwoPi / WallSides;
                     Landing = Point + new Vector3(MathF.Cos(Angle), MathF.Sin(Angle), 0f) * G;
-                    bool IsBesideWall = Physics.IsBesideWall(Owner, CombatFrame.PointForCreature(Owner, Landing, Frame));
+                    Vector3 OwnerLanding = CombatFrame.PointForCreature(Owner, Landing, Frame);
+                    PlayerCharacter BesideCreature = null;
+                    if (Owner.Combat.WallHolds.HoldsOntoCreatures)
+                    {
+                        BesideCreature = CreatureHold.GetHeldCreature(Encounter.Fight, Owner, OwnerLanding);
+                    }
+
+                    bool IsBesideWall = BesideCreature != null || Physics.IsBesideWall(Owner, OwnerLanding);
                     if (IsBesideWall && Vector3.DistanceSquared(Start, Landing) > 1f && IsArcClear(Physics))
                     {
+                        HeldCreature = BesideCreature;
                         AirEndpoint = true;
                         HoldsWall = true;
                         return true;
@@ -607,7 +625,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else if (Flying && HoldsWall)
             {
-                Owner.Combat.WallHolds.NoteHold();
+                Owner.Combat.WallHolds.NoteHold(HeldCreature);
                 Encounter.HoldAirEndpoint(Owner, new EncounterWallHold());
             }
 

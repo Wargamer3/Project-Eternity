@@ -168,6 +168,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (OfferedReaction.IsKept() && CanUseOfferedReaction() && OfferedReaction.Spend(Fight))
             {
+                OfferedReaction.ReportUse(Fight);
                 SaveReaction UsedReaction = new SaveReaction(OfferedReaction.ReactionName, ActiveReactor);
                 UsedReaction.ListCreature.Add(Save.Defender);
                 Save.Effect.Reactions.ListUsedReaction.Add(UsedReaction);

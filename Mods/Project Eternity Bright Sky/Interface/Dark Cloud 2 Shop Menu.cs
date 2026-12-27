@@ -254,6 +254,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The player is taken elsewhere: the menu is gone at once.
+        /// </summary>
+        public void CloseAtOnce()
+        {
+            Step = Steps.Closed;
+        }
+
+        /// <summary>
         /// The item the last trade bought, 0 when the party sold.
         /// </summary>
         public int BoughtItem

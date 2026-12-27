@@ -1064,7 +1064,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static List<string> ReadLines(string ConfigPath)
         {
             List<string> ListLine = new List<string>();
-            foreach (string ActiveLine in File.ReadAllLines(ConfigPath, Encoding.Latin1))
+            foreach (string ActiveLine in File.ReadAllLines(ConfigPath, LatinText.Encoding))
             {
                 string Line = RemoveComment(ActiveLine).Trim();
                 if (Line.Length == 0)

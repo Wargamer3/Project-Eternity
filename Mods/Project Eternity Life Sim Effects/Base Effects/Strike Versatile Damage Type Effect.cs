@@ -6,7 +6,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public sealed class StrikeVersatileDamageTypeEffect : LifeSimEffect
     {
-        public enum DamageTypes { Slashing, Piercing, Bludgeoning }
+        public enum DamageTypes { Slashing, Piercing, Bludgeoning, Fire, Vitality }
 
         public const string Name = "Life Sim Strike Versatile Damage Type";
 

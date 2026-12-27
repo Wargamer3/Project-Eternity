@@ -314,6 +314,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public static void UpdateProps(DeathmatchMap Map, int ActivePlayerIndex)
         {
+            foreach (DeathmatchMap PlatformMap in Map.ListPlatformMap)
+            {
+                UpdateProps(PlatformMap, ActivePlayerIndex);
+            }
+
             foreach (MapLayer ActiveLayer in Map.LayerManager.ListLayer)
             {
                 foreach (InteractiveProp ActiveProp in ActiveLayer.ListProp)
@@ -325,6 +330,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public static void UpdateHoldableItems(DeathmatchMap Map, int ActivePlayerIndex)
         {
+            foreach (DeathmatchMap PlatformMap in Map.ListPlatformMap)
+            {
+                UpdateHoldableItems(PlatformMap, ActivePlayerIndex);
+            }
+
             foreach (MapLayer ActiveLayer in Map.LayerManager.ListLayer)
             {
                 foreach (HoldableItem ActiveProp in ActiveLayer.ListHoldableItem)

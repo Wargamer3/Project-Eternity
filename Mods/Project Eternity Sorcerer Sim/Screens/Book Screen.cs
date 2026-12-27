@@ -19,6 +19,8 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
     {
         private enum LeaveChoices { KeepEditing, UndoChanges }
 
+        public const Keys CompanionKey = Keys.F;
+
         public static readonly Color RowColor = new Color(44, 38, 60);
         public static readonly Color SelectionColor = new Color(104, 72, 136);
         private static readonly Color BackgroundColor = Color.FromNonPremultiplied(24, 20, 34, 236);
@@ -46,6 +48,8 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private const int FavoriteBorder = 4;
         private const int CountWidth = 78;
         private const int CountHeight = 30;
+        private const int PointWidth = 44;
+        private const int MarkWidth = 104;
         private const int QuestionWidth = 720;
         private const int QuestionHeight = 200;
         private const int FirstChoiceY = 92;
@@ -161,6 +165,14 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             {
                 RemoveCopy();
             }
+            else if (KeyboardHelper.KeyPressed(FavoriteScreen.OpenKey))
+            {
+                OpenFavorite();
+            }
+            else if (KeyboardHelper.KeyPressed(CompanionKey))
+            {
+                ChangeCompanion();
+            }
             else if (KeyboardHelper.InputCancelPressed() || KeyboardHelper.KeyPressed(Keys.Escape) || KeyboardHelper.KeyPressed(SorcererSimWorld.BookKey))
             {
                 Leave();
@@ -189,6 +201,43 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
 
             ListShownCard[Grid.CursorIndex].BookCount--;
             sndRemove.Play();
+        }
+
+        private bool IsFavoriteSelected()
+        {
+            return ListShownCard.Count > 0 && ListShownCard[Grid.CursorIndex].Favorite != null;
+        }
+
+        private void OpenFavorite()
+        {
+            if (IsFavoriteSelected())
+            {
+                sndAdd.Play();
+                PushScreen(new FavoriteScreen(BookOwner, ListShownCard[Grid.CursorIndex]));
+            }
+            else
+            {
+                sndDeny.Play();
+            }
+        }
+
+        // The card stays in the book: the creature is only in the world while no match is played.
+        private void ChangeCompanion()
+        {
+            if (!IsFavoriteSelected() || !ListShownCard[Grid.CursorIndex].Favorite.CanWalk() || ListShownCard[Grid.CursorIndex].Favorite.IsTired)
+            {
+                sndDeny.Play();
+            }
+            else if (BookOwner.Companion == ListShownCard[Grid.CursorIndex].Favorite)
+            {
+                BookOwner.SendCompanionBack();
+                sndRemove.Play();
+            }
+            else
+            {
+                BookOwner.CallCompanion(ListShownCard[Grid.CursorIndex].Favorite);
+                sndAdd.Play();
+            }
         }
 
         private void Leave()
@@ -343,6 +392,34 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             string CountText = ShownCard.BookCount + " / " + ShownCard.OwnedCount;
             Vector2 CountSize = fntText.MeasureString(CountText);
             g.DrawString(fntText, CountText, new Vector2(MathF.Round(CountBounds.Center.X - CountSize.X / 2f), MathF.Round(CountBounds.Center.Y - CountSize.Y / 2f)), Color.White);
+            if (ShownCard.Favorite != null && ShownCard.Favorite.GetFreePoints() > 0)
+            {
+                DrawFreePoints(g, ShownCard.Favorite, CardBounds);
+            }
+
+            if (ShownCard.Favorite != null && ShownCard.Favorite.IsTired)
+            {
+                DrawCompanionMark(g, CardBounds, "Resting", MissingColor);
+            }
+            else if (ShownCard.Favorite != null && ShownCard.Favorite == BookOwner.Companion)
+            {
+                DrawCompanionMark(g, CardBounds, "With you", ReadyColor);
+            }
+        }
+
+        // The creature has points its sorcerer did not spend.
+        private void DrawFreePoints(CustomSpriteBatch g, FavoriteCreature ShownFavorite, Rectangle CardBounds)
+        {
+            Rectangle PointBounds = new Rectangle(CardBounds.X, CardBounds.Bottom - GetLength(CountHeight), GetLength(PointWidth), GetLength(CountHeight));
+            g.Draw(sprPixel, PointBounds, FavoriteColor);
+            g.DrawStringCentered(fntText, "+" + ShownFavorite.GetFreePoints(), new Vector2(PointBounds.Center.X, PointBounds.Center.Y), Color.Black);
+        }
+
+        private void DrawCompanionMark(CustomSpriteBatch g, Rectangle CardBounds, string MarkText, Color MarkColor)
+        {
+            Rectangle MarkBounds = new Rectangle(CardBounds.X, CardBounds.Y, GetLength(MarkWidth), GetLength(CountHeight));
+            g.Draw(sprPixel, MarkBounds, MarkColor);
+            g.DrawStringCentered(fntText, MarkText, new Vector2(MarkBounds.Center.X, MarkBounds.Center.Y), Color.Black);
         }
 
         private void DrawBookInformation(CustomSpriteBatch g)
@@ -425,7 +502,34 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
 
         private void DrawHints(CustomSpriteBatch g)
         {
-            g.DrawString(fntText, "Click or Enter: add      Right click or Delete: remove      Q and E: other cards      Escape: keep the book and leave", GetPoint(TitleX, HintY), Color.LightGray);
+            string Hints = "Click or Enter: add      Right click or Delete: remove      Q and E: other cards      Escape: keep the book and leave";
+            if (IsFavoriteSelected())
+            {
+                Hints = "Enter: add      Delete: remove      Q and E: other cards      Escape: leave      " + FavoriteScreen.OpenKey + ": spend its points";
+                Hints += GetCompanionHint(ListShownCard[Grid.CursorIndex].Favorite);
+            }
+
+            g.DrawString(fntText, Hints, GetPoint(TitleX, HintY), Color.LightGray);
+        }
+
+        private string GetCompanionHint(FavoriteCreature SelectedFavorite)
+        {
+            if (!SelectedFavorite.CanWalk())
+            {
+                return string.Empty;
+            }
+
+            if (SelectedFavorite.IsTired)
+            {
+                return "      It rests until your next match";
+            }
+
+            if (SelectedFavorite == BookOwner.Companion)
+            {
+                return "      " + CompanionKey + ": send it back to its card";
+            }
+
+            return "      " + CompanionKey + ": walk with it";
         }
 
         private Rectangle GetQuestionBounds()

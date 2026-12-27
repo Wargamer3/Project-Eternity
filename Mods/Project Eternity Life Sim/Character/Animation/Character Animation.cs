@@ -27,6 +27,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float GroundTransitionSeconds = .55f;
         private const float ReleaseTransitionSeconds = .4f;
         private const string CatchClipName = "Catch One Handed";
+        private const string CombatIdleClipName = "Combat Idle";
+        private const float CreatureStartingSpeed = 10f;
+        private const float CreatureClipDelaySeconds = .1f;
         private const string WhirlClipName = "Sling Shot";
         private const string ShieldBlockClipPrefix = "Shield Block ";
 
@@ -83,6 +86,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool HasMeasuredFeet;
         public float GroundSpeed;
         private bool MovingOnGround;
+        private readonly CreatureBalance Balance;
+        // The clip its state asks for since a moment, while it still plays another. Null when they are the same.
+        private string NextCreatureClip;
+        private float NextCreatureClipSeconds;
         private int LadderHips = -1;
         private Vector3 StandingLadderHips;
         internal bool LadderDescending;
@@ -131,6 +138,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ProneBody = new ProneMotion(Character);
             GrappleHold = new GrappleHoldMotion(Character);
             Leap = new LeapMotion(Character);
+            Balance = new CreatureBalance();
             FlyingPose = new FlyingPoseMotion(Character);
             ConditionIdle = new ConditionIdleMotion(Character);
             Projectiles = new CharacterProjectiles(Character);
@@ -377,8 +385,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 if (!HasHumanSkeleton())
                 {
-                    CreatureSteps.FollowGround(BodyModel, PreviousSeconds, gameTime.ElapsedGameTime.TotalSeconds, GroundSpeed / BodyScale);
+                    float StepSpeed = Math.Max(GroundSpeed / BodyScale, Balance.GetSteppingSpeed());
+                    CreatureSteps.FollowGround(BodyModel, PreviousSeconds, gameTime.ElapsedGameTime.TotalSeconds, StepSpeed);
+                    Leap.PoseClip();
                     EaseCombatTransition(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                    if (!Character.Combat.Incapacitated && !ProneBody.IsOnGround())
+                    {
+                        Balance.PoseBody(BodyModel.Armature);
+                    }
+
                     return;
                 }
 
@@ -483,21 +498,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            VoiceMouthMovement.MouthShapes MouthShape = VoiceMouthMovement.MouthShapes.AtRest;
-            SceneDialoguePage.Expressions Expression = SceneDialoguePage.Expressions.Neutral;
-            if (Character.SceneHold != null)
-            {
-                MouthShape = Character.SceneHold.MouthShape;
-                Expression = Character.SceneHold.Expression;
-            }
-            else if (Character.Speech != null)
-            {
-                MouthShape = Character.Speech.GetMouthShape();
-            }
-
             BedMotion BedRest = Character.Movement.BedRest;
             bool Asleep = BedRest.Active && !BedRest.Waking && BedRest.Progress >= 1f;
-            Face.Pose(Seconds, MouthShape, Expression, Asleep || Character.Combat.Incapacitated);
+            bool EyesClosed = Asleep || Character.Combat.Incapacitated;
+            if (Character.SceneHold != null)
+            {
+                Face.PoseScene(Character.SceneHold.Face, Character.SceneHold.SceneWorld, EyesClosed);
+            }
+            else
+            {
+                Face.PoseLife(Seconds, Character.Speech, EyesClosed);
+            }
         }
 
         // The body leaves the pose it shows, and the side it faces in it, for another motion.
@@ -514,6 +525,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void StartCombatTransition(float Seconds)
         {
+            Balance.StandStraight(BodyModel.Armature);
             CombatTransition = new MotionTransition(BodyModel.Armature, PosedYaw - ThirdPersonRig.YawOf(Character.RotationMatrix), Seconds);
         }
 
@@ -813,6 +825,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // A blow shakes the whole of a body without a human skeleton, whatever it is doing. The flinches show it on the others.
+        public void TakeBlow(float PushYaw, float Strength)
+        {
+            Balance.TakeBlow(PushYaw, ThirdPersonRig.YawOf(Character.RotationMatrix), Strength);
+        }
+
         // The body is thrown off its balance and steps back. One on the ground is only shaken.
         public void Stagger()
         {
@@ -982,6 +1000,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BodyModel.PrepareAnimation(GetPainFlinchClip());
             BodyModel.PrepareAnimation(FindClip(BodyModel, "Death Collapse " + GetHandsName()));
             BodyModel.PrepareAnimation(FindClip(BodyModel, "Downed Idle"));
+            BodyModel.PrepareAnimation(FindClip(BodyModel, CombatIdleClipName));
             BodyModel.PrepareAnimation(FindClip(BodyModel, "Fall Prone " + GetHandsName()));
             BodyModel.PrepareAnimation(FindClip(BodyModel, "Prone " + GetHandsName()));
             BodyModel.PrepareAnimation(FindClip(BodyModel, "Strike Down " + GetHandsName()));
@@ -1796,7 +1815,81 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            if (BodyModel != null && !HasHumanSkeleton())
+            {
+                PlayCreatureClip(StateClip, Seconds);
+                return;
+            }
+
             PlayLoopingClip(StateClip);
+        }
+
+        // The layers that ease the steps of a human skeleton leave the other bodies alone: their clips ease into each other here. In a fight, one stands ready to strike
+        // when it has a clip for it.
+        private void PlayCreatureClip(string StateClip, float Seconds)
+        {
+            string Clip = null;
+            if (StateClip == "Idle" && Character.Combat.CombatEncounter != null)
+            {
+                Clip = FindClip(BodyModel, CombatIdleClipName);
+            }
+
+            if (Clip == null)
+            {
+                Clip = FindClip(BodyModel, StateClip);
+            }
+
+            if (Clip == null)
+            {
+                PlayLoopingClip(StateClip);
+                return;
+            }
+
+            if (Clip == BodyModel.ActiveAnimationName)
+            {
+                NextCreatureClip = null;
+            }
+            else if (IsCreatureLoop(BodyModel.ActiveAnimationName) && !HasWaitedForClip(Clip, Seconds))
+            {
+                return;
+            }
+
+            // A step goes on from the foot the last one was on.
+            double StepShare = 0d;
+            bool ChangesStep = Clip != BodyModel.ActiveAnimationName && IsCreatureStep(Clip) && IsCreatureStep(BodyModel.ActiveAnimationName);
+            if (ChangesStep)
+            {
+                StepShare = BodyModel.AnimationSeconds / BodyModel.AnimationDuration(BodyModel.ActiveAnimationName);
+            }
+
+            HoldFightClip(Clip);
+            if (ChangesStep)
+            {
+                BodyModel.SetAnimationSeconds(StepShare * BodyModel.AnimationDuration(Clip));
+            }
+        }
+
+        // Its speed can jump for an instant, as when another body pushes it: it only changes its steps for one that lasts.
+        private bool HasWaitedForClip(string Clip, float Seconds)
+        {
+            if (NextCreatureClip != Clip)
+            {
+                NextCreatureClip = Clip;
+                NextCreatureClipSeconds = 0f;
+            }
+
+            NextCreatureClipSeconds += Seconds;
+            return NextCreatureClipSeconds >= CreatureClipDelaySeconds;
+        }
+
+        private static bool IsCreatureStep(string Clip)
+        {
+            return Clip != null && Clip.StartsWith("Locomotion ", StringComparison.Ordinal);
+        }
+
+        private static bool IsCreatureLoop(string Clip)
+        {
+            return IsCreatureStep(Clip) || Clip == "Idle" || Clip == CombatIdleClipName;
         }
 
         // True on two feet, without a seat, a bed, a sneak or a landing that poses the body.
@@ -1896,12 +1989,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MeasuredFeet = Feet;
             MeasuredChunk = Chunk;
             HasMeasuredFeet = true;
+            float StartingSpeed = .5f;
+            if (BodyModel != null && !HasHumanSkeleton())
+            {
+                // Its lightest steps are quicker than what the others push it aside with.
+                StartingSpeed = CreatureStartingSpeed;
+                Balance.Advance(ThirdPersonRig.YawOf(Character.RotationMatrix), GroundSpeed / BodyScale, Seconds);
+            }
+
             // Starting needs a clear stride and stopping a near halt, so a body easing to a stop does not flicker between walk and idle.
-            if (GroundSpeed > .5f)
+            if (GroundSpeed > StartingSpeed)
             {
                 MovingOnGround = true;
             }
-            else if (GroundSpeed < .25f)
+            else if (GroundSpeed < StartingSpeed * .5f)
             {
                 MovingOnGround = false;
             }
@@ -2001,6 +2102,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Movement.Seating.Active || Movement.CurrentPose == Pose.Sit || (Movement.OnBike && !Movement.DungeonPose))
             {
                 return "Sitting Idle";
+            }
+
+            if (!MovingOnGround && BodyModel != null && !HasHumanSkeleton() && Balance.IsSteppingAround())
+            {
+                return "Locomotion Walk";
             }
 
             if (Movement.BedRest.Active || Movement.Pickup.Active || Movement.HandingItem || !MovingOnGround)

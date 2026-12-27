@@ -7,7 +7,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // a change to the degree, the reactor taking the outcome in the creature's place or sharing it, a prediction of the result, and less damage from the effect.
     public sealed class SaveReaction
     {
-        public enum DegreeChanges : byte { None, OneDegreeBetter, Extreme, BetterSuccess, BetterFailure }
+        public enum DegreeChanges : byte { None, OneDegreeBetter, Extreme, BetterSuccess, BetterFailure, BetterCriticalFailure, StackingSuccess }
 
         public readonly string Name;
         public readonly PlayerCharacter Reactor;
@@ -16,11 +16,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int StatusBonus;
         public int StatusPenalty;
         public int CircumstanceBonus;
+        public int CircumstancePenalty;
         // A fortune effect: no other fortune applies to the save, and the save's reroll can't be one.
         public bool IsFortune;
         public bool RollsTwice;
         // The creatures use the reactor's modifier for the save when it is better than theirs, as a united defense.
         public bool LendsReactorModifier;
+        // The creatures use the modifier of this ally instead, as one whose example they follow. Null for none.
+        public PlayerCharacter Lender;
         // The creatures count as this many levels higher against an incapacitation effect.
         public int IncapacitationLevels;
         // A check the reactor rolled, as a Performance, whose degree against the save's DC the creatures use when it is better than their save's.
@@ -29,6 +32,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int CheckNatural;
         public int CheckModifier;
         // Extreme: a success becomes a critical success, and a failure a critical failure that nothing improves. BetterFailure: a failure becomes a success. BetterSuccess: only the success changes.
+        // BetterCriticalFailure: a critical failure is only a failure. StackingSuccess: as BetterSuccess, and as BetterCriticalFailure too when something else improves the successes of the save.
         public DegreeChanges DegreeChange;
         // The reactor takes the outcome of the creature's save in its place, without its own defenses (TakesOutcome), or takes the same outcome as well (SharesOutcome).
         public bool TakesOutcome;
@@ -52,6 +56,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool Reaches(PlayerCharacter Creature)
         {
             return ListCreature.Contains(Creature);
+        }
+
+        // The creature whose modifier the reaction lends. Null when it lends none.
+        public PlayerCharacter GetLender()
+        {
+            if (LendsReactorModifier)
+            {
+                return Reactor;
+            }
+
+            return Lender;
         }
     }
 }

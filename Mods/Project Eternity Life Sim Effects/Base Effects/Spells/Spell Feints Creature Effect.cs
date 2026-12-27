@@ -33,7 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.SpellCastContext.ListFollowUp.Add(new SpellFeintFollowUp());
+            Params.SpellCastContext.ListFollowUp.Add(new SpellFeintFollowUp(RollNames.Perception));
             return "Feints";
         }
 

@@ -26,6 +26,8 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         // The common cards of the book. The favorite creatures know themselves whether they are in it.
         public readonly CardPile Book;
         public readonly List<FavoriteCreature> ListFavorite;
+        // The favorite that walks beside them in the world. Null when they are alone.
+        public FavoriteCreature Companion;
         // The boards they won at least once, relative to the folder of the boards.
         public readonly List<string> ListWonBoardPath;
         public int Level;
@@ -33,6 +35,10 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         public uint Money;
         // Null until they stand in their world.
         public PlayerCharacter Body;
+        // Null while their companion is in its card.
+        public PlayerCharacter CompanionBody;
+        // What they just beat, still lying where it fell. Null the rest of the time.
+        public PlayerCharacter BeatenCreature;
         // Null when no match was prepared, or when the one that was is being played. It has the cards and the money they had then: what changes them changes it too.
         private ReadyMatch NextMatch;
 
@@ -71,6 +77,8 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                 ListFavorite.Add(new FavoriteCreature(BR));
             }
 
+            // Empty when they are alone.
+            Companion = GetFavorite(BR.ReadString());
             int WonBoardCount = BR.ReadInt32();
             ListWonBoardPath = new List<string>(WonBoardCount);
             for (int B = 0; B < WonBoardCount; B++)
@@ -147,6 +155,13 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                     SavedFavorite.Write(BW);
                 }
 
+                string CompanionPath = string.Empty;
+                if (Companion != null)
+                {
+                    CompanionPath = Companion.CardPath;
+                }
+
+                BW.Write(CompanionPath);
                 BW.Write(ListWonBoardPath.Count);
                 foreach (string WonBoardPath in ListWonBoardPath)
                 {
@@ -223,22 +238,27 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             Save();
         }
 
-        // CardPath: relative to the folder of the creature cards, without its extension.
-        public bool HasFavorite(string CardPath)
+        // CardPath: relative to the folder of the creature cards, without its extension. Null when they have none of that kind.
+        private FavoriteCreature GetFavorite(string CardPath)
         {
             foreach (FavoriteCreature OwnedFavorite in ListFavorite)
             {
                 if (OwnedFavorite.CardPath == CardPath)
                 {
-                    return true;
+                    return OwnedFavorite;
                 }
             }
 
-            return false;
+            return null;
         }
 
-        // The first creature of a kind becomes a favorite. The next ones are common cards.
-        public void CaptureCreature(string CardPath)
+        public bool HasFavorite(string CardPath)
+        {
+            return GetFavorite(CardPath) != null;
+        }
+
+        // The first creature of a kind becomes a favorite. The next ones are common cards. The other paths tell what the favorite is in the world.
+        public void CaptureCreature(string CardPath, string BestiaryPath, string LookPath)
         {
             if (HasFavorite(CardPath))
             {
@@ -247,7 +267,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             }
 
             CardResources.Prepare();
-            ListFavorite.Add(new FavoriteCreature(CardPath));
+            ListFavorite.Add(new FavoriteCreature(CardPath, BestiaryPath, LookPath));
             Save();
         }
 
@@ -274,6 +294,65 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         {
             Book.ReplaceWith(NewBook);
             if (NextMatch != null)
+            {
+                NextMatch.ChangeBook();
+            }
+
+            Save();
+        }
+
+        // Only one walks with them: the one that did goes back to its card.
+        public void CallCompanion(FavoriteCreature CalledFavorite)
+        {
+            Companion = CalledFavorite;
+            Save();
+        }
+
+        public void SendCompanionBack()
+        {
+            Companion = null;
+            Save();
+        }
+
+        // A scene hides it, and it takes a moment to be back.
+        public bool IsCompanionComing()
+        {
+            return Companion != null && !Companion.IsTired && CompanionBody == null;
+        }
+
+        // It comes back by itself once it is rested.
+        public void TireCompanion()
+        {
+            Companion.IsTired = true;
+            Save();
+        }
+
+        public bool HasTiredFavorite()
+        {
+            foreach (FavoriteCreature OwnedFavorite in ListFavorite)
+            {
+                if (OwnedFavorite.IsTired)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The caller saves.
+        public void RestFavorites()
+        {
+            foreach (FavoriteCreature OwnedFavorite in ListFavorite)
+            {
+                OwnedFavorite.IsTired = false;
+            }
+        }
+
+        // Its points were spent, or its name changed. A match that waits has its card as it was.
+        public void KeepFavorite(FavoriteCreature ChangedFavorite)
+        {
+            if (NextMatch != null && ChangedFavorite.IsInBook)
             {
                 NextMatch.ChangeBook();
             }

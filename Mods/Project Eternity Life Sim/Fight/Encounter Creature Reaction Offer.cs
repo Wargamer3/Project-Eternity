@@ -17,7 +17,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public enum CreatureMoments
         {
             WouldBeReducedToZeroHitPoints, ReducedToZeroHitPoints, WouldDie, Dies, LandsFromFall, GainsCondition, CheckResult, RegainsConsciousness, Touches, Grabs, FinishesMove,
-            FinishesOwnMove, Grows, SeekFails, WouldBeMoved, CompletesLastAction, CastsOwnSpell, MadeStrikePair, LandedUnharmed
+            FinishesOwnMove, Grows, SeekFails, WouldBeMoved, CompletesLastAction, CastsOwnSpell, MadeStrikePair, LandedUnharmed,
+            SeekFinds, Escapes
         }
 
         private readonly Skirmish Fight;
@@ -129,13 +130,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Trigger = new ReactionTrigger(OwnSpell.SpellUser, OwnSpell.ListTarget, "", null, OwnSpell);
         }
 
-        // The seeker answers its failed Seek, whose trigger holds the creatures it missed.
-        public EncounterCreatureReactionOffer(Skirmish Fight, PlayerCharacter Seeker, List<PlayerCharacter> ListMissedCreature)
-            : this(Fight, CreatureMoments.SeekFails, Seeker, null, null, null, null, null, null)
+        // Moment: SeekFails or SeekFinds, whose trigger holds the creatures the Seek missed or found, or Escapes, with the creature that held it, if any. Only the creature
+        // itself answers.
+        public EncounterCreatureReactionOffer(Skirmish Fight, CreatureMoments Moment, PlayerCharacter AnsweringCreature, List<PlayerCharacter> ListOtherCreature)
+            : this(Fight, Moment, AnsweringCreature, null, null, null, null, null, null)
         {
-            Trigger = new ReactionTrigger(Seeker, ListMissedCreature, "", null);
+            Trigger = new ReactionTrigger(AnsweringCreature, ListOtherCreature, "", null);
             ListReactor.Clear();
-            ListReactor.Add(Seeker);
+            ListReactor.Add(AnsweringCreature);
         }
 
         // Moment: Touches or Grabs, which only the creature touched or grabbed answers.
@@ -217,11 +219,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case CreatureMoments.Grabs:
                     return LifeSimRequirement.GrabbedRequirementName;
 
+                case CreatureMoments.Escapes:
+                    return LifeSimRequirement.EscapesRequirementName;
+
                 case CreatureMoments.Grows:
                     return LifeSimRequirement.GrowsRequirementName;
 
                 case CreatureMoments.SeekFails:
                     return LifeSimRequirement.SeekFailsRequirementName;
+
+                case CreatureMoments.SeekFinds:
+                    return LifeSimRequirement.SeekFindsRequirementName;
 
                 case CreatureMoments.WouldBeMoved:
                     return LifeSimRequirement.WouldBeMovedRequirementName;
@@ -385,11 +393,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case CreatureMoments.Grabs:
                     return Creature.Name + " grabs " + ListReactor[0].Name + ".";
 
+                case CreatureMoments.Escapes:
+                    return Creature.Name + " escaped.";
+
                 case CreatureMoments.Grows:
                     return Creature.Name + " grows bigger.";
 
                 case CreatureMoments.SeekFails:
                     return Creature.Name + " missed something.";
+
+                case CreatureMoments.SeekFinds:
+                    return Creature.Name + " found " + Trigger.ListThreatenedCreature[0].Name + ".";
 
                 case CreatureMoments.WouldBeMoved:
                     return Trigger.ForcedMovement.Mover.Name + " would move " + Creature.Name + " " + Trigger.ForcedMovement.DistanceFeet.ToString("0") + " feet.";
@@ -443,6 +457,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (OfferedReaction.IsKept() && CanUseOfferedReaction() && OfferedReaction.Spend(Fight))
             {
+                OfferedReaction.ReportUse(Fight);
                 EncounterSequence ReactionCast = OfferedReaction.Activate(Fight, MomentRequirementName, Trigger, CastTarget);
                 ReactionFollowUp = new EncounterReactionFollowUp(Fight, OfferedReaction, CastTarget, ReactionCast);
                 if (!OfferedReaction.ActsWithoutReaction)

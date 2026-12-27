@@ -13,6 +13,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float Surroundings = 8f * PracticeMath.UnitsPerMeter;
         // How fast a gate goes up, in units per second.
         const float GateSpeed = 1.4f * PracticeMath.UnitsPerMeter;
+        // How near people take a stair from.
+        const float StairsReach = 2.5f * PracticeMath.UnitsPerMeter;
+        // Where one that runs away is safe: this far at least from where it leaves.
+        const float RefugeDistance = 14f * PracticeMath.UnitsPerMeter;
+        // Each way takes a moment to find: one that runs away thinks of this many rooms.
+        const int RefugeCount = 3;
+        // A way that leads this close to a foe is no way out, past its first few meters.
+        const float FoeRoom = 3f * PracticeMath.UnitsPerMeter;
+        const float RunUp = 4f * PracticeMath.UnitsPerMeter;
         // How near people notice a gate.
         const float GateNoticeDistance = 4f * PracticeMath.UnitsPerMeter;
 
@@ -100,6 +109,110 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return ListPoint;
+        }
+
+        // Whether the point of the world is right in front of a stair.
+        public bool HasStairsNear(Vector3 WorldPoint)
+        {
+            return IsAtStair(WorldPoint, Floor.At(Floor.UpX, Floor.UpY)) || IsAtStair(WorldPoint, Floor.At(Floor.DownX, Floor.DownY));
+        }
+
+        // Where the stair near the point leads.
+        public DungeonStairs.Destinations GetStairsNear(Vector3 WorldPoint)
+        {
+            if (IsAtStair(WorldPoint, Floor.At(Floor.DownX, Floor.DownY)))
+            {
+                return DungeonStairs.Destinations.FloorBelow;
+            }
+
+            if (Floor.EntryLeaves)
+            {
+                return DungeonStairs.Destinations.Outside;
+            }
+
+            return DungeonStairs.Destinations.FloorAbove;
+        }
+
+        // The last floor has no stair down: its cell is null.
+        bool IsAtStair(Vector3 WorldPoint, DungeonCell StairCell)
+        {
+            return StairCell != null && Vector3.Distance(GetWorldPoint(Layout.Furnishing.GetUseCell(StairCell)), WorldPoint) <= StairsReach;
+        }
+
+        // The middle of the closest room the runaway gets to by a way that doesn't lead past one of its foes. Null when there is none: it is cornered.
+        public DungeonCell GetRefuge(Vector3 RunawayPoint, List<Vector3> ListFoePoint)
+        {
+            List<DungeonCell> ListRoomCell = GetRoomCells(RunawayPoint);
+            for (int R = 0; R < ListRoomCell.Count && R < RefugeCount; R++)
+            {
+                List<Vector3> ListWay = GetWay(RunawayPoint, GetWorldPoint(ListRoomCell[R]));
+                if (ListWay.Count > 0 && !LeadsPast(ListWay, ListFoePoint))
+                {
+                    return ListRoomCell[R];
+                }
+            }
+
+            return null;
+        }
+
+        // The middle of each room far enough from the runaway, the closest first.
+        List<DungeonCell> GetRoomCells(Vector3 RunawayPoint)
+        {
+            List<DungeonCell> ListRoomCell = new List<DungeonCell>();
+            foreach (Rectangle RoomArea in Floor.Rooms)
+            {
+                DungeonCell MiddleCell = Floor.At(RoomArea.Center.X, RoomArea.Center.Y);
+                if (MiddleCell == null || !MiddleCell.Walkable() || Layout.Furnishing.SetFurnishedCell.Contains(MiddleCell))
+                {
+                    continue;
+                }
+
+                if (Vector3.Distance(GetWorldPoint(MiddleCell), RunawayPoint) >= RefugeDistance)
+                {
+                    ListRoomCell.Add(MiddleCell);
+                }
+            }
+
+            ListRoomCell.Sort(delegate (DungeonCell FirstCell, DungeonCell SecondCell)
+            {
+                return Vector3.Distance(GetWorldPoint(FirstCell), RunawayPoint).CompareTo(Vector3.Distance(GetWorldPoint(SecondCell), RunawayPoint));
+            });
+            return ListRoomCell;
+        }
+
+        static bool IsNearOneOf(List<Vector3> ListFoePoint, Vector3 WayPoint)
+        {
+            foreach (Vector3 FoePoint in ListFoePoint)
+            {
+                if (Vector3.Distance(WayPoint, FoePoint) < FoeRoom)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // It starts next to its foes: what counts is how close the way comes to one of them once the runaway is off.
+        static bool LeadsPast(List<Vector3> ListWay, List<Vector3> ListFoePoint)
+        {
+            const float Step = .5f * PracticeMath.UnitsPerMeter;
+            float WalkedLength = 0f;
+            for (int W = 1; W < ListWay.Count; W++)
+            {
+                float StretchLength = Vector3.Distance(ListWay[W - 1], ListWay[W]);
+                for (float Length = 0f; Length < StretchLength; Length += Step)
+                {
+                    if (WalkedLength + Length >= RunUp && IsNearOneOf(ListFoePoint, Vector3.Lerp(ListWay[W - 1], ListWay[W], Length / StretchLength)))
+                    {
+                        return true;
+                    }
+                }
+
+                WalkedLength += StretchLength;
+            }
+
+            return false;
         }
 
         // The points to walk through from one point of the world to another, both on this floor. Empty when no way leads there.

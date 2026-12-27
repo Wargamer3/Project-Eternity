@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.Rendering;
 using ProjectEternity.Core.Scene;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -9,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// <summary>
     /// The world around a player, for a scene that plays in it. It holds the characters the scene asks for and draws itself through the scene's camera.
     /// </summary>
-    public sealed class LifeSimSceneWorld : ICinematicWorld
+    public sealed class LifeSimSceneWorld : ICinematicWorld, ICinematicWorldLight
     {
         private readonly PlayerOverseer Owner;
         private readonly NavMapGameManager MapManager;
@@ -17,6 +18,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly SceneCast Cast;
         private readonly Dictionary<CinematicWorldCharacter, SceneHold> DicHoldByCharacter;
         private float SecondsSinceShown;
+        // The light of the scenery and the sky on the next picture; disabled while the world keeps its own.
+        private SceneLighting Lighting;
 
         public Matrix View
         {
@@ -50,6 +53,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // As the sky counts it: the sun lights in full a little after it rises.
+        public float DayShare
+        {
+            get
+            {
+                return MathHelper.Clamp(CelestialBodies.GetSunDirection(MapManager.Clock.Hour).Y * 1.6f + 0.05f, 0f, 1f);
+            }
+        }
+
         public LifeSimSceneWorld(PlayerOverseer Owner, NavMapGameManager MapManager, SceneAnchor Anchor, SceneCast Cast)
         {
             this.Owner = Owner;
@@ -57,6 +69,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Anchor = Anchor;
             this.Cast = Cast;
             DicHoldByCharacter = new Dictionary<CinematicWorldCharacter, SceneHold>();
+            Lighting = SceneLighting.Unlit;
         }
 
         public CinematicWorldCharacter GetCharacter(string CharacterName)
@@ -67,6 +80,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 Scale = new Vector3(HeldCharacter.Animation.BodyScale);
             CinematicWorldCharacter LentCharacter = new CinematicWorldCharacter(CharacterName, Hold.Body, Anchor.GetScenePosition(HeldCharacter), Rotation, Scale);
             LentCharacter.SpeakerName = HeldCharacter.Name;
+            Hold.Face = LentCharacter.Face;
             DicHoldByCharacter.Add(LentCharacter, Hold);
             return LentCharacter;
         }
@@ -97,11 +111,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ShownCamera = new SceneViewCamera(g.GraphicsDevice, Matrix.Invert(Anchor.GetRenderWorld()) * View, Projection);
             }
 
+            SceneWorldLight.Show(Lighting, Anchor.GetRenderWorld());
             g.Begin();
             // Without a viewer, the world shows everyone it holds, even the body whose eyes the player usually looks through.
             MapManager.DrawChunks(g, ShownCamera, ShowEveryFloor, null, null);
             g.End();
+            SceneWorldLight.Hide();
+            // The game reads the sky between two pictures: it has the one of the hour again.
+            SkyDraw.Light(MapManager.Clock, MapManager, Matrix.Invert(ShownCamera.View).Translation);
             SceneShade.PresentDepth(g.GraphicsDevice);
+        }
+
+        // What the scenery and the sky are lit with on the next picture.
+        public void SetLighting(SceneLighting Lighting)
+        {
+            this.Lighting = Lighting;
         }
 
         private void ShowEveryFloor(LifeSimMap Map)
@@ -116,8 +140,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SceneHold Hold = DicHoldByCharacter[LentCharacter];
                 Anchor.PlaceCharacter(Hold, LentCharacter.Position, LentCharacter.Rotation, LentCharacter.Scale.X);
                 Hold.Opacity = LentCharacter.Opacity;
-                Hold.MouthShape = LentCharacter.MouthShape;
-                Hold.Expression = LentCharacter.Expression;
+                Hold.SceneWorld = LentCharacter.GetWorldMatrix();
+                Hold.Lighting = LentCharacter.Lighting;
+                Hold.RenderWorld = Anchor.GetRenderWorld();
             }
         }
 

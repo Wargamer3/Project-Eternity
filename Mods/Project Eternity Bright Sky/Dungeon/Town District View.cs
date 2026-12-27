@@ -35,16 +35,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The district of each model, none for one of the shops.
         /// </summary>
         private readonly Dictionary<PlacedPartModel, string> DicDistrictByModel;
-        private string ShownDistrict;
-        private Vector3 PartyPosition;
+
+        /// <summary>
+        /// Two players may be in two districts: the district of each and where each stands, and the one the picture is drawn for.
+        /// </summary>
+        private readonly string[] ArrayShownDistrict;
+        private readonly Vector3[] ArrayPartyPosition;
+        public int Viewer;
 
         public TownDistrictView()
         {
             ListOcclusion = new List<GridMapOcclusion>();
             ListHiddenZone = new List<GridMapHiddenZone>();
             DicDistrictByModel = new Dictionary<PlacedPartModel, string>();
-            ShownDistrict = string.Empty;
-            PartyPosition = Vector3.Zero;
+            ArrayShownDistrict = new string[] { string.Empty, string.Empty };
+            ArrayPartyPosition = new Vector3[ArrayShownDistrict.Length];
+            Viewer = 0;
         }
 
         public void Add(PlacedPartModel PlacedModel, string DistrictName)
@@ -58,21 +64,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// Follows the party: the district it walks to takes the place of the one before.
+        /// Follows a player: the district it walks to takes the place of the one before.
         /// </summary>
-        public void Step(Vector3 Position)
+        public void Step(int Walker, Vector3 Position)
         {
-            if (ShownDistrict == string.Empty || Vector3.Distance(Position, PartyPosition) > LongestStep)
+            if (ArrayShownDistrict[Walker] == string.Empty || Vector3.Distance(Position, ArrayPartyPosition[Walker]) > LongestStep)
             {
-                ShownDistrict = GetNearestDistrict(Position);
+                ArrayShownDistrict[Walker] = GetNearestDistrict(Position);
             }
 
-            PartyPosition = Position;
+            ArrayPartyPosition[Walker] = Position;
             foreach (TownDistrictGate ActiveGate in ArrayGate)
             {
                 if (ActiveGate.IsReached(Position))
                 {
-                    ShownDistrict = ActiveGate.DistrictName;
+                    ArrayShownDistrict[Walker] = ActiveGate.DistrictName;
                 }
             }
         }
@@ -107,7 +113,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public bool HasPeople(int MapNumber)
         {
-            return MapNumber == TownRoom.TownMap || PalmBrinksRoom.GetDistrictName(MapNumber) == ShownDistrict;
+            return MapNumber == TownRoom.TownMap || PalmBrinksRoom.GetDistrictName(MapNumber) == ArrayShownDistrict[Viewer];
         }
 
         /// <summary>
@@ -123,13 +129,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (DistrictName != string.Empty)
             {
-                return DistrictName == ShownDistrict;
+                return DistrictName == ArrayShownDistrict[Viewer];
             }
 
             BoundingSphere Sphere = ModelBounds.Get(PlacedModel.Model).GetPlaced(PlacedModel.World);
             foreach (GridMapHiddenZone ActiveZone in ListHiddenZone)
             {
-                if (ActiveZone.IsIn(PartyPosition) && ActiveZone.IsHidden(Sphere.Center))
+                if (ActiveZone.IsIn(ArrayPartyPosition[Viewer]) && ActiveZone.IsHidden(Sphere.Center))
                 {
                     return false;
                 }

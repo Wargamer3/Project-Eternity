@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string ConfigurationFormat = "LifeSimAIProfileV7";
         public const string FolderPath = "Content/Life Sim/AI Profiles/";
         public const string Extension = ".peaiprof";
+        private const string KeepDistanceBehaviorName = "Combat Keep Distance";
 
         public string Name;
         public string Description;
@@ -92,6 +93,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (Personality OwnPersonality in ListPersonality)
             {
                 if (OwnPersonality.HasCombatTaste && OwnPersonality.Taste == CombatTaste.Snipe)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True for the profile of those who stay behind the others in a fight: they get away from a hostile that comes close.
+        public bool KeepsItsDistance()
+        {
+            foreach (Personality OwnPersonality in ListPersonality)
+            {
+                if (OwnPersonality.ListGrantedBehaviorNames.Contains(KeepDistanceBehaviorName))
                 {
                     return true;
                 }

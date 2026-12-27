@@ -20,6 +20,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private MapInfo HeldFrame;
         private PlayerCharacter _FollowedCharacter;
         private PlayerCharacter FocusTarget;
+        // The hostile it chose by itself. An order of its leader comes first.
+        private PlayerCharacter PickedTarget;
         private CombatOrder PendingOrder;
 
         public Postures Posture { get { return _Posture; } }
@@ -48,19 +50,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FocusTarget = Target;
         }
 
+        public void PickTarget(PlayerCharacter Target)
+        {
+            PickedTarget = Target;
+        }
+
         public void ClearFocus()
         {
             FocusTarget = null;
+            PickedTarget = null;
         }
 
+        // True while the hostile its leader told it to strike first still stands.
         public bool HasFocusTarget()
         {
-            return FocusTarget != null;
+            return FocusTarget != null && FocusTarget.CurrentHP > 0;
         }
 
+        // The one its leader told it to strike first, or else the one it chose. Null when it has neither.
         public PlayerCharacter GetFocusTarget()
         {
-            return FocusTarget;
+            if (HasFocusTarget())
+            {
+                return FocusTarget;
+            }
+
+            return PickedTarget;
         }
 
         public void GiveOrder(CombatOrder Order)
@@ -111,6 +126,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             HeldFrame = null;
             _FollowedCharacter = null;
             FocusTarget = null;
+            PickedTarget = null;
             PendingOrder = null;
         }
     }

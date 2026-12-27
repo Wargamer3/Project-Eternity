@@ -1222,7 +1222,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     FootStepWait = FootStepWaitTicks;
                 }
 
-                Sounds.PlayAt(GetFootStepSound(GroundFootSound, ActiveStep.Foot), Position, FootStepNear, FootStepFar);
+                GetSounds().PlayAt(GetFootStepSound(GroundFootSound, ActiveStep.Foot), Position, FootStepNear, FootStepFar);
             }
         }
 
@@ -1325,7 +1325,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             WarningTicksLeft = Math.Max(MinimumWarningTicks, (int)Weapon.WHP * WarningTicksPerWHP);
-            Sounds.Play(DungeonSoundNumbers.Warning);
+            GetSounds().Play(DungeonSoundNumbers.Warning);
         }
 
         /// <summary>
@@ -1336,7 +1336,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (!HasPlayedKnockedOutSound && Motion == Character.DeathMotion && GetKeyFrame(Character.DeathKeyStart, DeathKeySpeed) >= Character.KnockedOutSoundKey)
             {
                 HasPlayedKnockedOutSound = true;
-                Sounds.Play(DungeonSoundNumbers.CharacterKnockedOut);
+                GetSounds().Play(DungeonSoundNumbers.CharacterKnockedOut);
             }
         }
 
@@ -1727,7 +1727,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (Character.AttackStartSound >= 0)
             {
-                Sounds.Play(Character.AttackStartSound);
+                GetSounds().Play(Character.AttackStartSound);
             }
 
             switch (Character.AttackKind)
@@ -2101,11 +2101,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (Cue.KeptTicks > 0)
             {
-                Sounds.KeepAlive(Cue.Sound, Cue.KeptTicks, Cue.Voice);
+                GetSounds().KeepAlive(Cue.Sound, Cue.KeptTicks, Cue.Voice);
                 return;
             }
 
-            Sounds.Play(Cue.Sound);
+            GetSounds().Play(Cue.Sound);
         }
 
         /// <summary>
@@ -2115,7 +2115,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (ShotStep != null && ShotStep.LoopSound >= 0)
             {
-                Sounds.KeepAlive(ShotStep.LoopSound, ShotStep.LoopTicks, 0);
+                GetSounds().KeepAlive(ShotStep.LoopSound, ShotStep.LoopTicks, 0);
             }
         }
 
@@ -2126,7 +2126,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (Character.ChargeLoopSound >= 0)
             {
-                Sounds.KeepAlive(Character.ChargeLoopSound, Character.ChargeLoopTicks, 0);
+                GetSounds().KeepAlive(Character.ChargeLoopSound, Character.ChargeLoopTicks, 0);
             }
         }
 
@@ -2147,7 +2147,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            Sounds.KeepAlive(Character.MoveLoopSound, Character.MoveLoopTicks, MoveLoopVoice);
+            GetSounds().KeepAlive(Character.MoveLoopSound, Character.MoveLoopTicks, MoveLoopVoice);
             MoveLoopWait = 0;
             ++MoveLoopVoice;
             if (MoveLoopVoice >= Character.MoveLoopVoiceCount)
@@ -2203,7 +2203,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     SetMotion(Character.ChargeHoldMotion);
                     if (Character.ChargeHoldSound >= 0)
                     {
-                        Sounds.Play(Character.ChargeHoldSound);
+                        GetSounds().Play(Character.ChargeHoldSound);
                     }
                 }
 
@@ -2306,7 +2306,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 HasReleasedThrow = true;
                 IsThrowReleased = true;
-                Sounds.Play(DungeonSoundNumbers.Throw);
+                GetSounds().Play(DungeonSoundNumbers.Throw);
             }
 
             if (KeyFrame >= ThrowKeys.End - 2)
@@ -2419,19 +2419,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (KeyFrame >= GulpKey && KeyFrame < GulpKey + DrinkKeyWindow)
             {
-                Sounds.Play(DungeonSoundNumbers.Drink);
+                GetSounds().Play(DungeonSoundNumbers.Drink);
             }
 
             if (KeyFrame >= GulpKey + DrinkChimeKeys && KeyFrame < GulpKey + DrinkChimeKeys + DrinkKeyWindow)
             {
                 StartFlash(RecoveryFlashTicks, RecoveryFlashColor);
-                Sounds.Play(DungeonSoundNumbers.EffectChime);
+                GetSounds().Play(DungeonSoundNumbers.EffectChime);
             }
 
             if (KeyFrame >= DrinkKeys.End - DrinkEndMargin && KeyFrame <= DrinkKeys.End)
             {
                 IsDrinkFinished = true;
-                Sounds.Play(DungeonSoundNumbers.CharacterRecover);
+                GetSounds().Play(DungeonSoundNumbers.CharacterRecover);
                 SetFreeAtOnce();
             }
         }
@@ -3120,7 +3120,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void ShowDamage(int Damage)
         {
-            HitValues.Add(new Vector3(0f, Character.Height, 0f), Damage, DungeonHitValue.HitValueKinds.Player, true);
+            HitValues.AddOnPlayer(this, new Vector3(0f, Character.Height, 0f), Damage);
         }
 
         /// <summary>
@@ -3203,7 +3203,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ActiveAilments |= Ailments.Freeze;
                     ActiveAilments &= ~(Ailments.Stamina | Ailments.Poison | Ailments.Goo);
                     AilmentTicks = FreezeTicks;
-                    Sounds.Play(DungeonSoundNumbers.StatusAilment);
+                    GetSounds().Play(DungeonSoundNumbers.StatusAilment);
                     break;
 
                 case Ailments.Stamina:
@@ -3219,20 +3219,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     {
                         ActiveAilments |= Ailments.Poison;
                         ActiveAilments &= ~Ailments.Goo;
-                        Sounds.Play(DungeonSoundNumbers.StatusAilment);
+                        GetSounds().Play(DungeonSoundNumbers.StatusAilment);
                     }
                     break;
 
                 case Ailments.Curse:
                     ActiveAilments |= Ailments.Curse;
-                    Sounds.Play(DungeonSoundNumbers.StatusAilment);
+                    GetSounds().Play(DungeonSoundNumbers.StatusAilment);
                     break;
 
                 case Ailments.Goo:
                     if (!HasAilment(Ailments.Freeze | Ailments.Stamina | Ailments.Poison))
                     {
                         ActiveAilments |= Ailments.Goo;
-                        Sounds.Play(DungeonSoundNumbers.StatusAilment);
+                        GetSounds().Play(DungeonSoundNumbers.StatusAilment);
                     }
                     break;
             }
@@ -3302,6 +3302,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void TakeOver(DungeonPlayer Previous)
         {
+            HitValues.FollowPlayer(Previous, this);
             Position = Previous.Position;
             Facing = Previous.Facing;
             Gauge = Previous.Gauge;
@@ -3373,6 +3374,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MotionTime = 0f;
             RecoilTicks = HurtRecoilTicks;
             StartFlash(RecoveryFlashTicks, RecoveryFlashColor);
+        }
+
+        /// <summary>
+        /// The party's sounds, with this character's voice.
+        /// </summary>
+        private DungeonSounds GetSounds()
+        {
+            Sounds.VoiceSet = Character.VoiceSet;
+            return Sounds;
         }
 
         /// <summary>
@@ -3476,7 +3486,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 if (BlockedSoundTicksLeft <= 0)
                 {
-                    Sounds.Play(DungeonSoundNumbers.HitBlocked);
+                    GetSounds().Play(DungeonSoundNumbers.HitBlocked);
                     BlockedSoundTicksLeft = BlockedSoundTicks;
                 }
 
@@ -3503,14 +3513,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (IsBlow)
             {
-                Sounds.Play(DungeonSoundNumbers.CharacterHurt);
+                GetSounds().Play(DungeonSoundNumbers.CharacterHurt);
             }
             else
             {
-                Sounds.Play(DungeonSoundNumbers.CharacterHurtHeavy);
+                GetSounds().Play(DungeonSoundNumbers.CharacterHurtHeavy);
             }
 
-            Sounds.Play(DungeonSoundNumbers.PlayerHit);
+            GetSounds().Play(DungeonSoundNumbers.PlayerHit);
             if (IsBlow)
             {
                 StartFlash(BlowFlashTicks, HurtFlashColor);
@@ -3581,7 +3591,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 int StolenMoney = Money / TheftShare;
                 Money -= StolenMoney;
                 Attacker.StolenMoney += StolenMoney;
-                Sounds.Play(DungeonSoundNumbers.ItemGet);
+                GetSounds().Play(DungeonSoundNumbers.ItemGet);
                 ListMessage.Add(MoneyStolenMessage);
             }
 

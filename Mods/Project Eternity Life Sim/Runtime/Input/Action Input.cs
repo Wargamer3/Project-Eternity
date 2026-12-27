@@ -23,6 +23,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The shortcut it uses, from 0. NoShortcut without one.
         public int Shortcut;
         public bool OpensShortcuts;
+        public bool TakesStairs;
 
         public ActionInput()
         {

@@ -201,7 +201,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(ScriptPath))))
+            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(LatinText.Encoding.GetString(File.ReadAllBytes(ScriptPath))))
             {
                 if (WorldMapPlace.IsPlace(ActiveStatement))
                 {
@@ -228,6 +228,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 return Step != Steps.Closed;
             }
+        }
+
+        /// <summary>
+        /// The player is taken elsewhere: the menu is gone at once.
+        /// </summary>
+        public void CloseAtOnce()
+        {
+            Step = Steps.Closed;
         }
 
         private static bool IsPlaceOpen(WorldMapPlace Place, StoryEventPlayer StoryEvents)

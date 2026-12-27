@@ -59,11 +59,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             this.Stage = Stage;
             Requests = new DungeonSounds();
+            Requests.VoiceSet = VoiceSet;
             Player = null;
             if (SoundSystem != null)
             {
                 Player = new DungeonSoundPlayer(SoundSystem.System, OpeningContent.AttractSoundSet);
-                Player.VoiceSet = VoiceSet;
             }
 
             ListPlayed = new List<int>();

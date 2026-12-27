@@ -24,6 +24,7 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
             public object GetContent()
             {
                 List<object> ListAlly = new List<object>();
+                Microsoft.Xna.Framework.Vector3 ActiveSquadGridPosition = Info.Map.ConvertToGridPosition(Info.ActiveSquad.Position);
 
                 int CurrentTeam = Info.Map.ListPlayer[Info.Map.ActivePlayerIndex].TeamIndex;
                 
@@ -33,7 +34,8 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
                     {
                         for (int S = Info.Map.ListPlayer[P].ListSquad.Count - 1; S >= 0; --S)
                         {
-                            if (Math.Abs(Info.Map.ListPlayer[P].ListSquad[S].X - Info.ActiveSquad.X) <= _Range && Math.Abs(Info.Map.ListPlayer[P].ListSquad[S].Y - Info.ActiveSquad.Y) <= _Range)
+                            Microsoft.Xna.Framework.Vector3 SquadGridPosition = Info.Map.ConvertToGridPosition(Info.Map.ListPlayer[P].ListSquad[S].Position);
+                            if (Math.Abs(SquadGridPosition.X - ActiveSquadGridPosition.X) <= _Range && Math.Abs(SquadGridPosition.Y - ActiveSquadGridPosition.Y) <= _Range)
                             {
                                 ListAlly.Add(Info.Map.ListPlayer[P].ListSquad[S]);
                             }
@@ -46,19 +48,20 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
                     for (int i = ListAlly.Count - 1; i >= 0; --i)
                     {
                         Squad ActiveSquad = (Squad)ListAlly[i];
-                        int x1 = (int)Info.ActiveSquad.X;
-                        int y1 = (int)Info.ActiveSquad.Y;
-                        int x2 = (int)ActiveSquad.X;
-                        int y2 = (int)ActiveSquad.Y;
+                        Microsoft.Xna.Framework.Vector3 TargetGridPosition = Info.Map.ConvertToGridPosition(ActiveSquad.Position);
+                        int x1 = (int)ActiveSquadGridPosition.X;
+                        int y1 = (int)ActiveSquadGridPosition.Y;
+                        int x2 = (int)TargetGridPosition.X;
+                        int y2 = (int)TargetGridPosition.Y;
                         int dx = x2 - x1;
                         int dy = y2 - y1;
                         for (int x = x1; x < x2; ++x)
                         {
                             int y = y1 + dy * (x - x1) / dx;
 
-                            Terrain ActiveTerrain = Info.Map.GetTerrain(new Microsoft.Xna.Framework.Vector3(x, y, (int)Info.ActiveSquad.Z));
+                            Terrain ActiveTerrain = Info.Map.GetTerrainAtGridPosition(x, y, (int)ActiveSquadGridPosition.Z);
 
-                            if (!Info.Map.TerrainRestrictions.CanMove(ActiveSquad, ActiveSquad.CurrentLeader.UnitStat, ActiveTerrain.TerrainTypeIndex))
+                            if (ActiveTerrain == null || !Info.Map.TerrainRestrictions.CanMove(ActiveSquad, ActiveSquad.CurrentLeader.UnitStat, ActiveTerrain.TerrainTypeIndex))
                             {
                                 ListAlly.RemoveAt(i);
                             }

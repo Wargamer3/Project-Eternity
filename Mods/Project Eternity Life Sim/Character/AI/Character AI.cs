@@ -44,6 +44,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<Personality> ListPartyPersonality;
         public List<AIBehavior> ListGrantedAutonomousBehaviors;
         public CharacterBelief Belief;
+        // One that gave up a fight leaves its foes alone for this long, in seconds, as long as they stay away from it.
+        public double TruceRemaining;
         public bool CopyLinksFromWorld;
         public float PerceptionRadius;
         public bool TurnBased;
@@ -483,6 +485,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            TruceRemaining -= gameTime.ElapsedGameTime.TotalSeconds;
             PerceptionCooldown -= gameTime.ElapsedGameTime.TotalSeconds;
             if (Here == LastPerceivedArea && PerceptionCooldown > 0)
             {

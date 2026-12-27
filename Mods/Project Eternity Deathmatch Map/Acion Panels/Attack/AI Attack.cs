@@ -26,7 +26,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         private int AITimer;
         private const int AITimerBase = 20;
         private const int AITimerBaseHalf = 10;
-        private Vector2 AICursorNextPosition;
+        private Vector3 AICursorNextPosition;
         public List<Vector3> ListAttackChoice;
         public List<MovementAlgorithmTile> ListAttackTerrain;
 
@@ -59,7 +59,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void OnSelect()
         {
-            Map.CursorPosition = ActiveSquad.Position;
+            Map.CursorPosition = Map.GetCenterWorldPosition(Map.GetTerrain(ActiveSquad.Position));
             Map.CursorPositionVisible = Map.CursorPosition;
 
             if (Target == null)
@@ -106,15 +106,16 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 {
                     AITimer = AITimerBase;
                     if (Map.CursorPosition.X < AICursorNextPosition.X)
-                        Map.CursorPosition.X += 1;
+                        Map.CursorPosition.X += Map.TileSize.X;
                     else if (Map.CursorPosition.X > AICursorNextPosition.X)
-                        Map.CursorPosition.X -= 1;
+                        Map.CursorPosition.X -= Map.TileSize.X;
                 }
             }
             else
             {
                 //End the unit turn.
                 ActiveSquad.EndTurn();
+                RemoveFromPanelList(this);
 
                 if (ActiveSquad.CurrentLeader.CurrentAttack.Pri == WeaponPrimaryProperty.MAP)
                 {
@@ -125,8 +126,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         {
                             if (ActiveSquad.CurrentLeader.CurrentAttack.MAPAttributes.ListChoice[X][Y])
                             {
-                                ListAttackChoice.Add(new Vector3(Map.CursorPosition.X + X - ActiveSquad.CurrentLeader.CurrentAttack.MAPAttributes.Width,
-                                                       Map.CursorPosition.Y + Y - ActiveSquad.CurrentLeader.CurrentAttack.MAPAttributes.Height, Map.CursorPosition.Z));
+                                ListAttackChoice.Add(new Vector3(Map.CursorPosition.X + (X - ActiveSquad.CurrentLeader.CurrentAttack.MAPAttributes.Width) * Map.TileSize.X,
+                                                       Map.CursorPosition.Y + (Y - ActiveSquad.CurrentLeader.CurrentAttack.MAPAttributes.Height) * Map.TileSize.Y, Map.CursorPosition.Z));
                             }
                         }
                     }
@@ -134,7 +135,6 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     if (ActiveSquad.CurrentLeader.CurrentAttack.MAPAttributes.Delay > 0)
                     {
                         Map.ListDelayedAttack.Add(new DelayedAttack(ActiveSquad.CurrentLeader.CurrentAttack, ActiveSquad, ActivePlayerIndex, ListAttackTerrain));
-                        RemoveFromPanelList(this);
                     }
                     else
                     {
@@ -276,8 +276,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             Map.BattleMenuStage = DeathmatchMap.BattleMenuStages.Default;
 
             //Prepare the Cursor to move.
-            AICursorNextPosition.X = TargetSquad.X;
-            AICursorNextPosition.Y = TargetSquad.Y;
+            AICursorNextPosition = Map.GetCenterWorldPosition(Map.GetTerrain(TargetSquad.Position));
 
             ActiveSquad.CurrentLeader.BattleDefenseChoice = Unit.BattleDefenseChoices.Attack;
 

@@ -4,6 +4,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 {
     public class DestructibleTerrain
     {
+        public InteractiveProp OwnerProp;//The prop saves its terrain itself, null when the terrain belongs to the map
         public Terrain ReplacementTerrain;
         public DrawableTile ReplacementTile;
         public int RemainingHP;

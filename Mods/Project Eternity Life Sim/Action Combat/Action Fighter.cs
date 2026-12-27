@@ -33,12 +33,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float AnnouncedShare = .55f;
         // How far the body steps into its blow.
         private const float LungeMeters = .8f;
+        // How long a large body takes to reach its pace, and the part of it it sets off with.
+        private const float SettingOffSeconds = .45f;
+        private const float SettingOffShare = .3f;
+        // A shock fades that fast, each second.
+        private const float ShockFadeRate = 7f;
         private const float AnnouncingTurnRate = 5f;
         private const float StrikingTurnRate = 14f;
 
         public readonly PlayerCharacter Combatant;
         // What it can't use again yet.
         public readonly ActionCooldowns Cooldowns;
+        // The run toward a foe that is part of what it performs.
+        public readonly ActionCharge Charge;
         private readonly ActionCombat Combat;
         private Stages _Stage;
         private double StageSeconds;
@@ -52,6 +59,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private double ImpactRemaining;
         private double SecondsSinceShake;
         private double GuardSeconds;
+        private float SecondsOnTheMove;
+        // What is left of the last blow it dealt or took, from 0 to 1.
+        private float Shock;
         private bool _IsGuarding;
         private Vector3 DodgeDirection;
         private float DodgeYaw;
@@ -74,6 +84,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Why what its player asked for didn't happen.
         private string _Notice;
         private double NoticeRemaining;
+        // The foe its last blow touched, or what it performed last was aimed at. Null before.
+        public PlayerCharacter LastFoe;
         // Which way the body faces while it attacks or dodges.
         public float FacingYaw;
 
@@ -89,6 +101,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SecondsSinceAttack = ChainSeconds;
             SecondsSinceShake = SteadySeconds;
             Cooldowns = new ActionCooldowns();
+            Charge = new ActionCharge(Combatant);
             PerformedKey = string.Empty;
             _ReleaseName = string.Empty;
             _Notice = string.Empty;
@@ -139,6 +152,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Convert.ToSingle(Math.Min(1d, StageSeconds / StageLength));
         }
 
+        // How long it has been announcing its attack. Past the announcement, its blow is on its way.
+        public double GetAnnouncedSeconds()
+        {
+            if (_Stage != Stages.Announce)
+            {
+                return double.MaxValue;
+            }
+
+            return StageSeconds;
+        }
+
         // True when it can cast, use a feat or shoot now: what follows a blow is cut short.
         public bool CanPerform()
         {
@@ -177,6 +201,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             IsAttackQueued = false;
             IsDodgeQueued = false;
             PerformTarget = Target;
+            if (Target != null && Combat.IsStandingFoe(Combatant, Target))
+            {
+                LastFoe = Target;
+            }
+
+            Charge.Reset();
             ActionsBeforePerform = Combatant.Combat.ActionsLeft;
             Combatant.Animation.LetActionClipPlay();
             Enter(Stages.Perform, 0d);
@@ -365,6 +395,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             LowerGuard();
             IsAttackQueued = false;
+            Charge.Stop();
+            Charge.Reset();
             if (IsReleasing())
             {
                 ReleaseRemaining = 0d;
@@ -383,6 +415,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 SecondsSinceShake = 0d;
                 Enter(Stages.Stagger, Seconds);
+            }
+        }
+
+        public void TakeShock(float Strength)
+        {
+            Shock = Math.Max(Shock, Strength);
+        }
+
+        public float GetShock()
+        {
+            return Shock;
+        }
+
+        // The part of its pace it goes at: a large body doesn't reach it at once.
+        public float GetSettingOffShare()
+        {
+            if (ActionStep.GetQuicknessShare(Combatant) >= 1f)
+            {
+                return 1f;
+            }
+
+            return MathHelper.SmoothStep(SettingOffShare, 1f, Math.Min(1f, SecondsOnTheMove / SettingOffSeconds));
+        }
+
+        public void AdvanceSteps(bool IsMoving, double Seconds)
+        {
+            Shock *= MathF.Exp(-ShockFadeRate * Convert.ToSingle(Seconds));
+            if (IsMoving)
+            {
+                SecondsOnTheMove += Convert.ToSingle(Seconds);
+            }
+            else
+            {
+                SecondsOnTheMove = 0f;
             }
         }
 
@@ -525,7 +591,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The rules of the encounter play what is performed. The body is free again as soon as it took effect.
         private void AdvancePerformance(double Seconds)
         {
-            if (PerformTarget != null && PerformTarget != Combatant)
+            Charge.Update(Seconds);
+            // On its way, as in a charge, it looks where it goes: a body walks slowly when it is turned elsewhere.
+            if (PerformTarget != null && PerformTarget != Combatant && !Combatant.Combat.CombatEncounter.IsMoving(Combatant))
             {
                 ActionStep.Turn(Combatant, ActionArc.GetYawTo(Combatant, PerformTarget), StrikingTurnRate, Seconds);
             }

@@ -126,6 +126,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ModelLight BodyLight = SkyDraw.CharacterLight(Character.WorldMatrix);
                 float HiddenSky = RockCover.GetHiddenSky(Character.SharedMapContex.CurrentMapInfo, Character.Position.X, Character.Position.Y, Character.Position.Z + PracticeMath.UnitsPerMeter);
                 BodyLight = LifeSimModelLighting.UnderRock(BodyLight, HiddenSky);
+                LifeSimRenderResources RenderResources = LifeSimRenderResources.Get(GraphicsDevice, Character.Animation.BodyModel.ModelContent);
+                bool IsLitByScene = Character.SceneHold != null && Character.SceneHold.Lighting.Enabled;
+                if (IsLitByScene)
+                {
+                    RenderResources.ShowSceneLight(Character.SceneHold.Lighting, Character.SceneHold.RenderWorld);
+                    if (Character.SceneHold.Lighting.LightDirections.Length > 0)
+                    {
+                        BodyLight = SceneCharacterLight.GetModelLight(Character.SceneHold.Lighting);
+                    }
+                }
+
                 BodyLight.Ambient += Character.ActiveSpells.GetGlowColor();
                 Character.Animation.BodyModel.Light = BodyLight;
 
@@ -137,7 +148,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 DrinkBottle.Draw(GraphicsDevice, Character, View, Projection, Character.WorldMatrix);
-                LifeSimRenderResources RenderResources = LifeSimRenderResources.Get(GraphicsDevice, Character.Animation.BodyModel.ModelContent);
                 WeaponVisual Shield = Character.Combat.CarriedShieldVisual();
                 Character.Animation.CopyShownWeapons(ListShownWeapon, Shield);
                 foreach (Weapon ShownWeapon in ListShownWeapon)
@@ -159,6 +169,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Character.Animation.Projectiles.Draw(RenderResources, View, Projection, Character.Animation.BodyModel.Light);
+                if (IsLitByScene)
+                {
+                    RenderResources.HideSceneLight();
+                }
 
                 return;
             }

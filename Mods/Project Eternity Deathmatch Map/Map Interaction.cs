@@ -1,4 +1,5 @@
-﻿using Microsoft.Xna.Framework;
+﻿using System;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Units;
 using ProjectEternity.Core.ControlHelper;
 using ProjectEternity.GameScreens.BattleMapScreen;
@@ -37,12 +38,15 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             //Check if there's a Construction.
             while (S < ListPlayer[PlayerIndex].ListSquad.Count && !SquadFound)
             {
-                if (ListPlayer[PlayerIndex].ListSquad[S].CurrentLeader == null || ListPlayer[PlayerIndex].ListSquad[S].IsDead)
+                Squad ActiveSquad = ListPlayer[PlayerIndex].ListSquad[S];
+                if (ActiveSquad.CurrentLeader == null || ActiveSquad.IsDead)
                 {
                     ++S;
                     continue;
                 }
-                if (ListPlayer[PlayerIndex].ListSquad[S].IsUnitAtPosition(FinalPosition, TileSize))
+                //A projectile or an explosion can be anywhere in the height of the layer.
+                bool IsOnSameLayer = Math.Floor(ActiveSquad.Position.Z / LayerHeight) == Math.Floor(FinalPosition.Z / LayerHeight);
+                if (IsOnSameLayer && ActiveSquad.IsUnitAtPosition(new Vector3(FinalPosition.X, FinalPosition.Y, ActiveSquad.Position.Z), TileSize))
                     SquadFound = true;
                 else
                     ++S;

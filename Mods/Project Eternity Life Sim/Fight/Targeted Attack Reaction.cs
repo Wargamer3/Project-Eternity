@@ -12,10 +12,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly PlayerCharacter Reactor;
         // A circumstance bonus to the Armor Class of the attack's target against the attack.
         public int CircumstanceArmor;
+        // A status bonus to its Armor Class against a spell attack, which doesn't stack with its own.
+        public int StatusArmor;
         // The creature the attack is resolved against instead, once the reaction swapped it into the attack's way, as a transposition. Null when it stays on its target.
         public PlayerCharacter RedirectedTarget;
         // The attack that would be a critical hit is only a hit, as when its target changes its shape under the blow.
         public bool LowersCriticalHit;
+        // The result of the attack is one degree worse, a hit being a miss, or a miss whatever its roll, as one that strikes an illusory double.
+        public bool WorsensDegree;
+        public bool MakesAttackMiss;
+        // The DC the attack is rolled against instead of the Armor Class of its target, as that of a skill. 0 for the Armor Class.
+        public int ReplacementArmor;
         // Once the attack missed, it is sent back at its attacker, who compares the attack roll to its own Armor Class, as a repelling field does to a Strike.
         public bool ReflectsMissedAttack;
         // The attacker's weapon is loaded again once the attack is made, as an ally's quick reload.

@@ -7,6 +7,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // The cosine of the widest angle, about 30 degrees, between a move and the one it follows.
         private const float LeastFollowedCosine = .866f;
+        // The cosine of the narrowest angle, about 155 degrees, between two sides of a creature that are across from each other.
+        private const float MostAcrossCosine = -.9f;
 
         // The end is in the frame of the mover's chunk.
         public static bool IsAllowed(OverworldEncounter Encounter, GrantedMove Move, Vector3 End)
@@ -27,6 +29,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case GrantedMoveRules.Endings.Safe:
                     return SafeMove.IsSafe(Encounter.Fight, Move, End);
+
+                case GrantedMoveRules.Endings.Downhill:
+                    return SlopingGround.GoesDownTo(Move.Mover, End);
+
+                case GrantedMoveRules.Endings.AcrossTarget:
+                    return Move.Target != null && IsAcross(Move.Mover, End, Move.Target);
+
+                case GrantedMoveRules.Endings.AwayFromEnemies:
+                    return !IsNearEnemy(Encounter.Fight, Move, End, 5f, 0f);
+
+                case GrantedMoveRules.Endings.BehindCover:
+                    return IsBehindCover(Encounter.Fight, Move, End);
 
                 case GrantedMoveRules.Endings.InFollowedDirection:
                     return Move.FollowedMove != null && IsInFollowedDirection(Move, End);
@@ -84,6 +98,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case GrantedMoveRules.Endings.Safe:
                     return "somewhere safe, no nearer to an enemy on the way";
 
+                case GrantedMoveRules.Endings.Downhill:
+                    return "lower, on ground that goes down all the way";
+
+                case GrantedMoveRules.Endings.AcrossTarget:
+                    return "on the other side of the target, beside it";
+
+                case GrantedMoveRules.Endings.AwayFromEnemies:
+                    return "beside no enemy";
+
+                case GrantedMoveRules.Endings.BehindCover:
+                    return "behind cover from an enemy";
+
                 case GrantedMoveRules.Endings.InFollowedDirection:
                     return "in the direction " + Move.FollowedMove.Mover.Name + " moved";
 
@@ -106,10 +132,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // True when what stands between the point and an enemy the mover sees gives cover.
+        private static bool IsBehindCover(Skirmish Fight, GrantedMove Move, Vector3 End)
+        {
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                if (Combatant.CurrentHP <= 0 || !Fight.Relations.IsEnemy(Move.Mover, Combatant) || !ConditionRules.SeesCreature(Move.Mover, Combatant))
+                {
+                    continue;
+                }
+
+                RangedCover Cover = RangedCover.Measure(Move.Mover, Combatant, End, CombatFrame.FrameOf(Move.Mover), Move.Mover, null);
+                if (Cover.Blocked || Cover.ArmorBonus >= StealthRules.StandardCoverBonus)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static bool IsInFollowedDirection(GrantedMove Move, Vector3 End)
         {
             Vector2 Way = new Vector2(End.X - Move.Mover.Position.X, End.Y - Move.Mover.Position.Y);
             return Vector2.Dot(Way, Move.FollowedMove.GetDirectionFor(Move.Mover)) >= LeastFollowedCosine * Way.Length();
+        }
+
+        // True when a line from the mover to the end goes through the middle of the creature, both being beside it.
+        private static bool IsAcross(PlayerCharacter Mover, Vector3 End, PlayerCharacter Creature)
+        {
+            Vector3 CreaturePosition = CombatFrame.PositionSeenBy(Mover, Creature);
+            Vector2 FromCreature = new Vector2(Mover.Position.X - CreaturePosition.X, Mover.Position.Y - CreaturePosition.Y);
+            Vector2 ToEnd = new Vector2(End.X - CreaturePosition.X, End.Y - CreaturePosition.Y);
+            return IsWithinReach(Mover, End, Creature, 5f, 0f) && Vector2.Dot(FromCreature, ToEnd) <= MostAcrossCosine * FromCreature.Length() * ToEnd.Length();
         }
 
         // A creature diagonal to another is next to it too.

@@ -44,7 +44,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            // One cast in minutes takes longer than a fight lets it.
             Spell CastSpell = SpellToCast.CastSpell;
+            if (CastSpell.CastingTime == Spell.CastingTimes.Minutes)
+            {
+                return false;
+            }
+
             if (CastSpell.CastingTime == Spell.CastingTimes.Reaction && !Character.Combat.CombatEncounter.Fight.HasReaction(Character, CastSpell.Name))
             {
                 return false;

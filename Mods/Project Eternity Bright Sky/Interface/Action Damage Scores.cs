@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Graphics;
@@ -18,14 +19,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int DigitHeight = 17;
         private const int DigitU = 0;
         private const int DigitV = 202;
-        private const int PlayerDigitU = 78;
-        private const int PlayerDigitV = 162;
-        private const int PlayerDigitWidth = 14;
-        private const int PlayerDigitHeight = 19;
         private const int PhaseNone = 0;
         private const int PhaseAppear = 1;
         private const int PhaseFade = 2;
-        private const int PhaseHold = 3;
 
         /// <summary>
         /// no_score_uv and guard_score_uv of the English pictures (LanguageCode 1).
@@ -42,12 +38,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly bool[] ArrayScoreHeal;
         private int NextScore;
 
-        private string PlayerText;
-        private int PlayerPhase;
-        private float PlayerProgress;
-        private float PlayerAlpha;
-        private float PlayerHeight;
-        private int PlayerOffset;
+        /// <summary>
+        /// The damage of each player's character, by its number among the characters of the floor.
+        /// </summary>
+        private readonly ActionPlayerScore[] ArrayPlayerScore;
 
         public ActionDamageScores()
         {
@@ -58,6 +52,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ArrayScorePhase = new int[MonsterScoreCount];
             ArrayScoreSprite = new Rectangle[MonsterScoreCount];
             ArrayScoreHeal = new bool[MonsterScoreCount];
+            ArrayPlayerScore = new ActionPlayerScore[] { new ActionPlayerScore(), new ActionPlayerScore() };
             Clear();
         }
 
@@ -71,12 +66,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             NextScore = 0;
-            PlayerText = string.Empty;
-            PlayerPhase = PhaseNone;
-            PlayerProgress = 0f;
-            PlayerAlpha = 0f;
-            PlayerHeight = 0f;
-            PlayerOffset = 0;
+            foreach (ActionPlayerScore ActiveScore in ArrayPlayerScore)
+            {
+                ActiveScore.Clear();
+            }
         }
 
         /// <summary>
@@ -140,16 +133,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// DamageScore2.SetValue(0, damage, height): Max's damage, shown twice Height above his feet.
+        /// DamageScore2.SetValue(0, damage, height): a player's damage, shown twice Height above its feet.
         /// </summary>
-        public void SetPlayerDamage(int Damage, float Height)
+        public void SetPlayerDamage(int CharacterId, int Damage, float Height)
         {
-            PlayerAlpha = 0f;
-            PlayerText = Damage.ToString(CultureInfo.InvariantCulture);
-            PlayerPhase = PhaseAppear;
-            PlayerOffset = 0;
-            PlayerHeight = 2f * Height;
-            PlayerProgress = 0f;
+            if (CharacterId >= 0 && CharacterId < ArrayPlayerScore.Length)
+            {
+                ArrayPlayerScore[CharacterId].Set(Damage, Height);
+            }
         }
 
         public void Step()
@@ -171,7 +162,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            StepPlayer();
+            foreach (ActionPlayerScore ActiveScore in ArrayPlayerScore)
+            {
+                ActiveScore.Step();
+            }
         }
 
         private void StepSprite(int S)
@@ -236,71 +230,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// CDamageScore2::Step: a jump over 10 ticks, a hold of 20 and a fall of 8.
+        /// Every number on the game's screen; a player's stands over its character (its frame's place).
         /// </summary>
-        private void StepPlayer()
-        {
-            if (PlayerPhase == PhaseNone)
-            {
-                return;
-            }
-
-            if (PlayerPhase == PhaseAppear)
-            {
-                PlayerProgress += 0.1f;
-                PlayerAlpha += 0.1f;
-                PlayerOffset = (int)(64f * Math.Sin(-(MathHelper.Pi - MathHelper.PiOver4) * PlayerProgress));
-                if (PlayerProgress > 1f)
-                {
-                    PlayerPhase = PhaseHold;
-                    PlayerProgress = 0f;
-                    PlayerAlpha = 1f;
-                }
-            }
-
-            if (PlayerPhase == PhaseHold)
-            {
-                PlayerProgress += 0.05f;
-                if (PlayerProgress > 1f)
-                {
-                    PlayerPhase = PhaseFade;
-                    PlayerProgress = 0f;
-                }
-            }
-
-            if (PlayerPhase == PhaseFade)
-            {
-                PlayerProgress += 0.125f;
-                PlayerAlpha -= 0.125f;
-                PlayerOffset += (int)(8f * PlayerProgress);
-                if (PlayerProgress > 1f)
-                {
-                    PlayerPhase = PhaseNone;
-                    PlayerAlpha = 0f;
-                }
-            }
-        }
-
-        /// <summary>
-        /// Every number on the game's screen; Max's stands over PlayerPosition (his frame's place).
-        /// </summary>
-        public void Draw(CustomSpriteBatch g, BrightSky2Interface Interface, Matrix View, Matrix Projection, Vector3 PlayerPosition)
+        public void Draw(CustomSpriteBatch g, BrightSky2Interface Interface, Matrix View, Matrix Projection, List<ActionCharacter> ListPlayer)
         {
             Interface.Begin(g, false);
-            if (PlayerPhase != PhaseNone && PlayerText.Length > 0)
+            foreach (ActionCharacter ActivePlayer in ListPlayer)
             {
-                Vector3 Screen = BrightSky2Interface.ProjectToScreen(PlayerPosition + new Vector3(0f, PlayerHeight, 0f), View, Projection);
-                if (Screen.Z >= 0f && Screen.Z <= 1f)
-                {
-                    Color DigitColor = BrightSkyInterface.GetColor(220, 96, 96, (int)(128f * PlayerAlpha));
-                    for (int D = 0; D < PlayerText.Length; ++D)
-                    {
-                        int Digit = PlayerText[D] - '0';
-                        int X = (int)Screen.X - PlayerText.Length * PlayerDigitWidth / 2 + D * PlayerDigitWidth;
-                        int Y = (int)Screen.Y + PlayerOffset;
-                        Interface.DrawStretch(g, Interface.FrameSheet, X, Y, PlayerDigitWidth, PlayerDigitHeight, PlayerDigitU + Digit * 12, PlayerDigitV, 12, 17, DigitColor);
-                    }
-                }
+                ArrayPlayerScore[ActivePlayer.CharacterId].Draw(g, Interface, View, Projection, ActivePlayer.Position);
             }
 
             for (int S = 0; S < MonsterScoreCount; ++S)

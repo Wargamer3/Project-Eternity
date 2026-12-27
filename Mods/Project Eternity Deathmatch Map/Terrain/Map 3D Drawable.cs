@@ -20,6 +20,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         const float CameraDistance = 300;
         const float CameraYaw = 0.2f;
         const float RealDistance = 255;
+        public const float ViewDistance = 40000;//Every model and sprite of the map must use the same one, their depth is compared.
 
         private DeathmatchMap Map;
 
@@ -29,6 +30,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         private Camera3D Camera => Map.Camera3D;
         private Texture2D sprCursor;
         private Tile3D Cursor;
+        private bool IsCursorOnMap;
         private List<Tile3D> ListEditorCursorFace;
 
         private Dictionary<int, Tile3DHolder> DicTileBorderPerPlayer;
@@ -63,7 +65,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                 Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4,
                                                                         AspectRatio,
-                                                                        1, 10000);
+                                                                        1, ViewDistance);
                 PolygonEffect.Projection = Projection;
 
                 PolygonEffect.World = Matrix.Identity;
@@ -198,7 +200,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         continue;
                     }
 
-                    float Z = Owner.ArrayTerrain[X, Y].WorldPosition.Z;
+                    float Z = GetTileZ(Owner, X, Y);
                     float MinZ = Z - Owner.ArrayTerrain[X, Y].Height * Map.LayerHeight;
                     float ZFront = MinZ;
                     float ZBack = MinZ;
@@ -206,19 +208,19 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     float ZLeft = MinZ;
                     if (Y + 1 < Map.MapSize.Y && ConsiderTerrain(Owner.ArrayTile[X, Y + 1].Terrain3DInfo.TerrainStyle))
                     {
-                        ZFront = Owner.ArrayTerrain[X, Y + 1].WorldPosition.Z;
+                        ZFront = GetTileZ(Owner, X, Y + 1);
                     }
                     if (Y - 1 >= 0 && ConsiderTerrain(Owner.ArrayTile[X, Y - 1].Terrain3DInfo.TerrainStyle))
                     {
-                        ZBack = Owner.ArrayTerrain[X, Y - 1].WorldPosition.Z ;
+                        ZBack = GetTileZ(Owner, X, Y - 1);
                     }
                     if (X - 1 >= 0 && ConsiderTerrain(Owner.ArrayTile[X - 1, Y].Terrain3DInfo.TerrainStyle))
                     {
-                        ZLeft = Owner.ArrayTerrain[X - 1, Y].WorldPosition.Z;
+                        ZLeft = GetTileZ(Owner, X - 1, Y);
                     }
                     if (X + 1 < Map.MapSize.X && ConsiderTerrain(Owner.ArrayTile[X + 1, Y].Terrain3DInfo.TerrainStyle))
                     {
-                        ZRight = Owner.ArrayTerrain[X + 1, Y].WorldPosition.Z;
+                        ZRight = GetTileZ(Owner, X + 1, Y);
                     }
 
                     List<Tile3D> ListNew3DTile = ActiveTerrain3D.CreateTile3D(ActiveTerrain.TilesetIndex, ActiveTerrain.Origin.Location,
@@ -272,6 +274,14 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             }
         }
 
+        /// <summary>
+        /// The tiles are built where the map is before it becomes a platform, its World moves them.
+        /// </summary>
+        private float GetTileZ(MapLayer Owner, int GridX, int GridY)
+        {
+            return Owner.ArrayTerrain[GridX, GridY].WorldPosition.Z - Map.World.Translation.Y;
+        }
+
         private bool ConsiderTerrain(Terrain3D.TerrainStyles TerrainInfo)
         {
             return TerrainInfo != Terrain3D.TerrainStyles.Invisible
@@ -312,30 +322,26 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public void Update(GameTime gameTime)
         {
-            if (Map.ActivePlatform == null && (!Map.IsAPlatform || Map.IsPlatformActive) && !Map.IsServer)
-            {
-                int X = (int)Map.CursorPositionVisible.X / Map.TileSize.X;
-                int Y = (int)Map.CursorPositionVisible.Y / Map.TileSize.Y;
-                float Z = Map.LayerManager.ListLayer[(int)Map.CursorPosition.Z].ArrayTerrain[X, Y].WorldPosition.Z + 0.3f;
-                DrawableTile ActiveTerrain = Map.LayerManager.ListLayer[(int)Map.CursorPosition.Z].ArrayTile[X, Y];
-                Terrain3D ActiveTerrain3D = ActiveTerrain.Terrain3DInfo;
-                Cursor = ActiveTerrain3D.CreateTile3D(0, Point.Zero,
-                    X, Y, Z, Map.CursorPosition.Z + 0.3f, Map.TileSize, Map.TileSize, new List<Texture2D>() { sprCursor }, Z, Z, Z, Z, 0)[0];
-            }
-
             if (!Map.IsAPlatform && !Map.IsServer)
             {
-                if (Map.ActivePlatform != null)
+                DeathmatchMap CursorMap = Map.GetMapAtPosition(Map.CursorPosition);
+                Terrain CursorTerrain = Map.GetTerrain(Map.CursorPosition);
+
+                //The cursor can cross the space between two platforms.
+                IsCursorOnMap = CursorTerrain != null;
+                if (IsCursorOnMap)
                 {
-                    SetTarget(new Vector3(Map.ActivePlatform.Map.CursorTerrain.WorldPosition.X,
-                        Map.ActivePlatform.Map.CursorTerrain.WorldPosition.Z,
-                         Map.ActivePlatform.Map.CursorTerrain.WorldPosition.Y));
-                }
-                else
-                {
-                    SetTarget(new Vector3(Map.CursorPositionVisible.X, Map.CursorPosition.Z, Map.CursorPositionVisible.Y));
+                    Vector3 VisibleGridPosition = CursorMap.ConvertToGridPosition(Map.CursorPositionVisible);
+                    Terrain VisibleTerrain = CursorMap.GetTerrainAtGridPosition((int)VisibleGridPosition.X, (int)VisibleGridPosition.Y, CursorTerrain.LayerIndex);
+                    if (VisibleTerrain == null)
+                    {
+                        VisibleTerrain = CursorTerrain;
+                    }
+
+                    Cursor = Map.CreateTile3D(0, VisibleTerrain.WorldPosition + new Vector3(0, 0, 0.3f), Point.Zero, Map.TileSize, Map.TileSize, 0);
                 }
 
+                SetTarget(GetRenderPosition(CursorMap, new Vector3(Map.CursorPositionVisible.X, Map.CursorPositionVisible.Y, Map.CursorPosition.Z)));
                 Camera.Update(gameTime);
             }
 
@@ -346,6 +352,12 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             {
                 Create3DCursor();
             }
+
+            if (Map.IsAPlatform)
+            {
+                return;
+            }
+
             for (int P = 0; P < Map.ListPlayer.Count; P++)
             {
                 //If the selected unit have the order to move, draw the possible positions it can go to.
@@ -373,10 +385,21 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             Camera.View = Matrix.CreateLookAt(Camera.CameraPosition3D, Target, Vector3.Up);
         }
 
+        /// <summary>
+        /// Where something that stands on the map is drawn, once the scenery that carries the map has moved it.
+        /// </summary>
+        private Vector3 GetRenderPosition(DeathmatchMap OwnerMap, Vector3 WorldPosition)
+        {
+            return Vector3.Transform(new Vector3(WorldPosition.X, WorldPosition.Z, WorldPosition.Y), OwnerMap.CarriedMovement);
+        }
+
+        private Matrix GetViewAtPosition(Matrix CameraView, Vector3 WorldPosition)
+        {
+            return Map.GetMapAtPosition(WorldPosition).CarriedMovement * CameraView;
+        }
+
         public void SetWorld(Matrix NewWorld)
         {
-            PolygonEffect.World = NewWorld;
-
             Matrix worldInverse = Matrix.Invert(NewWorld);
 
             MapEffect.Parameters["World"].SetValue(Matrix.Transpose(NewWorld));
@@ -409,9 +432,15 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         private bool IsCursorHiddenByWall()
         {
-            int CursorX = (int)Map.CursorPosition.X / Map.TileSize.X;
-            int CursorLayer = (int)Map.CursorPosition.Z;
-            for (int Y = (int)Map.CursorPosition.Y / Map.TileSize.Y; Y < Map.MapSize.Y; ++Y)
+            Terrain CursorTerrain = Map.GetTerrain(Map.CursorPosition);
+            if (CursorTerrain == null || CursorTerrain.Owner != Map)
+            {
+                return false;
+            }
+
+            int CursorX = CursorTerrain.GridPosition.X;
+            int CursorLayer = (int)Map.ConvertToGridPosition(Map.CursorPosition).Z;
+            for (int Y = CursorTerrain.GridPosition.Y; Y < Map.MapSize.Y; ++Y)
             {
                 if (CursorLayer < Map.LayerManager.ListLayer.Count && Map.LayerManager.ListLayer[CursorLayer].ArrayTerrain[CursorX, Y].TerrainTypeIndex == UnitStats.TerrainWallIndex)
                 {
@@ -423,18 +452,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             return false;
         }
 
-        public Point GetVisiblePosition(Vector3 Position)
+        public Point GetVisiblePosition(Vector3 WorldPosition)
         {
             Point BaseMenuPosition;
 
-            Vector3 Visible3DPosition = new Vector3(Position.X * Map.TileSize.X, Position.Z * Map.LayerHeight, Position.Y * Map.TileSize.Y);
-
-            if (Map.ActivePlatform !=null)
-            {
-                Visible3DPosition = new Vector3(Map.ActivePlatform.Map.CursorTerrain.WorldPosition.X,
-                    Map.ActivePlatform.Map.CursorTerrain.WorldPosition.Z,
-                    Map.ActivePlatform.Map.CursorTerrain.WorldPosition.Y);
-            }
+            Vector3 Visible3DPosition = GetRenderPosition(Map.GetMapAtPosition(WorldPosition), WorldPosition);
 
             Vector3 Position2D = GameScreen.GraphicsDevice.Viewport.Project(Visible3DPosition, PolygonEffect.Projection, PolygonEffect.View, Matrix.Identity);
 
@@ -455,7 +477,12 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             foreach (MovementAlgorithmTile ActivePoint in ListPoint)
             {
-                ListDrawableArrowPerColor.Add(Map.CreateTile3D(0, ActivePoint.WorldPosition, Point.Zero, ActivePoint.Owner.TileSize, ActivePoint.Owner.TileSize, 0));
+                if (ActivePoint.Owner != Map)
+                {
+                    continue;
+                }
+
+                ListDrawablePoint3D.Add(Map.CreateTile3D(0, ActivePoint.WorldPosition + new Vector3(0, 0, 0.1f), Point.Zero, ActivePoint.Owner.TileSize, ActivePoint.Owner.TileSize, 0));
             }
 
             DicDrawablePointPerColor.Add(new Vector4(PointColor.R / 255f, PointColor.G / 255f, PointColor.B / 255f, PointColor.A / 255f), ListDrawablePoint3D);
@@ -466,6 +493,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             for (int P = 1; P < ListPoint.Count; P++)
             {
                 MovementAlgorithmTile ActivePoint = ListPoint[P];
+                if (ActivePoint.Owner != Map)
+                {
+                    continue;
+                }
+
                 MovementAlgorithmTile Previous = ListPoint[P - 1];
                 MovementAlgorithmTile Next = null;
                 if (P + 1 < ListPoint.Count)
@@ -473,7 +505,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     Next = ListPoint[P + 1];
                 }
 
-                ListDrawableArrowPerColor.Add(Map.CreateTile3D(0, ActivePoint.WorldPosition, MovementAlgorithm.GetMovementArrowTextureOffset(Previous, ActivePoint, Next), ActivePoint.Owner.TileSize, ActivePoint.Owner.TileSize, 0));
+                ListDrawableArrowPerColor.Add(Map.CreateTile3D(0, ActivePoint.WorldPosition + new Vector3(0, 0, 0.15f), MovementAlgorithm.GetMovementArrowTextureOffset(Previous, ActivePoint, Next), ActivePoint.Owner.TileSize, ActivePoint.Owner.TileSize, 0));
             }
         }
 
@@ -527,7 +559,14 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             bool BorderCreated = false;
             foreach (Squad ActiveSquad in Map.ListPlayer[PlayerIndex].ListSquad)
             {
-                Tile3D BorderTile = Map.CreateTile3D(0, ActiveSquad.Position, Point.Zero, Map.TileSize, new Point(Map.sprTileBorderRed.Width, Map.sprTileBorderRed.Height), 0);
+                Terrain ActiveTerrain = Map.GetTerrain(ActiveSquad.Position);
+                if (ActiveTerrain == null || ActiveTerrain.Owner != Map)
+                {
+                    continue;
+                }
+
+                Vector3 SquareCorner = ActiveTerrain.WorldPosition;
+                Tile3D BorderTile = Map.CreateTile3D(0, SquareCorner + new Vector3(0, 0, 0.05f), Point.Zero, Map.TileSize, Map.TileSize, 0);
 
                 DicTileBorderPerPlayer[PlayerIndex].AddTile(BorderTile);
                 BorderCreated = true;
@@ -563,7 +602,14 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     continue;
                 }
 
-                Tile3D BorderTile = Map.CreateTile3D(0, ActiveSquad.Position, Point.Zero, Map.TileSize, new Point(Map.sprTileBorderRed.Width, Map.sprTileBorderRed.Height), 0);
+                Terrain ActiveTerrain = Map.GetTerrain(ActiveSquad.Position);
+                if (ActiveTerrain == null || ActiveTerrain.Owner != Map)
+                {
+                    continue;
+                }
+
+                Vector3 SquareCorner = ActiveTerrain.WorldPosition;
+                Tile3D BorderTile = Map.CreateTile3D(0, SquareCorner + new Vector3(0, 0, 0.05f), Point.Zero, Map.TileSize, Map.TileSize, 0);
                 DicTileShadowPerPlayer[PlayerIndex].AddTile(BorderTile);
                 ShadowCreated = true;
             }
@@ -589,11 +635,17 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             {
                 foreach (Squad ActiveSquad in ActivePlayer.ListSquad)
                 {
-                    if (ActiveSquad.Z + 1 < Map.LayerManager.ListLayer.Count)
+                    Terrain SquadTerrain = Map.GetTerrain(ActiveSquad.Position);
+                    if (SquadTerrain == null || SquadTerrain.Owner != Map)
                     {
-                        MapLayer ActiveLayer = Map.LayerManager.ListLayer[(int)ActiveSquad.Z + 1];
-                        int PosX = (int)ActiveSquad.X;
-                        int PosY = (int)ActiveSquad.Y;
+                        continue;
+                    }
+
+                    if (SquadTerrain.LayerIndex + 1 < Map.LayerManager.ListLayer.Count)
+                    {
+                        MapLayer ActiveLayer = Map.LayerManager.ListLayer[SquadTerrain.LayerIndex + 1];
+                        int PosX = SquadTerrain.GridPosition.X;
+                        int PosY = SquadTerrain.GridPosition.Y;
                         Terrain UpperTerrain = ActiveLayer.ArrayTerrain[PosX, PosY];
                         DrawableTile UpperTile = ActiveLayer.ArrayTile[PosX, PosY];
                         TerrainType UpperTerrainType = Map.TerrainRestrictions.ListTerrainType[UpperTerrain.TerrainTypeIndex];
@@ -633,7 +685,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 {
                     if (--ActiveY >= 0)
                     {
-                        ActiveTerrain = Map.GetTerrain(new Vector3(PosX, ActiveY, Z));
+                        ActiveTerrain = ActiveLayer.ArrayTerrain[PosX, ActiveY];
                     }
                 }
 
@@ -693,30 +745,32 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
             g.GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
             g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-            Matrix View = Map.Camera3D.View;
-            Matrix World = PolygonEffect.World;
+            Matrix CameraView = Map.Camera3D.View;
             Vector3 CameraPosition = Map.Camera3D.CameraPosition3D;
 
             if (Map.Camera3DOverride != null && !Map.IsEditor)
             {
-                View = Map.Camera3DOverride.View;
+                CameraView = Map.Camera3DOverride.View;
                 CameraPosition = Map.Camera3DOverride.CameraPosition3D;
             }
+
+            Matrix View = Map.CarriedMovement * CameraView;
             PolygonEffect.View = View;
             Matrix ViewProjection = View * PolygonEffect.Projection;
-            Matrix WorldViewProjection = World * ViewProjection;
+            Matrix WorldViewProjection = Map.World * ViewProjection;
             ColorEffect.Parameters["ViewProjection"].SetValue(ViewProjection);
 
             bool DrawUpperLayers = !IsCursorHiddenByWall();
 
             DrawMap(g, View, WorldViewProjection, DrawUpperLayers);
 
-            DrawVehicles(g, View);
-
             DrawDrawablePoints(g);
 
-            if ((Map.ActivePlatform == null && !Map.IsAPlatform) || Map.IsPlatformActive)
+            if (!Map.IsAPlatform)
             {
+                DrawVehicles(g, View);
+
+                PolygonEffect.View = GetViewAtPosition(CameraView, Map.CursorPosition);
                 PolygonEffect.Texture = sprCursor;
                 PolygonEffect.CurrentTechnique.Passes[0].Apply();
 
@@ -729,18 +783,22 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     }
                     g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
                 }
-                else
+                else if (IsCursorOnMap)
                 {
                     Cursor.Draw(g.GraphicsDevice);
                 }
+
+                PolygonEffect.View = View;
+
+                g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
+                DrawSquads(g, CameraView, DrawUpperLayers);
+
+                DrawDelayedAttacks(g, CameraView);
+
+                DrawPERAttacks(g, CameraView);
+
+                ColorEffect.Parameters["ViewProjection"].SetValue(ViewProjection);
             }
-
-            g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
-            DrawSquads(g, View, DrawUpperLayers);
-
-            DrawDelayedAttacks(g, ViewProjection);
-
-            DrawPERAttacks(g, View);
 
             foreach (Tile3DHolder ActivePlayerBorder in DicTileBorderPerPlayer.Values)
             {
@@ -769,7 +827,10 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             g.End();
             g.Begin();
 
-            DrawDamageNumbers(g, View);
+            if (!Map.IsAPlatform)
+            {
+                DrawDamageNumbers(g, View);
+            }
         }
 
         private void DrawMap(CustomSpriteBatch g, Matrix View, Matrix WorldViewProjection, bool DrawUpperLayers)
@@ -802,7 +863,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     int MaxLayerIndex = Map.LayerManager.ListLayer.Count;
                     if (!DrawUpperLayers)
                     {
-                        MaxLayerIndex = (int)Map.CursorPosition.Z + 1;
+                        MaxLayerIndex = (int)Map.ConvertToGridPosition(Map.CursorPosition).Z + 1;
                     }
 
                     for (int L = 0; L < MaxLayerIndex; L++)
@@ -847,14 +908,12 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             for (int P = 0; P < Owner.ListProp.Count; ++P)
             {
-                float TerrainZ = Owner.ArrayTerrain[(int)Owner.ListProp[P].Position.X, (int)Owner.ListProp[P].Position.Y].WorldPosition.Z;
+                Vector3 PropWorldPosition = GetItemWorldPosition(Owner, Owner.ListProp[P].Position);
 
                 if (Owner.ListProp[P].Unit3D != null)
                 {
-                    Owner.ListProp[P].Unit3D.SetPosition(
-                        (Owner.ListProp[P].Position.X + 0.5f) * Map.TileSize.X,
-                        (TerrainZ + 0.5f) * Map.LayerHeight,
-                        (Owner.ListProp[P].Position.Y + 0.5f) * Map.TileSize.Y);
+                    Owner.ListProp[P].Unit3D.SetProjectionMatrix(PolygonEffect.Projection);
+                    Owner.ListProp[P].Unit3D.SetPosition(PropWorldPosition.X, PropWorldPosition.Z + Map.LayerHeight / 2, PropWorldPosition.Y);
                 }
                 Owner.ListProp[P].Draw3D(GameScreen.GraphicsDevice,View, g);
             }
@@ -862,12 +921,9 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             for (int P = 0; P < Owner.ListAttackPickup.Count; ++P)
             {
                 Owner.ListAttackPickup[P].Attack3D.SetViewMatrix(View);
-                float TerrainZ = Owner.ArrayTerrain[(int)Owner.ListAttackPickup[P].Position.X, (int)Owner.ListAttackPickup[P].Position.Y].WorldPosition.Z;
-
-                Owner.ListAttackPickup[P].Attack3D.SetPosition(
-                    (Owner.ListAttackPickup[P].Position.X + 0.5f) * Map.TileSize.X,
-                    TerrainZ * Map.LayerHeight,
-                    (Owner.ListAttackPickup[P].Position.Y + 0.5f) * Map.TileSize.Y);
+                Owner.ListAttackPickup[P].Attack3D.SetProjectionMatrix(PolygonEffect.Projection);
+                Vector3 PickupWorldPosition = GetItemWorldPosition(Owner, Owner.ListAttackPickup[P].Position);
+                Owner.ListAttackPickup[P].Attack3D.SetPosition(PickupWorldPosition.X, PickupWorldPosition.Z, PickupWorldPosition.Y);
             }
 
             for (int P = 0; P < Owner.ListAttackPickup.Count; ++P)
@@ -878,12 +934,9 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             for (int I = 0; I < Owner.ListHoldableItem.Count; ++I)
             {
                 Owner.ListHoldableItem[I].Item3D.SetViewMatrix(View);
-                float TerrainZ = Owner.ArrayTerrain[(int)Owner.ListHoldableItem[I].Position.X, (int)Owner.ListHoldableItem[I].Position.Y].WorldPosition.Z;
-
-                Owner.ListHoldableItem[I].Item3D.SetPosition(
-                    (Owner.ListHoldableItem[I].Position.X + 0.5f) * Map.TileSize.X,
-                    TerrainZ * Map.LayerHeight,
-                    (Owner.ListHoldableItem[I].Position.Y + 0.5f) * Map.TileSize.Y);
+                Owner.ListHoldableItem[I].Item3D.SetProjectionMatrix(PolygonEffect.Projection);
+                Vector3 ItemWorldPosition = GetItemWorldPosition(Owner, Owner.ListHoldableItem[I].Position);
+                Owner.ListHoldableItem[I].Item3D.SetPosition(ItemWorldPosition.X, ItemWorldPosition.Z, ItemWorldPosition.Y);
             }
 
             for (int I = 0; I < Owner.ListHoldableItem.Count; ++I)
@@ -892,7 +945,15 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             }
         }
 
-        private void DrawSquads(CustomSpriteBatch g, Matrix View, bool DrawUpperLayers)
+        /// <summary>
+        /// The Position of what lies on a layer is in tiles.
+        /// </summary>
+        private Vector3 GetItemWorldPosition(MapLayer Owner, Vector3 GridPosition)
+        {
+            return Map.GetCenterWorldPosition(Owner.ArrayTerrain[(int)GridPosition.X, (int)GridPosition.Y]);
+        }
+
+        private void DrawSquads(CustomSpriteBatch g, Matrix CameraView, bool DrawUpperLayers)
         {
             for (int P = 0; P < Map.ListPlayer.Count; P++)
             {
@@ -902,14 +963,14 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     //If it's dead, don't draw it unless it's an event unit.
                     if ((ActiveSquad.CurrentLeader == null && !ActiveSquad.IsEventSquad)
                         || ActiveSquad.IsDead
-                        || (!DrawUpperLayers && ActiveSquad.Z > Map.CursorPosition.Z))
+                        || (!DrawUpperLayers && ActiveSquad.Z > Map.CursorPosition.Z && Map.GetMapAtPosition(ActiveSquad.Position) == Map))
                         continue;
 
                     if (Map.MovementAnimation.Contains(ActiveSquad))
                     {
-                        Vector3 CurrentPosition = Map.MovementAnimation.GetPosition(ActiveSquad);
-
-                        ActiveSquad.SetPosition(CurrentPosition);
+                        //The squad is already at the end of its path for the rules, only its picture walks.
+                        Vector3 FinalPosition = ActiveSquad.Position;
+                        ActiveSquad.SetPosition(Map.MovementAnimation.GetPosition(ActiveSquad));
 
                         if (ActiveSquad.CurrentLeader.Unit3DModel == null)
                         {
@@ -920,7 +981,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                             ActiveSquad.CurrentLeader.Unit3DModel.PlayAnimation("Walking");
                         }
 
-                        ActiveSquad.Draw3DOnMap(GameScreen.GraphicsDevice, View, PolygonEffect.Projection);
+                        ActiveSquad.Draw3DOnMap(GameScreen.GraphicsDevice, GetViewAtPosition(CameraView, ActiveSquad.Position), PolygonEffect.Projection);
+                        ActiveSquad.SetPosition(FinalPosition);
                     }
                     else
                     {
@@ -939,7 +1001,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                             ActiveSquad.CurrentLeader.Unit3DModel.PlayAnimation("Idle");
                         }
 
-                        ActiveSquad.Draw3DOnMap(GameScreen.GraphicsDevice, View, PolygonEffect.Projection);
+                        ActiveSquad.Draw3DOnMap(GameScreen.GraphicsDevice, GetViewAtPosition(CameraView, ActiveSquad.Position), PolygonEffect.Projection);
                     }
                 }
             }
@@ -970,7 +1032,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             }
         }
 
-        private void DrawDelayedAttacks(CustomSpriteBatch g, Matrix ViewProjection)
+        private void DrawDelayedAttacks(CustomSpriteBatch g, Matrix CameraView)
         {
             int BorderX = (int)(Map.TileSize.X * 0.1);
             int BorderY = (int)(Map.TileSize.Y * 0.1);
@@ -978,6 +1040,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             foreach (DelayedAttack ActiveAttack in Map.ListDelayedAttack)
             {
+                if (ActiveAttack.ListAttackPosition.Count == 0)
+                {
+                    continue;
+                }
+
                 if (ActiveAttack.DrawableAttackPosition3D == null)
                 {
                     ActiveAttack.DrawableAttackPosition3D = new Tile3DHolder(ColorEffect, GameScreen.sprPixel);
@@ -1002,7 +1069,13 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                                 {
                                     if (Math.Abs(OffsetX) + Math.Abs(OffsetY) < ActiveAttack.ActiveAttack.ExplosionOption.ExplosionRadius)
                                     {
-                                        Tile3D AttackTile = Map.CreateTile3D(0, ActivePosition.WorldPosition + new Vector3(BorderX, BorderY, 0.3f), Point.Zero, BorderSize, Map.TileSize, 0);
+                                        Vector3 TileWorldPosition = ActivePosition.WorldPosition + Map.ConvertToWorldDistance(new Vector3(OffsetX, OffsetY, 0));
+                                        if (!Map.IsInsideMap(TileWorldPosition))
+                                        {
+                                            continue;
+                                        }
+
+                                        Tile3D AttackTile = Map.CreateTile3D(0, TileWorldPosition + new Vector3(BorderX, BorderY, 0.3f), Point.Zero, BorderSize, Map.TileSize, 0);
                                         ActiveAttack.DrawableAttackExplosionPosition3D.AddTile(AttackTile);
                                     }
                                 }
@@ -1012,6 +1085,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     }
                 }
 
+                Matrix ViewProjection = GetViewAtPosition(CameraView, ActiveAttack.ListAttackPosition[0].WorldPosition) * PolygonEffect.Projection;
                 ActiveAttack.DrawableAttackPosition3D.Effect3D.Parameters["ViewProjection"].SetValue(ViewProjection);
 
                 ActiveAttack.DrawableAttackPosition3D.Draw(g.GraphicsDevice);
@@ -1025,15 +1099,17 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             }
         }
 
-        private void DrawPERAttacks(CustomSpriteBatch g, Matrix View)
+        private void DrawPERAttacks(CustomSpriteBatch g, Matrix CameraView)
         {
             foreach (PERAttack ActiveAttack in Map.ListPERAttack)
             {
                 Vector3 CurrentPosition = ActiveAttack.Position;
+                Matrix View = GetViewAtPosition(CameraView, CurrentPosition);
 
                 if (ActiveAttack.Map3DComponent != null)
                 {
                     ActiveAttack.Map3DComponent.SetViewMatrix(View);
+                    ActiveAttack.Map3DComponent.SetProjectionMatrix(PolygonEffect.Projection);
                     ActiveAttack.Map3DComponent.Draw(g.GraphicsDevice);
                 }
                 else if (ActiveAttack.Unit3DModel != null)
@@ -1047,10 +1123,9 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         {
             foreach (KeyValuePair<string, Vector3> ActiveAttack in DicDamageNumberByPosition)
             {
-                Vector3 Visible3DPosition = new Vector3(ActiveAttack.Value.X, ActiveAttack.Value.Z * Map.LayerHeight, ActiveAttack.Value.Y);
-                Vector3 Position = new Vector3(Visible3DPosition.X * Map.TileSize.X, Visible3DPosition.Y + 16, Visible3DPosition.Z * Map.TileSize.Y);
+                Vector3 Visible3DPosition = GetRenderPosition(Map.GetMapAtPosition(ActiveAttack.Value), ActiveAttack.Value + new Vector3(0, 0, Map.LayerHeight / 2));
 
-                Vector3 Position2D = g.GraphicsDevice.Viewport.Project(Position, PolygonEffect.Projection, View, Matrix.Identity);
+                Vector3 Position2D = g.GraphicsDevice.Viewport.Project(Visible3DPosition, PolygonEffect.Projection, View, Matrix.Identity);
                 g.DrawString(Map.fntNonDemoDamage, ActiveAttack.Key, new Vector2(Position2D.X, Position2D.Y), Color.White);
             }
         }
@@ -1066,7 +1141,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 ActiveVehicle.DrawVehicle(g.GraphicsDevice, View, PolygonEffect.Projection);
             }
 
-            PolygonEffect.World = Map.World;
+            PolygonEffect.World = Matrix.Identity;
         }
 
         public void EndDraw(CustomSpriteBatch g)

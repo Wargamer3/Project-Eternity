@@ -52,15 +52,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 ArrayPosition[E] = HalfBox * new Vector3(GetSpread(EmberRandom), GetSpread(EmberRandom), GetSpread(EmberRandom));
                 ArrayPhase[E] = 0f;
-                ArrayPhaseSpeed[E] = 0.1f + 0.1f * EmberRandom.NextSingle();
+                ArrayPhaseSpeed[E] = 0.1f + 0.1f * (float)EmberRandom.NextDouble();
                 ArraySway[E] = 2f * GetSpread(EmberRandom);
-                ArrayFallSpeed[E] = -(0.1f + 0.5f * EmberRandom.NextSingle());
+                ArrayFallSpeed[E] = -(0.1f + 0.5f * (float)EmberRandom.NextDouble());
             }
         }
 
         private static float GetSpread(Random EmberRandom)
         {
-            return 2f * EmberRandom.NextSingle() - 1f;
+            return 2f * (float)EmberRandom.NextDouble() - 1f;
         }
 
         public void Step()

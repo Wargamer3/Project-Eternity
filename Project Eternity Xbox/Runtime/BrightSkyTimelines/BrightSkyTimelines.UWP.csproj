@@ -1,0 +1,27 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{5BE677DE-454E-4209-87AF-0AC1B179FCBF}</ProjectGuid>
+    <AssemblyName>Project Eternity Bright Sky Timelines</AssemblyName>
+    <RootNamespace>ProjectEternity.GameScreens.BrightSkyScreen</RootNamespace>
+    <RuntimeSource>..\..\..\Mods\Project Eternity Bright Sky Timelines\</RuntimeSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SharpGLTF.Toolkit" Version="1.0.7" />
+    <PackageReference Include="System.Drawing.Primitives" Version="4.3.0" />
+    <ProjectReference Include="..\Animation\Animation.UWP.csproj"><Name>Animation.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Constants\Constants.UWP.csproj"><Name>Constants.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\FMOD\FMOD.UWP.csproj"><Name>FMOD.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Input\Input.UWP.csproj"><Name>Input.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Rendering\Rendering.UWP.csproj"><Name>Rendering.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Scene\Scene.UWP.csproj"><Name>Scene.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\BrightSky\BrightSky.UWP.csproj"><Name>BrightSky.UWP</Name></ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(RuntimeSource)*.cs"><Link>Shared\%(RecursiveDir)%(Filename)%(Extension)</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

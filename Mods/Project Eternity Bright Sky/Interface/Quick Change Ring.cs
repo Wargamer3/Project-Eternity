@@ -165,7 +165,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             for (int M = 0; M < ArrayMember.Length; ++M)
             {
                 ArrayMemberPortrait[M] = ArrayMember[M].Character.Number;
-                ArrayMemberAlive[M] = ArrayMember[M].IsAlive;
+                ArrayMemberAlive[M] = ArrayMember[M].CanBeChosen;
             }
 
             Open(Player, ArrayMemberPortrait, ArrayMemberAlive, CurrentMember, Mode, Block);

@@ -27,6 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int HeadBarWidth = 64;
         const int HeadBarHeight = 7;
         const int HeadBarLift = 6;
+        const int LeaderMarkSize = 10;
         // Space left between the top of the head and the bar, in world units.
         const float HeadMargin = 4f;
 
@@ -109,6 +110,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     RowText += "  " + ShownOrder;
                 }
 
+                if (Encounter.RealTime && Encounter.Action.Morale.IsLeader(Combatant))
+                {
+                    DrawLeaderMark(g, new Vector2(Margin, RowTop + RosterRowHeight / 2f));
+                }
+
                 TextHelper.DrawText(g, RowText, new Vector2(Margin + RosterBarWidth + 8, RowTop + 1), NameColor);
             }
         }
@@ -159,7 +165,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Rectangle Bar = new Rectangle(Convert.ToInt32(Pixel.X) - HeadBarWidth / 2, Convert.ToInt32(Pixel.Y) - HeadBarLift - HeadBarHeight, HeadBarWidth, HeadBarHeight);
                 DrawBar(g, Bar, ShownCombatant);
+                if (Encounter.RealTime && Encounter.Action.Morale.IsLeader(ShownCombatant))
+                {
+                    DrawLeaderMark(g, new Vector2(Bar.X - LeaderMarkSize, Bar.Y + HeadBarHeight / 2f));
+                }
             }
+        }
+
+        // A gold lozenge at the start of the bar of one that leads its group.
+        static void DrawLeaderMark(CustomSpriteBatch g, Vector2 Center)
+        {
+            Vector2 HalfPixel = new Vector2(GameScreen.sprPixel.Width / 2f, GameScreen.sprPixel.Height / 2f);
+            Vector2 PixelsPerTexel = new Vector2(1f / GameScreen.sprPixel.Width, 1f / GameScreen.sprPixel.Height);
+            g.Draw(GameScreen.sprPixel, Center, null, Track, MathHelper.PiOver4, HalfPixel, PixelsPerTexel * (LeaderMarkSize + 4), SpriteEffects.None, 0f);
+            g.Draw(GameScreen.sprPixel, Center, null, Color.Gold, MathHelper.PiOver4, HalfPixel, PixelsPerTexel * LeaderMarkSize, SpriteEffects.None, 0f);
         }
 
         // The absolute top of the head, from the head bones of the skeleton, so short creatures keep their bar on screen.

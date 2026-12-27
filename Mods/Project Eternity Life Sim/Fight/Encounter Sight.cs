@@ -30,12 +30,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static int GetTargetingDifficulty(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target, bool IgnoreConcealment)
         {
             int Difficulty = GetFlatCheckDifficulty(Fight, Observer, Target, IgnoreConcealment);
-            if (!Target.Combat.HasFlag(PinpointedFlag))
+            if (Observer.Combat.SightTraining.FeelsAlly(Fight, Observer, Target))
             {
-                return Difficulty;
+                Difficulty = Math.Min(Difficulty, ConcealedDifficulty);
             }
 
-            return Math.Min(RemoveConcealment(Difficulty), ConcealedDifficulty);
+            if (Target.Combat.HasFlag(PinpointedFlag))
+            {
+                Difficulty = Math.Min(RemoveConcealment(Difficulty), ConcealedDifficulty);
+            }
+
+            if (Difficulty > 0 && BlendsIn(Fight, Observer, Target))
+            {
+                return Difficulty + 1;
+            }
+
+            return Difficulty;
+        }
+
+        // True for a creature harder to target than others while it is concealed or hidden.
+        private static bool BlendsIn(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target)
+        {
+            return Target.Combat.BlendsWhenConcealed || (Target.Combat.BlendsInFog && IsInConcealingZone(Fight, Observer, Target));
         }
 
         // How hard the creature is to see for the observer, whatever it learned.
@@ -69,7 +85,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int ZoneDifficulty = 0;
-            if (!IsRevealed && !IgnoreConcealment && (IsInConcealingZone(Fight, Observer, Target) || Target.Combat.WildSkills.IsConcealedFrom(Fight, Observer)))
+            bool IsInFog = !Observer.Combat.SightTraining.SeesThroughFog && IsInConcealingZone(Fight, Observer, Target);
+            if (!IsRevealed && !IgnoreConcealment && (IsInFog || Target.Combat.WildSkills.IsConcealedFrom(Fight, Observer)))
             {
                 ZoneDifficulty = ConcealedDifficulty;
             }
@@ -196,7 +213,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A creature in dim light is concealed from an observer without low-light vision, and one in darkness is hidden from an observer without darkvision.
         // Magical darkness anywhere on the line of sight, the observer's and the creature's places included, hides the creature unless a stronger light lights it.
         // Magical darkness that conceals from darkvision on the line of sight leaves the creature concealed from an observer with darkvision, but not from one with greater darkvision.
-        private static int GetLightDifficulty(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target)
+        public static int GetLightDifficulty(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target)
         {
             CreatureVision.Visions ObserverVision = CreatureVision.GetVision(Observer);
             if (ObserverVision == CreatureVision.Visions.GreaterDarkvision)

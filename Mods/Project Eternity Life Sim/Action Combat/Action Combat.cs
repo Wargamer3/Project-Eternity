@@ -16,13 +16,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float UsualSpeedFeet = 25f;
         private const float SlowestShare = .6f;
         private const float FastestShare = 1.6f;
-        // No more than this many foes strike the same creature together: the others wait for an opening.
-        private const int MaximumStrikersOnTarget = 2;
         private const double ImpactSeconds = .06d;
         // The room a person takes in a fight, from its middle: two of them stay about a meter apart, so that each sees the other move.
         private const float PersonRoom = PhysicsManager.CharacterRadius * 2.1f;
         // The head and the legs of a larger creature go far in front of its middle: what its space has more than that of a person counts this many times.
         private const float LargerSpaceShare = 1.3f;
+        // A companion left behind runs a little faster than the player who sprints away: it has to get there one day.
+        private const float CatchingUpShare = 1.2f;
         // How far a body gives way in a frame, at most.
         private const float LongestPush = PhysicsManager.CharacterRadius * .5f;
         // How much more room than that a creature wants where it goes.
@@ -35,6 +35,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The Hit Points of each combatant when the last frame ended, to show what it lost or got back since.
         private readonly Dictionary<PlayerCharacter, int> DicHitPointsByCombatant;
         public readonly List<ActionHitText> ListHitText;
+        public readonly ActionTeam Team;
+        public readonly ActionMorale Morale;
+        public readonly ActionReinforcements Reinforcements;
+        public readonly ActionPursuit Pursuit;
         // The areas about to go off.
         public readonly List<ActionAreaWarning> ListAreaWarning;
         // A decision takes a moment to think out: one creature decides in a frame.
@@ -49,6 +53,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicHitPointsByCombatant = new Dictionary<PlayerCharacter, int>();
             ListHitText = new List<ActionHitText>();
             ListAreaWarning = new List<ActionAreaWarning>();
+            Team = new ActionTeam(Encounter);
+            Morale = new ActionMorale(Encounter);
+            Reinforcements = new ActionReinforcements(Encounter);
+            Pursuit = new ActionPursuit(Encounter);
         }
 
         // True when a player drives the character itself in a real-time fight.
@@ -146,10 +154,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ListTouchedCreature.Count > 0)
             {
                 Attacker.MeetBody(ImpactSeconds);
+                Attacker.LastFoe = ListTouchedCreature[0];
+                Reinforcements.NoteNoise(Attacker.Combatant, ActionReinforcements.BlowMeters);
             }
 
             foreach (PlayerCharacter TouchedCreature in ListTouchedCreature)
             {
+                Pursuit.NoteBlow(TouchedCreature);
                 if (Attacker.Combatant.CurrentHP > 0 && TouchedCreature.CurrentHP > 0)
                 {
                     ActionBlow.Land(Encounter, Attacker, GetFighter(TouchedCreature), AttackWeapon, Choice);
@@ -160,6 +171,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsStandingFoe(PlayerCharacter Combatant, PlayerCharacter OtherCreature)
         {
             return OtherCreature != Combatant && OtherCreature.CurrentHP > 0 && !OtherCreature.Combat.HiddenFromBattle && Encounter.Fight.Relations.IsHostile(Combatant, OtherCreature);
+        }
+
+        public List<PlayerCharacter> GetStandingFoes(PlayerCharacter Combatant)
+        {
+            List<PlayerCharacter> ListFoe = new List<PlayerCharacter>();
+            foreach (PlayerCharacter OtherCreature in Encounter.Fight.Bodies)
+            {
+                if (IsStandingFoe(Combatant, OtherCreature))
+                {
+                    ListFoe.Add(OtherCreature);
+                }
+            }
+
+            return ListFoe;
         }
 
         // True when a foe stands right in front of the combatant: a step into the blow goes no farther.
@@ -177,27 +202,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // True when the creature is already struck at by as many foes as can do it together.
-        public bool IsCrowded(PlayerCharacter Target)
-        {
-            int StrikerCount = 0;
-            foreach (ActionBrain OtherBrain in DicBrainByCombatant.Values)
-            {
-                if (OtherBrain.IsStrikingAt(Target))
-                {
-                    StrikerCount++;
-                }
-            }
-
-            return StrikerCount >= MaximumStrikersOnTarget;
-        }
-
         // True when another body of the fight stands at the place, in the chunk of the combatant.
-        public bool IsTaken(PlayerCharacter Combatant, Vector3 Place)
+        public bool IsTaken(PlayerCharacter Combatant, PlayerCharacter Foe, Vector3 Place)
         {
             foreach (PlayerCharacter OtherCreature in Encounter.Fight.Bodies)
             {
-                if (OtherCreature != Combatant && OtherCreature.CurrentHP > 0
+                if (OtherCreature != Combatant && OtherCreature != Foe && OtherCreature.CurrentHP > 0
                     && Vector3.Distance(CombatFrame.PositionSeenBy(Combatant, OtherCreature), Place) < GetBodyDistance(Combatant, OtherCreature) * SpreadShare)
                 {
                     return true;
@@ -236,18 +246,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListAreaWarning[W].Advance(Seconds);
                 if (ListAreaWarning[W].HasEnded())
                 {
+                    Reinforcements.NoteNoise(ListAreaWarning[W].SpellUser, ActionReinforcements.BlastMeters);
                     ListAreaWarning.RemoveAt(W);
                 }
             }
 
             foreach (PlayerCharacter Combatant in Encounter.Fight.Bodies)
             {
-                GetFighter(Combatant);
                 float SpeedShare = PracticeMath.StrideUnits(Combatant) / PracticeMath.ToUnits(UsualSpeedFeet);
-                Combatant.Movement.MovePace = FightingPace * MathHelper.Clamp(SpeedShare, SlowestShare, FastestShare);
+                ActionFighter SteppingFighter = GetFighter(Combatant);
+                SteppingFighter.AdvanceSteps(Encounter.IsMoving(Combatant), Seconds);
+                Combatant.Movement.MovePace = FightingPace * MathHelper.Clamp(SpeedShare, SlowestShare, FastestShare) * GetPaceShare(Combatant);
+                if (!IsPlayed(Combatant))
+                {
+                    Combatant.Movement.MovePace *= SteppingFighter.GetSettingOffShare();
+                }
+
                 ShowHitPointChange(Combatant);
                 KeepApart(Combatant);
             }
+
+            Morale.Update(Seconds);
+        }
+
+        private float GetPaceShare(PlayerCharacter Combatant)
+        {
+            if (Reinforcements.IsRunningIn(Combatant))
+            {
+                return ActionCharge.SprintShare;
+            }
+
+            if (Team.IsCatchingUp(Combatant))
+            {
+                return ActionCharge.SprintShare * CatchingUpShare;
+            }
+
+            return GetFighter(Combatant).Charge.GetPaceShare() * Pursuit.GetPaceShare(Combatant);
         }
 
         // The fighters go on with what they are doing once nobody is left to fight.
@@ -265,6 +299,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Change = Combatant.CurrentHP - DicHitPointsByCombatant[Combatant];
             if (Change < 0)
             {
+                Pursuit.NoteBlow(Combatant);
                 ShowHit(Combatant, (-Change).ToString(), ActionHitText.Kinds.Damage);
             }
             else if (Change > 0)
@@ -323,7 +358,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        private static float GetBodyDistance(PlayerCharacter Combatant, PlayerCharacter OtherCreature)
+        // How close two bodies come to each other.
+        public static float GetBodyDistance(PlayerCharacter Combatant, PlayerCharacter OtherCreature)
         {
             return GetBodyRoom(Combatant) + GetBodyRoom(OtherCreature);
         }
@@ -340,6 +376,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return PersonRoom + (SpaceRadius - PersonRadius) * LargerSpaceShare;
         }
 
+        // The combatant is no longer in the fight.
+        public void Dismiss(PlayerCharacter Combatant)
+        {
+            Morale.Forget(Combatant);
+            Reinforcements.Forget(Combatant);
+            GetFighter(Combatant).Stop();
+            Combatant.Movement.MovePace = DicPaceByCombatant[Combatant];
+            DicFighterByCombatant.Remove(Combatant);
+            DicBrainByCombatant.Remove(Combatant);
+            DicPaceByCombatant.Remove(Combatant);
+            DicHitPointsByCombatant.Remove(Combatant);
+        }
+
         public void End()
         {
             foreach (KeyValuePair<PlayerCharacter, ActionFighter> FighterEntry in DicFighterByCombatant)
@@ -349,6 +398,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ListHitText.Clear();
+            Reinforcements.End();
         }
     }
 }

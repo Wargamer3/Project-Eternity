@@ -188,7 +188,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            DrawArrow(g, ItemPackSheet, PlayerPosition, PlayerFacing);
+            DrawArrow(g, ItemPackSheet, PlayerPosition, PlayerFacing, Color.White);
             DrawBoxes(g, ItemPackSheet, Layout, HasMagicalCrystal, ListBox);
             DrawAtla(g, ItemPackSheet, Layout, HasMagicalCrystal, ListAtlaBall);
 
@@ -257,17 +257,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The other player on the map, its arrow in another colour.
+        /// </summary>
+        public void DrawPartner(CustomSpriteBatch g, Texture2D ItemPackSheet, Vector3 PartnerPosition, float PartnerFacing)
+        {
+            if (ItemPackSheet != null)
+            {
+                DrawArrow(g, ItemPackSheet, PartnerPosition, PartnerFacing, Color.DeepSkyBlue);
+            }
+        }
+
+        /// <summary>
         /// Toan's arrow, 12 x 12 drawn over 13 x 13 around its pivot (7, 7) at a tenth of his position from 388, 72. The game turns each corner
         /// to (y cos a + x sin a, x cos a - y sin a), a mirror then a turn of pi / 2 - a: facing +Z (0) the arrow, which points right on the
         /// sheet, points down.
         /// </summary>
-        private static void DrawArrow(CustomSpriteBatch g, Texture2D ItemPackSheet, Vector3 PlayerPosition, float PlayerFacing)
+        private static void DrawArrow(CustomSpriteBatch g, Texture2D ItemPackSheet, Vector3 PlayerPosition, float PlayerFacing, Color ArrowColor)
         {
             float Scale = (ArrowSize + 1f) / ArrowSize;
             float OriginX = ArrowPivot / Scale;
             Vector2 Origin = new Vector2(OriginX, ArrowSize - OriginX);
             Vector2 Pivot = new Vector2((int)(PlayerPosition.X * PixelsPerUnit + ArrowX), (int)(PlayerPosition.Z * PixelsPerUnit + ArrowY));
-            g.Draw(ItemPackSheet, Pivot, new Rectangle(ArrowU, ArrowV, ArrowSize, ArrowSize), Color.White, MathHelper.PiOver2 - PlayerFacing, Origin, Scale,
+            g.Draw(ItemPackSheet, Pivot, new Rectangle(ArrowU, ArrowV, ArrowSize, ArrowSize), ArrowColor, MathHelper.PiOver2 - PlayerFacing, Origin, Scale,
                 SpriteEffects.FlipVertically, 0f);
         }
 

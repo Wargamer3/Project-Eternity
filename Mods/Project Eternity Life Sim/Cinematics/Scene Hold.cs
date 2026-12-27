@@ -1,5 +1,6 @@
 using System;
 using Microsoft.Xna.Framework;
+using ProjectEternity.Core.Rendering;
 using ProjectEternity.Core.Scene;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -21,10 +22,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly SceneBody Body;
         // 1 draws the whole body, 0 hides it with its shadow.
         public float Opacity;
-        // What the line on screen gives to the mouth of the character.
-        public VoiceMouthMovement.MouthShapes MouthShape;
         // The face the scene gives the character.
-        public SceneDialoguePage.Expressions Expression;
+        public SceneFacePose Face;
+        // Where the body stands in the scene, for the eyes to turn to what is in it.
+        public Matrix SceneWorld;
+        // The lights the scene puts on the character; disabled while it leaves it to those of the world.
+        public SceneLighting Lighting;
+        // From the scene to what the pane being drawn shows.
+        public Matrix RenderWorld;
 
         public SceneHold(PlayerCharacter Character)
         {
@@ -46,8 +51,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             OwnBodyScale = Character.Animation.BodyScale;
             Body = new SceneBody(Character.Animation.BodyModel, CharacterAnimation.FindClip(Character.Animation.BodyModel, "Idle"));
             Opacity = 1f;
-            MouthShape = VoiceMouthMovement.MouthShapes.AtRest;
-            Expression = SceneDialoguePage.Expressions.Neutral;
+            Face = new SceneFacePose();
+            SceneWorld = Matrix.Identity;
+            Lighting = SceneLighting.Unlit;
+            RenderWorld = Matrix.Identity;
             Character.SceneHold = this;
         }
 

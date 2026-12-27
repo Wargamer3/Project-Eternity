@@ -71,6 +71,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsTalkTarget;
 
         /// <summary>
+        /// One of two players talks with it while the other walks on: it stays and turns to the talk.
+        /// </summary>
+        public bool IsTalking;
+
+        /// <summary>
         /// Its TALK_DIR: talked to from any side.
         /// </summary>
         public bool IsTalkFromAnySide;
@@ -107,6 +112,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsNearCamera = false;
             AlphaStepOverride = 0f;
             IsTalkTarget = false;
+            IsTalking = false;
             Motion = StandMotion;
             Character = null;
             Width = BodyWidth;

@@ -44,7 +44,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public override void Load()
         {
-            sprMapMenuBackground = Content.Load<Texture2D>("Menus/Status Screen/Background Black");
+            sprMapMenuBackground = Content.Load<Texture2D>("Deathmatch/Status Screen/Background Black");
 
             fntArial8 = Content.Load<SpriteFont>("Fonts/Arial8");
             fntArial10 = Content.Load<SpriteFont>("Fonts/Arial10");

@@ -12,6 +12,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly PlayerCharacter Creature;
         public readonly DeathCauses Cause;
         public bool IsPrevented;
+        // The dying value the creature had before the recovery check it dies of. 0 for a death that doesn't come from one.
+        public int DyingValueBeforeCheck;
+        // What prevented the death already gave the creature its dying value, as another recovery check.
+        public bool KeepsDyingValue;
 
         public CreatureDeath(PlayerCharacter Creature, DeathCauses Cause)
         {

@@ -15,7 +15,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override void OnFinished()
         {
-            Owner.Combat.Tactics.OrderFocus(Target);
+            Owner.Combat.Tactics.PickTarget(Target);
         }
 
         protected override AutomatedAction Copy()

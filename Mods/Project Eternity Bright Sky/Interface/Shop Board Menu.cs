@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using ProjectEternity.Core.ControlHelper;
 using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
@@ -197,55 +196,55 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The menus' pads pressed this frame, as these bits: the directions, Cross (confirm), Circle (cancel), Triangle, Square, L1 (L2 too)
         /// and R1 (R2 too).
         /// </summary>
-        public static int GetPressedPadBits()
+        public static int GetPressedPadBits(PlayerPad Pad)
         {
             int PadBits = 0;
-            if (InputHelper.InputUpPressed())
+            if (Pad.InputUpPressed())
             {
                 PadBits |= PadUp;
             }
 
-            if (InputHelper.InputDownPressed())
+            if (Pad.InputDownPressed())
             {
                 PadBits |= PadDown;
             }
 
-            if (InputHelper.InputLeftPressed())
+            if (Pad.InputLeftPressed())
             {
                 PadBits |= PadLeft;
             }
 
-            if (InputHelper.InputRightPressed())
+            if (Pad.InputRightPressed())
             {
                 PadBits |= PadRight;
             }
 
-            if (InputHelper.InputConfirmPressed())
+            if (Pad.InputConfirmPressed())
             {
                 PadBits |= PadCross;
             }
 
-            if (InputHelper.InputCancelPressed())
+            if (Pad.InputCancelPressed())
             {
                 PadBits |= PadCircle;
             }
 
-            if (InputHelper.InputCommand1Pressed())
+            if (Pad.InputCommand1Pressed())
             {
                 PadBits |= PadTriangle;
             }
 
-            if (InputHelper.InputSkipPressed())
+            if (Pad.InputSkipPressed())
             {
                 PadBits |= PadSquare;
             }
 
-            if (MenuKeys.IsPreviousPressed())
+            if (MenuKeys.IsPreviousPressed(Pad))
             {
                 PadBits |= PadL1;
             }
 
-            if (MenuKeys.IsNextPressed())
+            if (MenuKeys.IsNextPressed(Pad))
             {
                 PadBits |= PadR1;
             }
@@ -325,6 +324,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsClosed = true;
             Keeper.Close();
         }
+
+        /// <summary>
+        /// The shop goes at once, no deal made, as the game takes the player away from it.
+        /// </summary>
+        public void CloseAtOnce()
+        {
+            if (IsClosed)
+            {
+                return;
+            }
+
+            LandFlyingGoods();
+            PutHeldBack();
+            OnFadedOut();
+            SoundToPlay = -1;
+            Close();
+        }
+
+        protected abstract void PutHeldBack();
 
         #region Player's board
 

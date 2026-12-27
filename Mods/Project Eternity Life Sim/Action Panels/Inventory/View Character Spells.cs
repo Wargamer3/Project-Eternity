@@ -223,6 +223,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Line += " signature";
             }
 
+            if (OwnedSpell.InnateRules != null)
+            {
+                Line += " (" + OwnedSpell.InnateRules.PoolName + ", " + LifeSimCharacterParams.Rules.SpellRankName + " " + OwnedSpell.InnateRank + ")";
+            }
+
             if (OwnedSpell.SourceName.Length > 0)
             {
                 Line += " - " + OwnedSpell.SourceName;

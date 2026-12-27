@@ -97,6 +97,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Ideal;
         }
 
+        // True when a body can stand at the point beside the target: nothing of a dungeon stands there, and no wall is between them nor right behind it. The point is in the frame
+        // of the chunk of the one that goes there.
+        public static bool IsOpenBeside(PlayerCharacter Self, PlayerCharacter Target, Vector3 Place)
+        {
+            MapInfo Frame = CombatFrame.FrameOf(Self);
+            Vector3 FromTarget = Place - CombatFrame.PositionSeenBy(Self, Target);
+            FromTarget.Z = 0f;
+            Vector3 PastPlace = Place;
+            if (FromTarget.LengthSquared() > .001f)
+            {
+                PastPlace += Vector3.Normalize(FromTarget) * NavMeshLimits.AgentRadius;
+            }
+
+            return !WorldStream.DungeonPlaces.IsFurnished(Frame, Place) && !WorldStream.DungeonPlaces.IsHidden(Target, Frame, PastPlace)
+                && RangedCover.HasClearSight(Target, CombatFrame.PointForCreature(Target, PastPlace, Frame));
+        }
+
         public static Vector3 Point(PlayerCharacter Self, Vector3 Target, float Distance)
         {
             Vector3 Offset = Self.Position - Target;

@@ -409,6 +409,11 @@ namespace ProjectEternity.GameScreens.WorldMapScreen
             ListPlayer[PlayerIndex].ListConstruction.Add(NewConstruction);
         }
 
+        private Vector3 ConvertToWorldPosition(Vector3 GridPosition)
+        {
+            return new Vector3(GridPosition.X * TileSize.X, GridPosition.Y * TileSize.Y, GridPosition.Z);
+        }
+
         public void UpdateWeapons(int TargetPlayerIndex, Unit CurrentUnit, Vector3 Position, int UnitTeam, bool HasMoved, int UnitMovement = 0)
         {
             for (int C = 0; C < ListPlayer[TargetPlayerIndex].ListConstruction.Count; C++)
@@ -420,7 +425,8 @@ namespace ProjectEternity.GameScreens.WorldMapScreen
 
                 for (int W = 0; W < CurrentUnit.ListAttack.Count; W++)
                 {
-                    CurrentUnit.ListAttack[W].UpdateAttack(CurrentUnit, Position, ListPlayer[ActivePlayerIndex].Team, ListPlayer[TargetPlayerIndex].ListConstruction[C].Position, ListPlayer[TargetPlayerIndex].Team,
+                    CurrentUnit.ListAttack[W].UpdateAttack(CurrentUnit, ConvertToWorldPosition(Position), ListPlayer[ActivePlayerIndex].Team,
+                        ConvertToWorldPosition(ListPlayer[TargetPlayerIndex].ListConstruction[C].Position), ListPlayer[TargetPlayerIndex].Team,
                         ListPlayer[TargetPlayerIndex].ListConstruction[C].ArrayMapSize, TileSize, ListPlayer[TargetPlayerIndex].ListConstruction[C].CurrentTerrainIndex, HasMoved);
                 }
             }

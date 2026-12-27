@@ -7,11 +7,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private int HoldsPerTurn;
         private int HoldsThisTurn;
+        // It holds onto larger creatures as if they were walls.
+        public bool HoldsOntoCreatures;
+        // The creature it holds onto, and the last one it jumped off this turn. Null for none.
+        private PlayerCharacter HeldCreature;
+        public PlayerCharacter SprungCreature;
 
         // Before the traits and feats of the creature say again what it can do. What it did this turn still counts.
         public void Clear()
         {
             HoldsPerTurn = 0;
+            HoldsOntoCreatures = false;
         }
 
         // AllowedHolds: 0 for any number.
@@ -32,14 +38,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return HoldsThisTurn < HoldsPerTurn;
         }
 
-        public void NoteHold()
+        // HeldCreature: null for a wall.
+        public void NoteHold(PlayerCharacter HeldCreature)
         {
             HoldsThisTurn++;
+            this.HeldCreature = HeldCreature;
+        }
+
+        // It jumps from where it held.
+        public void SpringOff()
+        {
+            SprungCreature = HeldCreature;
+            HeldCreature = null;
         }
 
         public void StartTurn()
         {
             HoldsThisTurn = 0;
+            HeldCreature = null;
+            SprungCreature = null;
         }
     }
 }

@@ -52,16 +52,13 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            Terrain StartTerrain = Map.GetTerrain(HubSquad.Position + new Vector3(0.5f, 0.5f, 0));
-            Vector3 NextTerrainRealPosition = Map.GetFinalPosition(HubSquad.Position + new Vector3(0.5f, 0.5f, 0));
-            Vector3 Position = new Vector3(NextTerrainRealPosition.X * Map.TileSize.X,
-                                (NextTerrainRealPosition.Z + 1f) * Map.LayerHeight,
-                                (NextTerrainRealPosition.Y) * Map.TileSize.Y);
+            Vector3 NextTerrainRealPosition = Map.GetFinalPosition(HubSquad.Position);
+            Vector3 LookAtTarget = new Vector3(NextTerrainRealPosition.X, NextTerrainRealPosition.Z + Map.LayerHeight, NextTerrainRealPosition.Y);
 
             Camera.CameraPosition3D = Vector3.Transform(new Vector3(0, 0, CameraDistance), Matrix.CreateRotationY(Yaw - MathHelper.PiOver2))
-                + Position;
+                + LookAtTarget;
             Camera.CameraPosition3D = Vector3.Transform(Camera.CameraPosition3D, Matrix.CreateTranslation(0f, CameraHeight, 0f));
-            Camera.View = Matrix.CreateLookAt(Camera.CameraPosition3D, Position, Vector3.Up);
+            Camera.View = Matrix.CreateLookAt(Camera.CameraPosition3D, LookAtTarget, Vector3.Up);
 
             if (ActiveInputManager.InputUpHold())
             {
@@ -92,23 +89,26 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             double Movement = gameTime.ElapsedGameTime.TotalSeconds * 2;
 
-            Vector3 NextPosition = HubSquad.Position + Forward * (float)Movement;
+            Vector3 NextPosition = HubSquad.Position + Map.ConvertToWorldDistance(Forward * (float)Movement);
 
             if (AffectedByGravity && !HubSquad.IsOnGround)
             {
-                NextPosition += -new Vector3(0, 0, 16) * (float)Movement;
+                NextPosition -= Map.ConvertToWorldDistance(new Vector3(0, 0, 16 * (float)Movement));
             }
 
-            if (NextPosition.X < 0 || NextPosition.X >= Map.MapSize.X || NextPosition.Y < 0 || NextPosition.Y >= Map.MapSize.Y || NextPosition.Z < 0 || NextPosition.Z >= Map.LayerManager.ListLayer.Count)
+            if (!Map.IsInsideLayers(NextPosition))
             {
                 HubSquad.IsOnGround = true;
 
                 if (FallDamage)
                 {
                 }
+
+                return;
             }
 
-            Terrain NextTerrain = Map.GetTerrain(new Vector3((int)NextPosition.X, (int)NextPosition.Y, (int)NextPosition.Z));
+            float MaxIncline = MaxInclineDeviationAllowed * Map.LayerHeight;
+            Terrain NextTerrain = Map.GetTerrain(NextPosition);
             Vector3 NextTerrainRealPosition = Map.GetFinalPosition(NextPosition);
             float Incline = NextPosition.Z - HubSquad.LastRealPosition.Z;
             if (HubSquad.IsOnGround)
@@ -116,9 +116,9 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 Incline = NextTerrainRealPosition.Z - HubSquad.LastRealPosition.Z;
             }
 
-            if (HubSquad.IsOnGround && NextTerrain.TerrainTypeIndex == UnitStats.TerrainWallIndex && HubSquad.LastRealPosition.Z + MaxInclineDeviationAllowed < Map.LayerManager.ListLayer.Count)
+            if (HubSquad.IsOnGround && NextTerrain.TerrainTypeIndex == UnitStats.TerrainWallIndex && HubSquad.LastRealPosition.Z + MaxIncline < Map.LayerManager.ListLayer.Count * Map.LayerHeight)
             {
-                Terrain UpperNextTerrain = Map.GetTerrain(new Vector3(NextPosition.X, NextPosition.Y, NextPosition.Z + MaxInclineDeviationAllowed));
+                Terrain UpperNextTerrain = Map.GetTerrain(new Vector3(NextPosition.X, NextPosition.Y, NextPosition.Z + MaxIncline));
                 if (UpperNextTerrain != NextTerrain)
                 {
                     Vector3 UpperNextTerrainRealPosition = Map.GetFinalPosition(NextPosition);
@@ -126,7 +126,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 }
             }
 
-            if (Incline > 0 && Incline < MaxInclineDeviationAllowed && HubSquad.Speed.Z == 0)
+            if (Incline > 0 && Incline < MaxIncline && HubSquad.Speed.Z == 0)
             {
                 HubSquad.SetPosition(NextPosition);
                 HubSquad.IsOnGround = true;

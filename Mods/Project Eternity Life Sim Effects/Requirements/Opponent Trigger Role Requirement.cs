@@ -9,7 +9,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // as the creature a transposition swaps in. For a gained condition, it can be the creature it comes from.
     public sealed class OpponentTriggerRoleRequirement : LifeSimRequirement
     {
-        public enum TriggerRoles : byte { Other, TriggeringCreature, ThreatenedCreature, ConditionSource }
+        public enum TriggerRoles : byte { Other, TriggeringCreature, ThreatenedCreature, ConditionSource, HurtSource }
 
         private TriggerRoles _TriggerRole = TriggerRoles.TriggeringCreature;
 
@@ -47,6 +47,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case TriggerRoles.ConditionSource:
                     return Opponent == Trigger.GainedCondition.OriginCreature;
+
+                case TriggerRoles.HurtSource:
+                    return Trigger.Hurt != null && Opponent == Trigger.Hurt.Source;
 
                 default:
                     return Opponent != Trigger.TriggeringCreature && !Trigger.ListThreatenedCreature.Contains(Opponent);

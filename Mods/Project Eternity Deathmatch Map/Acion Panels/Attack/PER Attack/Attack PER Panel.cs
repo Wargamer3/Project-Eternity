@@ -50,7 +50,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             }
             else
             {
-                PERAttackPahtfinding Pathfinder = new PERAttackPahtfinding(Map, ActiveSquad);
+                PERAttackPahtfinding Pathfinder = new PERAttackPahtfinding(Map.GetMapAtPosition(ActiveSquad.Position), ActiveSquad);
                 Pathfinder.ComputeAttackTargets();
                 ListAttackTerrain = Pathfinder.ListUsableAttackTerrain;
             }
@@ -69,14 +69,14 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             if (ActiveInputManager.InputConfirmPressed())
             {
                 Terrain ActiveTerrain = Map.GetTerrain(ActiveSquad.Position);
-                Vector3 AttackPosition = new Vector3(ActiveTerrain.WorldPosition.X + 0.5f, ActiveTerrain.WorldPosition.Y + 0.5f, ActiveTerrain.LayerIndex);
+                Vector3 AttackPosition = Map.GetCenterWorldPosition(ActiveTerrain);
 
                 Terrain TargetTerrain = Map.GetTerrain(Map.CursorPosition);
-                Vector3 TargetPosition = new Vector3(ActiveTerrain.WorldPosition.X + 0.5f, ActiveTerrain.WorldPosition.Y + 0.5f, ActiveTerrain.LayerIndex);
+                Vector3 TargetPosition = Map.GetCenterWorldPosition(TargetTerrain);
 
                 if (ActiveSquad.CurrentLeader.CurrentAttack.PERAttributes.AttackType == PERAttackAttributes.AttackTypes.Shoot)
                 {
-                    AttackPosition.Z = ActiveTerrain.WorldPosition.Z + 0.5f;
+                    AttackPosition.Z += Map.LayerHeight / 2;
                 }
 
                 SetRobotContext(ActiveSquad, ActiveSquad.CurrentLeader.CurrentAttack, Vector3.Normalize(TargetPosition - AttackPosition), AttackPosition);
@@ -97,7 +97,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                 ActiveSquad.EndTurn();
 
-                foreach (InteractiveProp ActiveProp in Map.LayerManager[(int)ActiveSquad.Position.Z].ListProp)
+                foreach (InteractiveProp ActiveProp in Map.GetLayer(ActiveSquad.Position).ListProp)
                 {
                     ActiveProp.FinishMoving(ActiveSquad, ListMVHoverPoints);
                 }
@@ -114,7 +114,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 if (CursorMoved)
                 {
                     BattlePreview = new BattlePreviewer(Map, ActivePlayerIndex, ActiveSquadIndex, ActiveSquad.CurrentLeader.CurrentAttack);
-                    ListAttackDirectionHelper = PERAttack.PredictAttackMovement(Map, ActiveSquad.Position + new Vector3(0.5f, 0.5f, 0.5f), Map.CursorPosition + new Vector3(0.5f, 0.5f, 0.5f));
+                    ListAttackDirectionHelper = PERAttack.PredictAttackMovement(Map, ActiveSquad.Position, Map.CursorPosition);
                 }
                 BattlePreview.UpdateUnitDisplay();
             }
@@ -197,7 +197,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             ListAttackTerrain = new List<MovementAlgorithmTile>(AttackChoiceCount);
             for (int A = 0; A < AttackChoiceCount; ++A)
             {
-                ListAttackTerrain.Add(Map.GetTerrain(new Vector3(BR.ReadInt32(), BR.ReadInt32(), BR.ReadInt32())));
+                ListAttackTerrain.Add(Map.GetTerrainAtGridPosition(BR.ReadInt32(), BR.ReadInt32(), BR.ReadInt32()));
             }
 
             bool IsBattlePreviewOpen = BR.ReadBoolean();
@@ -220,9 +220,10 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             for (int A = 0; A < ListAttackTerrain.Count; ++A)
             {
-                BW.AppendInt32(ListAttackTerrain[A].GridPosition.X);
-                BW.AppendInt32(ListAttackTerrain[A].GridPosition.Y);
-                BW.AppendInt32(ListAttackTerrain[A].LayerIndex);
+                Vector3 AttackGridPosition = Map.GetGridPosition(ListAttackTerrain[A]);
+                BW.AppendInt32((int)AttackGridPosition.X);
+                BW.AppendInt32((int)AttackGridPosition.Y);
+                BW.AppendInt32((int)AttackGridPosition.Z);
             }
 
             BW.AppendBoolean(BattlePreview != null);

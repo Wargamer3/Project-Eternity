@@ -122,9 +122,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         private void CheckForMapSwitch()
         {
-            foreach (MapSwitchPoint ActivePoint in Map.LayerManager[(int)ActiveSquad.Position.Z].ListMapSwitchPoint)
+            Vector3 SquadGridPosition = Map.GetMapAtPosition(ActiveSquad.Position).ConvertToGridPosition(ActiveSquad.Position);
+
+            foreach (MapSwitchPoint ActivePoint in Map.GetLayer(ActiveSquad.Position).ListMapSwitchPoint)
             {
-                if (ActivePoint.Position == ActiveSquad.Position)
+                if (ActivePoint.Position == SquadGridPosition)
                 {
                     AddChoiceToCurrentPanel(new ActionPanelMapSwitch(Map, ActiveSquad, ActivePoint));
                 }
@@ -133,7 +135,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         private void AddPropPanelsOnUnitSelected()
         {
-            foreach (InteractiveProp ActiveProp in Map.LayerManager[(int)ActiveSquad.Position.Z].ListProp)
+            foreach (InteractiveProp ActiveProp in Map.GetLayer(ActiveSquad.Position).ListProp)
             {
                 ActiveProp.OnUnitSelected(this, ActiveSquad);
             }

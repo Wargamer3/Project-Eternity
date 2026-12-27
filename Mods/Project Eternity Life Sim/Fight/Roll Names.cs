@@ -20,8 +20,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string Trip = "Trip";
         public const string Feint = "Feint";
         public const string Grapple = "Grapple";
+        public const string Sneak = "Sneak";
+        // The cover an illusion gives against the creature that sees it: 2 for standard cover, 4 for greater.
+        public const string Cover = "Cover";
         // The Perception DC against a Feint only.
         public const string FeintDefense = "Feint DC";
+
+        // The DC of a creature against the checks others make with a skill, whatever defense they are against, as Intimidation DC.
+        public static string GetSkillDefense(string SkillName)
+        {
+            return SkillName + " DC";
+        }
 
         // True for a check or a DC of what a creature does, not for what it defends with nor for an attribute, whose penalty also lowers damage.
         public static bool IsOfAction(string RollName)

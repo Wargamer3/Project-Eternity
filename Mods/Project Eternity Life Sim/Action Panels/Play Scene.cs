@@ -19,6 +19,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly SceneRun SceneRun;
         private readonly BuildingZone Lot;
         private readonly SceneAnchor Anchor;
+        private readonly PlayerSceneButtons SceneButtons;
         private SceneOpening Opening;
         // Null until the animations of the scene are read.
         private CinematicPlayback Playback;
@@ -30,6 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.SceneRun = SceneRun;
             this.Lot = Lot;
             this.Anchor = Anchor;
+            SceneButtons = new PlayerSceneButtons(Owner);
         }
 
         public override void OnSelect()
@@ -47,7 +49,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Opening.SceneWorld.Update(gameTime);
-            if (Owner.CancelPressed())
+            SceneButtons.Read(Playback);
+            if (Owner.CancelPressed() && !Playback.HoldsButtons)
             {
                 Skip();
                 return;
@@ -73,6 +76,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Playback = Opening.CreatePlayback();
                 Playback.ListStoryAnswer.AddRange(SceneRun.WatchingCharacter.Story.ListStoryAnswer);
                 Playback.AnswerChosen += RememberChosenAnswer;
+                if (Playback.AsksButtons)
+                {
+                    Playback.SetPromptDisplay(new PlayerPromptDisplay(GameScreen.GraphicsDevice, MapManager.Content, Owner));
+                }
+
                 Playback.PlayFrom(0);
                 SceneRun.Start();
             }

@@ -82,11 +82,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         Map.OnlineClient.Host.Send(new UpdateMenuScriptClient(this));
                     }
-
-                    if (ActivePlayer.ListCardInHand.Count > 6)
-                    {
-                        AddToPanelListAndSelect(new ActionPanelDiscardCardPhase(Map, ActivePlayerIndex, 6));
-                    }
                 }
             }
             else if (AnimationPhase == AnimationPhases.CardSummary)
@@ -123,7 +118,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 if (RotationTimer > AnimationTime || InputHelper.InputConfirmPressed())
                 {
-                    FinishPhase();
+                    if (ActivePlayer.ListCardInHand.Count > 6)
+                    {
+                        RotationTimer = AnimationTime;
+                        AddToPanelListAndSelect(new ActionPanelDiscardCardPhase(Map, ActivePlayerIndex, 6));
+                    }
+                    else
+                    {
+                        FinishPhase();
+                    }
                 }
             }
         }

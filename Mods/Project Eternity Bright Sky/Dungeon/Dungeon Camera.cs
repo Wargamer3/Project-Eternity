@@ -51,6 +51,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float HalfFrameHeight = 224f;
 
         /// <summary>
+        /// A television shows the game\'s picture at 4 by 3.
+        /// </summary>
+        private const float NarrowestAspectRatio = 4f / 3f;
+
+        /// <summary>
         /// MGSetProjection of a field of view key: 240 / tan(fov / 2), the half height of a 480-line screen.
         /// </summary>
         private const float FieldOfViewHalfHeight = 240f;
@@ -174,7 +179,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly List<CollisionTriangle> ListHitTriangle;
         private readonly List<Vector3> ListHitPoint;
         private readonly List<float> ListHitDistance;
-        private readonly float AspectRatio;
+        private float AspectRatio;
         private float ShownProjectionScale;
 
         public DungeonCamera(float AspectRatio)
@@ -298,6 +303,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The shape of the picture the view is drawn in, the whole screen or a player's half.
+        /// </summary>
+        public void SetAspectRatio(float NewAspectRatio)
+        {
+            if (NewAspectRatio == AspectRatio)
+            {
+                return;
+            }
+
+            AspectRatio = NewAspectRatio;
+            float KeptProjectionScale = ShownProjectionScale;
+            if (KeptProjectionScale != 0f)
+            {
+                ShownProjectionScale = 0f;
+                SetProjectionScale(KeptProjectionScale);
+            }
+        }
+
+        /// <summary>
         /// MGSetRenderInfo(Scale): Scale pixels for a unit at unit depth over the 448-line frame; 800 in the dungeons.
         /// </summary>
         public void SetProjectionScale(float Scale)
@@ -309,6 +333,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ShownProjectionScale = Scale;
             float FieldOfView = 2f * (float)Math.Atan(HalfFrameHeight / Scale);
+            if (AspectRatio < NarrowestAspectRatio)
+            {
+                // A player's half of the screen is as wide as the game's picture and shows more above and below.
+                FieldOfView = 2f * (float)Math.Atan(HalfFrameHeight * NarrowestAspectRatio / Scale / AspectRatio);
+            }
+
             Projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, AspectRatio, ActiveNearPlane, FarPlane);
         }
 

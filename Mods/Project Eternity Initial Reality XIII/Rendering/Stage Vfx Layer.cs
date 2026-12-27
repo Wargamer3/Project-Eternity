@@ -712,7 +712,13 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 return World;
             }
 
-            World *= CarrierScale * View.GetTurn(Facing, Position);
+            // What the lens makes doesn't grow with what carries it.
+            if (Facing != StageVfxView.Facings.Lens)
+            {
+                World *= CarrierScale;
+            }
+
+            World *= View.GetTurn(Facing, Position);
             World.Translation = Position;
             return World;
         }

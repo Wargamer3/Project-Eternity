@@ -590,7 +590,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float HorizontalDistance = Vector2.Distance(new Vector2(BodyPosition.X, BodyPosition.Y), new Vector2(Point.X, Point.Y));
                 float Adjacent = Body.CreatureSize.GetSpaceRadiusUnits() + ArrivingRadius - 1f;
                 bool TakesSpace = Body != ArrivingCreature && Body.CurrentHP > 0 && !Body.Combat.HasFlag(ConditionRules.TakesNoSpaceFlag) && !ListLeavingCreature.Contains(Body);
-                if (TakesSpace && HorizontalDistance < Adjacent && Math.Abs(BodyPosition.Z - Point.Z) < PhysicsManager.CharacterLength)
+                bool IsInTheWay = TakesSpace && HorizontalDistance < Adjacent && Math.Abs(BodyPosition.Z - Point.Z) < PhysicsManager.CharacterLength;
+                if (IsInTheWay && (ArrivingCreature == null || !SpaceSharing.CanShare(Field, ArrivingCreature, Body)))
                 {
                     return false;
                 }
@@ -876,6 +877,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             CreatedEffect.HasBasicSave = FightRoll.HasBasic(Roll);
+            if (SpellUser.Combat.CombatEncounter != null)
+            {
+                CreatedEffect.CircumstanceBonus = Outcome.SaveCircumstanceBonus;
+            }
+
             if (Outcome.ListAffliction.Count > 0)
             {
                 CreatedEffect.AfflictionPath = Outcome.ListAffliction[0].AfflictionPath;
@@ -952,7 +958,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public Dictionary<string, int> GetSavedDamageByType(StrikeRoll Roll, SavingThrowResult SaveResult, Dictionary<string, int> DicDamageByType, PlayerCharacter Target)
         {
-            Dictionary<string, int> DicDamageAgainstTarget = new Dictionary<string, int>(DicDamageByType);
+            Dictionary<string, int> DicDamageAgainstTarget;
+            if (Target.Combat.TakesLeastDamageFrom(Roll.Who))
+            {
+                DicDamageAgainstTarget = FightRoll.RollSaveDamage(Roll, "Hit", 1);
+            }
+            else
+            {
+                DicDamageAgainstTarget = new Dictionary<string, int>(DicDamageByType);
+            }
+
             FightRoll.LowerDamage(DicDamageAgainstTarget, ConditionRules.GetStatusPenaltyAgainst(Roll.Who, Target, "Damage"));
             return FightRoll.GetSavedDamageByType(Roll, DicDamageAgainstTarget, SaveResult);
         }
@@ -1082,6 +1097,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roll.SpellOutcome.MakeCreatureFall(AffectedCreature, Degree);
             Roll.SpellOutcome.KillCreature(AffectedCreature, Degree, Field);
             Roll.SpellOutcome.BanishCreature(AffectedCreature, Degree, Field);
+            Roll.SpellOutcome.DisarmCreature(AffectedCreature, Degree, Field);
             Roll.SpellOutcome.GroundCreature(AffectedCreature, Degree);
             Roll.SpellOutcome.PlaceZones(Degree, Field);
             Roll.SpellOutcome.StrikeItself(AffectedCreature, Degree, Field);

@@ -34,6 +34,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public EncounterSequence Start;
         // What the started move passes through. Null before it starts, and for a move that isn't along the ground or through the air.
         public SpaceCrossing Crossing;
+        // The way the started move takes along the ground. Null before it starts, and for another move.
+        public EncounterGroundMovement GroundMovement;
+        // The foe the AI runs to with the move. Null for a move that goes anywhere else.
+        public PlayerCharacter ApproachedCreature;
         // How much of its distance the move spends, in world units.
         public float SpentUnits;
         // The flight the move gave a mover without one. Null when it gave none.
@@ -119,6 +123,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Kind == GrantedMoveRules.Moves.Fly)
             {
                 return Rules.GetDistanceUnits(OverworldEncounter.GetFlySpeedFeet(Mover));
+            }
+
+            if (Kind == GrantedMoveRules.Moves.Burrow)
+            {
+                return Rules.GetDistanceUnits(Mover.Combat.BurrowSpeedFeet);
             }
 
             return Rules.GetDistanceUnits(PracticeMath.LandSpeedFeet(Mover));

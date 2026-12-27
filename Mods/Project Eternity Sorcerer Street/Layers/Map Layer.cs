@@ -277,12 +277,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ListMapSwitchPoint.Add(NewMapSwitchPoint);
                 string SwitchMapType = NewMapSwitchPoint.SwitchMapPath.Split(new string[] { "/" }, StringSplitOptions.None)[0];
                 if (BattleMap.DicBattmeMapType.Count > 0 && !string.IsNullOrEmpty(NewMapSwitchPoint.SwitchMapPath)
-                    && Map.ListSubMap.Find(x => x.BattleMapPath == NewMapSwitchPoint.SwitchMapPath) == null)
+                    && Map.ListSubMap.Find(x => x.GetMapType() + "/" + x.BattleMapPath == NewMapSwitchPoint.SwitchMapPath) == null)
                 {
-                    string ActiveGameModeName = BR.ReadString();
-                    GameModeInfo GameInfo = BattleMap.DicBattmeMapType[SwitchMapType].GetAvailableGameModes()[ActiveGameModeName];
-                    GameInfo.Load(BR);
-                    SorcererStreetMap NewMap = (SorcererStreetMap)BattleMap.DicBattmeMapType[SwitchMapType].GetNewMap(GameInfo, string.Empty);
+                    SorcererStreetMap NewMap = (SorcererStreetMap)BattleMap.DicBattmeMapType[SwitchMapType].GetNewMap(null, NewMapSwitchPoint.SwitchMapPath);
                     NewMap.BattleMapPath = NewMapSwitchPoint.SwitchMapPath.Substring(SwitchMapType.Length + 1);
                     NewMap.ListGameScreen = Map.ListGameScreen;
                     NewMap.ListSubMap = Map.ListSubMap;

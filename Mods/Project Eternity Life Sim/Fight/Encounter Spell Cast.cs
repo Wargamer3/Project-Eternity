@@ -91,6 +91,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 WatcherReactions = new EncounterWatcherReactions(SpellToCast.SpellUser.Combat.CombatEncounter, SpellToCast.SpellUser, EncounterWatcherReactions.Openings.RangedAttack);
             }
+            else if (SpellToCast.CastSpell.IsAction() && SpellCastContext.Outcome.UserCheck != null && SpellToCast.SpellUser.Combat.CombatEncounter != null)
+            {
+                // An action with a check is seen as a maneuver is, for the allies that help with it.
+                WatcherReactions = new EncounterWatcherReactions(SpellToCast.SpellUser.Combat.CombatEncounter, CastAction);
+            }
+
+            if (WatcherReactions != null && SpellToCast.CastSpell.IsAction())
+            {
+                WatcherReactions.WatchedAction = CastAction;
+            }
         }
 
         public override void PlayStages()

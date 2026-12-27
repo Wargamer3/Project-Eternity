@@ -50,8 +50,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     ActiveSquad[U].BattleDefenseChoice = Unit.BattleDefenseChoices.Attack;
                 }
 
-                if (ActiveSquad.X < Map.Camera2DPosition.X || ActiveSquad.Y < Map.Camera2DPosition.Y ||
-                    ActiveSquad.X >= Map.Camera2DPosition.X + Map.ScreenSize.X || ActiveSquad.Y >= Map.Camera2DPosition.Y + Map.ScreenSize.Y)
+                if (!Map.IsOnScreen(ActiveSquad))
                 {
                     Map.PushScreen(new CenterOnSquadCutscene(Map.CenterCamera, Map, ActiveSquad.Position));
                 }

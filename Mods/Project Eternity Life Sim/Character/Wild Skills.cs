@@ -33,6 +33,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // In natural terrain it is concealed from its foes, but not from those a spell or an action it cast at them lasts on, as its prey. Empty path for none.
         public bool IsConcealed;
         public string SparedSpellPath;
+        // How many of its nearest allies Sneak as it does in the terrain it knows, and how near they must be.
+        private int SharingAllyCount;
+        private int SharingDistanceFeet;
 
         public WildSkills(PlayerCharacter Creature)
         {
@@ -51,6 +54,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SneaksAtFullSpeed = false;
             IsConcealed = false;
             SparedSpellPath = string.Empty;
+            SharingAllyCount = 0;
+            SharingDistanceFeet = 0;
         }
 
         public void AddTerrainBenefit(NaturalSurroundings.Terrains Terrain, int IgnoredMoveCost, int SpeedBonusFeet, int FlySpeedBonusFeet)
@@ -153,6 +158,60 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
+        // The most allies count when several feats share it.
+        public void ShareStealth(int AllyCount, int DistanceFeet)
+        {
+            SharingAllyCount = Math.Max(SharingAllyCount, AllyCount);
+            SharingDistanceFeet = Math.Max(SharingDistanceFeet, DistanceFeet);
+        }
+
+        // What an ally near the creature that knows the terrain lets it do there. Null for nothing.
+        public static TerrainStealth GetSharedStealth(Skirmish Fight, PlayerCharacter Creature)
+        {
+            foreach (PlayerCharacter Guide in Fight.Bodies)
+            {
+                if (Guide.CurrentHP <= 0 || !Guide.Combat.WildSkills.LeadsAlly(Fight, Creature))
+                {
+                    continue;
+                }
+
+                TerrainStealth SharedTerrain = Guide.Combat.WildSkills.GetUncheckedSneak();
+                if (SharedTerrain != null)
+                {
+                    return SharedTerrain;
+                }
+            }
+
+            return null;
+        }
+
+        // True for one of its nearest allies, as many as it leads.
+        private bool LeadsAlly(Skirmish Fight, PlayerCharacter LedAlly)
+        {
+            if (SharingAllyCount == 0 || !IsNearAlly(Fight, LedAlly))
+            {
+                return false;
+            }
+
+            int NearerAllyCount = 0;
+            float LedDistance = CombatFrame.Distance(Creature, LedAlly);
+            foreach (PlayerCharacter OtherAlly in Fight.Bodies)
+            {
+                if (OtherAlly != LedAlly && IsNearAlly(Fight, OtherAlly) && CombatFrame.Distance(Creature, OtherAlly) < LedDistance)
+                {
+                    NearerAllyCount++;
+                }
+            }
+
+            return NearerAllyCount < SharingAllyCount;
+        }
+
+        private bool IsNearAlly(Skirmish Fight, PlayerCharacter NearbyCreature)
+        {
+            return NearbyCreature != Creature && NearbyCreature.CurrentHP > 0 && Fight.Relations.IsAllied(Creature, NearbyCreature)
+                && OverworldEncounter.IsWithinRange(Creature, NearbyCreature, SharingDistanceFeet);
+        }
+
         // How much of its Speed the creature Sneaks: half, or all of it.
         public float GetSneakSpeedFeet()
         {
@@ -162,7 +221,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return SpeedFeet;
             }
 
-            return SpeedFeet / 2f;
+            return Math.Min(SpeedFeet, SpeedFeet / 2f + Creature.Combat.SneakBonusFeet);
         }
 
         public bool IsConcealedFrom(Skirmish Fight, PlayerCharacter Observer)

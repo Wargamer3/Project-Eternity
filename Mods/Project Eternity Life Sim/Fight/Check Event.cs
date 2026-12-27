@@ -20,6 +20,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool WasOpponentOffGuard;
         // The creature the check is against. Null for a check against no creature, as one to keep its balance.
         public PlayerCharacter Opponent;
+        // The DC of a check against one DC, for a feat that knows whether it would change the result. 0 when it isn't told.
+        public int DifficultyClass;
 
         public CheckEvent(PlayerCharacter Creature, CheckKinds Kind, string SkillName, StrikeDegree Degree)
             : this(Creature, Kind, SkillName, Degree, string.Empty)

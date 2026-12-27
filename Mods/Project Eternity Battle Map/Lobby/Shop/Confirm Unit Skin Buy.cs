@@ -55,10 +55,10 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             fntArial12 = Content.Load<SpriteFont>("Fonts/Arial12");
             fntFinlanderFont = Content.Load<SpriteFont>("Fonts/Finlander Font");
 
-            sprLand = Content.Load<Texture2D>("Menus/Status Screen/Ground");
-            sprSea = Content.Load<Texture2D>("Menus/Status Screen/Sea");
-            sprSky = Content.Load<Texture2D>("Menus/Status Screen/Sky");
-            sprSpace = Content.Load<Texture2D>("Menus/Status Screen/Space");
+            sprLand = Content.Load<Texture2D>("Deathmatch/Status Screen/Ground");
+            sprSea = Content.Load<Texture2D>("Deathmatch/Status Screen/Sea");
+            sprSky = Content.Load<Texture2D>("Deathmatch/Status Screen/Sky");
+            sprSpace = Content.Load<Texture2D>("Deathmatch/Status Screen/Space");
 
             sndButtonOver = new FMODSound(FMODSystem, "Content/Triple Thunder/Menus/SFX/Button Over.wav");
             sndButtonClick = new FMODSound(FMODSystem, "Content/Triple Thunder/Menus/SFX/Button Click.wav");

@@ -34,6 +34,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ManeuverMotion.Reposition;
         }
 
+        private string GetManeuverName()
+        {
+            if (PushAway)
+            {
+                return "Shove";
+            }
+
+            return "Reposition";
+        }
+
         public override bool CanUse(PlayerCharacter Character)
         {
             return !Character.Combat.IsRestrained();
@@ -49,7 +59,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return true;
             }
-            return AthleticsManeuverRules.HasManeuverHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null);
+            return AthleticsManeuverRules.HasManeuverHand(Fight, Character, GetManeuverName()) && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null);
         }
 
         public override int GetAIWeakening(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
@@ -94,15 +104,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void ApplyAthleticsCheck(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, Weapon ManeuverWeapon, int Natural, int Penalty, int ExtraBonus)
         {
-            string ManeuverName = "Reposition";
-            if (PushAway)
-            {
-                ManeuverName = "Shove";
-            }
-
+            string ManeuverName = GetManeuverName();
             if (ManeuverWeapon == null)
             {
-                AthleticsManeuverRules.FreeManeuverHand(Character);
+                AthleticsManeuverRules.FreeManeuverHand(Character, ManeuverName);
             }
 
             int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Fortitude", ManeuverName));

@@ -1,7 +1,9 @@
 ﻿using System.IO;
 using System.Reflection;
 using System.Collections.Generic;
+#if !WINDOWS_UAP
 using Roslyn;
+#endif
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 
@@ -33,6 +35,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 AddAssembly(ReflectionHelper.LoadPluginAssembly(PluginPath));
             }
 
+#if WINDOWS_UAP
+            // On the Xbox the DLLs are part of the package, which its launcher registers.
+            ReflectionHelper.ForEachUnseenAssembly(new HashSet<Assembly>(), AddAssembly);
+#endif
+#if !WINDOWS_UAP
             if (Directory.Exists(EffectFolder) && Directory.GetFiles(EffectFolder, ScriptPattern).Length > 0)
             {
                 foreach (Assembly ScriptAssembly in RoslynWrapper.GetCompiledAssembliesFromFolder(EffectFolder, ScriptPattern, SearchOption.TopDirectoryOnly))
@@ -40,6 +47,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     AddAssembly(ScriptAssembly);
                 }
             }
+#endif
         }
 
         private void AddAssembly(Assembly LoadedAssembly)

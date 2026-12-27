@@ -75,15 +75,12 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             MovementAlgorithmTile SpawnTerrain = Map.LayerManager.ListLayer[(int)ActiveVehicle.Position.Y / 32].ArrayTerrain[(int)ActiveVehicle.Position.X / Map.TileSize.X, (int)ActiveVehicle.Position.Z / Map.TileSize.Y];
             Terrain3D ActiveTerrain3D = Map.LayerManager.ListLayer[(int)ActiveVehicle.Position.Y / 32].ArrayTile[(int)ActiveVehicle.Position.X / Map.TileSize.X, (int)ActiveVehicle.Position.Z / Map.TileSize.Y].Terrain3DInfo;
 
-            int X = SpawnTerrain.GridPosition.X;
-            int Y = SpawnTerrain.GridPosition.Y;
-            float Z = SpawnTerrain.WorldPosition.Z * Map.LayerHeight + 0.1f;
             Tile3D TerrainToSpawnOn = Map.CreateTile3D(0, SpawnTerrain.WorldPosition, Point.Zero,
                 new Point(ActiveVehicle.sprVehicle.Width, ActiveVehicle.sprVehicle.Height),
                 new Point(ActiveVehicle.sprVehicle.Width, ActiveVehicle.sprVehicle.Height),
                 0);
 
-            ActiveVehicle.Position = new Vector3(SpawnTerrain.WorldPosition.X * Map.TileSize.X, SpawnTerrain.WorldPosition.Z * Map.LayerHeight, SpawnTerrain.WorldPosition.Y * Map.TileSize.Y);
+            ActiveVehicle.Position = new Vector3(SpawnTerrain.WorldPosition.X, SpawnTerrain.WorldPosition.Z, SpawnTerrain.WorldPosition.Y);
 
             ActiveVehicle.SetVertex(TerrainToSpawnOn.ArrayVertex, TerrainToSpawnOn.ArrayIndex);
         }

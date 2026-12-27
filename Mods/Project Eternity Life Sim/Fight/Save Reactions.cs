@@ -10,10 +10,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class SaveReactions
     {
         public readonly List<SaveReaction> ListUsedReaction;
+        // The luck of the creatures that rolled again, which those near them that fail after them have too.
+        public readonly List<SharedReroll> ListSharedReroll;
+        // The creature that drew the whole effect into itself: the others aren't affected. Null for none.
+        public PlayerCharacter SparingCreature;
 
         public SaveReactions()
         {
             ListUsedReaction = new List<SaveReaction>();
+            ListSharedReroll = new List<SharedReroll>();
+        }
+
+        public bool SparesCreature(PlayerCharacter Creature)
+        {
+            return SparingCreature != null && SparingCreature != Creature;
+        }
+
+        public bool SharesReroll(Skirmish Fight, PlayerCharacter Creature)
+        {
+            foreach (SharedReroll ActiveReroll in ListSharedReroll)
+            {
+                if (ActiveReroll.Helps(Fight, Creature))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // The highest status bonus the reactions give the creature's save, a predicted success included.
@@ -68,6 +91,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Bonus;
         }
 
+        public int GetCircumstancePenalty(PlayerCharacter Creature)
+        {
+            int Penalty = 0;
+            foreach (SaveReaction UsedReaction in ListUsedReaction)
+            {
+                if (UsedReaction.Reaches(Creature))
+                {
+                    Penalty = Math.Max(Penalty, UsedReaction.CircumstancePenalty);
+                }
+            }
+
+            return Penalty;
+        }
+
         public bool HasFortune(PlayerCharacter Creature)
         {
             foreach (SaveReaction UsedReaction in ListUsedReaction)
@@ -94,16 +131,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // The reactor whose save modifier the creature uses, the best one lent to it when it is better than its own. Null when it uses its own.
+        // The creature whose save modifier the creature uses, a reactor or an ally it follows, the best one when it is better than its own. Null when it uses its own.
         public PlayerCharacter GetModifierLender(PlayerCharacter Creature, string Save, int OwnModifier)
         {
             PlayerCharacter Lender = null;
             int Modifier = OwnModifier;
             foreach (SaveReaction UsedReaction in ListUsedReaction)
             {
-                if (UsedReaction.Reaches(Creature) && UsedReaction.LendsReactorModifier && UsedReaction.Reactor.Combat.GetSaveModifier(Save, 0) > Modifier)
+                PlayerCharacter ReactionLender = UsedReaction.GetLender();
+                if (ReactionLender != null && UsedReaction.Reaches(Creature) && ReactionLender.Combat.GetSaveModifier(Save, 0) > Modifier)
                 {
-                    Lender = UsedReaction.Reactor;
+                    Lender = ReactionLender;
                     Modifier = Lender.Combat.GetSaveModifier(Save, 0);
                 }
             }
@@ -144,7 +182,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The degree once the reactions changed it: an extreme outcome first, whose critical failure nothing improves, then one degree better at most.
-        public StrikeDegree ChangeDegree(PlayerCharacter Creature, StrikeDegree Degree)
+        // ImprovesSuccess: something else the creature has makes the successes of this save critical.
+        public StrikeDegree ChangeDegree(PlayerCharacter Creature, StrikeDegree Degree, bool ImprovesSuccess)
         {
             bool IsLocked = false;
             bool IsImproved = false;
@@ -167,11 +206,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         IsLocked = true;
                     }
                 }
-                else if (UsedReaction.DegreeChange == SaveReaction.DegreeChanges.BetterSuccess)
+                else if (UsedReaction.DegreeChange == SaveReaction.DegreeChanges.BetterSuccess || UsedReaction.DegreeChange == SaveReaction.DegreeChanges.StackingSuccess)
                 {
                     if (Degree == StrikeDegree.Success)
                     {
                         Degree = StrikeDegree.CriticalSuccess;
+                    }
+                    else if (Degree == StrikeDegree.CriticalFailure && !IsLocked && StacksSuccess(Creature, UsedReaction, ImprovesSuccess))
+                    {
+                        Degree = StrikeDegree.Failure;
+                    }
+                }
+                else if (UsedReaction.DegreeChange == SaveReaction.DegreeChanges.BetterCriticalFailure)
+                {
+                    if (Degree == StrikeDegree.CriticalFailure && !IsLocked)
+                    {
+                        Degree = StrikeDegree.Failure;
                     }
                 }
                 else if (UsedReaction.DegreeChange == SaveReaction.DegreeChanges.BetterFailure)
@@ -193,6 +243,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Degree;
+        }
+
+        // True for a change that does more when another one improves the successes of the creature too, which this one is.
+        private bool StacksSuccess(PlayerCharacter Creature, SaveReaction StackingReaction, bool ImprovesSuccess)
+        {
+            if (StackingReaction.DegreeChange != SaveReaction.DegreeChanges.StackingSuccess)
+            {
+                return false;
+            }
+
+            if (ImprovesSuccess)
+            {
+                return true;
+            }
+
+            foreach (SaveReaction OtherReaction in ListUsedReaction)
+            {
+                bool IsSuccessChange = OtherReaction.DegreeChange == SaveReaction.DegreeChanges.BetterSuccess || OtherReaction.DegreeChange == SaveReaction.DegreeChanges.StackingSuccess;
+                if (OtherReaction != StackingReaction && IsSuccessChange && OtherReaction.Reaches(Creature))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // The creature that takes the outcome of the creature's save in its place, as a champion for an ally. Null when it takes its own.

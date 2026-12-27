@@ -52,6 +52,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public ActionCharacterInput()
         {
+            Clear();
+        }
+
+        /// <summary>
+        /// Nothing pressed, the stick at rest.
+        /// </summary>
+        public void Clear()
+        {
             IsConfirmPressed = false;
             IsSquarePressed = false;
             IsCancelPressed = false;

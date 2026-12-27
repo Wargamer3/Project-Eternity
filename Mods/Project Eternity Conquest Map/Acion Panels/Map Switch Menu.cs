@@ -46,6 +46,11 @@ namespace ProjectEternity.GameScreens.ConquestMapScreen
 
             if (!SwitchMap.IsInit)
             {
+                foreach (Player ActivePlayer in Map.ListAllPlayer)
+                {
+                    SwitchMap.SharePlayer(ActivePlayer, Map.ListLocalPlayer.Contains(ActivePlayer));
+                }
+
                 SwitchMap.Init();
                 SwitchMap.TogglePreview(true);
             }

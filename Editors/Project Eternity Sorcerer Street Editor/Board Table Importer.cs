@@ -433,12 +433,16 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
         {
             using MemoryStream PropData = new MemoryStream();
             using BinaryWriter BW = new BinaryWriter(PropData, Encoding.UTF8, true);
-            BW.Write(CellX * TargetMap.TileSize.X + TargetMap.TileSize.X / 2f);
-            BW.Write(CellY * TargetMap.TileSize.Y + TargetMap.TileSize.Y / 2f);
+            BW.Write((float)CellX);
+            BW.Write((float)CellY);
             BW.Write(SorcererStreetMap.MapType + "/" + PlatformMapPath);
             BW.Write(0f);
             BW.Write(0f);
             BW.Write(0f);
+            BW.Write(0f);
+            BW.Write(0f);
+            BW.Write(0f);
+            BW.Write(string.Empty);
             BW.Flush();
 
             PropData.Position = 0;

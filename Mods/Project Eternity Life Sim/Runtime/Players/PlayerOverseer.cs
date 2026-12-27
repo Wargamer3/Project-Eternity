@@ -721,7 +721,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Camera = ActionView.CameraBeforeFight;
             Camera.CameraPosition3D = ActionView.Camera.CameraPosition3D;
             Camera.LookAtTarget = ActionView.Camera.LookAtTarget;
+            // The fight ends before the turn of the player to update, when nothing is placed from where it stands yet.
+            WorldAnchor.Push(MapManager.ViewChunk(this));
             WorldAnchor.Look(Camera);
+            WorldAnchor.Pop();
             Session.View = ActionView.ViewBeforeFight;
             ActionView = null;
         }
@@ -762,6 +765,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Input.Dodges = KeyPressed(Keys.Space, Held);
                 Input.SwitchesTarget = KeyPressed(Keys.Tab, Held);
                 Input.OpensShortcuts = KeyPressed(Keys.K, Held);
+                Input.TakesStairs = KeyPressed(Keys.Enter, Held);
                 if (KeyPressed(Keys.Q, Held))
                 {
                     Input.CharacterStep = -1;

@@ -33,7 +33,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         {
             if (ActiveDelayedAttack.ActiveAttack.ExplosionOption.ExplosionRadius > 0)
             {
-                Map.AttackWithExplosion(ActivePlayerIndex, ActiveDelayedAttack.Owner, ActiveDelayedAttack.ActiveAttack, ActiveDelayedAttack.ListAttackPosition[0].WorldPosition);
+                Map.AttackWithExplosion(ActivePlayerIndex, ActiveDelayedAttack.Owner, ActiveDelayedAttack.ActiveAttack, Map.GetCenterWorldPosition(ActiveDelayedAttack.ListAttackPosition[0]));
             }
 
             Map.AttackDirectly(ActivePlayerIndex, Map.ListPlayer[ActivePlayerIndex].ListSquad.IndexOf(ActiveSquad), ActiveDelayedAttack.ActiveAttack,

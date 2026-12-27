@@ -92,7 +92,7 @@ namespace ProjectEternity.Core.Units
         public Texture2D SpriteMap;
         public UnitMap3D Unit3DSprite;
         public string Model3DPath;
-        public AnimatedModel Unit3DModel;
+        public UnitModel3D Unit3DModel;
 
         public EquipmentInformations[] ArrayUnitStat;
         public int ActiveUnitIndex;

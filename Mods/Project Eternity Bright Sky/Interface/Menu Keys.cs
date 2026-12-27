@@ -1,5 +1,4 @@
 using Microsoft.Xna.Framework.Input;
-using ProjectEternity.Core.ControlHelper;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -15,33 +14,33 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// L1 or L2 pressed this frame.
         /// </summary>
-        public static bool IsPreviousPressed()
+        public static bool IsPreviousPressed(PlayerPad Pad)
         {
-            return InputHelper.InputLButtonPressed() || KeyboardHelper.KeyPressed(L2Key);
+            return Pad.InputLButtonPressed() || Pad.KeyPressed(L2Key);
         }
 
         /// <summary>
         /// R1 or R2 pressed this frame.
         /// </summary>
-        public static bool IsNextPressed()
+        public static bool IsNextPressed(PlayerPad Pad)
         {
-            return InputHelper.InputRButtonPressed() || KeyboardHelper.KeyPressed(R2Key);
+            return Pad.InputRButtonPressed() || Pad.KeyPressed(R2Key);
         }
 
         /// <summary>
         /// L1 or L2 held.
         /// </summary>
-        public static bool IsPreviousHeld()
+        public static bool IsPreviousHeld(PlayerPad Pad)
         {
-            return InputHelper.InputLButtonHold() || KeyboardHelper.KeyHold(L2Key);
+            return Pad.InputLButtonHold() || Pad.KeyHold(L2Key);
         }
 
         /// <summary>
         /// R1 or R2 held.
         /// </summary>
-        public static bool IsNextHeld()
+        public static bool IsNextHeld(PlayerPad Pad)
         {
-            return InputHelper.InputRButtonHold() || KeyboardHelper.KeyHold(R2Key);
+            return Pad.InputRButtonHold() || Pad.KeyHold(R2Key);
         }
     }
 }

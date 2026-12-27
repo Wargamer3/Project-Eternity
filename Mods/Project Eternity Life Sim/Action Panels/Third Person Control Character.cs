@@ -18,6 +18,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float ClosestBoom = 2f;
         private const float EyeHeightMeters = 1.6f;
         private const float CrouchedEyeHeightMeters = 1.05f;
+        // The camera follows its character smoothly up to this far.
+        private const float FarthestGlideMeters = 20f;
 
         private readonly ThirdPersonRig Rig;
         private Vector3 CameraOffset;
@@ -670,7 +672,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 TarterPositionFinal.Y = TarterPosition.Y + 0.85f * PracticeMath.UnitsPerMeter;
             }
 
-            if (Camera.CameraPosition3D == Vector3.Zero)
+            // A character taken elsewhere at once, as by a stair of a dungeon, is seen there at once: the view doesn't fly across the world behind it.
+            bool IsElsewhere = Vector3.Distance(Camera.LookAtTarget, TarterPositionFinal) > FarthestGlideMeters * PracticeMath.UnitsPerMeter;
+            if (Camera.CameraPosition3D == Vector3.Zero || IsElsewhere)
             {
                 Camera.CameraPosition3D = CameraPosition;
                 Camera.LookAtTarget = TarterPositionFinal;

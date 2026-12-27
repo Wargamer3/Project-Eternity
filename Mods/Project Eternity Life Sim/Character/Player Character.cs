@@ -1009,6 +1009,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Combat.NaturalArmor = null;
                 Combat.BodyArmor = null;
                 ListNaturalAttack.Clear();
+                UnarmedAttacks.ClearImprovements();
                 ExtraHitPointsPerLevel = 0;
                 AutomaticBonuses.Clear();
                 DicTraitProficiencyByName.Clear();
@@ -1108,6 +1109,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
             while (TraitUnlockGranted);
+            UnarmedAttacks.ImproveNaturalAttacks();
             Combat.WearBodyArmor();
             Companions.ReleaseUnclaimed();
         }
@@ -1900,6 +1902,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.ListRunningSpeed.Clear();
             Combat.ListCoverTerrain.Clear();
             Combat.SwimSpeedFeet = 0;
+            Combat.FinnedLandSpeedFeet = 0;
+            Combat.SwimSpeedBonusFeet = 0;
+            Combat.SwimCheckBonusFeet = 0;
+            Combat.OwnFlySpeedFeet = 0;
+            Combat.FliesAtLandSpeed = false;
+            Combat.BurrowSpeedFeet = 0;
+            Combat.OwnLeapFeet = 0;
+            Combat.JumpsWithoutRunUp = false;
+            Combat.IgnoresArmorSpeedPenalty = false;
+            Combat.SpeedPenaltyReliefFeet = 0;
+            Combat.CrossesWaterSlowly = false;
+            Combat.WoundedSpeedBonusFeet = 0;
+            Combat.ListIgnoredTerrainTraitPath.Clear();
+            Combat.SpaceSharing.Clear();
             Combat.StepsIntoDifficultTerrain = false;
             Combat.OwnInitiativeBonus = 0;
             Combat.WinsInitiativeTies = false;
@@ -1919,6 +1935,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.SneaksSurely = false;
             Combat.HidesInFog = false;
             Combat.HidesInPlainSight = false;
+            Combat.SneakBonusFeet = 0;
+            Combat.SneaksInOpen = false;
+            Combat.SneaksInDimLight = false;
+            Combat.HidesBehindAllies = false;
+            Combat.HidesBehindLargerCreatures = false;
+            Combat.ImprovesCreatureCover = false;
+            Combat.UsesUntrainedActions = false;
+            Combat.UntrainedActionBonus = 0;
+            Combat.ListCheckImprovement.Clear();
+            Combat.ListOpponentCheckChange.Clear();
+            Combat.ListPassiveImmunity.Clear();
+            Combat.ListSparedWoundName.Clear();
+            Combat.BlendsWhenConcealed = false;
+            Combat.BlendsInFog = false;
+            Combat.CoversInDifficultTerrain = false;
+            Combat.SeekerDazzleName = string.Empty;
+            Combat.ShadowReactionName = string.Empty;
+            Combat.SavesFirstInAreas = false;
+            Combat.TakesLeastDamage = false;
+            Combat.AllyJumpBoost = null;
+            UnarmedAttacks.RecoverAttacks();
+            Combat.ListHandlessManeuver.Clear();
             Combat.ArmorStealthReduction = 0;
             Combat.CrawlSpeedPercent = 0;
             Combat.GuardsWhileProne = false;
@@ -2017,6 +2055,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ActiveSpells.ApplyPassiveBonuses();
             Combat.ExtraReactions.EndRefresh();
+            Combat.UpdateOwnFlight();
         }
 
         private void ApplyPassiveTraits(List<Trait> ListTraits, HashSet<Trait> AppliedTraits, HashSet<string> AppliedTraitPaths)
@@ -2169,7 +2208,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<Spell> ListOwnedSpell = new List<Spell>();
             foreach (KnownSpell OwnedSpell in Spells.GetSpells())
             {
-                ListOwnedSpell.Add(OwnedSpell.LearnedSpell);
+                // One known in several ways counts once.
+                if (Spells.GetKnownSpell(OwnedSpell.LearnedSpell.RelativePath) == OwnedSpell)
+                {
+                    ListOwnedSpell.Add(OwnedSpell.LearnedSpell);
+                }
             }
 
             foreach (Spell PreparedSpell in Combat.PreparedSlots.GetPreparedSpells())

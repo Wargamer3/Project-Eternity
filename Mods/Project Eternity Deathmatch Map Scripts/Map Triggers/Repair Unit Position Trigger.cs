@@ -34,7 +34,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             {
                 for (int S = Map.ListPlayer[P].ListSquad.Count - 1; S >= 0; --S)
                 {
-                    if (Map.ListPlayer[P].ListSquad[S].X == Position.X && Map.ListPlayer[P].ListSquad[S].Y == Position.Y)
+                    Microsoft.Xna.Framework.Vector3 SquadGridPosition = Map.ConvertToGridPosition(Map.ListPlayer[P].ListSquad[S].Position);
+                    if (SquadGridPosition.X == Position.X && SquadGridPosition.Y == Position.Y)
                     {
                         Map.ListPlayer[P].ListSquad[S].CurrentLeader.HealUnit(RepairValue);
                         Map.ExecuteFollowingScripts(this, 0);

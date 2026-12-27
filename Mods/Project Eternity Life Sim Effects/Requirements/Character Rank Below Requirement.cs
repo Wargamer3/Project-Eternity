@@ -34,8 +34,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivatePassive()
         {
-            ProficiencyLink Training;
-            return !Params.BattleContext.Self.DicProficiencyLevelByName.TryGetValue(_ProficiencyPath, out Training) || Training.ProficiencyRank < _Rank;
+            return Params.BattleContext.Self.Combat.GetSkillRank(_ProficiencyPath) < _Rank;
         }
 
         public override BaseSkillRequirement Copy()

@@ -226,8 +226,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Segments[SegmentIndex].Kind == Traversal.Walk || Segments[SegmentIndex].Kind == Traversal.Run;
         }
 
+        public bool HasWayAhead()
+        {
+            return SegmentIndex < Segments.Count;
+        }
+
+        // False in the middle of a jump or a climb, and once the path is over.
+        public bool IsOnItsFeet()
+        {
+            return HasWayAhead() && IsWalking();
+        }
+
+        // What a unit of the way costs on average, with what the terrain adds.
+        public float GetGroundCost()
+        {
+            float PlannedLength = GetPlannedLength();
+            if (PlannedLength <= 0f)
+            {
+                return 1f;
+            }
+
+            return SpentUnits / PlannedLength;
+        }
+
         // Drops the path ahead: all of it for a mover that walks, or what follows the jump or the climb it is in.
-        private void StopWalking()
+        public void StopWalking()
         {
             int FirstDroppedSegment = SegmentIndex + 1;
             if (IsWalking())

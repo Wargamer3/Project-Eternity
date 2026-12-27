@@ -51,10 +51,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Who.Combat.DyingRecoveryRemaining -= Seconds;
                 while (Who.Combat.DyingRecoveryRemaining <= 0 && Who.Combat.DyingValue > 0 && Who.Combat.DyingValue < FightRoll.GetMaximumDying(Who) && !Who.Combat.Dead)
                 {
+                    if (Encounter != null && Encounter.Fight.WakesBeforeRecoveryCheck(Who))
+                    {
+                        break;
+                    }
+
+                    int DyingValueBeforeCheck = Who.Combat.DyingValue;
                     FightRoll.RollRecoveryCheck(Who, RandomHelper.Next(20) + 1);
                     if (Who.Combat.DyingValue >= FightRoll.GetMaximumDying(Who))
                     {
-                        StartRecoveryDeath(Who, Encounter);
+                        StartRecoveryDeath(Who, Encounter, DyingValueBeforeCheck);
                     }
                     else if (Who.Combat.DyingValue > 0)
                     {
@@ -67,11 +73,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // A recovery check brought the dying value to the one the creature dies at: in an encounter, its death is held for the reactions to it.
-        private static void StartRecoveryDeath(PlayerCharacter Who, OverworldEncounter Encounter)
+        private static void StartRecoveryDeath(PlayerCharacter Who, OverworldEncounter Encounter, int DyingValueBeforeCheck)
         {
             if (Encounter != null)
             {
-                Encounter.Fight.StartDeath(Who, CreatureDeath.DeathCauses.Dying);
+                Encounter.Fight.StartRecoveryDeath(Who, DyingValueBeforeCheck);
                 return;
             }
 

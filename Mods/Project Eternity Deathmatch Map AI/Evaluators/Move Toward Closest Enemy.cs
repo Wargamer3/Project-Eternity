@@ -49,38 +49,41 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
                     }
                 }
 
-                DistanceMax = 99999;
-                List<Vector3> ListMVChoice = new List<Vector3>();
-                List<MovementAlgorithmTile> ListMVTile = Info.Map.GetMVChoice(Info.ActiveSquad, Info.Map);
-                foreach (MovementAlgorithmTile ActiveTerrain in ListMVTile)
+                if (TargetSquad != null && MoveTowardOtherPlatform(TargetSquad))
                 {
-                    ListMVChoice.Add(new Vector3(ActiveTerrain.WorldPosition.X, ActiveTerrain.WorldPosition.Y, ActiveTerrain.LayerIndex));
+                    Result = new List<object>();
+                    IsCompleted = true;
+                    return;
                 }
-                List<Vector3> ListMVPoints = FilterMVChoice(ListMVChoice);
+
+                DistanceMax = 99999;
+                List<MovementAlgorithmTile> ListMVChoice = Info.Map.GetMVChoiceForWholeSquad(Info.ActiveSquad);
                 int FinalMV = 0;
                 //If for some reason, there's no target on to move at, don't move.
                 if (TargetSquad != null)
                 {
                     //Remove everything that is closer then DistanceMax.
-                    for (int M = 0; M < ListMVPoints.Count; M++)
+                    for (int M = 0; M < ListMVChoice.Count; M++)
                     {
-                        float Distance = (Math.Abs(ListMVPoints[M].X - TargetSquad.X) + Math.Abs(ListMVPoints[M].Y - TargetSquad.Y));
+                        Vector3 ChoiceWorldPosition = Info.Map.GetCenterWorldPosition(ListMVChoice[M]);
+                        float Distance = Math.Abs(ChoiceWorldPosition.X - TargetSquad.X) + Math.Abs(ChoiceWorldPosition.Y - TargetSquad.Y);
                         //Remove MV choices if they are not at the furthest distance and if there is at least 1 MV(protection against bugs)
-                        if (Distance < DistanceMax && ListMVPoints.Count > 1)
+                        if (Distance < DistanceMax && ListMVChoice.Count > 1)
                         {
                             DistanceMax = Distance;
                             FinalMV = M;
                         }
                     }
+
                     if (DistanceMax < Math.Abs(Info.ActiveSquad.X - TargetSquad.X) + Math.Abs(Info.ActiveSquad.Y - TargetSquad.Y))
                     {
                         //Prepare the Cursor to move.
-                        Info.Map.CursorPosition.X = ListMVTile[FinalMV].WorldPosition.X;
-                        Info.Map.CursorPosition.Y = ListMVTile[FinalMV].WorldPosition.Y;
-                        Info.Map.CursorPositionVisible = ListMVPoints[FinalMV];
+                        Info.Map.CursorPosition = Info.Map.GetCenterWorldPosition(ListMVChoice[FinalMV]);
+                        Info.Map.CursorPositionVisible = Info.Map.CursorPosition;
                         //Move the Unit to the target position;
-                        Info.ActiveSquad.SetPosition(ListMVPoints[FinalMV] + new Vector3(Info.Map.TileSize.X / 2, Info.Map.TileSize.Y / 2, 0));
-                        Info.Map.FinalizeMovement(Info.ActiveSquad, (int)Info.Map.GetTerrain(Info.ActiveSquad.Position).MovementCost, new List<Vector3>());
+                        Info.ActiveSquad.SetPosition(Info.Map.CursorPosition);
+
+                        Info.Map.FinalizeMovement(Info.ActiveSquad, (int)ListMVChoice[FinalMV].MovementCost, new List<Vector3>());
                     }
                     else
                     {
@@ -92,8 +95,66 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
                     Info.Map.FinalizeMovement(Info.ActiveSquad, 1, new List<Vector3>());
                 }
 
-                Info.Map.MovementAnimation.Add(Info.ActiveSquad, StartPosition, Info.ActiveSquad.Position);
+                Info.Map.MovementAnimation.Add(Info.ActiveSquad, StartPosition, Info.Map.GetTerrain(Info.ActiveSquad.Position).WorldPosition);
+                SendMovement(StartPosition);
 
+                Result = new List<object>();
+                IsCompleted = true;
+            }
+
+            /// <summary>
+            /// Going straight toward an enemy doesn't lead to a teleporter.
+            /// </summary>
+            private bool MoveTowardOtherPlatform(Squad TargetSquad)
+            {
+                if (Info.Map.GetMapAtPosition(TargetSquad.Position) == Info.Map.GetMapAtPosition(Info.ActiveSquad.Position))
+                {
+                    return false;
+                }
+
+                List<MovementAlgorithmTile> ListPath = Info.Map.GetMVChoicesTowardPoint(Info.ActiveSquad, TargetSquad.Position, false);
+                if (ListPath.Count < 2 || !IsPath(ListPath))
+                {
+                    return false;
+                }
+
+                Vector3 StartPosition = Info.ActiveSquad.Position;
+                MovementAlgorithmTile FinalTile = ListPath[ListPath.Count - 1];
+                List<Vector3> ListMVHoverPoint = new List<Vector3>(ListPath.Count);
+                foreach (MovementAlgorithmTile CrossedTile in ListPath)
+                {
+                    ListMVHoverPoint.Add(CrossedTile.WorldPosition);
+                }
+
+                Info.Map.CursorPosition = Info.Map.GetCenterWorldPosition(FinalTile);
+                Info.Map.CursorPositionVisible = Info.Map.CursorPosition;
+                Info.ActiveSquad.SetPosition(Info.Map.CursorPosition);
+
+                Info.Map.FinalizeMovement(Info.ActiveSquad, (int)FinalTile.MovementCost, ListMVHoverPoint);
+                Info.Map.MovementAnimation.Add(Info.ActiveSquad, StartPosition, ListMVHoverPoint, true);
+                SendMovement(StartPosition);
+
+                return true;
+            }
+
+            /// <summary>
+            /// The search gives every square it has seen when it didn't find a way.
+            /// </summary>
+            private bool IsPath(List<MovementAlgorithmTile> ListTile)
+            {
+                for (int T = 1; T < ListTile.Count; T++)
+                {
+                    if (ListTile[T].ParentReal != ListTile[T - 1])
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            private void SendMovement(Vector3 StartPosition)
+            {
                 if (Info.Map.IsServer)
                 {
                     foreach (IOnlineConnection ActivePlayer in Info.Map.GameGroup.Room.ListUniqueOnlineConnection)
@@ -101,39 +162,6 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
                         ActivePlayer.Send(new MoveUnitScriptServer(StartPosition, Info.ActiveSquad.Position));
                     }
                 }
-
-                Result = new List<object>();
-                IsCompleted = true;
-            }
-
-            private List<Vector3> FilterMVChoice(List<Vector3> ListMVChoice)
-            {
-                List<Vector3> ListFinalMVChoice = new List<Vector3>();
-
-                foreach (Vector3 ActiveMVChoice in ListMVChoice)
-                {
-                    bool CanMove = true;
-                    for (int CurrentSquadOffsetX = 0; CurrentSquadOffsetX < Info.ActiveSquad.ArrayMapSize.GetLength(0) && CanMove; ++CurrentSquadOffsetX)
-                    {
-                        for (int CurrentSquadOffsetY = 0; CurrentSquadOffsetY < Info.ActiveSquad.ArrayMapSize.GetLength(1) && CanMove; ++CurrentSquadOffsetY)
-                        {
-                            float RealX = ActiveMVChoice.X + CurrentSquadOffsetX;
-                            float RealY = ActiveMVChoice.Y + CurrentSquadOffsetY;
-
-                            if (!ListMVChoice.Contains(new Vector3((int)RealX, (int)RealY, (int)Info.ActiveSquad.Position.Z)))
-                            {
-                                CanMove = false;
-                            }
-                        }
-                    }
-
-                    if (CanMove)
-                    {
-                        ListFinalMVChoice.Add(ActiveMVChoice);
-                    }
-                }
-
-                return ListFinalMVChoice;
             }
 
             public override AIScript CopyScript()

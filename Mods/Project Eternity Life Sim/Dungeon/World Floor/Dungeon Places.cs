@@ -65,6 +65,63 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SharedGroup != null && SharedGroup.Contains(GetMaster(Second));
         }
 
+        // Whether the two are creatures that guard the same room of a dungeon.
+        public bool GuardTogether(PlayerCharacter First, PlayerCharacter Second)
+        {
+            foreach (DungeonPlace StandingPlace in ListPlace)
+            {
+                if (StandingPlace.Dwellers.GuardTogether(First, Second))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The creatures of the nearest room of its floor that hear someone from this far, in units. Empty outside a dungeon, and when nobody does.
+        public List<PlayerCharacter> GetListeners(PlayerCharacter NoiseMaker, float Distance)
+        {
+            DungeonPlace NoisePlace = GetPlaceOf(NoiseMaker);
+            if (NoisePlace == null)
+            {
+                return new List<PlayerCharacter>();
+            }
+
+            return NoisePlace.Dwellers.GetListeners(NoisePlace, ArenaGround.GetWorldPosition(NoiseMaker), Distance);
+        }
+
+        // Where in the world the creature can run away to in its dungeon, away from its foes. False when it is cornered, or outside a dungeon.
+        public bool FindRefuge(PlayerCharacter Runaway, List<PlayerCharacter> ListFoe, out Vector3 Refuge)
+        {
+            Refuge = Vector3.Zero;
+            DungeonPlace RunawayPlace = GetPlaceOf(Runaway);
+            if (RunawayPlace == null)
+            {
+                return false;
+            }
+
+            DungeonCell RefugeCell = RunawayPlace.GetRefuge(ArenaGround.GetWorldPosition(Runaway), GetWorldPoints(ListFoe));
+            if (RefugeCell == null)
+            {
+                return false;
+            }
+
+            Refuge = RunawayPlace.GetWorldPoint(RefugeCell);
+            return true;
+        }
+
+        static List<Vector3> GetWorldPoints(List<PlayerCharacter> ListBody)
+        {
+            List<Vector3> ListPoint = new List<Vector3>();
+            foreach (PlayerCharacter Body in ListBody)
+            {
+                ListPoint.Add(ArenaGround.GetWorldPosition(Body));
+            }
+
+            return ListPoint;
+        }
+
         // The character a creature belongs to, or the character itself.
         static PlayerCharacter GetMaster(PlayerCharacter Body)
         {

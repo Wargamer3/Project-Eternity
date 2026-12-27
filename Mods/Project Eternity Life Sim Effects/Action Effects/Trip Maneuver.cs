@@ -43,7 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             float Reach = OverworldEncounter.GetMeleeReachUnits(Character, Target, null) + PracticeMath.ToUnits(ReachBonusFeet);
-            return AthleticsManeuverRules.HasManeuverHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= Reach;
+            return AthleticsManeuverRules.HasManeuverHand(Fight, Character, RollNames.Trip) && CombatFrame.Distance(Character, Target) <= Reach;
         }
 
         public override int GetAIWeakening(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
@@ -70,7 +70,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Weapon Weapon = GetTripWeapon(Fight, Character, Target);
             if (Weapon == null)
             {
-                AthleticsManeuverRules.FreeManeuverHand(Character);
+                AthleticsManeuverRules.FreeManeuverHand(Character, RollNames.Trip);
             }
 
             int Penalty = AthleticsManeuverRules.GetMultipleAttackPenalty(Character, Weapon);
@@ -137,7 +137,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Weapon.EnsureTraits();
-            if (Weapon.HasTraitAsset(TripTraitPath))
+            if (Weapon.HasTraitAsset(TripTraitPath) || SpaceSharing.TripsWithAnyAttack(Character, Target))
             {
                 return true;
             }

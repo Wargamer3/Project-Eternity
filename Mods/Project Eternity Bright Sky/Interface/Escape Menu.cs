@@ -1,7 +1,6 @@
 using System;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Graphics;
-using ProjectEternity.Core.ControlHelper;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -57,6 +56,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string PowderSecondLine = "Powder";
 
         private readonly BrightSkyInterface Interface;
+        private readonly PlayerPad Pad;
         private readonly ItemPack Pack;
         private readonly Item EscapePowder;
 
@@ -76,8 +76,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// EscapePowder is the item the page counts and spends; without one, leaving costs half the money unless the floor is clear.
         /// </summary>
-        public EscapeMenu(BrightSkyInterface Interface, ItemPack Pack, Item EscapePowder)
+        public EscapeMenu(BrightSkyInterface Interface, PlayerPad Pad, ItemPack Pack, Item EscapePowder)
         {
+            this.Pad = Pad;
             this.Interface = Interface;
             this.Pack = Pack;
             this.EscapePowder = EscapePowder;
@@ -157,7 +158,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public PageResults Update()
         {
             int PreviousRow = Row;
-            if (InputHelper.InputUpPressed() || InputHelper.InputDownPressed())
+            if (Pad.InputUpPressed() || Pad.InputDownPressed())
             {
                 if (Row != YesRow)
                 {
@@ -170,7 +171,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             PageResults Result = PageResults.None;
-            if (InputHelper.InputConfirmPressed())
+            if (Pad.InputConfirmPressed())
             {
                 if (Row == YesRow && TownQuestion != null)
                 {
@@ -204,7 +205,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Player.Sounds.Play(DungeonSoundNumbers.MenuCursor);
             }
 
-            if (InputHelper.InputCancelPressed())
+            if (Pad.InputCancelPressed())
             {
                 Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 Result = PageResults.Back;

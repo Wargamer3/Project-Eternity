@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Graphics;
@@ -28,11 +29,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const int ToolKeepScore = 15;
         private const int ScrollKeepScore = -15;
         private const int ItemTypeKeepScore = 30;
+        private const double DiscardAnimationSeconds = 0.6;
+        private const float DiscardAnimationRise = 0.2f;
         private static readonly string[] ArrayCardElement = new string[] { TerrainSorcererStreet.FireElement, TerrainSorcererStreet.WaterElement, TerrainSorcererStreet.EarthElement, TerrainSorcererStreet.AirElement };
 
         private int MaximumCardsAllowed;
         private Card PendingDiscard;
         private int ConfirmCursor;
+        private Card DiscardedCard;
+        private int DiscardedCardIndex;
+        private double DiscardSeconds;
 
         public ActionPanelDiscardCardPhase(SorcererStreetMap Map)
             : base(PanelName, Map, null)
@@ -344,6 +350,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
+            if (DiscardedCard != null)
+            {
+                DiscardSeconds += gameTime.ElapsedGameTime.TotalSeconds;
+                if (DiscardSeconds >= DiscardAnimationSeconds)
+                {
+                    FinishDiscard();
+                }
+                return;
+            }
+
             if (PendingDiscard == null)
             {
                 base.DoUpdate(gameTime);
@@ -383,8 +399,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void DiscardCard(Card CardSelected)
         {
+            DiscardedCard = CardSelected;
+            DiscardedCardIndex = ActivePlayer.ListCardInHand.IndexOf(CardSelected);
+            DiscardSeconds = 0;
             ActivePlayer.ListCardInHand.Remove(CardSelected);
+            SorcererStreetAudio.PlayCardDiscarded(Map);
+        }
 
+        private void FinishDiscard()
+        {
+            DiscardedCard = null;
             if (ActivePlayer.ListCardInHand.Count <= MaximumCardsAllowed)
             {
                 RemoveFromPanelList(this);
@@ -400,8 +424,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return new ActionPanelDiscardCardPhase(Map);
         }
 
+        private void DrawDiscardAnimation(CustomSpriteBatch g)
+        {
+            for (int C = 0; C < ActivePlayer.ListCardInHand.Count; C++)
+            {
+                int HandPosition = C;
+                if (C >= DiscardedCardIndex)
+                {
+                    HandPosition = C + 1;
+                }
+
+                Texture2D sprHandCard = HandCardDisplay.GetImage(Map, ActivePlayer.ListCardInHand[C], ActivePlayer, ActivePlayer);
+                DrawCardMiniature(g, sprHandCard, Color.White, false, GetHandCardCenter(HandPosition).X, HandCardScale, 0f, 0f);
+            }
+
+            float Progress = Convert.ToSingle(DiscardSeconds / DiscardAnimationSeconds);
+            float Scale = HandCardScale * (1 - Progress / 2);
+            Vector2 DiscardPosition = GetHandCardCenter(DiscardedCardIndex) - new Vector2(0, Progress * DiscardAnimationRise * Constants.Height);
+            Texture2D sprDiscardedCard = HandCardDisplay.GetImage(Map, DiscardedCard, ActivePlayer, ActivePlayer);
+            Card.DrawCardMiniatureCentered(g, sprDiscardedCard, GameScreen.sprPixel, Color.White * (1 - Progress), DiscardPosition.X, DiscardPosition.Y, -Scale, Scale, false);
+        }
+
         public override void Draw(CustomSpriteBatch g)
         {
+            if (DiscardedCard != null)
+            {
+                DrawDiscardAnimation(g);
+                ActionPanelPlayerDefault.DrawPlayerInformation(g, Map, ActivePlayer);
+                return;
+            }
+
             float Ratio = Constants.Height / 720f;
             int BoxWidth = (int)(353 * Ratio);
             int BoxHeight = (int)(40 * Ratio);

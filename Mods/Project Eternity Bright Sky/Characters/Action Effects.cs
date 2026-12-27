@@ -322,9 +322,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool GetCharacterPosition(int CharacterId, out Vector3 Position)
         {
             Position = Vector3.Zero;
-            if (CharacterId == ActionCollisionPrimitive.PlayerCharacterId && Monsters.Player != null)
+            ActionCharacter FloorPlayer = Monsters.GetTarget(CharacterId);
+            if (FloorPlayer != null)
             {
-                Position = Monsters.Player.Position;
+                Position = FloorPlayer.Position;
                 return true;
             }
 
@@ -383,9 +384,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool GetCharacterFacing(int CharacterId, out float Facing)
         {
             Facing = 0f;
-            if (CharacterId == ActionCollisionPrimitive.PlayerCharacterId && Monsters.Player != null)
+            ActionCharacter FloorPlayer = Monsters.GetTarget(CharacterId);
+            if (FloorPlayer != null)
             {
-                Facing = Monsters.Player.Facing;
+                Facing = FloorPlayer.Facing;
                 return true;
             }
 
@@ -404,9 +406,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public string GetCharacterSoundBank(int CharacterId)
         {
-            if (CharacterId == ActionCollisionPrimitive.PlayerCharacterId && Monsters.Player != null)
+            ActionCharacter FloorPlayer = Monsters.GetTarget(CharacterId);
+            if (FloorPlayer != null)
             {
-                return Monsters.Player.Character.SoundBank;
+                return FloorPlayer.Character.SoundBank;
             }
 
             ActionMonster ActiveMonster = Monsters.GetMonster(CharacterId);
@@ -425,9 +428,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool GetCharacterEntryPosition(int CharacterId, int Group, out Vector3 Position)
         {
             Position = Vector3.Zero;
-            if (CharacterId == ActionCollisionPrimitive.PlayerCharacterId && Monsters.Player != null)
+            ActionCharacter FloorPlayer = Monsters.GetTarget(CharacterId);
+            if (FloorPlayer != null)
             {
-                Position = Monsters.Player.GetEntryPosition(Group);
+                Position = FloorPlayer.GetEntryPosition(Group);
                 return true;
             }
 
@@ -450,9 +454,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool GetFirstEntryPosition(int CharacterId, out Vector3 Position)
         {
             Position = Vector3.Zero;
-            if (CharacterId == ActionCollisionPrimitive.PlayerCharacterId && Monsters.Player != null)
+            ActionCharacter FloorPlayer = Monsters.GetTarget(CharacterId);
+            if (FloorPlayer != null)
             {
-                Position = Monsters.Player.GetEntryPosition(ActionEntryObject.GroupTarget);
+                Position = FloorPlayer.GetEntryPosition(ActionEntryObject.GroupTarget);
                 return true;
             }
 
@@ -472,9 +477,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool GetCharacterFramePosition(int CharacterId, string FrameName, out Vector3 Position)
         {
             Position = Vector3.Zero;
-            if (CharacterId == ActionCollisionPrimitive.PlayerCharacterId && Monsters.Player != null)
+            ActionCharacter FloorPlayer = Monsters.GetTarget(CharacterId);
+            if (FloorPlayer != null)
             {
-                return Monsters.Player.GetFramePosition(FrameName, out Position);
+                return FloorPlayer.GetFramePosition(FrameName, out Position);
             }
 
             ActionMonster ActiveMonster = Monsters.GetMonster(CharacterId);
@@ -494,9 +500,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             Matrix FrameWorld = Matrix.Identity;
             bool HasFrame = false;
-            if (CharacterId == ActionCollisionPrimitive.PlayerCharacterId && Monsters.Player != null)
+            ActionCharacter FloorPlayer = Monsters.GetTarget(CharacterId);
+            if (FloorPlayer != null)
             {
-                HasFrame = Monsters.Player.GetObjectWorld(FrameName, out FrameWorld);
+                HasFrame = FloorPlayer.GetObjectWorld(FrameName, out FrameWorld);
             }
             else
             {

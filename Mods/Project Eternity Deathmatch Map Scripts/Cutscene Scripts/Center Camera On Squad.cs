@@ -43,49 +43,14 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             public override void Update(Microsoft.Xna.Framework.GameTime gameTime)
             {
-                bool IsFinished = true;
-                if (Map.CursorPosition.X < CursorPosition.X)
-                {
-                    Map.CursorPosition.X++;
-                    IsFinished = false;
-                }
-                else if (Map.CursorPosition.X > CursorPosition.X)
-                {
-                    Map.CursorPosition.X--;
-                    IsFinished = false;
-                }
+                bool IsFinished = !Map.UpdateCamera(gameTime);
 
-                if (Map.CursorPosition.Y < CursorPosition.Y)
+                float DistanceX = CursorPosition.X - Map.CursorPosition.X;
+                float DistanceY = CursorPosition.Y - Map.CursorPosition.Y;
+                if (DistanceX != 0 || DistanceY != 0)
                 {
-                    Map.CursorPosition.Y++;
-                    IsFinished = false;
-                }
-                else if (Map.CursorPosition.Y > CursorPosition.Y)
-                {
-                    Map.CursorPosition.Y--;
-                    IsFinished = false;
-                }
-
-                //Update the camera if needed.
-                if (Map.CursorPosition.X - Map.Camera2DPosition.X - 3 < 0 && Map.Camera2DPosition.X > -3)
-                {
-                    --Map.Camera2DPosition.X;
-                    IsFinished = false;
-                }
-                else if (Map.CursorPosition.X - Map.Camera2DPosition.X >= Map.ScreenSize.X / 2 && Map.Camera2DPosition.X + Map.ScreenSize.X < Map.MapSize.X + 3)
-                {
-                    ++Map.Camera2DPosition.X;
-                    IsFinished = false;
-                }
-
-                if (Map.CursorPosition.Y - Map.Camera2DPosition.Y - 3 < 0 && Map.Camera2DPosition.Y > -3)
-                {
-                    --Map.Camera2DPosition.Y;
-                    IsFinished = false;
-                }
-                else if (Map.CursorPosition.Y - Map.Camera2DPosition.Y >= Map.ScreenSize.Y / 2 && Map.Camera2DPosition.Y + Map.ScreenSize.Y < Map.MapSize.Y + 3)
-                {
-                    ++Map.Camera2DPosition.Y;
+                    Map.CursorPosition.X += Math.Sign(DistanceX) * Math.Min(Map.TileSize.X, Math.Abs(DistanceX));
+                    Map.CursorPosition.Y += Math.Sign(DistanceY) * Math.Min(Map.TileSize.Y, Math.Abs(DistanceY));
                     IsFinished = false;
                 }
 

@@ -41,6 +41,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             PlayerCharacter WarnedCombatant = Params.BattleContext.Opponent;
             WarnedCombatant.Combat.InitiativeCircumstanceBonus = Math.Max(WarnedCombatant.Combat.InitiativeCircumstanceBonus, _Bonus);
+            if (WarnedCombatant == Params.BattleContext.Self)
+            {
+                Params.BattleContext.Fight.Report(new CombatLogLine().AddCombatant(WarnedCombatant).AddText(" senses danger."));
+                return "Senses danger";
+            }
+
             Params.BattleContext.Fight.Report(new CombatLogLine().AddCombatant(Params.BattleContext.Self).AddText(" warns ").AddCombatant(WarnedCombatant).AddText(" of danger."));
             return "Warned";
         }

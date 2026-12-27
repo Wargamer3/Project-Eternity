@@ -10,6 +10,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // how the spell pushes or pulls it, the afflictions it gives, and the temporary Hit Points the spell user gains from it.
     public sealed class SpellOutcomeRules
     {
+        // What a loosened grip takes from the attacks with the weapon, as after a Disarm.
+        private const int LooseGripPenalty = 2;
+
         // A temporary immunity this short is counted in the rounds of the encounter; a longer one, or one gained outside an encounter, in hours of the world.
         private const int EncounterImmunityRounds = 10;
         private const double HoursPerRound = 6d / 3600d;
@@ -58,6 +61,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string EndsSpellWhen;
         // The degree of the result at which the creature can't move into the zones of the spell anymore. Empty for none.
         public string BarsZonesWhen;
+        // The creature the zones are barred to can't come closer to the user of the spell in them.
+        public bool RepelsBarredCreature;
         // The conditions of the spell the creature becomes temporarily immune to once it had them, as one a swarm of fireflies can't blind again.
         public List<SpellConditionImmunity> ListConditionImmunity;
         // The abilities of its user the spell uses up for a time once it is cast, as a healing that comes back 10 minutes later.
@@ -144,6 +149,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string KillsWhen;
         // The degree of the save on which the creature is sent away. Empty for none.
         public string BanishesWhen;
+        // The result that has the creature drop the weapons it holds, or only one, and the one that only loosens its grip. Empty for none.
+        public string DropsWeaponsWhen;
+        public bool DropsOneWeapon;
+        public string LoosensGripWhen;
+        // The circumstance bonus of the creatures to their saves against it in a fight.
+        public int SaveCircumstanceBonus;
+        // Its user goes on with another action on the creatures whose result says so.
+        public bool GoesOnWithResult;
         // The spell that granted this one, and the degree at which it ends. Empty for a spell that leaves it as it is.
         public ActiveSpell GrantingSpell;
         public string EndsGrantingSpellWhen;
@@ -237,6 +250,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Dictionary<string, int> DicLoweredResistanceByType;
         public int RaisedSaveBonus;
         public SaveReaction RaisingReaction;
+        // What the results of the check of a reaction give the save that triggered it.
+        public readonly List<SaveAid> ListSaveAid;
         // The hurt what it gives for a time waits for, as temporary Hit Points for the creature it leaves standing. Null when that comes at once.
         public HurtEvent GivesAfterHurt;
         // The check the spell user makes against each foe the cast reaches, whose degree gives what depends on one. Null for a cast without a check.
@@ -245,6 +260,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly SpellTreatment Treatment;
         // What the spell user remembers of the creatures the cast reaches.
         public readonly List<SpellCreatureMemory> ListCreatureMemory;
+        // How the result of its check changes that.
+        public readonly List<SpellMemoryChange> ListMemoryChange;
         // The creature the range of the spell starts from: its user, or the animal it is cast through. Null for a spell that starts without a cast.
         public PlayerCharacter Origin;
         // The degree of its check at which the spell user is hidden from the creature, whose attention it diverts. Empty for a spell that doesn't.
@@ -266,6 +283,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Treatment = new SpellTreatment();
             ListCreatureMemory = new List<SpellCreatureMemory>();
+            ListMemoryChange = new List<SpellMemoryChange>();
             ListGivenHitPoints = new List<DamageExpression>();
             HidesUserWhen = string.Empty;
             HidesUserLongerWhen = string.Empty;
@@ -280,11 +298,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EndsForCreatureWhen = string.Empty;
             EndsSpellWhen = string.Empty;
             BarsZonesWhen = string.Empty;
+            RepelsBarredCreature = false;
             ZoneGrowthWhen = string.Empty;
             HitPointsExcludedTraitPaths = string.Empty;
             FlightIgnoresReactionsWhen = string.Empty;
             BlocksObservationWhen = string.Empty;
             ListSpellUserDamage = new List<DamagePacket>();
+            ListSaveAid = new List<SaveAid>();
             ListConditionImmunity = new List<SpellConditionImmunity>();
             ListCooldown = new List<AbilityCooldown>();
             ListReadiedAbility = new List<string>();
@@ -297,6 +317,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DischargedDamageType = string.Empty;
             KillsWhen = string.Empty;
             BanishesWhen = string.Empty;
+            DropsWeaponsWhen = string.Empty;
+            DropsOneWeapon = false;
+            LoosensGripWhen = string.Empty;
+            SaveCircumstanceBonus = 0;
+            GoesOnWithResult = false;
             EndsGrantingSpellWhen = string.Empty;
             ListForcedMovement = new List<SpellForcedMovement>();
             ListHurtShare = new List<SpellHurtShare>();
@@ -376,6 +401,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EndsForCreatureWhen = string.Empty;
             EndsSpellWhen = string.Empty;
             BarsZonesWhen = string.Empty;
+            RepelsBarredCreature = false;
             ListConditionImmunity.Clear();
             ListCooldown.Clear();
             ListReadiedAbility.Clear();
@@ -420,6 +446,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DischargedDamageType = string.Empty;
             KillsWhen = string.Empty;
             BanishesWhen = string.Empty;
+            DropsWeaponsWhen = string.Empty;
+            DropsOneWeapon = false;
+            LoosensGripWhen = string.Empty;
+            SaveCircumstanceBonus = 0;
+            GoesOnWithResult = false;
             GrantingSpell = null;
             EndsGrantingSpellWhen = string.Empty;
             GrapplingAttackName = "";
@@ -472,11 +503,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SparedCreatureCount = 0;
             RaisedSaveBonus = 0;
             RaisingReaction = null;
+            ListSaveAid.Clear();
             GivesAfterHurt = null;
             UserCheck = null;
             Treatment.Clear();
             Origin = null;
             ListCreatureMemory.Clear();
+            ListMemoryChange.Clear();
             HidesUserWhen = string.Empty;
             HidesUserLongerWhen = string.Empty;
             AddedHiddenTurns = 0;
@@ -522,7 +555,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 || LastingEffectWhen.Length > 0 || EndsForCreatureWhen.Length > 0
                 || ListZoneChange.Count > 0 || EndsSpellWhen.Length > 0 || BarsZonesWhen.Length > 0 || ListPersistentRecovery.Count > 0 || ListAfflictionChange.Count > 0
                 || TimedOutcome.GivesSomething() || ListResultDuration.Count > 0 || ExtendsSpellWhen.Length > 0 || WastesActionWhen.Length > 0 || SparesDefenderWhen.Length > 0
-                || BanishesWhen.Length > 0 || RaisesSaveWhen.Length > 0 || HungerRelief > 0 || ListSpellUserDamage.Count > 0 || WeaponFall != null || MovesFallenWeapon();
+                || DropsWeaponsWhen.Length > 0 || LoosensGripWhen.Length > 0
+                || BanishesWhen.Length > 0 || RaisesSaveWhen.Length > 0 || ListSaveAid.Count > 0 || HungerRelief > 0 || ListSpellUserDamage.Count > 0 || WeaponFall != null || MovesFallenWeapon();
         }
 
         // The creature gets what the spell gives while it lasts, when the degree of its result says so.
@@ -643,6 +677,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void RaiseSave(StrikeDegree Degree)
         {
+            foreach (SaveAid GivenAid in ListSaveAid)
+            {
+                GivenAid.Apply(Degree);
+            }
+
             if (RaisesSaveWhen.Length > 0 && FightRoll.ConditionMatches(RaisesSaveWhen, Degree))
             {
                 RaisingReaction.StatusBonus = Math.Max(RaisingReaction.StatusBonus, RaisedSaveBonus);
@@ -711,6 +750,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 foreach (SpellZone BarringZone in SourceSpell.ListZone)
                 {
                     BarringZone.GetCreatureState(Creature).IsBarred = true;
+                    BarringZone.GetCreatureState(Creature).IsRepelled = RepelsBarredCreature;
                 }
             }
         }
@@ -989,6 +1029,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EndForCreature(Creature, Degree);
             ChangeZonesForCreature(Creature, Degree, false, Field);
             DamageSpellUser(SpellUser, Degree, Field);
+            DisarmCreature(Creature, Degree, Field);
             EndSpell(Degree);
         }
 
@@ -1009,6 +1050,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Spell ReturnedSpell = SourceSpell.CastSpell;
                 CombatLogLine OpeningLine = new CombatLogLine().AddCombatant(SpellUser).AddText("'s ").AddAction(ReturnedSpell.Name).AddText(" turns against its user.");
                 Field.Spells.CastAutomaticDamage(SpellUser, SpellUser, ReturnedSpell.Name, ReturnedSpell.ListTraitsRelativePath, OpeningLine, ListDamage, false);
+            }
+        }
+
+        // The creature lets go of its weapons, or holds them less well, when the degree of its result says so.
+        public void DisarmCreature(PlayerCharacter Creature, StrikeDegree Degree, Skirmish Field)
+        {
+            OverworldEncounter Encounter = Creature.Combat.CombatEncounter;
+            if (Encounter == null)
+            {
+                return;
+            }
+
+            bool DropsWeapons = DropsWeaponsWhen.Length > 0 && FightRoll.ConditionMatches(DropsWeaponsWhen, Degree);
+            bool LoosensGrip = LoosensGripWhen.Length > 0 && FightRoll.ConditionMatches(LoosensGripWhen, Degree);
+            if (!DropsWeapons && !LoosensGrip)
+            {
+                return;
+            }
+
+            foreach (Weapon HeldWeapon in new List<Weapon>(Creature.Combat.GetHeldWeapons()))
+            {
+                if (!Creature.Combat.IsHoldingWeapon(HeldWeapon) || WeaponGrip.IsWorn(HeldWeapon))
+                {
+                    continue;
+                }
+
+                if (DropsWeapons && Encounter.DropHeldWeapon(Creature, HeldWeapon))
+                {
+                    Field.ReportOutcome(new CombatLogLine().AddCombatant(Creature).AddText(" drops ").AddAction(HeldWeapon.Name).AddText("."));
+                }
+                else if (LoosensGrip)
+                {
+                    Creature.Combat.RaiseWeaponGripPenalty(HeldWeapon, LooseGripPenalty);
+                }
+
+                if (DropsOneWeapon)
+                {
+                    return;
+                }
             }
         }
 
@@ -1138,6 +1218,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void NoteCheckedCreature(PlayerCharacter SpellUser, PlayerCharacter Creature, StrikeDegree Degree, Skirmish Fight)
         {
             RememberCreature(SpellUser, Creature);
+            foreach (SpellMemoryChange MemoryChange in ListMemoryChange)
+            {
+                MemoryChange.Apply(SpellUser, Creature, Degree);
+            }
+
             if (HidesUserWhen.Length > 0 && FightRoll.ConditionMatches(HidesUserWhen, Degree))
             {
                 int AddedTurns = 0;
@@ -1758,6 +1843,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.EndsForCreatureWhen = EndsForCreatureWhen;
             CopyRules.EndsSpellWhen = EndsSpellWhen;
             CopyRules.BarsZonesWhen = BarsZonesWhen;
+            CopyRules.RepelsBarredCreature = RepelsBarredCreature;
             CopyRules.ListConditionImmunity.AddRange(ListConditionImmunity);
             CopyRules.ListCooldown.AddRange(ListCooldown);
             CopyRules.ListReadiedAbility.AddRange(ListReadiedAbility);
@@ -1806,6 +1892,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.DischargedDamageType = DischargedDamageType;
             CopyRules.KillsWhen = KillsWhen;
             CopyRules.BanishesWhen = BanishesWhen;
+            CopyRules.DropsWeaponsWhen = DropsWeaponsWhen;
+            CopyRules.DropsOneWeapon = DropsOneWeapon;
+            CopyRules.LoosensGripWhen = LoosensGripWhen;
+            CopyRules.SaveCircumstanceBonus = SaveCircumstanceBonus;
+            CopyRules.GoesOnWithResult = GoesOnWithResult;
             CopyRules.GrantingSpell = GrantingSpell;
             CopyRules.EndsGrantingSpellWhen = EndsGrantingSpellWhen;
             CopyRules.GrapplingAttackName = GrapplingAttackName;
@@ -1862,10 +1953,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             CopyRules.RaisedSaveBonus = RaisedSaveBonus;
             CopyRules.RaisingReaction = RaisingReaction;
+            CopyRules.ListSaveAid.AddRange(ListSaveAid);
             CopyRules.GivesAfterHurt = GivesAfterHurt;
             CopyRules.UserCheck = UserCheck;
             CopyRules.Treatment.AddRules(Treatment);
             CopyRules.ListCreatureMemory.AddRange(ListCreatureMemory);
+            CopyRules.ListMemoryChange.AddRange(ListMemoryChange);
             CopyRules.HidesUserWhen = HidesUserWhen;
             CopyRules.HidesUserLongerWhen = HidesUserLongerWhen;
             CopyRules.AddedHiddenTurns = AddedHiddenTurns;

@@ -193,6 +193,20 @@ namespace ProjectEternity.Core.Editor
             return null;
         }
 
+        /// <summary>
+        /// Turns "Content/Deathmatch/Maps/Folder/Map.pem" into "Deathmatch/Folder/Map".
+        /// </summary>
+        public static string GetMapPathWithType(string ItemPath)
+        {
+            string ContentFolder = "Content/";
+            string MapFolder = "/Maps/";
+            int MapFolderIndex = ItemPath.IndexOf(MapFolder);
+            string MapType = ItemPath.Substring(ContentFolder.Length, MapFolderIndex - ContentFolder.Length);
+            string MapPath = ItemPath.Substring(0, ItemPath.Length - 4).Substring(MapFolderIndex + MapFolder.Length);
+
+            return MapType + "/" + MapPath;
+        }
+
         public static string GetItemPathInRoot(string RootPath, string ItemPath)
         {
             MenuFilter OutMenu;

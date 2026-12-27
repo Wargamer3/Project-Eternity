@@ -4,7 +4,6 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
-using ProjectEternity.Core.ControlHelper;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -122,6 +121,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MenuPages.Save, MenuPages.Options, MenuPages.Manual };
 
         private readonly BrightSkyInterface Interface;
+        private readonly PlayerPad Pad;
         private readonly ItemMenu ItemPage;
         private readonly WeaponMenu WeaponPage;
         private readonly EscapeMenu LeavePage;
@@ -257,8 +257,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsJumping;
         public int JumpMap;
 
-        public DungeonMenu(BrightSkyInterface Interface, ItemMenu ItemPage, WeaponMenu WeaponPage, EscapeMenu LeavePage, AlliesMenu AlliesPage, OptionMenu OptionPage)
+        public DungeonMenu(BrightSkyInterface Interface, PlayerPad Pad, ItemMenu ItemPage, WeaponMenu WeaponPage, EscapeMenu LeavePage, AlliesMenu AlliesPage, OptionMenu OptionPage)
         {
+            this.Pad = Pad;
             this.Interface = Interface;
             this.ItemPage = ItemPage;
             this.WeaponPage = WeaponPage;
@@ -287,6 +288,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 return State != MenuStates.Closed;
             }
+        }
+
+        /// <summary>
+        /// The menu goes at once, what its pages hold put back, as the game takes the player away from it.
+        /// </summary>
+        public void CloseAtOnce()
+        {
+            if (ItemPage.IsOpen)
+            {
+                ItemPage.Close();
+            }
+
+            WeaponPage.CloseAtOnce();
+            State = MenuStates.Closed;
         }
 
         /// <summary>
@@ -528,12 +543,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void UpdateMain()
         {
             int PreviousSelected = Selected;
-            if (InputHelper.InputUpPressed() || InputHelper.InputLeftPressed())
+            if (Pad.InputUpPressed() || Pad.InputLeftPressed())
             {
                 Selected = (Selected + SlotCount - 1) % SlotCount;
             }
 
-            if (InputHelper.InputRightPressed() || InputHelper.InputDownPressed())
+            if (Pad.InputRightPressed() || Pad.InputDownPressed())
             {
                 Selected = (Selected + 1) % SlotCount;
             }
@@ -546,11 +561,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Vector2 Rest = GetIconRestPosition(Selected);
             CursorPosition += (new Vector2(Rest.X - CursorOffsetX, Rest.Y) - CursorPosition) / CursorEase;
 
-            if (InputHelper.InputConfirmPressed())
+            if (Pad.InputConfirmPressed())
             {
                 OpenPage(ArraySlotPage[Selected]);
             }
-            else if (InputHelper.InputCancelPressed())
+            else if (Pad.InputCancelPressed())
             {
                 Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 State = MenuStates.Exit;
@@ -720,7 +735,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (IsBoardPage())
             {
-                UpdateBoardPage(ShopBoardMenu.GetPressedPadBits(), true);
+                UpdateBoardPage(ShopBoardMenu.GetPressedPadBits(Pad), true);
                 if (Page == MenuPages.Move && WorldMap.Result == WorldMapPage.PageResults.Jump)
                 {
                     WorldMap.Result = WorldMapPage.PageResults.None;

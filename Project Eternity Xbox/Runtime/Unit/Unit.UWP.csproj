@@ -15,6 +15,7 @@
     <ProjectReference Include="..\Constants\Constants.UWP.csproj"><Name>Constants.UWP</Name></ProjectReference>
     <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Rendering\Rendering.UWP.csproj"><Name>Rendering.UWP</Name></ProjectReference>
     <ProjectReference Include="..\FMOD\FMOD.UWP.csproj"><Name>FMOD.UWP</Name></ProjectReference>
     <Compile Include="$(RuntimeSource)Animation Info.cs"><Link>Shared\Animation Info.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Attack\Attack Context.cs"><Link>Shared\Attack\Attack Context.cs</Link></Compile>
@@ -55,6 +56,7 @@
     <Compile Include="$(RuntimeSource)Terrain\Restrictions\Unit Size Restriction.cs"><Link>Shared\Terrain\Restrictions\Unit Size Restriction.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Restrictions\Unit Type Restriction.cs"><Link>Shared\Terrain\Restrictions\Unit Type Restriction.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)UnitMap3D.cs"><Link>Shared\UnitMap3D.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)UnitModel3D.cs"><Link>Shared\UnitModel3D.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Unit\Stats Boosts.cs"><Link>Shared\Unit\Stats Boosts.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Restrictions\Tag Restriction.cs"><Link>Shared\Terrain\Restrictions\Tag Restriction.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Unit\Unit Stats.cs"><Link>Shared\Unit\Unit Stats.cs</Link></Compile>

@@ -9,6 +9,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // How often the followers look where the leader went, in seconds.
         const double LookInterval = 0.25d;
+        // How often a creature that is away from its place is sent back, in seconds.
+        const double StrayInterval = 2d;
         // How long the group lies defeated before it is brought back outside, in seconds.
         const double DefeatDelay = 3d;
         // The followers walk in line, one cell behind the other, and set off again once the leader is this much further.
@@ -22,6 +24,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The locks the group was told about.
         readonly HashSet<DungeonLock> SetKnownLock;
         double LookDelay;
+        double StrayDelay;
         double DefeatedTime;
 
         public DungeonGroup(NavMapGameManager Manager, PlaySession Session, DungeonRun Run)
@@ -248,6 +251,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             DefeatedTime = 0d;
+            StrayDelay -= ElapsedSeconds;
+            if (StrayDelay <= 0d)
+            {
+                StrayDelay = StrayInterval;
+                Place.Dwellers.SendOneHome(Place, GetBodies());
+            }
+
             LookDelay -= ElapsedSeconds;
             if (LookDelay <= 0d)
             {
@@ -257,6 +267,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Place.FillFountains(Manager.Clock.HoursPassed);
                 FollowLeader();
             }
+        }
+
+        List<PlayerCharacter> GetBodies()
+        {
+            List<PlayerCharacter> ListBody = new List<PlayerCharacter>();
+            foreach (DungeonMember GroupMember in ListMember)
+            {
+                ListBody.Add(GroupMember.Body);
+            }
+
+            return ListBody;
         }
 
         // Once for each lock.

@@ -157,7 +157,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 StrikeDegree RolledDegree = GetDegree();
                 if (RolledDegree < StrikeDegree.Success && !FailsCritically)
                 {
-                    OwnReroll = Fight.AskAttackReroll(new CheckEvent(SpellUser, CheckEvent.CheckKinds.Attack, "", RolledDegree), Target, Natural, UsesFortune);
+                    OwnReroll = Fight.AskAttackReroll(new CheckEvent(SpellUser, CheckEvent.CheckKinds.Attack, "", RolledDegree), null, Target, Natural, UsesFortune);
                 }
 
                 Stage = Stages.OfferOwnReroll;
@@ -332,7 +332,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             UsesFortune = SpellUser.ActiveSpells.UseRollFortune(RollNames.SpellAttack, HasMisfortune);
-            if (HasMisfortune)
+            bool IsDisrupted = false;
+            if (HasMisfortune != UsesFortune)
+            {
+                FateTwist Twist = FateTwist.Offer(SpellUser, HasMisfortune);
+                Bonus += Math.Max(0, Twist.CircumstanceBonus - CircumstanceBonus);
+                CircumstanceBonus = Math.Max(CircumstanceBonus, Twist.CircumstanceBonus);
+                IsDisrupted = Twist.IsDisrupted;
+            }
+
+            if (IsDisrupted)
+            {
+                // The roll had its fortune: nothing else changes it.
+                UsesFortune = true;
+            }
+            else if (HasMisfortune)
             {
                 Natural = FightRoll.RollWithMisfortune(SpellUser, Natural, Natural, UsesFortune);
                 UsesFortune = false;
@@ -369,6 +383,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return SaveDifficulty.GetDC(Target, Roll.SpellOutcome.AttackAgainstSave);
             }
 
+            int ReplacementArmor = Reactions.GetReplacementArmor();
+            if (ReplacementArmor > 0)
+            {
+                return ReplacementArmor;
+            }
+
             int Defense = Math.Max(Fight.GetDefenseBonus(Target, true, false), ReactionArmor);
             int CoverBonus = TakenCover.GetArmorBonus(Fight, Target, IsRanged);
             if (IsRanged)
@@ -389,7 +409,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Defense = Math.Max(0, Defense - Roll.SpellOutcome.CircumstanceArmorReduction);
             // A countermeasure against the cast gives its target a status bonus to its Armor Class against it, which doesn't stack with its own.
-            int ExtraStatusArmor = Math.Max(0, AttackSpell.DefenseStatusBonus - Target.ActiveSpells.GetBonus("Status", "AC"));
+            int GivenStatusArmor = Math.Max(AttackSpell.DefenseStatusBonus, Reactions.GetStatusArmor());
+            int ExtraStatusArmor = Math.Max(0, GivenStatusArmor - Target.ActiveSpells.GetBonus("Status", "AC"));
             ExtraStatusArmor = Math.Max(ExtraStatusArmor, Target.ActiveSpells.GetExtraBonusAgainst("Status", "AC", SpellUser));
             return Fight.ArmorOfStrike(Target, 0, Defense, Roll.SpellOutcome.TargetIsOffGuard) + ExtraStatusArmor;
         }
@@ -482,7 +503,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return StrikeDegree.CriticalFailure;
             }
 
-            return Roll.SpellOutcome.GetAttackDegree(Target, PracticeMath.Degree(Natural, Bonus, MultipleAttackPenalty, OtherArmor));
+            return Reactions.WorsenDegree(Roll.SpellOutcome.GetAttackDegree(Target, PracticeMath.Degree(Natural, Bonus, MultipleAttackPenalty, OtherArmor)));
         }
 
         // A hit a reaction delays waits for its spell to end. A hit a block takes in the target's place goes to the block. Otherwise, the creatures of the fight

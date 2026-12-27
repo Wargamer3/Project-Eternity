@@ -27,7 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return IsTrained(Character, AthleticsProficiency) || (Character.Combat.DisarmsWithThievery && IsTrained(Character, "Thievery"));
+            return Character.Combat.CanUseTrainedAction(AthleticsProficiency) || (Character.Combat.DisarmsWithThievery && IsTrained(Character, "Thievery"));
         }
 
         private static bool IsTrained(PlayerCharacter Character, string SkillName)
@@ -43,7 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return GetDisarmWeapon(Character, Target, DisarmTraitPath) != null || (AthleticsManeuverRules.HasManeuverHand(Fight, Character)
+            return GetDisarmWeapon(Character, Target, DisarmTraitPath) != null || (AthleticsManeuverRules.HasManeuverHand(Fight, Character, RollNames.Disarm)
                 && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null));
         }
 
@@ -89,7 +89,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Weapon DisarmWeapon = GetDisarmWeapon(Character, Selection.Holder, DisarmTraitPath);
             if (DisarmWeapon == null)
             {
-                AthleticsManeuverRules.FreeManeuverHand(Character);
+                AthleticsManeuverRules.FreeManeuverHand(Character, RollNames.Disarm);
             }
 
             Disarm(Encounter, Character, Selection.Holder, Selection.Weapon, DisarmWeapon, RandomHelper.Next(20) + 1);

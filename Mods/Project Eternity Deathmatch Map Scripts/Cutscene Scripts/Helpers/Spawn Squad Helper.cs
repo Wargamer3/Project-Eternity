@@ -116,8 +116,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                         AnimationSprite = new AnimatedSprite(Map.Content, "Animations/Bitmap Animations/" + AnimationPath,
                             new Microsoft.Xna.Framework.Vector2(
-                                (SpawnPosition.X - Map.Camera2DPosition.X) * Map.TileSize.X + Map.TileSize.X * 0.5f,
-                                (SpawnPosition.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y + Map.TileSize.Y * 0.5f), AnimationSpeed);
+                                SpawnPosition.X * Map.TileSize.X - Map.Camera2DPosition.X + Map.TileSize.X * 0.5f,
+                                SpawnPosition.Y * Map.TileSize.Y - Map.Camera2DPosition.Y + Map.TileSize.Y * 0.5f), AnimationSpeed);
                     }
                     else
                     {
@@ -307,7 +307,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         NewSquad.SquadAI.Load(AIPath);
                     }
 
-                    Map.SpawnSquad(PlayerIndex, NewSquad, LeaderToSpawnID, new Microsoft.Xna.Framework.Vector2(FinalPosition.X, FinalPosition.Y), (int)FinalPosition.Z);
+                    Microsoft.Xna.Framework.Vector3 SpawnGridPosition = Map.ConvertToGridPosition(FinalPosition);
+                    Map.SpawnSquad(PlayerIndex, NewSquad, LeaderToSpawnID, new Microsoft.Xna.Framework.Vector2(SpawnGridPosition.X, SpawnGridPosition.Y), (int)SpawnGridPosition.Z);
 
                     if (!string.IsNullOrEmpty(PartDropPath))
                     {

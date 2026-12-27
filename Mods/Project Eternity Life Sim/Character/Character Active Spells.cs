@@ -240,6 +240,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private static void StartAffecting(ActiveSpell AffectingSpell, PlayerCharacter AffectedCreature)
         {
             AffectedCreature.ActiveSpells.ListAffectingSpell.Add(AffectingSpell);
+            SpellPunishment.PunishNewSpell(AffectedCreature, AffectingSpell);
             RefreshAffectedCreature(AffectingSpell, AffectedCreature);
             if (AffectingSpell.Form != null && AffectingSpell.AnchorCondition.Length == 0)
             {
@@ -839,7 +840,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListTimedHitPoints.RemoveAt(HitPointsIndex);
         }
 
-        // The spell of the character that grants the spell at the path, as its breath of smoke. Null when none does.
+        // The spell that grants the character the spell at the path, as its breath of smoke, or as the beacon of an ally it stands beside. Null when none does.
         public ActiveSpell GetGrantingSpell(string SpellPath)
         {
             foreach (ActiveSpell OwnSpell in ListCastSpell)
@@ -847,6 +848,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (OwnSpell.GrantedSpellPath == SpellPath)
                 {
                     return OwnSpell;
+                }
+            }
+
+            foreach (ActiveSpell AffectingSpell in GetAffectingSpells())
+            {
+                if (AffectingSpell.SharedGrant != null && AffectingSpell.GrantedSpellPath == SpellPath)
+                {
+                    return AffectingSpell;
                 }
             }
 
@@ -862,6 +871,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (OwnSpell.GrantedCapability != null)
                 {
                     ListGrantedCapability.Add(OwnSpell.GrantedCapability);
+                }
+            }
+
+            foreach (ActiveSpell AffectingSpell in GetAffectingSpells())
+            {
+                if (AffectingSpell.SharedGrant != null && AffectingSpell.SpellUser != Character && AffectingSpell.GrantedCapability != null)
+                {
+                    ListGrantedCapability.Add(AffectingSpell.GrantedCapability);
                 }
             }
 
@@ -1248,6 +1265,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The spells that affect the character add their passive bonuses to those of its traits and feats, and those it cast what they give their user.
         public void ApplyPassiveBonuses()
         {
+            Character.UnarmedAttacks.ImproveFist();
             Character.UnarmedAttacks.ReplaceFist();
             foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
             {
@@ -2213,6 +2231,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Once the character tried the action, the spells that last until it does, as a grasp that makes its next Escape harder, end for it.
+        public void EndSpellsForAction(string ActionName)
+        {
+            foreach (ActiveSpell AffectingSpell in new List<ActiveSpell>(ListAffectingSpell))
+            {
+                if (BattleCondition.Listed(AffectingSpell.EndsAfterRolls, ActionName) && ListAffectingSpell.Contains(AffectingSpell))
+                {
+                    AffectingSpell.SpellUser.ActiveSpells.EndForCreature(AffectingSpell, Character);
+                }
+            }
+        }
+
         public bool IgnoresAttackHindrances()
         {
             foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
@@ -2347,7 +2377,54 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The best status bonus and the best circumstance bonus the spells affecting the character give to a check with the skill, counting bonuses to all skill checks.
         public int GetSkillBonus(string SkillName)
         {
-            return Math.Max(GetBonus("Status", "Skill"), GetBonus("Status", SkillName)) + Math.Max(GetBonus("Circumstance", "Skill"), GetBonus("Circumstance", SkillName));
+            return Math.Max(GetBonus("Status", "Skill"), GetBonus("Status", SkillName)) + Math.Max(GetBonus("Circumstance", "Skill"), GetBonus("Circumstance", SkillName))
+                + GetRaisedRankBonus(SkillName);
+        }
+
+        // The rank the character has with the skill once the spells on it count: one more than its own while it remembers another life.
+        public Proficiency.ProficiencyRanks GetRaisedSkillRank(string SkillPath, Proficiency.ProficiencyRanks OwnRank)
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.RaisedSkillPath.Length > 0 && AffectingSpell.RaisedSkillPath == SkillPath && OwnRank < AffectingSpell.RaisedSkillMaximumRank)
+                {
+                    return OwnRank + 1;
+                }
+            }
+
+            return OwnRank;
+        }
+
+        // What that rank adds to the modifier the character has with the skill.
+        private int GetRaisedRankBonus(string SkillPath)
+        {
+            Proficiency.ProficiencyRanks OwnRank = Character.Combat.GetOwnSkillRank(SkillPath);
+            Proficiency.ProficiencyRanks RaisedRank = GetRaisedSkillRank(SkillPath, OwnRank);
+            if (RaisedRank == OwnRank)
+            {
+                return 0;
+            }
+
+            if (OwnRank == Proficiency.ProficiencyRanks.None)
+            {
+                return Character.Level + PracticeMath.RankBonus(RaisedRank) - Character.Combat.GetUntrainedBonus(SkillPath);
+            }
+
+            return PracticeMath.RankBonus(RaisedRank) - PracticeMath.RankBonus(OwnRank);
+        }
+
+        // True when a natural 1 doesn't lower the result of the roll (RollNames).
+        public bool SteadiesRoll(string RollName)
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.SteadiedRolls.Length > 0 && RollNames.Includes(AffectingSpell.SteadiedRolls, RollName))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // What the bonuses to some checks of the skill alone, as the Athletics checks of attacks, add to those the character has for every check of it (GetSkillBonus).
@@ -2377,7 +2454,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The best status bonus to Speed, from the character's actions, from the terrain it favors or from the spells affecting it.
         public int GetStatusSpeedBonusFeet()
         {
-            return Math.Max(Math.Max(Character.Combat.StatusSpeedBonusFeet, Character.Combat.WildSkills.GetSpeedBonusFeet()), GetBonus("Status", "Speed"));
+            int OwnBonusFeet = Math.Max(Character.Combat.StatusSpeedBonusFeet, Character.Combat.WildSkills.GetSpeedBonusFeet());
+            return Math.Max(Math.Max(OwnBonusFeet, Character.Combat.GetWoundedSpeedBonusFeet()), GetBonus("Status", "Speed"));
         }
 
         // The extra feet per foot moved that difficult terrain doesn't cost the character: the most one of its spells gives.

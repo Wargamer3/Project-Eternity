@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Graphics;
-using ProjectEternity.Core.ControlHelper;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -44,6 +43,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int TagFrameHeight = 0x18;
 
         private readonly BrightSkyInterface Interface;
+        private readonly PlayerPad Pad;
         private readonly ItemPack Pack;
         private readonly MenuMessages Messages;
         private readonly WeaponValueBoard ValueBoard;
@@ -72,8 +72,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public int ShownMessage;
 
-        public WeaponCustomizer(BrightSkyInterface Interface, ItemPack Pack, MenuMessages Messages)
+        public WeaponCustomizer(BrightSkyInterface Interface, PlayerPad Pad, ItemPack Pack, MenuMessages Messages)
         {
+            this.Pad = Pad;
             this.Interface = Interface;
             this.Pack = Pack;
             this.Messages = Messages;
@@ -111,7 +112,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ++MenuTicks;
             if (ShownMessage != MenuMessages.NoMessage)
             {
-                if (InputHelper.InputConfirmPressed() || InputHelper.InputCancelPressed())
+                if (Pad.InputConfirmPressed() || Pad.InputCancelPressed())
                 {
                     ShownMessage = MenuMessages.NoMessage;
                 }
@@ -119,7 +120,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            if (InputHelper.InputCancelPressed())
+            if (Pad.InputCancelPressed())
             {
                 Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 if (HeldAttachment != null)
@@ -134,19 +135,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            if (MenuKeys.IsPreviousPressed())
+            if (MenuKeys.IsPreviousPressed(Pad))
             {
                 ChangeTagPage(WeaponValueBoard.PageCount - 1);
             }
-            else if (MenuKeys.IsNextPressed())
+            else if (MenuKeys.IsNextPressed(Pad))
             {
                 ChangeTagPage(1);
             }
-            else if (InputHelper.InputConfirmPressed())
+            else if (Pad.InputConfirmPressed())
             {
                 PressConfirm();
             }
-            else if (InputHelper.InputSkipPressed())
+            else if (Pad.InputSkipPressed())
             {
                 PressSquare();
             }
@@ -191,11 +192,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             switch (Area)
             {
                 case Areas.Weapon:
-                    if (InputHelper.InputRightPressed())
+                    if (Pad.InputRightPressed())
                     {
                         SelectCell((TopRow + WeaponSideRow) * PersonalBoard.ColumnCount);
                     }
-                    else if (InputHelper.InputDownPressed())
+                    else if (Pad.InputDownPressed())
                     {
                         SelectTags();
                     }
@@ -210,7 +211,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case Areas.Trash:
-                    if (InputHelper.InputLeftPressed() || InputHelper.InputUpPressed())
+                    if (Pad.InputLeftPressed() || Pad.InputUpPressed())
                     {
                         SelectCell((TopRow + PersonalBoard.VisibleRowCount) * PersonalBoard.ColumnCount - 1);
                     }
@@ -266,11 +267,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private void MoveInSockets()
         {
-            if (InputHelper.InputLeftPressed())
+            if (Pad.InputLeftPressed())
             {
                 Socket = Math.Max(0, Socket - 1);
             }
-            else if (InputHelper.InputRightPressed())
+            else if (Pad.InputRightPressed())
             {
                 if (Socket < SocketCount - 1)
                 {
@@ -281,7 +282,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     SelectCell(TopRow * PersonalBoard.ColumnCount);
                 }
             }
-            else if (InputHelper.InputDownPressed())
+            else if (Pad.InputDownPressed())
             {
                 SelectTags();
             }
@@ -290,7 +291,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void MoveInBoard()
         {
             int Column = Cell % PersonalBoard.ColumnCount;
-            if (InputHelper.InputLeftPressed())
+            if (Pad.InputLeftPressed())
             {
                 if (Column > 0)
                 {
@@ -301,7 +302,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     SelectSockets(SocketCount - 1);
                 }
             }
-            else if (InputHelper.InputRightPressed())
+            else if (Pad.InputRightPressed())
             {
                 if (Column < PersonalBoard.ColumnCount - 1)
                 {
@@ -312,11 +313,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Area = Areas.Trash;
                 }
             }
-            else if (InputHelper.InputUpPressed() && Cell >= PersonalBoard.ColumnCount)
+            else if (Pad.InputUpPressed() && Cell >= PersonalBoard.ColumnCount)
             {
                 SelectCell(Cell - PersonalBoard.ColumnCount);
             }
-            else if (InputHelper.InputDownPressed() && Cell + PersonalBoard.ColumnCount < ItemPack.AttachmentCapacity)
+            else if (Pad.InputDownPressed() && Cell + PersonalBoard.ColumnCount < ItemPack.AttachmentCapacity)
             {
                 SelectCell(Cell + PersonalBoard.ColumnCount);
             }
@@ -334,7 +335,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             bool IsFirstRow = TagRow == 0 || (IsMonsterPage() && TagRow % MonsterRowCount == 0);
             bool IsLastRow = TagRow == GetTagRowCount() - 1 || (IsMonsterPage() && TagRow % MonsterRowCount == MonsterRowCount - 1);
-            if (InputHelper.InputUpPressed())
+            if (Pad.InputUpPressed())
             {
                 if (IsFirstRow)
                 {
@@ -345,15 +346,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     --TagRow;
                 }
             }
-            else if (InputHelper.InputDownPressed() && !IsLastRow)
+            else if (Pad.InputDownPressed() && !IsLastRow)
             {
                 ++TagRow;
             }
-            else if (InputHelper.InputLeftPressed() && IsMonsterPage() && TagRow >= MonsterRowCount)
+            else if (Pad.InputLeftPressed() && IsMonsterPage() && TagRow >= MonsterRowCount)
             {
                 TagRow -= MonsterRowCount;
             }
-            else if (InputHelper.InputRightPressed())
+            else if (Pad.InputRightPressed())
             {
                 if (IsMonsterPage() && TagRow < MonsterRowCount)
                 {
@@ -509,6 +510,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsHeldFromSocket = false;
             HeldOriginCell = Cell;
             Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
+        }
+
+        /// <summary>
+        /// What the hand holds goes back.
+        /// </summary>
+        public void PutDown()
+        {
+            if (HeldAttachment != null)
+            {
+                ReturnHeld();
+            }
         }
 
         /// <summary>

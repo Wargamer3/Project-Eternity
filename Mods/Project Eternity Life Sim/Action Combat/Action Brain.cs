@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class ActionBrain
     {
         // What the last decision asks of the body, until it is done.
-        private enum BodyOrders { None, Strike, Approach, Walk, Guard }
+        private enum BodyOrders { None, Strike, Approach, Walk, Guard, Wait, CloseIn }
 
         private const double ShortestPauseSeconds = 2d;
         private const double PauseSpanSeconds = 1.4d;
@@ -36,8 +36,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float AimedShare = .7f;
         private const double ShortestCircleSeconds = 1.2d;
         private const float CircleDegrees = 35f;
+        // One on its way behind its foe goes on around it without a pause.
+        private const double FlankSeconds = .4d;
+        // How long it looks for a way behind its foe before it strikes from where it is.
+        private const double LongestFlankSeconds = 1.2d;
+        // How much farther from its foe it stays while others stand in front of it.
+        private const float WaitMeters = 1.4f;
+        // It stands in front of its foe within this many times its striking distance.
+        private const float FrontShare = 1.4f;
         // How close to its reach it comes.
         private const float ReachShare = .7f;
+        // The two bodies keep each other apart (ActionCombat): it stands a little farther than that, or it would push against its foe and never get there.
+        private const float BodyRoomShare = 1.12f;
         // It is close enough within this many times that distance.
         private const float ReachedShare = 1.2f;
         private const float UnarmedReachFeet = 5f;
@@ -46,10 +56,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float SamePlaceMeters = .5f;
         // A place this much farther from its foe than its attack reaches isn't one it goes to for its attack.
         private const float ApproachMeters = 1f;
+        // Without a foe, one that goes with a player stays this close to it.
+        private const float CompanyMeters = 5f;
 
         private readonly OverworldEncounter Encounter;
         private readonly ActionFighter Fighter;
         private readonly PlayerCharacter Combatant;
+        private readonly ActionStand Stand;
         private double PauseRemaining;
         private double CircleRemaining;
         // Which way it goes around its foe, 1 or -1.
@@ -62,13 +75,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // What it was told to strike with, and how.
         private Weapon StrikeWeapon;
         private StrikeChoice AIStrikeChoice;
-        // Where it was told to go, seen from its foe for an approach.
-        private Vector3 OrderedPlace;
-        // Where the walk under way leads.
-        private Vector3 WalkPlace;
+        // Where it was told to go. The chunks are smaller than the rooms: it often gets there from another one than where it was told. Null before the first time.
+        private FramedPoint OrderedPlace;
+        // Where it goes for an approach, seen from its foe.
+        private Vector3 PlaceFromFoe;
+        // Where the walk under way leads. Null before the first one.
+        private FramedPoint WalkPlace;
         // The order of its leader it last decided with. Null without one.
         private CombatOrder KnownOrder;
         private bool KeepsGuard;
+        // It struck since its last decision, and stepped back for others to do it.
+        private bool HasStruck;
+        private bool IsSteppingBack;
         private bool IsPlaying;
         private double PlaySeconds;
         // The area about to go off it already thought about.
@@ -87,6 +105,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CircleSide = -1f;
             }
 
+            Stand = new ActionStand(Encounter, Combatant, CircleSide);
             // They don't all strike at the same time.
             PauseRemaining = Rank % 4 * .35d;
         }
@@ -96,6 +115,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return AITarget == Target && Fighter.IsAttacking();
         }
 
+        public bool HasFoe()
+        {
+            return AITarget != null;
+        }
+
+        public bool IsFighting(PlayerCharacter Hostile)
+        {
+            return AITarget == Hostile;
+        }
+
+        // True when it stands in front of the foe or comes to strike it, instead of waiting for others to do it.
+        public bool IsInFrontOf(PlayerCharacter Foe)
+        {
+            if (AITarget != Foe || BodyOrder == BodyOrders.Wait || HasStruck)
+            {
+                return false;
+            }
+
+            return BodyOrder == BodyOrders.Strike || BodyOrder == BodyOrders.CloseIn || Fighter.IsAttacking() || ActionArc.GetDistance(Combatant, Foe) <= GetStrikingDistance(StrikeWeapon) * FrontShare;
+        }
+
         // A player takes the body, or leaves it: nothing the brain had in mind stays.
         public void Forget()
         {
@@ -103,6 +143,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             KeepsGuard = false;
             IsPlaying = false;
             WaitsForDecision = false;
+            HasStruck = false;
+            IsSteppingBack = false;
             PauseRemaining = IdleSeconds;
         }
 
@@ -125,7 +167,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void OrderWalk(Vector3 Destination)
         {
             AITarget = ApproachAI.GetTarget(Combatant);
-            OrderedPlace = Destination;
+            OrderedPlace = new FramedPoint(CombatFrame.FrameOf(Combatant), Destination);
             if (AITarget == null)
             {
                 GiveOrder(BodyOrders.Walk);
@@ -143,8 +185,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            OrderedPlace = FromFoe;
+            PlaceFromFoe = FromFoe;
             GiveOrder(BodyOrders.Approach);
+        }
+
+        // A behavior goes somewhere, whatever its foe does.
+        public void OrderRun(Vector3 Destination)
+        {
+            OrderedPlace = new FramedPoint(CombatFrame.FrameOf(Combatant), Destination);
+            GiveOrder(BodyOrders.Walk);
         }
 
         // A behavior keeps its guard up, facing the closest foe.
@@ -153,6 +202,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AITarget = Encounter.Fight.NearestHostile(Combatant);
             GiveOrder(BodyOrders.Guard);
             OrderRemaining = ShortestGuardSeconds + RandomHelper.NextDouble() * GuardSpanSeconds;
+        }
+
+        // A behavior leaves the foe to the others until there is a place in front of it.
+        public void OrderWait(PlayerCharacter Target)
+        {
+            AITarget = Target;
+            GiveOrder(BodyOrders.Wait);
+        }
+
+        // A behavior goes to strike the foe from close, whatever its attack from afar.
+        public void OrderCloseIn(PlayerCharacter Target)
+        {
+            AITarget = Target;
+            GiveOrder(BodyOrders.CloseIn);
         }
 
         private void GiveOrder(BodyOrders NewOrder)
@@ -230,7 +293,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return PauseRemaining <= 0d;
             }
 
-            return OrderRemaining <= 0d || AITarget == null || AITarget.CurrentHP <= 0;
+            if (AITarget == null)
+            {
+                return OrderRemaining <= 0d || BodyOrder != BodyOrders.Walk;
+            }
+
+            return OrderRemaining <= 0d || AITarget.CurrentHP <= 0;
         }
 
         // True once it sees that the ground under it is about to go off, a moment after it was announced.
@@ -261,6 +329,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void Decide(GameTime gameTime)
         {
             BodyOrder = BodyOrders.None;
+            HasStruck = false;
+            IsSteppingBack = false;
             KnownOrder = Combatant.Combat.Tactics.GetOrder();
             if (Encounter.Action.IsOnPlayersSide(Combatant))
             {
@@ -289,6 +359,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else
             {
                 PauseRemaining = IdleSeconds;
+                ReturnToPlayer();
+            }
+        }
+
+        // With no foe near enough, it goes back to the player it fights with.
+        private void ReturnToPlayer()
+        {
+            PlayerCharacter FollowedPlayer = Encounter.Action.Team.GetPlayerToFollow(Combatant);
+            bool IsFreeToMove = Combatant.Combat.Tactics.Posture == CombatTactics.Postures.Free && Encounter.CanStride(Combatant);
+            if (AITarget == null && FollowedPlayer != null && IsFreeToMove && ActionArc.GetDistance(Combatant, FollowedPlayer) > CompanyMeters * PracticeMath.UnitsPerMeter)
+            {
+                OrderRun(FightStand.FreePoint(Combatant, FollowedPlayer, CompanyMeters * .5f * PracticeMath.UnitsPerMeter));
             }
         }
 
@@ -319,8 +401,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     CarryOutGuard();
                     break;
 
+                case BodyOrders.Wait:
+                    CarryOutWait();
+                    break;
+
+                case BodyOrders.CloseIn:
+                    CarryOutCloseIn();
+                    break;
+
                 case BodyOrders.None:
-                    MoveAround();
+                    RestBetweenBlows();
                     break;
             }
         }
@@ -328,15 +418,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void CarryOutStrike()
         {
             float StrikingDistance = GetStrikingDistance(StrikeWeapon);
-            if (!ActionArc.IsWithinReach(Combatant, AITarget, StrikeWeapon) || ActionArc.GetDistance(Combatant, AITarget) > StrikingDistance * ReachedShare)
+            bool IsClose = ActionArc.IsWithinReach(Combatant, AITarget, StrikeWeapon) && ActionArc.GetDistance(Combatant, AITarget) <= StrikingDistance * ReachedShare;
+            bool GoesBehind = OrderRemaining > LongestOrderSeconds - LongestFlankSeconds && Stand.WantsToFlank(AITarget);
+            if (!IsClose || GoesBehind)
             {
-                WalkAround(StrikingDistance, 0f);
+                WalkTo(Stand.GetPlace(AITarget, StrikingDistance, 0f));
                 return;
             }
 
-            if (Encounter.Action.IsCrowded(AITarget))
+            if (!Encounter.Action.Team.HasOpening(Combatant, AITarget))
             {
-                MoveAround();
+                MoveAround(0f);
                 return;
             }
 
@@ -348,6 +440,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             BodyOrder = BodyOrders.None;
+            HasStruck = true;
             PauseRemaining = ShortestPauseSeconds + RandomHelper.NextDouble() * PauseSpanSeconds;
             Fighter.MoveOn();
             Fighter.StartAttack(StrikeWeapon, AIStrikeChoice, ActionArc.GetYawTo(Combatant, AITarget), GetAnnounceSeconds(StrikeWeapon));
@@ -365,23 +458,69 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else if (IsMeleeWeapon(ApproachWeapon))
             {
-                WalkAround(StrikingDistance, 0f);
+                WalkTo(Stand.GetPlace(AITarget, StrikingDistance, 0f));
             }
             else
             {
-                WalkTo(CombatFrame.PositionSeenBy(Combatant, AITarget) + OrderedPlace);
+                WalkTo(CombatFrame.PositionSeenBy(Combatant, AITarget) + PlaceFromFoe);
             }
         }
 
         private void CarryOutWalk()
         {
-            if (ApproachAI.IsAt(Combatant, OrderedPlace))
+            Vector3 Place = OrderedPlace.GetPointFor(Combatant);
+            if (ApproachAI.IsAt(Combatant, Place))
             {
                 FinishOrder();
             }
             else
             {
-                WalkTo(OrderedPlace);
+                WalkTo(Place);
+            }
+        }
+
+        private void CarryOutCloseIn()
+        {
+            float StrikingDistance = GetStrikingDistance(ActionMoveset.GetWeapon(Combatant));
+            if (ActionArc.GetDistance(Combatant, AITarget) <= StrikingDistance * ReachedShare)
+            {
+                FinishOrder();
+            }
+            else
+            {
+                WalkTo(Stand.GetPlace(AITarget, StrikingDistance, 0f));
+            }
+        }
+
+        // Until others come to strike in its place, it stays there and keeps its foe busy.
+        private void RestBetweenBlows()
+        {
+            if (HasStruck && !IsSteppingBack && !Encounter.Action.Team.HasPlace(Combatant, AITarget))
+            {
+                IsSteppingBack = true;
+                CircleRemaining = 0d;
+            }
+
+            if (IsSteppingBack)
+            {
+                MoveAround(WaitMeters);
+            }
+            else
+            {
+                MoveAround(0f);
+            }
+        }
+
+        // It goes around the others until one of them leaves it a place.
+        private void CarryOutWait()
+        {
+            if (Encounter.Action.Team.HasPlace(Combatant, AITarget))
+            {
+                FinishOrder();
+            }
+            else
+            {
+                MoveAround(WaitMeters);
             }
         }
 
@@ -406,8 +545,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WaitsForDecision = true;
         }
 
-        // It waits for its next decision on its feet, unless its posture keeps it somewhere.
-        private void MoveAround()
+        // It waits for its next decision on its feet, unless its posture keeps it somewhere. AddedMeters: how much farther from its foe than where it strikes from.
+        private void MoveAround(float AddedMeters)
         {
             CombatTactics.Postures Posture = Combatant.Combat.Tactics.Posture;
             bool IsFreeToMove = Posture == CombatTactics.Postures.Free || Posture == CombatTactics.Postures.Charge;
@@ -417,6 +556,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             CircleRemaining = ShortestCircleSeconds + RandomHelper.NextDouble();
+            if (Stand.WantsToFlank(AITarget))
+            {
+                CircleRemaining = FlankSeconds;
+            }
+
             Weapon ApproachWeapon = Encounter.GetAIApproachWeapon(Combatant);
             float Distance = GetStrikingDistance(ApproachWeapon);
             if (!IsMeleeWeapon(ApproachWeapon))
@@ -424,7 +568,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Distance = Math.Max(Distance, ActionArc.GetDistance(Combatant, AITarget));
             }
 
-            WalkAround(Distance, CircleSide * MathHelper.ToRadians(CircleDegrees));
+            Distance += AddedMeters * PracticeMath.UnitsPerMeter;
+            WalkTo(Stand.GetPlace(AITarget, Distance, CircleSide * MathHelper.ToRadians(CircleDegrees)));
         }
 
         private static bool IsMeleeWeapon(Weapon AttackWeapon)
@@ -435,12 +580,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How close it comes to strike. One without a weapon comes as close as with its fists, for what is its own to reach its foe.
         private float GetStrikingDistance(Weapon AttackWeapon)
         {
+            float NearestDistance = ActionCombat.GetBodyDistance(Combatant, AITarget) * BodyRoomShare;
             if (!IsMeleeWeapon(AttackWeapon))
             {
-                return OverworldEncounter.GetReachUnits(Combatant, AITarget, UnarmedReachFeet) * ReachShare;
+                return Math.Max(NearestDistance, OverworldEncounter.GetReachUnits(Combatant, AITarget, UnarmedReachFeet) * ReachShare);
             }
 
-            return OverworldEncounter.GetMeleeReachUnits(Combatant, AITarget, AttackWeapon) * ReachShare;
+            return Math.Max(NearestDistance, OverworldEncounter.GetMeleeReachUnits(Combatant, AITarget, AttackWeapon) * ReachShare);
         }
 
         private static double GetAnnounceSeconds(Weapon AttackWeapon)
@@ -453,50 +599,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return AnnounceSeconds;
         }
 
-        // Walks to a place at the distance from its foe, on the side the creature stands, turned around it by the angle.
-        private void WalkAround(float Distance, float Angle)
-        {
-            WalkTo(GetFreePlace(Distance, ActionArc.GetYawTo(Combatant, AITarget) + MathHelper.Pi + Angle));
-        }
-
         private void WalkTo(Vector3 Place)
         {
-            if (Encounter.IsMoving(Combatant) && Vector3.Distance(Place, WalkPlace) <= SamePlaceMeters * PracticeMath.UnitsPerMeter)
+            if (WalkPlace != null && Encounter.IsMoving(Combatant) && Vector3.Distance(Place, WalkPlace.GetPointFor(Combatant)) <= SamePlaceMeters * PracticeMath.UnitsPerMeter)
             {
                 return;
             }
 
-            WalkPlace = Place;
+            WalkPlace = new FramedPoint(CombatFrame.FrameOf(Combatant), Place);
             Fighter.MoveOn();
             Encounter.WalkInAction(Combatant, Place);
-        }
-
-        // The place around the target closest to that side where nobody else stands, so that foes surround it instead of crowding on one side.
-        private Vector3 GetFreePlace(float Distance, float Yaw)
-        {
-            Vector3 TargetPosition = CombatFrame.PositionSeenBy(Combatant, AITarget);
-            Vector3 WantedPlace = GetPlace(TargetPosition, Distance, Yaw);
-            for (float Turn = 0f; Turn <= MathHelper.Pi; Turn += MathHelper.ToRadians(CircleDegrees))
+            bool GoesAfterFoe = Combatant.Combat.Tactics.Posture == CombatTactics.Postures.Free || Combatant.Combat.Tactics.Posture == CombatTactics.Postures.Charge;
+            if (GoesAfterFoe && AITarget != null && !Encounter.IsMoving(Combatant) && !ApproachAI.IsAt(Combatant, Place) && !IsBeside(AITarget))
             {
-                Vector3 Place = GetPlace(TargetPosition, Distance, Yaw + Turn * CircleSide);
-                if (!Encounter.Action.IsTaken(Combatant, Place))
-                {
-                    return Place;
-                }
-
-                Place = GetPlace(TargetPosition, Distance, Yaw - Turn * CircleSide);
-                if (!Encounter.Action.IsTaken(Combatant, Place))
-                {
-                    return Place;
-                }
+                // No way leads there, as to a place in the rock around a room: it goes up to its foe, until it finds a better one on the way.
+                Encounter.WalkInAction(Combatant, FightStand.FreePoint(Combatant, AITarget, OverworldEncounter.GetAdjacentDistanceUnits(Combatant, AITarget)));
             }
-
-            return WantedPlace;
         }
 
-        private static Vector3 GetPlace(Vector3 TargetPosition, float Distance, float Yaw)
+        private bool IsBeside(PlayerCharacter Foe)
         {
-            return TargetPosition + new Vector3(MathF.Sin(Yaw), MathF.Cos(Yaw), 0f) * Distance;
+            return ActionArc.GetDistance(Combatant, Foe) <= OverworldEncounter.GetReachUnits(Combatant, Foe, UnarmedReachFeet);
         }
     }
 }

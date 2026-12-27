@@ -32,14 +32,19 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private const float CapeAirDrag = 2f;
         // Past this distance from the sorcerer, the camera of a scene shows a place whose sounds they do not hear.
         private const float HearingDistance = 640f;
+        // How long a beaten creature lies there when no scene follows.
+        private const double LyingSeconds = 1.5d;
 
         private readonly Sorcerer PlayedSorcerer;
         // What the player chose for Life Sim, given back when they leave.
         private readonly bool HadBakedLight;
         private readonly bool HadMsaa;
         private readonly bool HadSoftShade;
+        // The favorite creature that walks with them. Null when they are alone. It isn't always in the world.
+        private WalkingFavorite Companion;
         // Set by a fight: the weapon then goes back in its place with a gesture. Otherwise it is already there.
         private bool HasDrawnWeapon;
+        private double BeatenSeconds;
 
         public SorcererSimWorld(WorldSlot SelectedWorld, Sorcerer PlayedSorcerer)
             : base(SelectedWorld)
@@ -163,6 +168,8 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
 
             base.Update(gameTime);
             CarryWeapon(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+            BringCompanion(gameTime.ElapsedGameTime.TotalSeconds);
+            RemoveBeatenCreature(gameTime.ElapsedGameTime.TotalSeconds);
             if (PlayedSorcerer.HasReadyMatch())
             {
                 // The match shows the world from its first frame.
@@ -192,6 +199,103 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             {
                 HasDrawnWeapon = false;
             }
+        }
+
+        private void BringCompanion(double ElapsedSeconds)
+        {
+            if (Companion != null && Companion.IsFighting())
+            {
+                return;
+            }
+
+            if (Companion != null && Companion.HasFallen())
+            {
+                PlayedSorcerer.TireCompanion();
+                PlayedSorcerer.Body.Logs.AddLog(Companion.Body.Name + " is worn out and rests in its card until your next match.");
+            }
+
+            if (PlayedSorcerer.Body.Movement.BedRest.Active && PlayedSorcerer.HasTiredFavorite())
+            {
+                PlayedSorcerer.RestFavorites();
+                PlayedSorcerer.Save();
+            }
+
+            FavoriteCreature CalledFavorite = PlayedSorcerer.Companion;
+            if (CalledFavorite != null && CalledFavorite.IsTired)
+            {
+                CalledFavorite = null;
+            }
+
+            if (Companion != null && (Companion.Favorite != CalledFavorite || Companion.IsOutgrown()))
+            {
+                HideCompanion();
+                Companion = null;
+            }
+
+            if (CalledFavorite == null)
+            {
+                return;
+            }
+
+            if (Companion == null)
+            {
+                Companion = new WalkingFavorite(CalledFavorite, this, PlayedSorcerer.Body);
+            }
+
+            if (IsCompanionAway())
+            {
+                HideCompanion();
+            }
+            else if (!Companion.IsInWorld)
+            {
+                Companion.EnterWorld();
+                PlayedSorcerer.CompanionBody = Companion.Body;
+            }
+            else
+            {
+                Companion.Update(ElapsedSeconds);
+            }
+        }
+
+        private void HideCompanion()
+        {
+            if (Companion.IsInWorld)
+            {
+                Companion.LeaveWorld();
+                PlayedSorcerer.CompanionBody = null;
+            }
+        }
+
+        // The scenes and the boards have their own creatures. A scene that is still being read shows the world meanwhile.
+        private bool IsCompanionAway()
+        {
+            return PlayedSorcerer.Body.SceneHold != null || ListLocalPlayer[0].ActionHolder.Last() is ActionPanelPlayMatch;
+        }
+
+        // It lies there until the scene that follows its fight takes its place, or for a moment when there is none.
+        private void RemoveBeatenCreature(double ElapsedSeconds)
+        {
+            PlayerCharacter BeatenCreature = PlayedSorcerer.BeatenCreature;
+            if (BeatenCreature == null)
+            {
+                return;
+            }
+
+            BeatenSeconds += ElapsedSeconds;
+            bool IsSceneOpening = ListLocalPlayer[0].ActionHolder.Last() is ActionPanelPlayScene;
+            if (PlayedSorcerer.Body.SceneHold == null && (IsSceneOpening || BeatenSeconds < LyingSeconds))
+            {
+                return;
+            }
+
+            BeatenCreature.SharedMapContex.CurrentMapInfo.Drop(BeatenCreature);
+            if (Physics.Drives(BeatenCreature))
+            {
+                Physics.Release(BeatenCreature);
+            }
+
+            PlayedSorcerer.BeatenCreature = null;
+            BeatenSeconds = 0d;
         }
 
         public override void Draw(CustomSpriteBatch g)

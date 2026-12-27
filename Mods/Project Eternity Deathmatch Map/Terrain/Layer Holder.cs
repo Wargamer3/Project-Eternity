@@ -51,16 +51,31 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         public void CursorMoved()
         {
             LayerHolderDrawable.CursorMoved();
+
+            foreach (DeathmatchMap PlatformMap in Map.ListPlatformMap)
+            {
+                PlatformMap.LayerManager.CursorMoved();
+            }
         }
 
         public void UnitMoved(int PlayerIndex)
         {
             LayerHolderDrawable.UnitMoved(PlayerIndex);
+
+            foreach (DeathmatchMap PlatformMap in Map.ListPlatformMap)
+            {
+                PlatformMap.LayerManager.UnitMoved(PlayerIndex);
+            }
         }
 
         public void UnitKilled(int PlayerIndex)
         {
             LayerHolderDrawable.UnitKilled(PlayerIndex);
+
+            foreach (DeathmatchMap PlatformMap in Map.ListPlatformMap)
+            {
+                PlatformMap.LayerManager.UnitKilled(PlayerIndex);
+            }
         }
 
         public override BaseMapLayer this[int i]
@@ -123,7 +138,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4,
                                                                     aspectRatio,
-                                                                    1, 10000);
+                                                                    1, Map3DDrawable.ViewDistance);
 
             foreach (MapLayer ActiveLayer in ListLayer)
             {
@@ -137,11 +152,21 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         public override void AddDrawablePath(List<MovementAlgorithmTile> ListPoint)
         {
             LayerHolderDrawable.AddDrawablePath(ListPoint);
+
+            foreach (DeathmatchMap PlatformMap in Map.ListPlatformMap)
+            {
+                PlatformMap.LayerManager.AddDrawablePath(ListPoint);
+            }
         }
 
         public override void AddDrawablePoints(List<MovementAlgorithmTile> ListPoint, Color PointColor)
         {
             LayerHolderDrawable.AddDrawablePoints(ListPoint, PointColor);
+
+            foreach (DeathmatchMap PlatformMap in Map.ListPlatformMap)
+            {
+                PlatformMap.LayerManager.AddDrawablePoints(ListPoint, PointColor);
+            }
         }
 
         public override void AddDamageNumber(string Damage, Vector3 Position)

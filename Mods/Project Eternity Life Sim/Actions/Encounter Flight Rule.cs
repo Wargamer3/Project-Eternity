@@ -31,6 +31,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly int MinimumSpeedFeet;
         // When the spell ends while the creature is still flying, it floats to the ground and takes no damage from the fall, as gentle landing.
         public readonly bool LandsGentlyAtEnd;
+        // It only goes down, by gliding on each turn, and is over once the creature lands.
+        public readonly bool Glides;
 
         public EncounterFlightRule(Flyers Flyer, bool RequiresFlyAction, int LandSpeedDivisor, bool FreeVerticalMovement, float PassableThicknessFeet, bool FallsAtTurnEnd,
             string HoldSkill, int HoldDifficulty, int HoldMinimumRank, int SpeedFeet, int MinimumSpeedFeet, bool LandsGentlyAtEnd)
@@ -49,8 +51,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.HoldMinimumRank = HoldMinimumRank;
         }
 
+        // A flight no spell gives: with wings of its own, at the fly Speed or at a land Speed that is at least the minimum, or a glide.
+        public EncounterFlightRule(bool Glides, int SpeedFeet, int MinimumSpeedFeet)
+            : this(Flyers.SpellUser, true, 1, false, 0f, false, string.Empty, 0, 0, SpeedFeet, MinimumSpeedFeet, !Glides)
+        {
+            this.Glides = Glides;
+        }
+
         public int GetSpeedFeet(PlayerCharacter Character)
         {
+            if (Glides)
+            {
+                return 0;
+            }
+
             return GetBaseSpeedFeet(Character) + Character.Combat.WildSkills.GetFlySpeedBonusFeet();
         }
 
@@ -114,6 +128,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float GetFlightDistanceCost(Vector3 Direction)
         {
             float Distance = Direction.Length();
+            if (Glides)
+            {
+                return new Vector2(Direction.X, Direction.Y).Length();
+            }
+
             if (FreeVerticalMovement)
             {
                 return Distance;

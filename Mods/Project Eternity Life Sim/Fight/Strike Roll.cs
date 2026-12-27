@@ -59,6 +59,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string LastsWithCondition = "";
         // A weakness of the creature hit, which a critical hit doesn't double.
         public bool IsWeakness;
+        // Its dice that show this number or less are rolled once more, and the new number counts. 0 for dice that never are.
+        public int HighestRerolledFace;
         // The only creatures the damage hurts: those with one of these traits, separated by |, as undead for a weapon infused with vitality. Empty for any creature.
         public string AgainstTraitPaths = "";
         // A persistent damage deals its roll multiplied, then divided, each turn: a basic persistent damage is halved on a success and doubled on a critical failure.
@@ -85,6 +87,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicePacket.When = When;
             DicePacket.IsMagical = IsMagical;
             DicePacket.IsWeakness = IsWeakness;
+            DicePacket.HighestRerolledFace = HighestRerolledFace;
             return DicePacket;
         }
     }

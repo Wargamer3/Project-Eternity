@@ -3,7 +3,6 @@ using System.IO;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Graphics;
-using ProjectEternity.Core.ControlHelper;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -126,6 +125,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float RepairWarningShare = 0.1f;
 
         private readonly BrightSkyInterface Interface;
+        private readonly PlayerPad Pad;
         private readonly ItemPack Pack;
         private readonly Random MenuRandom;
         private readonly MenuMessages Messages;
@@ -171,8 +171,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public Vector2 CursorPosition;
 
-        public WeaponCommandMenu(BrightSkyInterface Interface, ItemPack Pack, MenuMessages Messages, Random MenuRandom)
+        public WeaponCommandMenu(BrightSkyInterface Interface, PlayerPad Pad, ItemPack Pack, MenuMessages Messages, Random MenuRandom)
         {
+            this.Pad = Pad;
             this.Messages = Messages;
             this.Interface = Interface;
             this.Pack = Pack;
@@ -323,7 +324,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private MenuResults UpdateMessage()
         {
-            if (!InputHelper.InputConfirmPressed() && !InputHelper.InputCancelPressed())
+            if (!Pad.InputConfirmPressed() && !Pad.InputCancelPressed())
             {
                 return MenuResults.None;
             }
@@ -350,11 +351,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void MoveRow(int RowCount)
         {
             int PreviousRow = Row;
-            if (InputHelper.InputUpPressed())
+            if (Pad.InputUpPressed())
             {
                 Row = (Row + RowCount - 1) % RowCount;
             }
-            else if (InputHelper.InputDownPressed())
+            else if (Pad.InputDownPressed())
             {
                 Row = (Row + 1) % RowCount;
             }
@@ -367,14 +368,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private MenuResults UpdateCommands()
         {
-            if (InputHelper.InputCancelPressed())
+            if (Pad.InputCancelPressed())
             {
                 Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 IsOpen = false;
                 return MenuResults.None;
             }
 
-            if (ListCommand[Row] == Commands.Equip && InputHelper.InputRightPressed())
+            if (ListCommand[Row] == Commands.Equip && Pad.InputRightPressed())
             {
                 Player.Sounds.Play(DungeonSoundNumbers.MenuCursor);
                 Mode = MenuModes.Discard;
@@ -382,7 +383,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             MoveRow(ListCommand.Count);
-            if (!InputHelper.InputConfirmPressed())
+            if (!Pad.InputConfirmPressed())
             {
                 return MenuResults.None;
             }
@@ -445,14 +446,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void UpdateDiscard()
         {
-            if (InputHelper.InputCancelPressed() || InputHelper.InputLeftPressed())
+            if (Pad.InputCancelPressed() || Pad.InputLeftPressed())
             {
                 Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 ReturnToCommands(Commands.Equip);
                 return;
             }
 
-            if (!InputHelper.InputConfirmPressed())
+            if (!Pad.InputConfirmPressed())
             {
                 return;
             }
@@ -477,14 +478,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private MenuResults UpdateDiscardQuestion()
         {
             MoveRow(RowCountOfQuestion);
-            if (InputHelper.InputCancelPressed() || (InputHelper.InputConfirmPressed() && Row == NoRow))
+            if (Pad.InputCancelPressed() || (Pad.InputConfirmPressed() && Row == NoRow))
             {
                 Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 Mode = MenuModes.Discard;
                 return MenuResults.None;
             }
 
-            if (!InputHelper.InputConfirmPressed())
+            if (!Pad.InputConfirmPressed())
             {
                 return MenuResults.None;
             }
@@ -511,14 +512,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void UpdateElements()
         {
             MoveRow(WeaponAttributes.ElementCount);
-            if (InputHelper.InputCancelPressed())
+            if (Pad.InputCancelPressed())
             {
                 Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 ReturnToCommands(Commands.Attribute);
                 return;
             }
 
-            if (!InputHelper.InputConfirmPressed())
+            if (!Pad.InputConfirmPressed())
             {
                 return;
             }
@@ -626,14 +627,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             Commands AskedCommand = GetAskedCommand();
             MoveRow(RowCountOfQuestion);
-            if (InputHelper.InputCancelPressed() || (InputHelper.InputConfirmPressed() && Row == NoRow))
+            if (Pad.InputCancelPressed() || (Pad.InputConfirmPressed() && Row == NoRow))
             {
                 Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 ReturnToCommands(AskedCommand);
                 return;
             }
 
-            if (!InputHelper.InputConfirmPressed())
+            if (!Pad.InputConfirmPressed())
             {
                 return;
             }
@@ -811,14 +812,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             MoveRow(ListBuildUp.Count);
             BuildUpRow = Row;
-            if (InputHelper.InputCancelPressed())
+            if (Pad.InputCancelPressed())
             {
                 Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 ReturnToCommands(Commands.BuildUp);
                 return;
             }
 
-            if (!InputHelper.InputConfirmPressed())
+            if (!Pad.InputConfirmPressed())
             {
                 return;
             }
@@ -842,11 +843,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void UpdateBuildUpNeeds()
         {
             int PageStep = 0;
-            if (MenuKeys.IsPreviousPressed())
+            if (MenuKeys.IsPreviousPressed(Pad))
             {
                 PageStep = WeaponValueBoard.PageCount - 1;
             }
-            else if (MenuKeys.IsNextPressed())
+            else if (MenuKeys.IsNextPressed(Pad))
             {
                 PageStep = 1;
             }
@@ -857,7 +858,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Player.Sounds.Play(DungeonSoundNumbers.MenuCursor);
             }
 
-            if (InputHelper.InputCancelPressed())
+            if (Pad.InputCancelPressed())
             {
                 Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 Mode = MenuModes.BuildUps;

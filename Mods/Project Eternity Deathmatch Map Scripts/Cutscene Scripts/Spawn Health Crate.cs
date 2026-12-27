@@ -110,7 +110,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                 public override void OnUnitSelected(ActionPanel PanelOwner, Squad SelectedUnit)
                 {
-                    if (!ForceHealOnStop && SelectedUnit.X == Position.X && SelectedUnit.Y == Position.Y)
+                    if (!ForceHealOnStop && IsOnSameTile(Map, SelectedUnit.Position))
                     {
                         PanelOwner.AddChoiceToCurrentPanel(new ActionPanelPickUpHealthCrate(Map, this, SelectedUnit));
                     }
@@ -118,7 +118,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                 public override void OnUnitBeforeStop(ActionPanel PanelOwner, Squad StoppedUnit, Vector3 PositionToStopOn)
                 {
-                    if (!ForceHealOnStop && PositionToStopOn.X == Position.X && PositionToStopOn.Y == Position.Y)
+                    if (!ForceHealOnStop && IsOnSameTile(Map, PositionToStopOn))
                     {
                         PanelOwner.AddChoiceToCurrentPanel(new ActionPanelPickUpHealthCrate(Map, this, StoppedUnit));
                     }
@@ -134,7 +134,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                 public override void OnUnitStop(Squad StoppedUnit)
                 {
-                    if (ForceHealOnStop && StoppedUnit.X == Position.X && StoppedUnit.Y == Position.Y)
+                    if (ForceHealOnStop && IsOnSameTile(Map, StoppedUnit.Position))
                     {
 
                     }
@@ -142,7 +142,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                 public override void OnUnitStop(Unit StoppedUnit, UnitMapComponent UnitPosition)
                 {
-                    if (ForceHealOnStop && UnitPosition.X == Position.X && UnitPosition.Y == Position.Y)
+                    if (ForceHealOnStop && IsOnSameTile(Map, UnitPosition.Position))
                     {
 
                     }
@@ -158,8 +158,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                 public override void Draw(CustomSpriteBatch g)
                 {
-                    float PosX = (Position.X - Map.Camera2DPosition.X) * Map.TileSize.X;
-                    float PosY = (Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y;
+                    float PosX = Position.X * Map.TileSize.X - Map.Camera2DPosition.X;
+                    float PosY = Position.Y * Map.TileSize.Y - Map.Camera2DPosition.Y;
 
                     g.Draw(sprCrate, new Vector2(PosX, PosY), Color.White);
                 }

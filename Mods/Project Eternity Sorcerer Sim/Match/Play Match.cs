@@ -26,6 +26,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         // Null until the board is on screen.
         private ReadyMatch PlayedMatch;
         private bool IsNoticeShown;
+        private bool IsMatchCounted;
 
         // BoardPath: relative to the folder of the boards, without its extension.
         public ActionPanelPlayMatch(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, Sorcerer MatchSorcerer, string BoardPath, MatchRun Run)
@@ -48,10 +49,14 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (PlayedMatch != null)
+            // The world only updates again once the board is gone, then once the player saw what their favorite creatures got.
+            if (IsMatchCounted)
             {
-                // The world only updates again once the board is gone.
-                CloseBoard();
+                EndRun();
+            }
+            else if (PlayedMatch != null)
+            {
+                CountMatch();
             }
             else if (MatchSorcerer.HasReadyMatch(BoardPath) || IsNoticeShown)
             {
@@ -96,19 +101,53 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             }
         }
 
-        private void CloseBoard()
+        private void CountMatch()
         {
-            SorcererStreetMap Board = PlayedMatch.Board;
+            IsMatchCounted = true;
             MapManager.RequireDrawFocus = false;
+            if (!PlayedMatch.Board.IsMatchOver())
+            {
+                EndRun();
+                return;
+            }
+
+            if (IsWon())
+            {
+                MatchSorcerer.RememberWonBoard(BoardPath);
+            }
+
+            List<FavoriteGain> ListGain = PlayedMatch.Favorites.GetGains(PlayedMatch.Board, PlayedMatch.MatchPlayer);
+            foreach (FavoriteGain GivenGain in ListGain)
+            {
+                GivenGain.Give();
+            }
+
+            MatchSorcerer.RestFavorites();
+            MatchSorcerer.Save();
+            if (ListGain.Count > 0)
+            {
+                MapManager.PushScreen(new FavoriteGainScreen(ListGain, Owner));
+            }
+            else
+            {
+                EndRun();
+            }
+        }
+
+        private bool IsWon()
+        {
+            return PlayedMatch.Board.GetMatchWinner().TeamIndex == PlayedMatch.MatchPlayer.TeamIndex;
+        }
+
+        private void EndRun()
+        {
             RemoveFromPanelList(this);
-            if (!Board.IsMatchOver())
+            if (!PlayedMatch.Board.IsMatchOver())
             {
                 Run.Leave();
             }
-            else if (Board.GetMatchWinner().TeamIndex == PlayedMatch.MatchPlayer.TeamIndex)
+            else if (IsWon())
             {
-                MatchSorcerer.RememberWonBoard(BoardPath);
-                MatchSorcerer.Save();
                 Run.Win();
             }
             else
@@ -132,7 +171,8 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            if (Place == null)
+            // Under this panel, the world is seen from its cursor, wherever that is.
+            if (Place == null || IsMatchCounted)
             {
                 g.Draw(GameScreen.sprPixel, new Rectangle(0, 0, Owner.Pane.Width, Owner.Pane.Height), Color.Black);
             }

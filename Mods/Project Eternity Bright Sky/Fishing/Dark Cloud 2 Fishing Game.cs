@@ -183,7 +183,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly DarkCloud2HookedFish Fish;
         public readonly ActionCommandWindow Notice;
         private readonly DarkCloud2FishingPlaces Places;
-        private readonly GridFloorCamera Camera;
+        private GridFloorCamera Camera;
         private readonly ActionSounds Sounds;
         private readonly ActionMusic Music;
         private readonly PartyBag Bag;
@@ -191,7 +191,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly MenuMessageBank Messages;
         private readonly ActionFloorTask FloorTask;
         private readonly Random FishingRandom;
-        private readonly PadVibration Vibration;
+        private PadVibration Vibration;
         public readonly DarkCloud2FishingPad Pad;
 
         public ActionCharacter Player;
@@ -318,6 +318,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsMenuAsked = false;
             RequestedEvent = NoEvent;
             EventShade = 0f;
+        }
+
+        /// <summary>
+        /// The camera and the pad of the player who fishes.
+        /// </summary>
+        public void SetSeat(GridFloorCamera NewCamera, PadVibration NewVibration)
+        {
+            Camera = NewCamera;
+            Vibration = NewVibration;
         }
 
         public bool IsOpen

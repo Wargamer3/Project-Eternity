@@ -91,7 +91,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         private void AddPropPanelsOnUnitStop(Squad StoppedUnit)
         {
-            foreach (InteractiveProp ActiveProp in Map.LayerManager[(int)ActiveSquad.Position.Z].ListProp)
+            foreach (InteractiveProp ActiveProp in Map.GetLayer(ActiveSquad.Position).ListProp)
             {
                 ActiveProp.OnUnitBeforeStop(this, StoppedUnit, CursorPosition);
             }

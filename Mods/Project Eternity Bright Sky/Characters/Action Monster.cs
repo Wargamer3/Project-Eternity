@@ -260,6 +260,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int RequestedProgram;
         private int NowProgram;
         public int TargetNumber;
+
+        /// <summary>
+        /// With two players: the ticks before it may turn to the other one, and the character that lifts it.
+        /// </summary>
+        public int TargetKeepTicks;
+        public ActionCharacter Holder;
         public float TargetDistance;
         public float CameraDistance;
         public float ClipDistance;
@@ -487,6 +493,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             EscapeRate = Definition.EscapeRate;
             MurderousEscapeRate = Definition.MurderousEscapeRate;
             TargetNumber = ActionCollisionPrimitive.PlayerCharacterId;
+            TargetKeepTicks = 0;
+            Holder = null;
             TargetDistance = 0f;
             CameraDistance = 999999f;
             ClipDistance = DefaultClipDistance;
@@ -758,6 +766,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Rocket.IsAimedAtPlayer = true;
+            Rocket.AimedPlayerNumber = TargetNumber;
             Rocket.Speed = MonsterRocketSpeed;
             Rocket.HomingDelay = MonsterRocketHomingDelay;
             Rocket.HomingTime = MonsterRocketHomingTime;
@@ -1770,7 +1779,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 43: // _GET_USER_MONS_ID: Monica's form's user_mons_id when it is this monster's, else -1
                     int UserMonsterId = -1;
-                    if (Manager.Player != null && Manager.Player.FormBadge != null && Manager.Player.FormUserMonsterId == Definition.BadgeNumber)
+                    if (Target != null && Target.FormBadge != null && Target.FormUserMonsterId == Definition.BadgeNumber)
                     {
                         UserMonsterId = Definition.BadgeNumber;
                     }
@@ -1833,7 +1842,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 56: // _GET_USER_ATTR: the conditions of the character in play
-                    Machine.SetInteger(A, Manager.Player.Status.Flags);
+                    Machine.SetInteger(A, Target.Status.Flags);
                     break;
 
                 case 57: // _TRANS_RESERV_IMG(set): the model wears that set until the next

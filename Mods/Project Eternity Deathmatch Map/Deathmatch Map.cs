@@ -71,6 +71,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         public DeathmatchParams GlobalBattleParams;
         public List<DeathmatchMutator> ListMutator;
         public Dictionary<Vector3, DestructibleTerrain> DicTemporaryTerrain;//Temporary obstacles
+        public readonly List<DeathmatchMap> ListPlatformMap;//The maps of ListPlatform.
+        private Matrix InverseWorld;
 
         public int ActiveSquadIndex
         {
@@ -149,11 +151,14 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             ListLocalPlayerInfo = new List<Player>();
             RequireFocus = false;
             RequireDrawFocus = true;
+            CoversScreensBelow = true;
             Pathfinder = new MovementAlgorithmDeathmatch(this);
             ListDelayedAttack = new List<DelayedAttack>();
             ListPERAttack = new List<PERAttack>();
             ListMutator = new List<DeathmatchMutator>();
             DicTemporaryTerrain = new Dictionary<Vector3, DestructibleTerrain>();
+            ListPlatformMap = new List<DeathmatchMap>();
+            InverseWorld = Matrix.Identity;
 
             UnitAndTerrainValues.Default = TerrainRestrictions = new UnitAndTerrainValues();
             TerrainRestrictions.Load();
@@ -215,9 +220,18 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         private void SaveTemporaryTerrain(BinaryWriter BW)
         {
-            BW.Write(DicTemporaryTerrain.Count);
-
+            List<KeyValuePair<Vector3, DestructibleTerrain>> ListMapTerrain = new List<KeyValuePair<Vector3, DestructibleTerrain>>();
             foreach (KeyValuePair<Vector3, DestructibleTerrain> ActiveTemporaryTerrain in DicTemporaryTerrain)
+            {
+                if (ActiveTemporaryTerrain.Value.OwnerProp == null)
+                {
+                    ListMapTerrain.Add(ActiveTemporaryTerrain);
+                }
+            }
+
+            BW.Write(ListMapTerrain.Count);
+
+            foreach (KeyValuePair<Vector3, DestructibleTerrain> ActiveTemporaryTerrain in ListMapTerrain)
             {
                 BW.Write((int)ActiveTemporaryTerrain.Key.X);
                 BW.Write((int)ActiveTemporaryTerrain.Key.Y);
@@ -373,7 +387,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 foreach (Squad ActiveSquad in ActivePlayer.Inventory.ActiveLoadout.ListSpawnSquad)
                 {
                     ActiveSquad.ReloadSkills(GlobalBattleParams.DicUnitType, GlobalBattleParams.DicRequirement, GlobalBattleParams.DicEffect, GlobalBattleParams.DicAutomaticSkillTarget, GlobalBattleParams.DicManualSkillTarget);
-                    SpawnSquad(P, ActiveSquad, 0, new Vector2(ActiveSquad.Position.X, ActiveSquad.Position.Y), (int)ActiveSquad.Position.Z);
+                    Vector3 SquadGridPosition = ConvertToGridPosition(ActiveSquad.Position);
+                    SpawnSquad(P, ActiveSquad, 0, new Vector2(SquadGridPosition.X, SquadGridPosition.Y), (int)SquadGridPosition.Z);
                 }
             }
 
@@ -546,11 +561,103 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             return GetTerrain(WorldPosition).BonusInfo;
         }
 
+        /// <summary>
+        /// The squares of the platforms are found from the main map, a WorldPosition is the same for all of them.
+        /// </summary>
         public Terrain GetTerrain(Vector3 WorldPosition)
+        {
+            return GetMapAtPosition(WorldPosition).GetOwnTerrain(WorldPosition);
+        }
+
+        /// <summary>
+        /// The platform that has a square there, or this map. The empty squares of a platform don't hide what is under them.
+        /// </summary>
+        public DeathmatchMap GetMapAtPosition(Vector3 WorldPosition)
+        {
+            DeathmatchMap MapAtPosition = this;
+
+            foreach (DeathmatchMap PlatformMap in ListPlatformMap)
+            {
+                Terrain PlatformTerrain = PlatformMap.GetOwnTerrain(WorldPosition);
+                if (PlatformTerrain == null)
+                {
+                    continue;
+                }
+
+                if (PlatformTerrain.TerrainTypeIndex != UnitStats.TerrainVoidIndex)
+                {
+                    return PlatformMap;
+                }
+
+                if (GetOwnTerrain(WorldPosition) == null)
+                {
+                    MapAtPosition = PlatformMap;
+                }
+            }
+
+            return MapAtPosition;
+        }
+
+        public DeathmatchMap GetOwnerMap(MovementAlgorithmTile ActiveTerrain)
+        {
+            foreach (DeathmatchMap PlatformMap in ListPlatformMap)
+            {
+                if (PlatformMap == ActiveTerrain.Owner)
+                {
+                    return PlatformMap;
+                }
+            }
+
+            return this;
+        }
+
+        /// <summary>
+        /// The GridPosition of a square is the one it has on its own map. This one is counted from the main map, like the result of ConvertToGridPosition.
+        /// </summary>
+        public Vector3 GetGridPosition(MovementAlgorithmTile ActiveTerrain)
+        {
+            Vector3 OwnGridPosition = new Vector3(ActiveTerrain.GridPosition.X, ActiveTerrain.GridPosition.Y, ActiveTerrain.LayerIndex);
+
+            return ConvertToGridPosition(GetOwnerMap(ActiveTerrain).GetCellWorldPosition(OwnGridPosition));
+        }
+
+        /// <summary>
+        /// The center of the bottom of a cell of this map.
+        /// </summary>
+        private Vector3 GetCellWorldPosition(Vector3 GridPosition)
+        {
+            Vector3 CellCenter = Vector3.Transform(new Vector3((GridPosition.X + 0.5f) * TileSize.X, GridPosition.Z * LayerHeight, (GridPosition.Y + 0.5f) * TileSize.Y), _World);
+
+            return new Vector3(CellCenter.X, CellCenter.Z, CellCenter.Y);
+        }
+
+        public Vector3 ConvertToLocalPosition(Vector3 WorldPosition)
+        {
+            Vector3 LocalPosition = Vector3.Transform(new Vector3(WorldPosition.X, WorldPosition.Z, WorldPosition.Y), InverseWorld);
+
+            return new Vector3(LocalPosition.X, LocalPosition.Z, LocalPosition.Y);
+        }
+
+        /// <summary>
+        /// A corner of a cell becomes another one when a platform is turned, only the center stays inside the same cell.
+        /// </summary>
+        public override Vector3 ConvertToGridPosition(Vector3 WorldPosition)
+        {
+            Vector3 GridPosition = base.ConvertToGridPosition(WorldPosition);
+
+            if (!IsAPlatform)
+            {
+                return GridPosition;
+            }
+
+            return base.ConvertToGridPosition(ConvertToLocalPosition(new Vector3((GridPosition.X + 0.5f) * TileSize.X, (GridPosition.Y + 0.5f) * TileSize.Y, WorldPosition.Z)));
+        }
+
+        private Terrain GetOwnTerrain(Vector3 WorldPosition)
         {
             WorldPosition = ConvertToGridPosition(WorldPosition);
 
-            if (WorldPosition.X < 0 || WorldPosition.X >= MapSize.X || WorldPosition.Y < 0 || WorldPosition.Y >= MapSize.Y || WorldPosition.Z < 0 || WorldPosition.Z >= LayerManager.ListLayer.Count)
+            if (WorldPosition.X < 0 || WorldPosition.X >= MapSize.X || WorldPosition.Y < 0 || WorldPosition.Y >= MapSize.Y || WorldPosition.Z < 0 || WorldPosition.Z > LayerManager.ListLayer.Count)
             {
                 return null;
             }
@@ -561,7 +668,145 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 return TemporaryTerrain.ReplacementTerrain;
             }
 
-            return LayerManager.ListLayer[(int)WorldPosition.Z].ArrayTerrain[(int)WorldPosition.X, (int)WorldPosition.Y];
+            Terrain ActiveTerrain = null;
+            if (WorldPosition.Z < LayerManager.ListLayer.Count)
+            {
+                ActiveTerrain = LayerManager.ListLayer[(int)WorldPosition.Z].ArrayTerrain[(int)WorldPosition.X, (int)WorldPosition.Y];
+            }
+
+            //The top of a block that fills its layer is at the bottom of the empty layer above it.
+            if (WorldPosition.Z > 0 && (ActiveTerrain == null || ActiveTerrain.TerrainTypeIndex == UnitStats.TerrainVoidIndex))
+            {
+                Terrain LowerTerrain = LayerManager.ListLayer[(int)WorldPosition.Z - 1].ArrayTerrain[(int)WorldPosition.X, (int)WorldPosition.Y];
+                if (LowerTerrain.Height >= 1 && LowerTerrain.TerrainTypeIndex != UnitStats.TerrainVoidIndex && LowerTerrain.TerrainTypeIndex != UnitStats.TerrainWallIndex)
+                {
+                    return LowerTerrain;
+                }
+            }
+
+            return ActiveTerrain;
+        }
+
+        /// <summary>
+        /// Null outside of the map. The squares of the platforms are counted from the main map, they can be before its first one or after its last one.
+        /// </summary>
+        public Terrain GetTerrainAtGridPosition(int GridX, int GridY, int LayerIndex)
+        {
+            if (ListPlatformMap.Count > 0)
+            {
+                Vector3 WorldPosition = GetCellWorldPosition(new Vector3(GridX, GridY, LayerIndex));
+                DeathmatchMap OwnerMap = GetMapAtPosition(WorldPosition);
+                if (OwnerMap != this)
+                {
+                    Vector3 OwnGridPosition = OwnerMap.ConvertToGridPosition(WorldPosition);
+
+                    return OwnerMap.GetTerrainAtGridPosition((int)OwnGridPosition.X, (int)OwnGridPosition.Y, (int)OwnGridPosition.Z);
+                }
+            }
+
+            if (GridX < 0 || GridX >= MapSize.X || GridY < 0 || GridY >= MapSize.Y || LayerIndex < 0 || LayerIndex >= LayerManager.ListLayer.Count)
+            {
+                return null;
+            }
+
+            DestructibleTerrain TemporaryTerrain;
+            if (DicTemporaryTerrain.TryGetValue(new Vector3(GridX, GridY, LayerIndex), out TemporaryTerrain))
+            {
+                return TemporaryTerrain.ReplacementTerrain;
+            }
+
+            return LayerManager.ListLayer[LayerIndex].ArrayTerrain[GridX, GridY];
+        }
+
+        /// <summary>
+        /// Null outside of the map.
+        /// </summary>
+        public Terrain GetNeighbourTerrain(Vector3 WorldPosition, int GridOffsetX, int GridOffsetY, int LayerOffset)
+        {
+            Vector3 GridPosition = ConvertToGridPosition(WorldPosition);
+
+            return GetTerrainAtGridPosition((int)GridPosition.X + GridOffsetX, (int)GridPosition.Y + GridOffsetY, (int)GridPosition.Z + LayerOffset);
+        }
+
+        /// <summary>
+        /// A squad and the cursor stand on the center of a terrain. The WorldPosition of a terrain and the points of a path are its corner.
+        /// </summary>
+        public Vector3 GetCenterWorldPosition(MovementAlgorithmTile ActiveTerrain)
+        {
+            return ActiveTerrain.WorldPosition + new Vector3(TileSize.X / 2, TileSize.Y / 2, 0);
+        }
+
+        public MapLayer GetLayer(Vector3 WorldPosition)
+        {
+            Terrain ActiveTerrain = GetTerrain(WorldPosition);
+
+            return GetOwnerMap(ActiveTerrain).LayerManager.ListLayer[ActiveTerrain.LayerIndex];
+        }
+
+        /// <summary>
+        /// Null when the square has no teleporter. The exit is counted from the main map, it can be on a platform.
+        /// </summary>
+        public Terrain GetTeleporterExit(MovementAlgorithmTile ActiveTerrain)
+        {
+            foreach (TeleportPoint ActiveTeleport in GetOwnerMap(ActiveTerrain).LayerManager.ListLayer[ActiveTerrain.LayerIndex].ListTeleportPoint)
+            {
+                if (ActiveTeleport.Position.X == ActiveTerrain.GridPosition.X && ActiveTeleport.Position.Y == ActiveTerrain.GridPosition.Y)
+                {
+                    return GetTerrainAtGridPosition(ActiveTeleport.OtherMapEntryPoint.X, ActiveTeleport.OtherMapEntryPoint.Y, ActiveTeleport.OtherMapEntryLayer);
+                }
+            }
+
+            return null;
+        }
+
+        public override bool HasTeleporterBetween(Vector3 StartWorldPosition, Vector3 EndWorldPosition)
+        {
+            bool IsNextTo = Math.Abs(EndWorldPosition.X - StartWorldPosition.X) <= TileSize.X && Math.Abs(EndWorldPosition.Y - StartWorldPosition.Y) <= TileSize.Y;
+            if (!IsNextTo && GetMapAtPosition(StartWorldPosition) != GetMapAtPosition(EndWorldPosition))
+            {
+                return true;
+            }
+
+            Terrain StartTerrain = GetTerrain(StartWorldPosition);
+            if (StartTerrain == null)
+            {
+                return false;
+            }
+
+            Terrain ExitTerrain = GetTeleporterExit(StartTerrain);
+
+            return ExitTerrain != null && ExitTerrain == GetTerrain(EndWorldPosition);
+        }
+
+        /// <summary>
+        /// The speed of squads and projectiles and the radius of explosions are in tiles.
+        /// </summary>
+        public Vector3 ConvertToWorldDistance(Vector3 GridDistance)
+        {
+            return new Vector3(GridDistance.X * TileSize.X, GridDistance.Y * TileSize.Y, GridDistance.Z * LayerHeight);
+        }
+
+        public Vector3 ConvertToGridDistance(Vector3 WorldDistance)
+        {
+            return new Vector3(WorldDistance.X / TileSize.X, WorldDistance.Y / TileSize.Y, WorldDistance.Z / LayerHeight);
+        }
+
+        public override bool IsInsideMap(Vector3 WorldPosition)
+        {
+            foreach (DeathmatchMap PlatformMap in ListPlatformMap)
+            {
+                if (PlatformMap.IsInsideMap(WorldPosition))
+                {
+                    return true;
+                }
+            }
+
+            return base.IsInsideMap(ConvertToLocalPosition(WorldPosition));
+        }
+
+        public bool IsInsideLayers(Vector3 WorldPosition)
+        {
+            return GetTerrain(WorldPosition) != null;
         }
 
         public List<MovementAlgorithmTile> GetAllTerrain(UnitMapComponent ActiveUnit, DeathmatchMap ActiveMap)
@@ -609,6 +854,12 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                 LayerManager.Update(gameTime);
 
+                foreach (BattleMapPlatform MovingPlatform in ListPlatform)
+                {
+                    MovingPlatform.Map.CursorPosition = CursorPosition;
+                    MovingPlatform.Update(gameTime);
+                }
+
                 UpdateCursorVisiblePosition(gameTime);
 
                 if (!IsOnTop || IsAPlatform)//Everything should be handled by the main map.
@@ -627,11 +878,6 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 if (!MovementAnimation.IsBlocking || MovementAnimation.Count == 0)
                 {
                     GameRule.Update(gameTime);
-                }
-
-                foreach (BattleMapPlatform ActivePlatform in ListPlatform)
-                {
-                    ActivePlatform.Update(gameTime);
                 }
             }
         }
@@ -737,6 +983,13 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             }
 
             LayerManager.Draw(g);
+
+            foreach (DeathmatchMap PlatformMap in ListPlatformMap)
+            {
+                PlatformMap.Camera3D = Camera3D;
+                PlatformMap.Camera3DOverride = Camera3DOverride;
+                PlatformMap.LayerManager.Draw(g);
+            }
 
             if (ShowUnits)
             {
@@ -848,13 +1101,18 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             }
         }
 
+        public bool IsOnScreen(Squad ActiveSquad)
+        {
+            return ActiveSquad.X >= Camera2DPosition.X && ActiveSquad.Y >= Camera2DPosition.Y
+                && ActiveSquad.X < Camera2DPosition.X + ScreenSize.X * TileSize.X && ActiveSquad.Y < Camera2DPosition.Y + ScreenSize.Y * TileSize.Y;
+        }
+
         public void CenterCamera()
         {
             if (ActiveSquad == null)
                 return;
 
-            if (ActiveSquad.X < Camera2DPosition.X || ActiveSquad.Y < Camera2DPosition.Y ||
-                ActiveSquad.X >= Camera2DPosition.X + ScreenSize.X || ActiveSquad.Y >= Camera2DPosition.Y + ScreenSize.Y)
+            if (!IsOnScreen(ActiveSquad))
             {
                 PushScreen(new CenterOnSquadCutscene(null, this, ActiveSquad.Position));
             }
@@ -925,16 +1183,42 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             return MovementChoice;
         }
 
-        public List<MovementAlgorithmTile> GetAttackChoice(Squad ActiveSquad, int RangeMaximum)
+        /// <summary>
+        /// A squad bigger than one tile must be able to reach every tile it will cover.
+        /// </summary>
+        public List<MovementAlgorithmTile> GetMVChoiceForWholeSquad(Squad ActiveSquad)
         {
-            DeathmatchMap ActiveMap = this;
-            if (ActivePlatform != null)
+            List<MovementAlgorithmTile> ListMVChoice = GetMVChoice(ActiveSquad, this);
+            List<MovementAlgorithmTile> ListFinalMVChoice = new List<MovementAlgorithmTile>();
+
+            foreach (MovementAlgorithmTile ActiveTerrain in ListMVChoice)
             {
-                ActiveMap = (DeathmatchMap)ActivePlatform.Map;
+                bool CanMove = true;
+
+                for (int X = 0; X < ActiveSquad.ArrayMapSize.GetLength(0) && CanMove; ++X)
+                {
+                    for (int Y = 0; Y < ActiveSquad.ArrayMapSize.GetLength(1) && CanMove; ++Y)
+                    {
+                        Terrain CoveredTerrain = GetOwnerMap(ActiveTerrain).GetTerrainAtGridPosition(ActiveTerrain.GridPosition.X + X, ActiveTerrain.GridPosition.Y + Y, ActiveTerrain.LayerIndex);
+                        CanMove = ListMVChoice.Contains(CoveredTerrain);
+                    }
+                }
+
+                if (CanMove)
+                {
+                    ListFinalMVChoice.Add(ActiveTerrain);
+                }
             }
 
+            return ListFinalMVChoice;
+        }
+
+        public List<MovementAlgorithmTile> GetAttackChoice(Squad ActiveSquad, int RangeMaximum)
+        {
+            Vector3 SquadGridPosition = ConvertToGridPosition(ActiveSquad.Position);
+
             //Init A star.
-            List<MovementAlgorithmTile> ListAllNode = Pathfinder.FindPath(GetAllTerrain(ActiveSquad, ActiveMap), ActiveSquad, ActiveSquad.CurrentLeader.UnitStat, RangeMaximum, true);
+            List<MovementAlgorithmTile> ListAllNode = Pathfinder.FindPath(GetAllTerrain(ActiveSquad, this), ActiveSquad, ActiveSquad.CurrentLeader.UnitStat, RangeMaximum, true);
 
             List<MovementAlgorithmTile> MovementChoice = new List<MovementAlgorithmTile>();
 
@@ -948,28 +1232,32 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     continue;
                 }
 
+                //An attack doesn't go through a teleporter.
+                Vector3 TargetGridPosition = GetGridPosition(ListAllNode[i]);
+                if (Math.Abs(TargetGridPosition.X - SquadGridPosition.X) + Math.Abs(TargetGridPosition.Y - SquadGridPosition.Y) > RangeMaximum)
+                {
+                    continue;
+                }
+
                 MovementChoice.Add(ListAllNode[i]);
             }
 
             return MovementChoice;
         }
 
-        public List<MovementAlgorithmTile> GetMVChoicesTowardPoint(Squad ActiveSquad, Vector3 Destination, bool IgnoreObstacles)
+        public List<MovementAlgorithmTile> GetMVChoicesTowardPoint(Squad ActiveSquad, Vector3 DestinationWorldPosition, bool IgnoreObstacles)
         {
             int MaxMovement = GetSquadMaxMovement(ActiveSquad);//Maximum distance you can reach.
 
-            DeathmatchMap ActiveMap = this;
-            if (ActivePlatform != null)
-            {
-                ActiveMap = (DeathmatchMap)ActivePlatform.Map;
-            }
+            Terrain DestinationTerrain = GetTerrain(DestinationWorldPosition);
+            Vector3 PathEnd = new Vector3(DestinationTerrain.WorldPosition.X, DestinationTerrain.WorldPosition.Y, DestinationTerrain.LayerIndex);
 
             //Init A star.
-            List<MovementAlgorithmTile> ListAllNode = Pathfinder.FindPath(GetAllTerrain(ActiveSquad, ActiveMap), ActiveSquad, ActiveSquad.CurrentLeader.UnitStat, Destination, IgnoreObstacles);
+            List<MovementAlgorithmTile> ListAllNode = Pathfinder.FindPath(GetAllTerrain(ActiveSquad, this), ActiveSquad, ActiveSquad.CurrentLeader.UnitStat, PathEnd, IgnoreObstacles);
 
             MovementAlgorithmTile ActiveNode = ListAllNode[ListAllNode.Count - 1];
 
-            if (Destination.X != ActiveNode.WorldPosition.X || Destination.Y != ActiveNode.WorldPosition.Y || Destination.Z != ActiveNode.LayerIndex)
+            if (ActiveNode != DestinationTerrain)
             {
                 bool EmptyNodeFound = false;
                 int Offset = 1;
@@ -982,7 +1270,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         {
                             for (int Y = -Offset; Y <= Offset && !EmptyNodeFound; ++Y)
                             {
-                                if (ListAllNode[i].WorldPosition.X == Destination.X + X && ListAllNode[i].WorldPosition.Y == Destination.Y + Y && ListAllNode[i].LayerIndex == Destination.Z)
+                                if (ListAllNode[i].GridPosition.X == DestinationTerrain.GridPosition.X + X && ListAllNode[i].GridPosition.Y == DestinationTerrain.GridPosition.Y + Y
+                                    && ListAllNode[i].LayerIndex == DestinationTerrain.LayerIndex && ListAllNode[i].Owner == DestinationTerrain.Owner)
                                 {
                                     ActiveNode = ListAllNode[i];
                                     EmptyNodeFound = true;
@@ -1006,6 +1295,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 }
             }
 
+            Terrain StartTerrain = GetTerrain(ActiveSquad.Position);
             List<MovementAlgorithmTile> ListPathNode = new List<MovementAlgorithmTile>();
 
             while (ActiveNode != null)
@@ -1014,7 +1304,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 {
                     break;
                 }
-                if (ActiveSquad.Position.X == ActiveNode.WorldPosition.X && ActiveSquad.Position.Y == ActiveNode.WorldPosition.Y && ActiveSquad.Position.Z == ActiveNode.LayerIndex)
+                if (ActiveNode == StartTerrain)
                 {
                     ListPathNode.Add(ActiveNode);
                     break;
@@ -1041,14 +1331,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         public Vector3 GetNextLayerTile(MovementAlgorithmTile StartingPosition, int GridOffsetX, int GridOffsetY, float MaxClearance, float ClimbValue, out List<MovementAlgorithmTile> ListLayerPossibility)
         {
             ListLayerPossibility = new List<MovementAlgorithmTile>();
-            int NextX = StartingPosition.GridPosition.X + GridOffsetX;
-            int NextY = StartingPosition.GridPosition.Y + GridOffsetY;
+            DeathmatchMap OwnerMap = GetOwnerMap(StartingPosition);
 
-            if (NextX < 0 || NextX >= MapSize.X || NextY < 0 || NextY >= MapSize.Y)
-            {
-                return StartingPosition.WorldPosition;
-            }
-            
             byte CurrentTerrainIndex = StartingPosition.TerrainTypeIndex;
             TerrainType CurrentTerrainType = TerrainRestrictions.ListTerrainType[CurrentTerrainIndex];
 
@@ -1062,14 +1346,22 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             float ClosestTerrainDistanceUp = float.MinValue;
 
 
-            for (int L = 0; L < LayerManager.ListLayer.Count; L++)
+            for (int L = 0; L < OwnerMap.LayerManager.ListLayer.Count; L++)
             {
-                MovementAlgorithmTile NextTerrain = GetTerrainIncludingPlatforms(new Vector3(StartingPosition.WorldPosition.X + GridOffsetX * TileSize.X, StartingPosition.WorldPosition.Y + GridOffsetY * TileSize.Y, L * LayerHeight));
+                float LayerWorldZ = OwnerMap.GetLayerWorldZ(L);
+                Vector3 NextWorldPosition = new Vector3(StartingPosition.WorldPosition.X + GridOffsetX * TileSize.X, StartingPosition.WorldPosition.Y + GridOffsetY * TileSize.Y, LayerWorldZ);
+                MovementAlgorithmTile NextTerrain = GetTerrain(NextWorldPosition);
+                if (NextTerrain == null)
+                {
+                    continue;
+                }
+
                 byte NextTerrainIndex = NextTerrain.TerrainTypeIndex;
                 TerrainType NextTerrainType = TerrainRestrictions.ListTerrainType[NextTerrainIndex];
-                bool IsNextTerrainnUsable = NextTerrainType.ListRestriction.Count > 0 && NextTerrainType.ActivationName == CurrentTerrainType.ActivationName;
+                bool IsNextTerrainnUsable = NextTerrainType.ListRestriction.Count > 0 && NextTerrainType.ActivationName == CurrentTerrainType.ActivationName
+                    && !IsUnderAnotherTerrain(NextTerrain);
 
-                int PreviousTerrain = GetTerrainType(new Vector3(StartingPosition.WorldPosition.X, StartingPosition.WorldPosition.Y, L));
+                int PreviousTerrain = GetTerrainType(new Vector3(StartingPosition.WorldPosition.X, StartingPosition.WorldPosition.Y, LayerWorldZ));
                 TerrainType PreviousTerrainType = TerrainRestrictions.ListTerrainType[PreviousTerrain];
                 bool IsPreviousTerrainnUsable = PreviousTerrainType.ListRestriction.Count > 0 && PreviousTerrainType.ActivationName == CurrentTerrainType.ActivationName;
 
@@ -1089,7 +1381,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         if (NextTerrainZ <= CurrentZ)
                         {
                             float ZDiff = CurrentZ - NextTerrainZ;
-                            if (ZDiff <= ClosestTerrainDistanceDown && HasEnoughClearance(NextTerrainZ, NextX, NextY, L, MaxClearance))
+                            if (ZDiff <= ClosestTerrainDistanceDown && HasEnoughClearance(NextTerrainZ, NextWorldPosition, OwnerMap, L, MaxClearance))
                             {
                                 ClosestTerrainDistanceDown = ZDiff;
                                 ClosestLayerIndexDown = NextTerrain;
@@ -1099,7 +1391,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         else
                         {
                             float ZDiff = NextTerrainZ - CurrentZ;
-                            if (ZDiff >= ClosestTerrainDistanceUp && ZDiff <= ClimbValue)
+                            if (ZDiff >= ClosestTerrainDistanceUp && ZDiff <= ClimbValue * LayerHeight)
                             {
                                 if (IsPreviousTerrainnUsable)
                                 {
@@ -1114,15 +1406,15 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 //Already in void, check for any neighbors
                 else
                 {
-                    if (NextTerrainZ == StartingPosition.LayerIndex && NextTerrainIndex == CurrentTerrainIndex)
+                    if (NextTerrain.LayerIndex == StartingPosition.LayerIndex && NextTerrainIndex == CurrentTerrainIndex)
                     {
                         return NextTerrain.WorldPosition;
                     }
                     //Prioritize going upward
-                    else if (NextTerrainZ > StartingPosition.LayerIndex)
+                    else if (NextTerrain.LayerIndex > StartingPosition.LayerIndex)
                     {
                         float ZDiff = NextTerrainZ - CurrentZ;
-                        if (ZDiff < ClosestTerrainDistanceUp && ZDiff <= ClimbValue)
+                        if (ZDiff < ClosestTerrainDistanceUp && ZDiff <= ClimbValue * LayerHeight)
                         {
                             ClosestTerrainDistanceUp = ZDiff;
                             ClosestLayerIndexUp = NextTerrain;
@@ -1142,36 +1434,32 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             }
         }
 
-        public MovementAlgorithmTile GetTerrainIncludingPlatforms(Vector3 WorldPosition)
+        private float GetLayerWorldZ(int LayerIndex)
         {
-            if (!IsAPlatform)
-            {
-                foreach (BattleMapPlatform ActivePlatform in ListPlatform)
-                {
-                    MovementAlgorithmTile FoundTile = ((DeathmatchMap)ActivePlatform.Map).GetTerrain(ActivePlatform.ConvertToLocalCellCenter(WorldPosition));
-
-                    if (FoundTile != null)
-                    {
-                        return FoundTile;
-                    }
-                }
-            }
-
-            return GetTerrain(WorldPosition);
+            return _World.Translation.Y + LayerIndex * LayerHeight;
         }
 
-        private bool HasEnoughClearance(float CurrentZ, int NextX, int NextY, int StartLayer, float MaxClearance)
+        private bool IsUnderAnotherTerrain(MovementAlgorithmTile ActiveTerrain)
         {
-            for (int L = StartLayer + 1; L < LayerManager.ListLayer.Count; L++)
+            return GetTerrain(ActiveTerrain.WorldPosition) != ActiveTerrain;
+        }
+
+        private bool HasEnoughClearance(float CurrentZ, Vector3 NextWorldPosition, DeathmatchMap OwnerMap, int StartLayer, float MaxClearance)
+        {
+            for (int L = StartLayer + 1; L < OwnerMap.LayerManager.ListLayer.Count; L++)
             {
-                Terrain ActiveTerrain = GetTerrain(new Vector3(NextX * TileSize.X, NextY * TileSize.Y, L * LayerHeight));
+                Terrain ActiveTerrain = GetTerrain(new Vector3(NextWorldPosition.X, NextWorldPosition.Y, OwnerMap.GetLayerWorldZ(L)));
+                if (ActiveTerrain == null)
+                {
+                    continue;
+                }
 
                 byte NextTerrainType = ActiveTerrain.TerrainTypeIndex;
                 float NextTerrainZ = ActiveTerrain.WorldPosition.Z;
 
                 float ZDiff = NextTerrainZ - CurrentZ;
 
-                if (TerrainRestrictions.ListTerrainType[NextTerrainType].ListRestriction.Count > 0 && ZDiff != 0 && ZDiff < MaxClearance)
+                if (TerrainRestrictions.ListTerrainType[NextTerrainType].ListRestriction.Count > 0 && ZDiff != 0 && ZDiff < MaxClearance * LayerHeight)
                 {
                     return false;
                 }
@@ -1188,15 +1476,18 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             Params.GlobalContext.ListMVPoints.AddRange(ListMVHoverPoints);
 
             ActiveSquad.CurrentTerrainIndex = GetTerrain(ActiveSquad.Position).TerrainTypeIndex;
-            HashSet<int> ListLayerIndex = new HashSet<int>();
+            HashSet<MapLayer> ListCrossedLayer = new HashSet<MapLayer>();
+            List<Terrain> ListCrossedTerrain = new List<Terrain>(ListMVHoverPoints.Count);
 
             if (ListMVHoverPoints.Count > 0)
             {
                 float TotalENCost = 0;
                 foreach (Vector3 TerrainCrossed in ListMVHoverPoints)
                 {
-                    TotalENCost += TerrainRestrictions.GetENCost(ActiveSquad, ActiveSquad.CurrentLeader.UnitStat, GetTerrain(TerrainCrossed).TerrainTypeIndex);
-                    ListLayerIndex.Add((int)TerrainCrossed.Z);
+                    Terrain CrossedTerrain = GetTerrain(TerrainCrossed);
+                    TotalENCost += TerrainRestrictions.GetENCost(ActiveSquad, ActiveSquad.CurrentLeader.UnitStat, CrossedTerrain.TerrainTypeIndex);
+                    ListCrossedLayer.Add(GetLayer(TerrainCrossed));
+                    ListCrossedTerrain.Add(CrossedTerrain);
                 }
                 if (TotalENCost > 0)
                 {
@@ -1206,10 +1497,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     }
                 }
 
-                foreach (int ActiveLayerIndex in ListLayerIndex)
+                foreach (MapLayer ActiveLayer in ListCrossedLayer)
                 {
-                    BaseMapLayer ActiveLayer = LayerManager[ActiveLayerIndex];
-
                     for (int P = ActiveLayer.ListProp.Count - 1; P >= 0; P--)
                     {
                         ActiveLayer.ListProp[P].FinishMoving(ActiveSquad, ListMVHoverPoints);
@@ -1218,7 +1507,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     for (int A = ActiveLayer.ListAttackPickup.Count - 1; A >= 0; A--)
                     {
                         Core.Attacks.TemporaryAttackPickup ActiveAttack = ActiveLayer.ListAttackPickup[A];
-                        if (ListMVHoverPoints.Contains(ActiveAttack.Position))
+                        if (ListCrossedTerrain.Contains(ActiveLayer.ArrayTerrain[(int)ActiveAttack.Position.X, (int)ActiveAttack.Position.Y]))
                         {
                             ActiveSquad.CurrentLeader.AddTemporaryAttack(ActiveAttack, Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget);
                             Params.GlobalContext.ListAttackPickedUp.Add(ActiveAttack.AttackName);

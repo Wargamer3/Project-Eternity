@@ -48,12 +48,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Roll = Roll;
             this.DamageArea = DamageArea;
             this.DicDamageByType = DicDamageByType;
-            this.ListAreaTarget = ListAreaTarget;
+            this.ListAreaTarget = GetSaveOrder(ListAreaTarget);
             this.Natural = Natural;
             Reactions = new DamageReactions();
             SpellEffect = Fight.Spells.CreateSpellSaveEffect(SpellUser, SpellName, Roll, ListAreaTarget, Reactions);
             ListFollowUpSequence = new List<EncounterSequence>();
             Stage = Stages.StartSave;
+        }
+
+        // The creatures whose reaction to their save can help or spare the others save first.
+        private static List<PlayerCharacter> GetSaveOrder(List<PlayerCharacter> ListAreaTarget)
+        {
+            List<PlayerCharacter> ListOrderedTarget = new List<PlayerCharacter>();
+            foreach (PlayerCharacter AreaTarget in ListAreaTarget)
+            {
+                if (AreaTarget.Combat.SavesFirstInAreas)
+                {
+                    ListOrderedTarget.Add(AreaTarget);
+                }
+            }
+
+            foreach (PlayerCharacter AreaTarget in ListAreaTarget)
+            {
+                if (!AreaTarget.Combat.SavesFirstInAreas)
+                {
+                    ListOrderedTarget.Add(AreaTarget);
+                }
+            }
+
+            return ListOrderedTarget;
         }
 
         public override void PlayStages()
@@ -175,6 +198,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             SaveTarget = ListAreaTarget[NextTargetIndex];
             NextTargetIndex++;
+            if (SpellEffect.Reactions.SparesCreature(SaveTarget))
+            {
+                return;
+            }
+
             string IgnoredTraitName = EffectImmunity.GetIgnoredTraitName(SaveTarget, GetRoll().ListSpellTraitPath, GetRoll().Packets);
             if (IgnoredTraitName.Length > 0)
             {

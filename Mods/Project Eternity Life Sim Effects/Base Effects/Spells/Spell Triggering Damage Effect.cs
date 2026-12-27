@@ -46,7 +46,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (SpellCastContext.Trigger != null)
             {
                 DamagePacket ReflectedDamage = new DamagePacket();
-                ReflectedDamage.Flat = Params.DamageContext.DamageTaken / _Divisor;
+                int TriggeringDamage = Params.DamageContext.DamageTaken;
+                // A hurt that isn't taken yet, as one that would bring the creature to 0 Hit Points.
+                if (SpellCastContext.Trigger.Hurt != null)
+                {
+                    TriggeringDamage = SpellCastContext.Trigger.Hurt.Damage;
+                }
+
+                ReflectedDamage.Flat = TriggeringDamage / _Divisor;
                 ReflectedDamage.Type = _DamageType;
                 ReflectedDamage.Basic = true;
                 SpellCastContext.ListDamage.Add(ReflectedDamage);

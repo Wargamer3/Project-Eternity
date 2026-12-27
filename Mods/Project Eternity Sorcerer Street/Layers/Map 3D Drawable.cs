@@ -950,15 +950,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Map.RelocationLandChanges.Draw(g.GraphicsDevice, View, PolygonEffect.Projection);
             Map.LandEffects.Draw(g.GraphicsDevice, View, PolygonEffect.Projection);
 
-            if (Map.ListActionMenuChoice.HasMainPanel && Map.ListActionMenuChoice.Last() is ActionPanelSpellAnimation SpellPanel)
-            {
-                SpellPanel.DrawEffect(View, PolygonEffect.Projection);
-            }
-            if (Map.ActiveShrineEventAnimation != null)
-            {
-                Map.ActiveShrineEventAnimation.DrawEffect(g.GraphicsDevice, View, PolygonEffect.Projection);
-            }
-
             g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
 
             g.End();

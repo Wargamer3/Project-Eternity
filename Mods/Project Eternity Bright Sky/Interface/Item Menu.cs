@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
-using ProjectEternity.Core.ControlHelper;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -95,6 +94,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int YesNoStep = 0x1C;
 
         private readonly BrightSkyInterface Interface;
+        private readonly PlayerPad Pad;
         private readonly ItemPack Pack;
         private readonly Random MenuRandom;
         private readonly MenuMessages Messages;
@@ -142,8 +142,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public bool IsOpen;
 
-        public ItemMenu(BrightSkyInterface Interface, ItemPack Pack, MenuMessages Messages, Random MenuRandom)
+        public ItemMenu(BrightSkyInterface Interface, PlayerPad Pad, ItemPack Pack, MenuMessages Messages, Random MenuRandom)
         {
+            this.Pad = Pad;
             this.Messages = Messages;
             this.Interface = Interface;
             this.Pack = Pack;
@@ -214,13 +215,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            if (InputHelper.InputCommand2Pressed())
+            if (Pad.InputCommand2Pressed())
             {
                 Close();
                 return;
             }
 
-            if (InputHelper.InputCancelPressed())
+            if (Pad.InputCancelPressed())
             {
                 if (IsHolding())
                 {
@@ -239,39 +240,39 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BoardPages LastPage = Page;
             int LastCell = BoardCell;
             int LastQuickSlot = QuickSlotIndex;
-            if (MenuKeys.IsPreviousPressed())
+            if (MenuKeys.IsPreviousPressed(Pad))
             {
                 PressPageKey(-1);
             }
-            else if (MenuKeys.IsNextPressed())
+            else if (MenuKeys.IsNextPressed(Pad))
             {
                 PressPageKey(1);
             }
-            else if (InputHelper.InputLeftPressed())
+            else if (Pad.InputLeftPressed())
             {
                 MoveLeft();
             }
-            else if (InputHelper.InputRightPressed())
+            else if (Pad.InputRightPressed())
             {
                 MoveRight();
             }
-            else if (InputHelper.InputUpPressed())
+            else if (Pad.InputUpPressed())
             {
                 MoveUp();
             }
-            else if (InputHelper.InputDownPressed())
+            else if (Pad.InputDownPressed())
             {
                 MoveDown();
             }
-            else if (InputHelper.InputConfirmPressed())
+            else if (Pad.InputConfirmPressed())
             {
                 PressConfirm();
             }
-            else if (InputHelper.InputCommand1Pressed())
+            else if (Pad.InputCommand1Pressed())
             {
                 PressTriangle();
             }
-            else if (InputHelper.InputSkipPressed())
+            else if (Pad.InputSkipPressed())
             {
                 PressSquare();
             }
@@ -290,7 +291,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void UpdateEffect()
         {
             Effect.Step(Player.Sounds);
-            if (Effect.IsFinished && (InputHelper.InputConfirmPressed() || InputHelper.InputCancelPressed()))
+            if (Effect.IsFinished && (Pad.InputConfirmPressed() || Pad.InputCancelPressed()))
             {
                 Effect.Stop();
             }
@@ -301,21 +302,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void UpdateQuestion()
         {
-            if (InputHelper.InputUpPressed() || InputHelper.InputDownPressed())
+            if (Pad.InputUpPressed() || Pad.InputDownPressed())
             {
                 AnswerRow = NoRow - AnswerRow;
                 Player.Sounds.Play(DungeonSoundNumbers.MenuCursor);
                 return;
             }
 
-            if (InputHelper.InputCancelPressed() || (InputHelper.InputConfirmPressed() && AnswerRow == NoRow))
+            if (Pad.InputCancelPressed() || (Pad.InputConfirmPressed() && AnswerRow == NoRow))
             {
                 AskedWeapon = null;
                 Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 return;
             }
 
-            if (!InputHelper.InputConfirmPressed())
+            if (!Pad.InputConfirmPressed())
             {
                 return;
             }

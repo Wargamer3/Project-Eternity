@@ -28,16 +28,16 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             ListUsableAttackTerrain.Clear();
 
             MovementAlgorithmTile ActiveTerrain = Map.GetTerrain(ActiveSquad.Position);
-            Vector3 StartPosition = ActiveSquad.Position + new Vector3(0.5f, 0.5f, 0.5f);
+            Vector3 StartGridPosition = Map.ConvertToGridDistance(Map.ConvertToLocalPosition(ActiveSquad.Position)) + new Vector3(0, 0, 0.5f);
             ListAllAttackTerrain.Add(ActiveTerrain);
 
             //Start Right, go downward
-            Vector2 TestedFinalPos = new Vector2(Map.MapSize.X + 0.5f, ActiveSquad.Position.Y + 0.5f);
+            Vector2 TestedFinalPos = new Vector2(Map.MapSize.X + 0.5f, StartGridPosition.Y);
             do
             {
                 for (int L = 0; L < Map.LayerManager.ListLayer.Count; ++L)
                 {
-                    ProcessLine(StartPosition, ActiveTerrain, TestedFinalPos, L);
+                    ProcessLine(StartGridPosition, ActiveTerrain, TestedFinalPos, L);
                 }
             }
             while (++TestedFinalPos.Y < Map.MapSize.Y);
@@ -47,7 +47,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             {
                 for (int L = 0; L < Map.LayerManager.ListLayer.Count; ++L)
                 {
-                    ProcessLine(StartPosition, ActiveTerrain, TestedFinalPos, L);
+                    ProcessLine(StartGridPosition, ActiveTerrain, TestedFinalPos, L);
                 }
             }
             while (--TestedFinalPos.X >= 0);
@@ -57,7 +57,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             {
                 for (int L = 0; L < Map.LayerManager.ListLayer.Count; ++L)
                 {
-                    ProcessLine(StartPosition, ActiveTerrain, TestedFinalPos, L);
+                    ProcessLine(StartGridPosition, ActiveTerrain, TestedFinalPos, L);
                 }
             }
             while (--TestedFinalPos.Y >= 0);
@@ -67,7 +67,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             {
                 for (int L = 0; L < Map.LayerManager.ListLayer.Count; ++L)
                 {
-                    ProcessLine(StartPosition, ActiveTerrain, TestedFinalPos, L);
+                    ProcessLine(StartGridPosition, ActiveTerrain, TestedFinalPos, L);
                 }
             }
             while (++TestedFinalPos.X < Map.MapSize.X);
@@ -77,36 +77,36 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             {
                 for (int L = 0; L < Map.LayerManager.ListLayer.Count; ++L)
                 {
-                    ProcessLine(StartPosition, ActiveTerrain, TestedFinalPos, L);
+                    ProcessLine(StartGridPosition, ActiveTerrain, TestedFinalPos, L);
                 }
             }
-            while (++TestedFinalPos.Y < ActiveSquad.Position.Y);
+            while (++TestedFinalPos.Y < StartGridPosition.Y);
 
             //Aim for the ceiling
             for (int X = 0; X < Map.MapSize.X; ++X)
             {
                 for (int Y = 0; Y < Map.MapSize.Y; ++Y)
                 {
-                    ProcessLine(StartPosition, ActiveTerrain, new Vector2(X, Y), Map.LayerManager.ListLayer.Count - 1);
+                    ProcessLine(StartGridPosition, ActiveTerrain, new Vector2(X, Y), Map.LayerManager.ListLayer.Count - 1);
                 }
             }
         }
 
-        private void ProcessLine(Vector3 StartPosition, MovementAlgorithmTile StartNode, Vector2 DestinationPosition, int DestinationLayerIndex)
+        private void ProcessLine(Vector3 StartGridPosition, MovementAlgorithmTile StartNode, Vector2 DestinationGridPosition, int DestinationLayerIndex)
         {
             MovementAlgorithmTile CurrentTerrain = StartNode;
-            MovementAlgorithmTile NextTerrain = Map.GetTerrain(StartPosition);
-            Vector3 Diff = new Vector3(DestinationPosition.X - StartPosition.X, DestinationPosition.Y - StartPosition.Y, DestinationLayerIndex - StartPosition.Z);
+            MovementAlgorithmTile NextTerrain = StartNode;
+            Vector3 Diff = new Vector3(DestinationGridPosition.X - StartGridPosition.X, DestinationGridPosition.Y - StartGridPosition.Y, DestinationLayerIndex - StartGridPosition.Z);
             Diff.Normalize();
 
             float Progress = 0;
 
-            int LastX = (int)StartPosition.X;
-            int LastY = (int)StartPosition.Y;
-            int LastZ = (int)StartPosition.Z;
-            int CurrentX = (int)StartPosition.X;
-            int CurrentY = (int)StartPosition.Y;
-            int CurrentZ = (int)StartPosition.Z;
+            int LastX = (int)StartGridPosition.X;
+            int LastY = (int)StartGridPosition.Y;
+            int LastZ = (int)StartGridPosition.Z;
+            int CurrentX = (int)StartGridPosition.X;
+            int CurrentY = (int)StartGridPosition.Y;
+            int CurrentZ = (int)StartGridPosition.Z;
             int NextX;
             int NextY;
             int NextZ;
@@ -114,9 +114,9 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             while (NextTerrain != null)
             {
                 Progress += 1;
-                NextX = (int)(StartPosition.X + Progress * Diff.X);
-                NextY = (int)(StartPosition.Y + Progress * Diff.Y);
-                NextZ = (int)(StartPosition.Z + Progress * Diff.Z);
+                NextX = (int)(StartGridPosition.X + Progress * Diff.X);
+                NextY = (int)(StartGridPosition.Y + Progress * Diff.Y);
+                NextZ = (int)(StartGridPosition.Z + Progress * Diff.Z);
 
                 if (NextX < 0 || NextX >= Map.MapSize.X || NextY < 0 || NextY >= Map.MapSize.Y || NextZ < 0 || NextZ >= Map.LayerManager.ListLayer.Count)
                 {
@@ -151,7 +151,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         break;
                     }
 
-                    NextTerrain = Map.GetTerrain(new Vector3(CornerNextX, CornerNextY, CornerNextZ));
+                    NextTerrain = Map.GetTerrainAtGridPosition(CornerNextX, CornerNextY, CornerNextZ);
 
                     CurrentX = CornerNextX;
                     CurrentY = CornerNextY;
@@ -181,7 +181,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                 #endregion
 
-                NextTerrain = Map.GetTerrain(new Vector3(NextX, NextY, NextZ));
+                NextTerrain = Map.GetTerrainAtGridPosition(NextX, NextY, NextZ);
 
                 if (ListRefusedAttackTerrain.Contains(NextTerrain))
                 {

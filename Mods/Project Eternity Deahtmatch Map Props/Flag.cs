@@ -106,9 +106,19 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             return ListPanel;
         }
 
+        /// <summary>
+        /// The Position of a flag on the ground is in tiles, unlike the one of the units.
+        /// </summary>
+        private bool IsOnSameTile(Vector3 WorldPosition)
+        {
+            Vector3 GridPosition = Map.ConvertToGridPosition(WorldPosition);
+
+            return GridPosition.X == Position.X && GridPosition.Y == Position.Y;
+        }
+
         public override void OnMovedOverBeforeStop(UnitMapComponent SelectedSquad, Vector3 PositionMovedOn, Vector3 PositionStoppedOn)
         {
-            if (IsDropped && PositionMovedOn.X == Position.X && PositionMovedOn.Y == Position.Y)
+            if (IsDropped && IsOnSameTile(PositionMovedOn))
             {
                 if (Map.ListPlayer[Map.ActivePlayerIndex].TeamIndex == Owner.Team)
                 {
@@ -124,7 +134,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void OnUnitStop(UnitMapComponent StoppedSquad)
         {
-            if (IsDropped && StoppedSquad.X == Position.X && StoppedSquad.Y == Position.Y)
+            if (IsDropped && IsOnSameTile(StoppedSquad.Position))
             {
                 if (Map.ListPlayer[Map.ActivePlayerIndex].TeamIndex == Owner.Team)
                 {

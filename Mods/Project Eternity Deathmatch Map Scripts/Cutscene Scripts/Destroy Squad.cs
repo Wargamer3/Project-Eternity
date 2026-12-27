@@ -70,7 +70,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                             {
                                 Map.GameRule.OnSquadDefeated(Map.ActivePlayerIndex, null, P, Map.ListPlayer[P].ListSquad[U]);
                             }
-                            AnimationPosition = new Microsoft.Xna.Framework.Vector2(Map.ListPlayer[P].ListSquad[U].X * Map.TileSize.X, Map.ListPlayer[P].ListSquad[U].Y * Map.TileSize.Y);
+                            AnimationPosition = new Microsoft.Xna.Framework.Vector2(Map.ListPlayer[P].ListSquad[U].X, Map.ListPlayer[P].ListSquad[U].Y);
                             break;
                         }
                     }

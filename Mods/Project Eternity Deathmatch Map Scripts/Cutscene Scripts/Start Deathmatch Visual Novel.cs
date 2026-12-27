@@ -146,7 +146,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         {
                             Z = float.Parse(ArrayPosition[2]);
                         }
-                        Map.PushScreen(new CenterOnSquadCutscene(null, Map, new Microsoft.Xna.Framework.Vector3(X, Y, Z)));
+                        Map.PushScreen(new CenterOnSquadCutscene(null, Map, Map.GetCenterWorldPosition(Map.GetTerrainAtGridPosition((int)X, (int)Y, (int)Z))));
                         return;
                     }
                     else if (ActiveSpeaker.PriorityType == SpeakerPriority.PriorityTypes.ID)

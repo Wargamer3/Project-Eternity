@@ -99,6 +99,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HoldsConditions;
         // The skills the creatures it affects use as if trained while they aren't, adding their level, as a Feint with phantom arms.
         public readonly List<string> ListUntrainedSkill;
+        // The skill the creatures it affects have one more rank in, up to the maximum rank. Empty for none.
+        public string RaisedSkillPath;
+        public Proficiency.ProficiencyRanks RaisedSkillMaximumRank;
+        // The checks (RollNames, separated by commas) of the creatures it affects whose result a natural 1 doesn't lower. Empty for none.
+        public string SteadiedRolls;
         // Conceals the creatures it affects, as a blur.
         public bool Conceals;
         // Attacks against the creatures it affects ignore their concealment, and count their cover this many degrees lower, as while a trail of light follows them.
@@ -260,6 +265,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool FreesFromTether;
         public PlayerCharacter Carrier;
         public Vector3 CarrierPosition;
+        // Where its user stood as it cast it. Null for a spell that wasn't cast in a fight, as one the AI weighs.
+        public FramedPoint UserPlaceAtCast;
         // The chunk whose frame that position is in.
         public MapInfo CarrierFrame;
         // The damage a reaction's resistance prevented, kept as a charge for an attack later, as a bottled storm's. 0 for none.
@@ -275,6 +282,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int GrantedSpellRank;
         // Casting the granted spell spends a spell slot of its rank, as a spell pieced together from another caster's.
         public bool GrantedSpellSpendsSlot;
+        // The uses of the granted spell, when the creatures this one affects have it too. Null when only its user has it.
+        public SharedGrantedAction SharedGrant;
+        // The guardian it makes. Null for none.
+        public SpellGuard Guard;
+        // What it does to the other spells that come to affect a creature. Null for nothing.
+        public SpellPunishment Punishment;
+        // How far each creature it shuts in is from the way out (SpellPuzzle).
+        public readonly Dictionary<PlayerCharacter, int> DicPuzzleProgressByCreature;
         // The spell holds back the consequence of the attack that triggered it, which plays once the spell ends (DelayedConsequence, null until the attack is held).
         public bool DelaysTriggeringAttack;
         public EncounterSequence DelayedConsequence;
@@ -387,6 +402,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListEffectBearer = new List<PlayerCharacter>();
             ListConditionBearer = new List<PlayerCharacter>();
             ListUntrainedSkill = new List<string>();
+            RaisedSkillPath = string.Empty;
+            SteadiedRolls = string.Empty;
             ListModifier = new List<ActiveSpellModifier>();
             ListTraitModifier = new List<ActiveSpellTraitModifier>();
             ListMarkModifier = new List<ActiveSpellMarkModifier>();
@@ -415,6 +432,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AttackSource = string.Empty;
             GrantedSpellPath = string.Empty;
             GrantedCapabilityPath = string.Empty;
+            DicPuzzleProgressByCreature = new Dictionary<PlayerCharacter, int>();
         }
 
         // The creature whose turns the rounds of the spell pass on: its user, or a creature it affects while its user takes no turns, as an ally that fights on its own.
@@ -792,7 +810,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 || ShowsCreature;
             bool ChangesDefenses = Shield != null || Armor != null || ListResistance.Count > 0 || ListSaveModifier.Count > 0 || TemporaryHitPoints > 0 || MeleeAttackFlatCheck > 0
                 || RangedAttackFlatCheck > 0 || ListCircumstanceDefense.Count > 0 || ListTraitModifier.Count > 0 || ListImprovedSaveTraitPath.Count > 0 || ListImmunity.Count > 0;
-            bool ChangesBody = Form != null || ListUnarmedAttack.Count > 0 || ListReach.Count > 0 || MinimumReachFeet > 0 || GivesSize || ConjuredWeapon != null
+            bool ChangesBody = Form != null || ListUnarmedAttack.Count > 0 || ListReach.Count > 0 || MinimumReachFeet > 0 || GivesSize || ShrinksSize || ConjuredWeapon != null || Punishment != null
                 || AttackTraitPath.Length > 0;
             bool ChangesFoes = ListMarkModifier.Count > 0 || ListStruckDamage.Count > 0 || ListWardModifier.Count > 0 || ListConditionRelief.Count > 0 || ListAddedTrait.Count > 0;
             bool ChangesRecovery = ListHealingBonus.Count > 0 || ListHealingReduction.Count > 0 || ListHealingCheck.Count > 0 || ListPersistentCheck.Count > 0 || HoldsAffliction
@@ -800,7 +818,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool ChangesActions = FlightRule != null || ListStrikeDamage.Count > 0 || ForcesLethalStrikes || ListModifier.Count > 0 || ListUntrainedSkill.Count > 0
                 || GrantedSpellPath.Length > 0 || ListRollFortune.Count > 0 || IgnoresAttackHindrances || GivesReactions || ListGrantedFeat.Count > 0
                 || DamageShare != null || RollNudge > 0 || RerolledNumber > 0 || IgnoredMoveCost > 0 || CrossesSpaces || LeapFeet > 0 || LiftedConditionName.Length > 0
-                || ListCastTrait.Count > 0 || ChangesUserPassiveBonuses || ListPenaltyAgainst.Count > 0;
+                || ListCastTrait.Count > 0 || ChangesUserPassiveBonuses || ListPenaltyAgainst.Count > 0 || RaisedSkillPath.Length > 0 || SteadiedRolls.Length > 0;
             bool LeavesSomething = SummonsCreature || ListZone.Count > 0 || ListBarrier.Count > 0 || PlacesZonesOnResult || PlacesBarriersOnResult || HoldsConditions;
             bool ActsLater = RepeatsOnSustain || ActsOnUserTurnEnd || ActsOnUserTurnStart || ActsOnTurns || ActsOnEnd || ActsOnDamageDealtByTarget || ActsOnDamageDealtByUser
                 || ActsOnUserCast || ActsOnUserPassing || ActsOnDismiss || ActsOnTargetStrikes || ActsOnTargetStrikeDamage || ActsOnStrikeReceived || CanBeDismissedOnHit || ChangesPassiveBonuses || KeepsWeaponInHand;

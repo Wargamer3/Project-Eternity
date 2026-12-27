@@ -223,6 +223,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             GrantedMove Move = RemoveFirst();
             Move.Complete(Encounter);
+            MakingRoom.Follow(Encounter, Move);
             while (Move.IsMissed && ListPendingMove.Count > 0 && ListPendingMove[0].SourceSpell == Move.SourceSpell)
             {
                 RemoveFirst().Complete(Encounter);

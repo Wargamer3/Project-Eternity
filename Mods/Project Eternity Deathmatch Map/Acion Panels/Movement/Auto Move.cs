@@ -17,7 +17,6 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             public readonly int PlayerIndex;
             public readonly int SquadIndex;
             public readonly Vector3 StartPosition;
-            public readonly Vector3 EndPosition;
             public Vector3 LastPosition;
             public Terrain LastTerrain;
 
@@ -28,7 +27,6 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 this.Owner = Owner;
                 this.LastTerrain = LastTerrain;
                 StartPosition = Owner.Position;
-                EndPosition = StartPosition + Owner.Speed;
 
                 LastPosition = StartPosition;
             }
@@ -82,7 +80,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             {
                 if (ListSquadAutoMovement.Count == 1)
                 {
-                    Map.CursorPosition = Map.CursorPositionVisible = ListSquadAutoMovement[0].Owner.Position;
+                    Map.CursorPosition = Map.GetCenterWorldPosition(ListSquadAutoMovement[0].LastTerrain);
+                    Map.CursorPositionVisible = ListSquadAutoMovement[0].Owner.Position;
                 }
                 else
                 {
@@ -98,14 +97,12 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                     if (ListSquadAutoMovement[S].Owner.CurrentLeader == null || ListSquadAutoMovement[S].Owner.IsDead)
                     {
-                        ListSquadAutoMovement[S].Owner.SetPosition(new Vector3((int)ListSquadAutoMovement[S].LastPosition.X,
-                            (int)ListSquadAutoMovement[S].LastPosition.Y, (int)ListSquadAutoMovement[S].LastPosition.Z));
                         Map.LayerManager.UnitKilled(ListSquadAutoMovement[S].PlayerIndex);
                         ListSquadAutoMovement.RemoveAt(S);
                         return;
                     }
 
-                    Vector3 NextPosition = ListSquadAutoMovement[S].LastPosition + ListSquadAutoMovement[S].Owner.Speed * FrameProgress;
+                    Vector3 NextPosition = ListSquadAutoMovement[S].LastPosition + Map.ConvertToWorldDistance(ListSquadAutoMovement[S].Owner.Speed) * FrameProgress;
                     if (ListSquadAutoMovement[S].Owner.IsOnGround)
                     {
                         NextPosition.Z = ListSquadAutoMovement[S].LastPosition.Z;
@@ -114,14 +111,12 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     ListSquadAutoMovement[S].Owner.SetPosition(NextPosition);
                     Terrain NextTerrain = Map.GetTerrain(ListSquadAutoMovement[S].Owner.Position);
 
-                    if (Math.Round(ListSquadAutoMovement[S].LastPosition.X) != Math.Round(ListSquadAutoMovement[S].Owner.Position.X)
-                        || Math.Round(ListSquadAutoMovement[S].LastPosition.Y) != Math.Round(ListSquadAutoMovement[S].Owner.Position.Y)
-                        || Math.Round(ListSquadAutoMovement[S].LastPosition.Z) != Math.Round(ListSquadAutoMovement[S].Owner.Position.Z))
+                    if (NextTerrain != ListSquadAutoMovement[S].LastTerrain)
                     {
                         Map.LayerManager.UnitMoved(ListSquadAutoMovement[S].PlayerIndex);
                     }
 
-                    if (ListSquadAutoMovement[S].Owner.Position.Z < Map.LayerManager.ListLayer.Count && ListSquadAutoMovement[S].Owner.Speed.Z <= 0
+                    if (NextTerrain != null && ListSquadAutoMovement[S].Owner.Speed.Z <= 0
                         && IsOnGround(ListSquadAutoMovement[S]))
                     {
                         float NewSpeedX = ListSquadAutoMovement[S].Owner.Speed.X;
@@ -171,8 +166,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         ListSquadAutoMovement[S].Owner.IsOnGround = true;
                         if (NewSpeedX == 0 && NewSpeedY == 0 && NewSpeedZ == 0)
                         {
-                            ListSquadAutoMovement[S].Owner.SetPosition(new Vector3((int)ListSquadAutoMovement[S].LastPosition.X,
-                                (int)ListSquadAutoMovement[S].LastPosition.Y, (int)ListSquadAutoMovement[S].LastPosition.Z));
+                            ListSquadAutoMovement[S].Owner.SetPosition(Map.GetCenterWorldPosition(ListSquadAutoMovement[S].LastTerrain));
                             Map.LayerManager.UnitMoved(ListSquadAutoMovement[S].PlayerIndex);
                             ListSquadAutoMovement.RemoveAt(S);
                             return;
@@ -184,9 +178,9 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                         if (ListSquadAutoMovement[S].Owner.Speed.Z < 0)
                         {
-                            int LandedLayer = CheckLanding(ListSquadAutoMovement[S], FrameProgress);
+                            Terrain LandedTerrain = GetLandingTerrain(ListSquadAutoMovement[S], FrameProgress);
 
-                            if (LandedLayer >= 0)
+                            if (LandedTerrain != null)
                             {
                                 if (ListSquadAutoMovement[S].Owner.IsStunned)
                                 {
@@ -196,8 +190,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                                 {
                                     ListSquadAutoMovement[S].Owner.Speed = Vector3.Zero;
                                 }
-                                ListSquadAutoMovement[S].Owner.CurrentTerrainIndex = Map.GetTerrain(new Vector3(ListSquadAutoMovement[S].Owner.Position.X, (int)ListSquadAutoMovement[S].Owner.Position.Y, LandedLayer)).TerrainTypeIndex;
-                                ListSquadAutoMovement[S].Owner.SetPosition(new Vector3(ListSquadAutoMovement[S].Owner.Position.X, ListSquadAutoMovement[S].Owner.Position.Y, LandedLayer));
+                                ListSquadAutoMovement[S].Owner.CurrentTerrainIndex = LandedTerrain.TerrainTypeIndex;
+                                ListSquadAutoMovement[S].Owner.SetPosition(new Vector3(ListSquadAutoMovement[S].Owner.Position.X, ListSquadAutoMovement[S].Owner.Position.Y, LandedTerrain.WorldPosition.Z));
                                 ListSquadAutoMovement[S].Owner.IsOnGround = true;
                                 Map.LayerManager.UnitMoved(ListSquadAutoMovement[S].PlayerIndex);
                             }
@@ -212,8 +206,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                     if (CheckForCollisions(ListSquadAutoMovement[S], FrameProgress))
                     {
-                        ListSquadAutoMovement[S].Owner.SetPosition(new Vector3((int)ListSquadAutoMovement[S].LastPosition.X,
-                            (int)ListSquadAutoMovement[S].LastPosition.Y, (int)ListSquadAutoMovement[S].LastPosition.Z));
+                        ListSquadAutoMovement[S].Owner.SetPosition(Map.GetCenterWorldPosition(ListSquadAutoMovement[S].LastTerrain));
                         Map.LayerManager.UnitMoved(ListSquadAutoMovement[S].PlayerIndex);
                         //TODO: bounche against walls
                         ListSquadAutoMovement.RemoveAt(S);
@@ -221,7 +214,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     }
 
                     ListSquadAutoMovement[S].LastPosition = ListSquadAutoMovement[S].Owner.Position;
-                    ListSquadAutoMovement[S].LastTerrain = NextTerrain;
+                    Terrain ReachedTerrain = Map.GetTerrain(ListSquadAutoMovement[S].Owner.Position);
+                    if (ReachedTerrain != null)
+                    {
+                        ListSquadAutoMovement[S].LastTerrain = ReachedTerrain;
+                    }
                 }
 
                 LastSquadIndex = ListSquadAutoMovement.Count;
@@ -237,9 +234,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         {
             Vector3 NextPosition = ActiveSquad.Owner.Position;
 
-            if (NextPosition.X < 0 || NextPosition.X >= Map.MapSize.X
-                || NextPosition.Y < 0 || NextPosition.Y >= Map.MapSize.Y
-                || NextPosition.Z < 0 || NextPosition.Z >= Map.LayerManager.ListLayer.Count)
+            if (!Map.IsInsideMap(NextPosition) || NextPosition.Z < 0)
             {
                 Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelFallToDeath(Map, ActiveSquad.PlayerIndex, ActiveSquad.SquadIndex));
                 return true;
@@ -247,7 +242,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             Terrain NextTerrain = Map.GetTerrain(NextPosition);
 
-            if (NextTerrain == ActiveSquad.LastTerrain)
+            //A robot can jump above the highest layer.
+            if (NextTerrain == null || NextTerrain == ActiveSquad.LastTerrain)
             {
                 return false;
             }
@@ -264,7 +260,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             for (int P = 0; P < Map.ListPlayer.Count; P++)
             {
                 int SquadIndex = Map.CheckForSquadAtPosition(P, NextPosition, Vector3.Zero);
-                if (SquadIndex >= 0 && P != ActiveSquad.PlayerIndex && SquadIndex != ActiveSquad.SquadIndex)
+                if (SquadIndex >= 0 && (P != ActiveSquad.PlayerIndex || SquadIndex != ActiveSquad.SquadIndex))
                 {
                     NonDemoScreen NonDemoScreen = new NonDemoScreen(Map);
                     Map.PushScreen(NonDemoScreen);
@@ -277,28 +273,30 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             return false;
         }
 
-        private int CheckLanding(SquadAutoMovement ActiveSquad, float FrameProgress)
+        private Terrain GetLandingTerrain(SquadAutoMovement ActiveSquad, float FrameProgress)
         {
             Vector3 NextPosition = ActiveSquad.Owner.Position;
             float LastZ = ActiveSquad.LastPosition.Z;
+            DeathmatchMap OwnerMap = Map.GetMapAtPosition(ActiveSquad.Owner.Position);
+            Vector3 SquadGridPosition = OwnerMap.ConvertToGridPosition(ActiveSquad.Owner.Position);
 
-            for (int L = 0; L < Map.LayerManager.ListLayer.Count; ++L)
+            for (int L = 0; L < OwnerMap.LayerManager.ListLayer.Count; ++L)
             {
-                Terrain NextTerrain = Map.GetTerrain(new Vector3(ActiveSquad.Owner.Position.X, ActiveSquad.Owner.Position.Y, L));
+                Terrain NextTerrain = OwnerMap.GetTerrainAtGridPosition((int)SquadGridPosition.X, (int)SquadGridPosition.Y, L);
 
-                if (NextTerrain.TerrainTypeIndex == UnitStats.TerrainLandIndex)
+                if (NextTerrain != null && NextTerrain.TerrainTypeIndex == UnitStats.TerrainLandIndex)
                 {
                     float GroundZValue = NextTerrain.WorldPosition.Z;
 
                     //Not touching yet but will touch next frame
                     if (LastZ > GroundZValue && NextPosition.Z < GroundZValue)
                     {
-                        return L;
+                        return NextTerrain;
                     }
                 }
             }
 
-            return -1;
+            return null;
         }
 
         private bool IsOnGround(SquadAutoMovement ActiveSquad)

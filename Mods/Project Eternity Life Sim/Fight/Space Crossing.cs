@@ -27,6 +27,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly bool IsTumbling;
         // The spell whose move goes through every creature, which acts on each of them. Null for any other move.
         private readonly ActiveSpell PassingSpell;
+        // The allies on the way are in the space where the move ends, and Step out of it once it is over (MakingRoom).
+        private bool AlliesMakeRoom;
         // Those whose space the mover went into.
         private readonly List<PlayerCharacter> ListEnteredCreature;
         // The first creature that stood its ground against the check, which stops the move. Null when none did.
@@ -83,6 +85,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PassingSpell = Move.SourceSpell;
                 ListCrossedCreature = GetCreaturesOnTheWay(Fight, Mover, Destination, false);
             }
+            else if (AllowedCrossing == GrantedMoveRules.Crossings.AlliesMakingRoom)
+            {
+                ListCrossedCreature = MakingRoom.GetAlliesAt(Mover.Combat.CombatEncounter, Mover, Destination);
+            }
             else if (AllowedCrossing == GrantedMoveRules.Crossings.EnemiesByAthletics)
             {
                 ShoulderingSpell = Move.SourceSpell;
@@ -100,6 +106,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     ListCrossedCreature.RemoveRange(1, ListCrossedCreature.Count - 1);
                 }
+
+                // The one whose space the move ends in is on the way too.
+                PlayerCharacter EndCreature = SpaceSharing.GetSharedCreatureAt(Fight, Mover, Destination);
+                if (ListCrossedCreature.Count == 0 && EndCreature != null)
+                {
+                    ListCrossedCreature.Add(EndCreature);
+                }
             }
 
             bool IsTumbling = AllowedCrossing == GrantedMoveRules.Crossings.OneEnemyByAcrobatics;
@@ -107,6 +120,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Move != null && Move.Rules.CrossesClearBarriers)
             {
                 Crossing.AddClearBarriers(Fight);
+            }
+
+            if (AllowedCrossing == GrantedMoveRules.Crossings.AlliesMakingRoom)
+            {
+                Crossing.AlliesMakeRoom = true;
             }
 
             return Crossing;
@@ -306,9 +324,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True for a point in the space of the creature or in a barrier the move passes through, where it can't end.
         public bool Holds(Vector3 Point)
         {
+            // The allies on the way make room for it, and it can end its move in the space of some of the others.
+            if (AlliesMakeRoom)
+            {
+                return false;
+            }
+
+            Skirmish Fight = Mover.Combat.CombatEncounter.Fight;
             foreach (PlayerCharacter CrossedCreature in ListCrossedCreature)
             {
-                if (CrossedCreature.CurrentHP > 0 && IsTooCloseTo(CrossedCreature, Point))
+                if (CrossedCreature.CurrentHP > 0 && IsTooCloseTo(CrossedCreature, Point) && !SpaceSharing.CanShare(Fight, Mover, CrossedCreature))
                 {
                     return true;
                 }
@@ -353,7 +378,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Mover.Movement.SetPosition(Mover.Position);
             }
 
-            if (Mover.Movement.PhysicsDriven)
+            if (Mover.Movement.PhysicsDriven && !AlliesMakeRoom)
             {
                 ClosePassage();
             }

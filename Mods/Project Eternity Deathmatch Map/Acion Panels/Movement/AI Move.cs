@@ -44,16 +44,16 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             this.ListMVChoice = ListMVChoice;
             this.NextPanel = NextPanel;
 
-            AICursorNextPosition = ListMovement[ListMovement.Count - 1].WorldPosition;
+            AICursorNextPosition = Map.GetCenterWorldPosition(ListMovement[ListMovement.Count - 1]);
 
             ActiveSquad = Map.ListPlayer[ActivePlayerIndex].ListSquad[ActiveSquadIndex];
-            Map.CursorPosition = ActiveSquad.Position;
+            Map.CursorPosition = Map.GetCenterWorldPosition(Map.GetTerrain(ActiveSquad.Position));
             Map.CursorPositionVisible = Map.CursorPosition;
 
             ListMVHoverPoints = new List<Vector3>();
             foreach (MovementAlgorithmTile ActiveTile in ListMovement)
             {
-                ListMVHoverPoints.Add(new Vector3(ActiveTile.WorldPosition.X, ActiveTile.WorldPosition.Y, ActiveTile.LayerIndex));
+                ListMVHoverPoints.Add(ActiveTile.WorldPosition);
             }
         }
 
@@ -71,22 +71,27 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             {
                 AITimer--;
             }
-            if (Map.CursorPosition.X != AICursorNextPosition.X || Map.CursorPosition.Y != AICursorNextPosition.Y)
+            if (Map.GetMapAtPosition(Map.CursorPosition) != Map.GetMapAtPosition(AICursorNextPosition))
+            {
+                //There is nothing to cross between two platforms.
+                if (AITimer == AITimerBaseHalf)
+                {
+                    Map.CursorPosition = AICursorNextPosition;
+                    Map.CursorPositionVisible = Map.CursorPosition;
+                }
+            }
+            else if (Map.CursorPosition.X != AICursorNextPosition.X || Map.CursorPosition.Y != AICursorNextPosition.Y)
             {
                 if (AITimer == AITimerBaseHalf)
                 {
                     if (Map.CursorPosition.Y < AICursorNextPosition.Y)
-                        Map.CursorPosition.Y += 1;
+                        Map.CursorPosition.Y += Map.TileSize.Y;
                     else if (Map.CursorPosition.Y > AICursorNextPosition.Y)
-                        Map.CursorPosition.Y -= 1;
+                        Map.CursorPosition.Y -= Map.TileSize.Y;
                     else if (Map.CursorPosition.X < AICursorNextPosition.X)
-                        Map.CursorPosition.X += 1;
+                        Map.CursorPosition.X += Map.TileSize.X;
                     else if (Map.CursorPosition.X > AICursorNextPosition.X)
-                        Map.CursorPosition.X -= 1;
-                    else if (Map.CursorPosition.Z < AICursorNextPosition.Z)
-                        Map.CursorPosition.Z += 1;
-                    else if (Map.CursorPosition.Z > AICursorNextPosition.Z)
-                        Map.CursorPosition.Z -= 1;
+                        Map.CursorPosition.X -= Map.TileSize.X;
                     else
                         AITimer = -1;
                 }
@@ -94,9 +99,9 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 {
                     AITimer = AITimerBase;
                     if (Map.CursorPosition.X < AICursorNextPosition.X)
-                        Map.CursorPosition.X += 1;
+                        Map.CursorPosition.X += Map.TileSize.X;
                     else if (Map.CursorPosition.X > AICursorNextPosition.X)
-                        Map.CursorPosition.X -= 1;
+                        Map.CursorPosition.X -= Map.TileSize.X;
                 }
             }
             else
@@ -105,6 +110,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 Map.MovementAnimation.Add(ActiveSquad, ActiveSquad.Position, ListMVHoverPoints, true);
 
                 //Move the Unit to the cursor position
+                Map.CursorPosition = AICursorNextPosition;
                 ActiveSquad.SetPosition(Map.CursorPosition);
 
                 Map.CursorPositionVisible = Map.CursorPosition;

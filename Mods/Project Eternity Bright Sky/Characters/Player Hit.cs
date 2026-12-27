@@ -1,5 +1,4 @@
 using System.IO;
-using System.Drawing.Design;
 using System.ComponentModel;
 using System.Collections.Generic;
 
@@ -576,7 +575,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [Editor("System.Windows.Forms.Design.StringCollectionEditor, System.Design", typeof(UITypeEditor)),
+        [Editor("System.Windows.Forms.Design.StringCollectionEditor, System.Design", "System.Drawing.Design.UITypeEditor, System.Drawing"),
         DesignerSerializationVisibility(DesignerSerializationVisibility.Content),
         DisplayName("Hit Frames"),
         Category("Hit"),

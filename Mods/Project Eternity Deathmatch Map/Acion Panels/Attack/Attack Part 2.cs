@@ -168,9 +168,10 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             for (int A = 0; A < ListAttackChoice.Count; ++A)
             {
-                BW.AppendInt32(ListAttackChoice[A].GridPosition.X);
-                BW.AppendInt32(ListAttackChoice[A].GridPosition.Y);
-                BW.AppendInt32(ListAttackChoice[A].LayerIndex);
+                Vector3 AttackGridPosition = Map.GetGridPosition(ListAttackChoice[A]);
+                BW.AppendInt32((int)AttackGridPosition.X);
+                BW.AppendInt32((int)AttackGridPosition.Y);
+                BW.AppendInt32((int)AttackGridPosition.Z);
             }
 
             BW.AppendBoolean(BattlePreview != null);

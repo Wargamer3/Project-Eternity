@@ -93,6 +93,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0f;
             }
 
+            if (MoveRules.Ending == GrantedMoveRules.Endings.Downhill && !IsTargetDownhillAI(SpellUser))
+            {
+                return 0f;
+            }
+
             if (MoveRules.Allows(GrantedMoveRules.Moves.Stride) || MoveRules.Allows(GrantedMoveRules.Moves.Travel))
             {
                 return MoveRules.GetDistanceUnits(PracticeMath.LandSpeedFeet(SpellUser) + GetAddedSpeedFeet(SpellUser, PreviewSpell));
@@ -120,6 +125,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return 0f;
+        }
+
+        // True when the ground goes down all the way to where the AI fights its target from, as a roll needs. On any other ground, a roll goes nowhere.
+        private static bool IsTargetDownhillAI(PlayerCharacter SpellUser)
+        {
+            PlayerCharacter Target = ApproachAI.GetTarget(SpellUser);
+            return Target != null && SlopingGround.GoesDownTo(SpellUser, ApproachAI.GetDestination(SpellUser, Target));
         }
 
         // The status bonus to Speed the spell gives, past the one its user has.

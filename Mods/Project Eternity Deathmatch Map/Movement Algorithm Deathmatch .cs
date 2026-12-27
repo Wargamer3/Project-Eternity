@@ -20,6 +20,13 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         {
             List<MovementAlgorithmTile> ListTerrainSuccessor = new List<MovementAlgorithmTile>();
             List<MovementAlgorithmTile> ListLayerPossibility;
+
+            Terrain ExitTerrain = Map.GetTeleporterExit(StartingNode);
+            if (ExitTerrain != null && (IgnoreObstacles || !Map.CheckForObstacleAtPosition(ExitTerrain.WorldPosition, Vector3.Zero)))
+            {
+                ListTerrainSuccessor.Add(ExitTerrain);
+            }
+
             MovementAlgorithmTile NextRegularMovementDestination = Map.GetTerrain(Map.GetNextLayerTile(StartingNode, (int)GridOffsetX, (int)GridOffsetY, 1f, 1, out ListLayerPossibility));
 
             if (NextRegularMovementDestination == StartingNode)
@@ -43,18 +50,9 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     continue;
                 }
 
-                foreach (TeleportPoint ActiveTeleport in Map.LayerManager.ListLayer[ActiveTile.LayerIndex].ListTeleportPoint)
-                {
-                    if (ActiveTeleport.Position.X == ActiveTile.WorldPosition.X && ActiveTeleport.Position.Y == ActiveTile.WorldPosition.Y)
-                    {
-                        ListTerrainSuccessor.Add(GetTile(ActiveTeleport.OtherMapEntryPoint.X, ActiveTeleport.OtherMapEntryPoint.Y, ActiveTeleport.OtherMapEntryLayer));
-                        break;
-                    }
-                }
-
                 if (IgnoreObstacles
-                    || (StartingNode.WorldPosition.X == MapComponent.X && StartingNode.WorldPosition.Y == MapComponent.Y && StartingNode.LayerIndex == MapComponent.Z)
-                    || !ActiveTile.Owner.CheckForObstacleAtPosition(new Vector3(ActiveTile.WorldPosition.X, ActiveTile.WorldPosition.Y, ActiveTile.LayerIndex), Vector3.Zero))
+                    || StartingNode == Map.GetTerrain(MapComponent.Position)
+                    || !Map.CheckForObstacleAtPosition(ActiveTile.WorldPosition, Vector3.Zero))
                 {
                     ListTerrainSuccessor.Add(ActiveTile);
                 }
@@ -82,7 +80,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         {
             for (int P = 0; P < Map.ListPlayer.Count; P++)
             {
-                int SquadIndex = Map.CheckForSquadAtPosition(P, new Vector3(CurrentNode.WorldPosition.X, CurrentNode.WorldPosition.Y, CurrentNode.LayerIndex), Vector3.Zero);
+                int SquadIndex = Map.CheckForSquadAtPosition(P, CurrentNode.WorldPosition, Vector3.Zero);
                 if (SquadIndex >= 0)
                     return true;
             }

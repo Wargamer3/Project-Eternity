@@ -33,7 +33,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void OnSelect()
         {
-            ActiveSquad.SetPosition(new Vector3(NeighbourTerrain.GridPosition.X, NeighbourTerrain.GridPosition.Y, NeighbourTerrain.LayerIndex));
+            ActiveSquad.SetPosition(Map.GetCenterWorldPosition(NeighbourTerrain));
             ActiveSquad.CurrentTerrainIndex = NeighbourTerrain.TerrainTypeIndex;
             Map.CursorPosition = ActiveSquad.Position;
             Map.LayerManager.CursorMoved();
@@ -46,97 +46,27 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         {
             TerrainType CurrentTerrain = Map.TerrainRestrictions.ListTerrainType[Map.GetTerrain(ActiveSquad.Position).TerrainTypeIndex];
 
-            #region X - 1
+            AddNeighbourIfUsable(Map, Owner, ActiveSquad, CurrentTerrain, Map.GetNeighbourTerrain(ActiveSquad.Position, -1, 0, 0));
+            AddNeighbourIfUsable(Map, Owner, ActiveSquad, CurrentTerrain, Map.GetNeighbourTerrain(ActiveSquad.Position, 1, 0, 0));
+            AddNeighbourIfUsable(Map, Owner, ActiveSquad, CurrentTerrain, Map.GetNeighbourTerrain(ActiveSquad.Position, 0, -1, 0));
+            AddNeighbourIfUsable(Map, Owner, ActiveSquad, CurrentTerrain, Map.GetNeighbourTerrain(ActiveSquad.Position, 0, 1, 0));
+            AddNeighbourIfUsable(Map, Owner, ActiveSquad, CurrentTerrain, Map.GetNeighbourTerrain(ActiveSquad.Position, 0, 0, -1));
+            AddNeighbourIfUsable(Map, Owner, ActiveSquad, CurrentTerrain, Map.GetNeighbourTerrain(ActiveSquad.Position, 0, 0, 1));
+        }
 
-            if (ActiveSquad.X - 1 >= 0)
+        private static void AddNeighbourIfUsable(DeathmatchMap Map, ActionPanel Owner, Squad ActiveSquad, TerrainType CurrentTerrain, Terrain NeighbourTerrain)
+        {
+            if (NeighbourTerrain == null)
             {
-                Terrain NeighbourTerrain = Map.GetTerrain(new Vector3(ActiveSquad.X - 1, ActiveSquad.Y, ActiveSquad.Z));
-                TerrainType NeighbourTerrainType = Map.TerrainRestrictions.ListTerrainType[NeighbourTerrain.TerrainTypeIndex];
-
-                if (CurrentTerrain != NeighbourTerrainType && CurrentTerrain.ActivationName != NeighbourTerrainType.ActivationName && NeighbourTerrainType.CanMove(ActiveSquad, ActiveSquad.CurrentLeader.UnitStat))
-                {
-                    Owner.AddChoiceToCurrentPanel(new ActionPanelChangeTerrain(Map, Owner, ActiveSquad, CurrentTerrain, NeighbourTerrainType, NeighbourTerrain));
-                }
+                return;
             }
 
-            #endregion
+            TerrainType NeighbourTerrainType = Map.TerrainRestrictions.ListTerrainType[NeighbourTerrain.TerrainTypeIndex];
 
-            #region X + 1
-
-            if (ActiveSquad.X + 1 < Map.MapSize.X)
+            if (CurrentTerrain != NeighbourTerrainType && CurrentTerrain.ActivationName != NeighbourTerrainType.ActivationName && NeighbourTerrainType.CanMove(ActiveSquad, ActiveSquad.CurrentLeader.UnitStat))
             {
-                Terrain NeighbourTerrain = Map.GetTerrain(new Vector3(ActiveSquad.X + 1, ActiveSquad.Y, ActiveSquad.Z));
-                TerrainType NeighbourTerrainType = Map.TerrainRestrictions.ListTerrainType[NeighbourTerrain.TerrainTypeIndex];
-
-                if (CurrentTerrain != NeighbourTerrainType && CurrentTerrain.ActivationName != NeighbourTerrainType.ActivationName && NeighbourTerrainType.CanMove(ActiveSquad, ActiveSquad.CurrentLeader.UnitStat))
-                {
-                    Owner.AddChoiceToCurrentPanel(new ActionPanelChangeTerrain(Map, Owner, ActiveSquad, CurrentTerrain, NeighbourTerrainType, NeighbourTerrain));
-                }
+                Owner.AddChoiceToCurrentPanel(new ActionPanelChangeTerrain(Map, Owner, ActiveSquad, CurrentTerrain, NeighbourTerrainType, NeighbourTerrain));
             }
-
-            #endregion
-
-            #region Y - 1
-
-            if (ActiveSquad.Y - 1 >= 0)
-            {
-                Terrain NeighbourTerrain = Map.GetTerrain(new Vector3(ActiveSquad.X, ActiveSquad.Y - 1, ActiveSquad.Z));
-                TerrainType NeighbourTerrainType = Map.TerrainRestrictions.ListTerrainType[NeighbourTerrain.TerrainTypeIndex];
-
-                if (CurrentTerrain != NeighbourTerrainType && CurrentTerrain.ActivationName != NeighbourTerrainType.ActivationName && NeighbourTerrainType.CanMove(ActiveSquad, ActiveSquad.CurrentLeader.UnitStat))
-                {
-                    Owner.AddChoiceToCurrentPanel(new ActionPanelChangeTerrain(Map, Owner, ActiveSquad, CurrentTerrain, NeighbourTerrainType, NeighbourTerrain));
-                }
-            }
-
-            #endregion
-
-            #region Y + 1
-
-            if (ActiveSquad.Y + 1 < Map.MapSize.Y)
-            {
-                Terrain NeighbourTerrain = Map.GetTerrain(new Vector3(ActiveSquad.X, ActiveSquad.Y + 1, ActiveSquad.Z));
-                TerrainType NeighbourTerrainType = Map.TerrainRestrictions.ListTerrainType[NeighbourTerrain.TerrainTypeIndex];
-
-                if (CurrentTerrain != NeighbourTerrainType && CurrentTerrain.ActivationName != NeighbourTerrainType.ActivationName && NeighbourTerrainType.CanMove(ActiveSquad, ActiveSquad.CurrentLeader.UnitStat))
-                {
-                    Owner.AddChoiceToCurrentPanel(new ActionPanelChangeTerrain(Map, Owner, ActiveSquad, CurrentTerrain, NeighbourTerrainType, NeighbourTerrain));
-                }
-            }
-
-
-            #endregion
-
-            #region Z - 1
-
-            if (ActiveSquad.Z - 1 >= 0)
-            {
-                Terrain NeighbourTerrain = Map.GetTerrain(new Vector3(ActiveSquad.X, ActiveSquad.Y, ActiveSquad.Z - 1));
-                TerrainType NeighbourTerrainType = Map.TerrainRestrictions.ListTerrainType[NeighbourTerrain.TerrainTypeIndex];
-
-                if (CurrentTerrain != NeighbourTerrainType && CurrentTerrain.ActivationName != NeighbourTerrainType.ActivationName && NeighbourTerrainType.CanMove(ActiveSquad, ActiveSquad.CurrentLeader.UnitStat))
-                {
-                    Owner.AddChoiceToCurrentPanel(new ActionPanelChangeTerrain(Map, Owner, ActiveSquad, CurrentTerrain, NeighbourTerrainType, NeighbourTerrain));
-                }
-            }
-
-            #endregion
-
-            #region Z + 1
-
-            if (ActiveSquad.Z + 1 < Map.LayerManager.ListLayer.Count)
-            {
-                Terrain NeighbourTerrain = Map.GetTerrain(new Vector3(ActiveSquad.X, ActiveSquad.Y, ActiveSquad.Z + 1));
-                TerrainType NeighbourTerrainType = Map.TerrainRestrictions.ListTerrainType[NeighbourTerrain.TerrainTypeIndex];
-
-                if (CurrentTerrain != NeighbourTerrainType && CurrentTerrain.ActivationName != NeighbourTerrainType.ActivationName && NeighbourTerrainType.CanMove(ActiveSquad, ActiveSquad.CurrentLeader.UnitStat))
-                {
-                    Owner.AddChoiceToCurrentPanel(new ActionPanelChangeTerrain(Map, Owner, ActiveSquad, CurrentTerrain, NeighbourTerrainType, NeighbourTerrain));
-                }
-            }
-
-            #endregion
-
         }
 
         public override void DoUpdate(GameTime gameTime)

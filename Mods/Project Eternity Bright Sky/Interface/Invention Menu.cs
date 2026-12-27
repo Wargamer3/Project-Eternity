@@ -346,6 +346,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The player is taken elsewhere: the menu is gone at once.
+        /// </summary>
+        public void CloseAtOnce()
+        {
+            Step = Steps.Closed;
+        }
+
+        /// <summary>
         /// The item of the invention the ideas just led to.
         /// </summary>
         public int InventedItem

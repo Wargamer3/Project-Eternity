@@ -45,7 +45,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             if (TimeElapsed < AnimationLengthInSeconds)
             {
                 SquadToKill.Speed -= new Vector3(0, 0, (float)gameTime.ElapsedGameTime.TotalSeconds*5);
-                Vector3 NextPostion = SquadToKill.Position + SquadToKill.Speed * (float)gameTime.ElapsedGameTime.TotalSeconds;
+                Vector3 NextPostion = SquadToKill.Position + Map.ConvertToWorldDistance(SquadToKill.Speed) * (float)gameTime.ElapsedGameTime.TotalSeconds;
 
                 SquadToKill.SetPosition(NextPostion);
 

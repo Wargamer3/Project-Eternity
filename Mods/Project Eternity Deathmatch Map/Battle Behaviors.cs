@@ -88,7 +88,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelStartBattle(this, ActivePlayerIndex, ActiveSquadIndex, CurrentAttack, ActiveSquadSupport, ListMVHoverPoints, TargetPlayerIndex, TargetSquadIndex, TargetSquadSupport, false ));
         }
 
-        public void AttackWithExplosion(int ActivePlayerIndex, Squad Owner, Attack ActiveAttack, Vector3 Position)
+        public void AttackWithExplosion(int ActivePlayerIndex, Squad Owner, Attack ActiveAttack, Vector3 WorldPosition)
         {
             Stack<Tuple<int, int>> ListAttackTarget = new Stack<Tuple<int, int>>();
 
@@ -100,7 +100,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     {
                         if (Math.Abs(OffsetX) + Math.Abs(OffsetY) + Math.Abs(OffsetZ) < ActiveAttack.ExplosionOption.ExplosionRadius)
                         {
-                            Tuple<int, int> ActiveTarget = CheckForEnemies(ActivePlayerIndex, new Vector3(Position.X + OffsetX, Position.Y + OffsetY, Position.Z + OffsetZ), true);
+                            Tuple<int, int> ActiveTarget = CheckForEnemies(ActivePlayerIndex, WorldPosition + ConvertToWorldDistance(new Vector3(OffsetX, OffsetY, OffsetZ)), true);
 
                             if (ActiveTarget != null)
                             {
@@ -119,7 +119,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                     Terrain SquadTerrain = GetTerrain(SquadToKill.Position);
 
-                    Vector3 FinalSpeed = new Vector3(SquadToKill.Position.X - Position.X, SquadToKill.Position.Y - Position.Y, SquadTerrain.WorldPosition.Z - Position.Z);
+                    Vector3 FinalSpeed = ConvertToGridDistance(new Vector3(SquadToKill.Position.X - WorldPosition.X, SquadToKill.Position.Y - WorldPosition.Y, SquadTerrain.WorldPosition.Z - WorldPosition.Z));
 
                     float DiffTotal = FinalSpeed.Length() / 3f;
 
@@ -128,14 +128,18 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         float WindForce = 1 - (DiffTotal / ActiveAttack.ExplosionOption.ExplosionRadius);
                         float WindValue = ActiveAttack.ExplosionOption.ExplosionWindPowerAtEdge + WindForce * (ActiveAttack.ExplosionOption.ExplosionWindPowerAtCenter - ActiveAttack.ExplosionOption.ExplosionWindPowerAtEdge);
 
-                        FinalSpeed.Normalize();
+                        //An explosion right on the squad doesn't push it in any direction.
+                        if (FinalSpeed != Vector3.Zero)
+                        {
+                            FinalSpeed.Normalize();
+                        }
 
                         FinalSpeed *= WindValue;
                         SquadToKill.Speed = FinalSpeed;
 
                         if (SquadToKill.IsOnGround)
                         {
-                            SquadToKill.SetPosition(SquadTerrain.WorldPosition + new Vector3(0.5f, 0.5f, 0f));
+                            SquadToKill.SetPosition(GetCenterWorldPosition(SquadTerrain));
                             if (FinalSpeed.Z < 0)
                             {
                                 SquadToKill.IsOnGround = false;
@@ -200,12 +204,6 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public List<Tuple<int, int>> CanSquadAttackWeapon(Squad ActiveSquad, Vector3 WorldPosition, Attack ActiveWeapon, int MinRange, int MaxRange, bool CanMove, Unit ActiveUnit)
         {
-            DeathmatchMap ActiveMap = this;
-            if (ActivePlatform != null)
-            {
-                ActiveMap = (DeathmatchMap)ActivePlatform.Map;
-            }
-
             bool CanAttackPostMovement = ActiveWeapon.IsPostMovement(ActiveUnit);
 
             if (!ActiveSquad.CanMove && !CanAttackPostMovement)
@@ -213,7 +211,6 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 return new List<Tuple<int, int>>();
             }
 
-            Vector3 GridPosition = ConvertToGridPosition(WorldPosition);
             //List of targets to attack.
             List<Tuple<int, int>> ListTargetUnit = new List<Tuple<int, int>>();
 
@@ -229,9 +226,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     if (ListPlayer[P].ListSquad[TargetSelect].CurrentLeader == null)
                         continue;
 
-                    Vector3 TargetGridPosition = ConvertToGridPosition(ListPlayer[P].ListSquad[TargetSelect].Position);
-
-                    ActiveWeapon.UpdateAttack(ActiveSquad.CurrentLeader, GridPosition, ListPlayer[ActivePlayerIndex].TeamIndex, TargetGridPosition, ListPlayer[P].TeamIndex,
+                    ActiveWeapon.UpdateAttack(ActiveSquad.CurrentLeader, WorldPosition, ListPlayer[ActivePlayerIndex].TeamIndex, ListPlayer[P].ListSquad[TargetSelect].Position, ListPlayer[P].TeamIndex,
                         ListPlayer[P].ListSquad[TargetSelect].ArrayMapSize, TileSize, ListPlayer[P].ListSquad[TargetSelect].CurrentTerrainIndex, CanMove);
 
                     //Make sure you can use it.
@@ -242,7 +237,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         if (CanMove)
                         {
                             //Move to be in range.
-                            ListRealChoice = new List<MovementAlgorithmTile>(GetMVChoice(ActiveSquad, ActiveMap));
+                            ListRealChoice = new List<MovementAlgorithmTile>(GetMVChoice(ActiveSquad, this));
                         }
                         else
                         {
@@ -251,9 +246,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                         ListRealChoice.Add(GetTerrain(ActiveSquad.Position));
 
+                        Vector3 TargetGridPosition = ConvertToGridPosition(ListPlayer[P].ListSquad[TargetSelect].Position);
                         for (int M = 0; M < ListRealChoice.Count; M++)
                         {//Remove every MV that would make it impossible to attack.
-                            float Distance = Math.Abs((ListRealChoice[M].WorldPosition.X - ListPlayer[P].ListSquad[TargetSelect].X) / TileSize.X) + Math.Abs((ListRealChoice[M].WorldPosition.Y - ListPlayer[P].ListSquad[TargetSelect].Y) / TileSize.Y);
+                            Vector3 ChoiceGridPosition = GetGridPosition(ListRealChoice[M]);
+                            float Distance = Math.Abs(ChoiceGridPosition.X - TargetGridPosition.X) + Math.Abs(ChoiceGridPosition.Y - TargetGridPosition.Y);
                             //Check if you can attack it if you moved.
                             if (Distance < MinRange || Distance > MaxRange)
                                 ListRealChoice.RemoveAt(M--);

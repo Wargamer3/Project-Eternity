@@ -116,13 +116,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return StrikeDegree.CriticalFailure;
             }
 
-            StrikeDegree RolledDegree = Roll.GetDegree(Natural, AttackBonus, AttackPenalty, OtherArmor);
-            if (RolledDegree == StrikeDegree.CriticalSuccess && Reactions.LowersCriticalHit())
-            {
-                return StrikeDegree.Success;
-            }
-
-            return RolledDegree;
+            return Reactions.WorsenDegree(Roll.GetDegree(Natural, AttackBonus, AttackPenalty, OtherArmor));
         }
 
         // True when the numbers rolled are a critical hit, whatever turns the hits of the attacker into critical ones.

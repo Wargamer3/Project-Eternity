@@ -222,6 +222,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Skirmish Fight;
         // In real time every combatant acts at once, without initiative turns, and the AI plays each of them.
         public readonly bool RealTime;
+        // A real-time fight that began by itself, as two sides met: those who see it or hear it can join it. One made for some creatures alone, as a duel, stays theirs.
+        public bool IsOpenToOthers;
         // How the bodies fight in a real-time encounter. Null in one played in turns.
         public readonly ActionCombat Action;
         private double RealTimeRoundElapsed;
@@ -231,7 +233,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly Dictionary<PlayerCharacter, int> DicActionsPerDecisionByCombatant;
         private const int CommandedMinionActions = 2;
         // The slowest pace of a creature that Crawls, next to that of its walk. One that Crawls far goes faster.
-        private const float CrawlPace = .4f;
+        public const float CrawlPace = .4f;
 
         public OverworldEncounter(IList<PlayerCharacter> Participants, CombatRelations Relations, bool RealTime)
         {
@@ -288,26 +290,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int[] ArrayRolls = new int[ListCombatant.Count];
             for (int P = 0; P < ListCombatant.Count; P++)
             {
-                PlayerCharacter ActiveCharacter = ListCombatant[P];
-                Fight.Add(ActiveCharacter);
-                if (!ActiveCharacter.AI.HasAnyBehavior())
-                {
-                    ActiveCharacter.AI.InitAI();
-                }
-
-                AIObjective Objective = new AIObjective { GoalName = "Fight", IsFight = true, HasFixedPlan = true };
-                ActiveCharacter.Combat.CombatEncounter = this;
-                ActiveCharacter.Combat.ActionHistory.StartFight();
-                ActiveCharacter.Combat.EnteredStanceThisTurn = false;
-                ActiveCharacter.Combat.EnteredStanceAtInitiative = false;
-                WeaponGrip.TakeStartingGrip(ActiveCharacter);
-                WeaponLoading.Refill(ActiveCharacter);
-                ActiveCharacter.Combat.Fall.Reset(ActiveCharacter, ActiveCharacter.Position.Z);
-                ActiveCharacter.Animation.PrepareCombatClips();
-                ActiveCharacter.TimedActivity.Interrupt();
-                ActiveCharacter.AI.TurnBased = true;
-                ActiveCharacter.Orders.PushShortTerm(Objective);
-                DicCombatObjectiveByCharacter.Add(ActiveCharacter, Objective);
+                Fight.Add(ListCombatant[P]);
+                PrepareToFight(ListCombatant[P]);
                 ArrayRolls[P] = RandomHelper.Next(20) + 1;
             }
 
@@ -332,6 +316,67 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 ContinueInitiative();
             }
+        }
+
+        private void PrepareToFight(PlayerCharacter Combatant)
+        {
+            if (!Combatant.AI.HasAnyBehavior())
+            {
+                Combatant.AI.InitAI();
+            }
+
+            AIObjective Objective = new AIObjective { GoalName = "Fight", IsFight = true, HasFixedPlan = true };
+            Combatant.Combat.CombatEncounter = this;
+            Combatant.Combat.ActionHistory.StartFight();
+            Combatant.Combat.EnteredStanceThisTurn = false;
+            Combatant.Combat.EnteredStanceAtInitiative = false;
+            WeaponGrip.TakeStartingGrip(Combatant);
+            WeaponLoading.Refill(Combatant);
+            Combatant.Combat.Fall.Reset(Combatant, Combatant.Position.Z);
+            Combatant.Animation.PrepareCombatClips();
+            Combatant.Combat.UpdateOwnFlight();
+            Combatant.TimedActivity.Interrupt();
+            Combatant.AI.TurnBased = true;
+            Combatant.Orders.PushShortTerm(Objective);
+            DicCombatObjectiveByCharacter.Add(Combatant, Objective);
+        }
+
+        // They come into a real-time fight under way, each from where it stands, with their minions. Those already in it are left out.
+        public void TakeIn(List<PlayerCharacter> ListNewcomer)
+        {
+            List<PlayerCharacter> ListArrival = new List<PlayerCharacter>();
+            foreach (PlayerCharacter Newcomer in ListNewcomer)
+            {
+                if (Newcomer.Combat.CombatEncounter == null && Newcomer.CurrentHP > 0)
+                {
+                    ListArrival.Add(Newcomer);
+                }
+            }
+
+            if (Ended || Fight.IsComplete || ListArrival.Count == 0)
+            {
+                return;
+            }
+
+            AddMinionsOfCombatants(ListArrival);
+            foreach (PlayerCharacter Arrival in ListArrival)
+            {
+                PrepareToFight(Arrival);
+                if (Arrival.Combat.Owner != null)
+                {
+                    Fight.Add(Arrival);
+                }
+                else
+                {
+                    Fight.AddArrival(Arrival);
+                    DicActionsPerDecisionByCombatant[Arrival] = Arrival.Combat.ActionsLeft;
+                }
+
+                Fight.Awareness.NoteInvisibleArrival(Fight, Arrival);
+                Fight.Report(new CombatLogLine().AddCombatant(Arrival).AddText(" joins the fight."));
+            }
+
+            Action.Reinforcements.NoteArrival(ListArrival);
         }
 
         // The minions of the combatants that stand in a chunk where a combatant stands, such as an animal companion beside its master, fight on their master's side.
@@ -747,7 +792,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Character != null && DicCombatObjectiveByCharacter.TryGetValue(Character, out AIObjective Objective) && Objective.ListRemainingStep.Count > 0
                 && (Objective.ListRemainingStep[0] is FollowPath || Objective.ListRemainingStep[0] is EncounterJumpStep || Objective.ListRemainingStep[0] is EncounterWallRunStep
                 || Objective.ListRemainingStep[0] is EncounterSurfaceStride || Objective.ListRemainingStep[0] is EncounterFlyStep || Objective.ListRemainingStep[0] is EncounterSneakEnd
-                || Objective.ListRemainingStep[0] is EncounterCarryStep);
+                || Objective.ListRemainingStep[0] is EncounterCarryStep || Objective.ListRemainingStep[0] is EncounterPassageStep);
         }
 
         // True while the character is in the movement of a Sneak, before its Stealth check.
@@ -1141,7 +1186,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             MapInfo Here = CombatFrame.FrameOf(Character);
             SpaceCrossing Crossing = SpaceCrossing.GetCrossingToward(Fight, Character, Destination);
-            FollowPath Path = Character.Navigation.PlanPath(Here, Destination, Crossing);
+            // Nobody strolls through an action fight.
+            FollowPath Path = Character.Navigation.PlanPath(Here, Destination, RealTime, Crossing);
             StrideBudget Budget = new StrideBudget(Character, Here, Fight.GetSpellZones(), Distance);
             List<PathSegment> ListSegment = Budget.GetCoveredSegments(Path.Segments);
             if (ListSegment.Count == 0)
@@ -1196,7 +1242,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Budget = new StrideBudget(Character, Here, Fight.GetSpellZones());
             }
 
-            FollowPath Path = Character.Navigation.PlanPath(Here, Destination, SpaceCrossing.GetCrossingToward(Fight, Character, Destination));
+            FollowPath Path = Character.Navigation.PlanPath(Here, Destination, RealTime, SpaceCrossing.GetCrossingToward(Fight, Character, Destination));
             foreach (PathSegment ActiveSegment in Path.Segments)
             {
                 if (ActiveSegment.Polyline == null || ActiveSegment.Polyline.Count < 2)
@@ -1470,7 +1516,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Character.Combat.SpendEncounterActions(Capability.ActionCost);
                     CreatureAction WeaponAction = CreatureAction.CreateWeaponAction(Fight, Character, Capability, ActionRules, AvailableTarget);
-                    Fight.StartAction(WeaponAction, new EncounterWeaponActionStart(this, Character, Capability, ActionRules, AvailableTarget));
+                    Fight.StartAction(WeaponAction, new EncounterWeaponActionStart(this, Character, Capability, ActionRules, AvailableTarget, WeaponAction));
                     return true;
                 }
             }
@@ -2854,6 +2900,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListMovementStep[0].OnStarted();
         }
 
+        // The movement under way goes on along another way, as toward a foe that moved. What watches the mover goes on watching.
+        public void RedirectMovement(PlayerCharacter Mover, EncounterGroundMovement NewWay)
+        {
+            AIObjective Objective = DicCombatObjectiveByCharacter[Mover];
+            Objective.ListRemainingStep[0].OnCancel();
+            Objective.ListRemainingStep[0] = NewWay;
+            NewWay.OnStarted();
+        }
+
         // StrideAction: null for a real-time walk, which isn't an action.
         private bool BeginSurfaceStride(PlayerCharacter Character, Vector3 Destination, int Cost, float Distance, StrideBudget Budget, bool UsesQuickenedAction, CreatureAction StrideAction)
         {
@@ -2971,6 +3026,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Summoned.Combat.ActionHistory.StartFight();
             Summoned.Combat.Fall.Reset(Summoned, Summoned.Position.Z);
             Summoned.Animation.PrepareCombatClips();
+            Summoned.Combat.UpdateOwnFlight();
             Summoned.AI.TurnBased = true;
             Summoned.Orders.PushShortTerm(Objective);
             DicCombatObjectiveByCharacter.Add(Summoned, Objective);
@@ -4692,6 +4748,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // A Strike that waits on a reaction has no degree yet; its arrow flies to the target.
             bool HitsTarget = Fight.LastDegree == null || Fight.LastDegree == StrikeDegree.Success || Fight.LastDegree == StrikeDegree.CriticalSuccess;
             Character.Animation.PlayWeaponStrike(Attack, Target, HitsTarget);
+            ShowRelease(Character, Attack.Name, ContactSeconds);
             return true;
         }
 
@@ -4877,7 +4934,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // In real time the creatures go on moving while a blow is on its way. Why it reaches nobody: its user or its target fell meanwhile, or the target of a melee one moved out of its
-        // reach. Empty when it lands, as every blow of a fight in turns.
+        // reach. What helps a friend, as first aid or a healing, is not lost on one that fell: that is when it is needed. Empty when it lands, as every blow of a fight in turns.
         // Attack: null for bare hands. StartingDistance: how far the target stood as the blow started, which can be more than the reach of the attack, as for a Strike that stretches.
         public string GetLostBlowReason(PlayerCharacter BlowUser, PlayerCharacter Target, Weapon Attack, bool IsRanged, float StartingDistance)
         {
@@ -4891,7 +4948,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return "lost, its user fell first.";
             }
 
-            if (Target.CurrentHP <= 0)
+            bool IsAgainstFoe = Fight.Relations.IsEnemy(BlowUser, Target);
+            if (Target.CurrentHP <= 0 && (IsAgainstFoe || Target.Combat.Dead))
             {
                 return "lost, its target had already fallen.";
             }
@@ -4901,7 +4959,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return "lost, its user was thrown off its balance.";
             }
 
-            if (Action.GetFighter(Target).IsEvading())
+            if (IsAgainstFoe && Action.GetFighter(Target).IsEvading())
             {
                 return "dodged.";
             }
@@ -4920,9 +4978,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return new CombatLogLine().AddCombatant(BlowUser).AddText(" used ").AddAction(BlowName).AddText(" on ").AddCombatant(Target).AddText(": " + LostBlowReason);
         }
 
-        // The attacker turns to the target it strikes.
+        // The attacker turns to the target it strikes. In real time, its body already comes around to it as it performs its attack (ActionFighter).
         public static void FaceStrikeTarget(PlayerCharacter Character, PlayerCharacter Target)
         {
+            if (Character.Combat.CombatEncounter != null && Character.Combat.CombatEncounter.RealTime)
+            {
+                return;
+            }
+
             FacePoint(Character, CombatFrame.PositionSeenBy(Character, Target));
         }
 
@@ -6058,6 +6121,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             CompanionShelter.MoveCarriedCompanions(Fight);
+            SpaceSharing.Follow(this);
             Cover.Update(this);
             Fight.Awareness.ExposeUncovered(Fight);
             FreedWeapons.Update(gameTime.ElapsedGameTime.TotalSeconds);
@@ -6435,6 +6499,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Fight.PlaySharedAct();
             Action.Update(gameTime.ElapsedGameTime.TotalSeconds);
+            Action.Reinforcements.Update(gameTime.ElapsedGameTime.TotalSeconds);
+            Action.Pursuit.Update(gameTime.ElapsedGameTime.TotalSeconds);
         }
 
         // A minion doesn't wait for its master to command it.
@@ -6559,21 +6625,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (KeyValuePair<PlayerCharacter, AIObjective> CombatObjectiveEntry in DicCombatObjectiveByCharacter)
             {
-                FinishThrownWeapons(CombatObjectiveEntry.Key);
-                CombatObjectiveEntry.Key.Combat.EndStance();
-                // Out of the fight, nothing keeps a creature on the ground or behind its shield.
-                CombatObjectiveEntry.Key.Combat.Prone = false;
-                ShieldBlock.Lower(CombatObjectiveEntry.Key);
-                CombatObjectiveEntry.Key.Combat.Tactics.Reset();
-                CombatObjectiveEntry.Key.AI.LeavePartyFight();
-                CancelPlan(CombatObjectiveEntry.Key);
-                EndActiveSpells(CombatObjectiveEntry.Key);
-                // A spell that just ended can start a cooldown: out of the fight, it runs by the hour and no longer by the turn.
-                CombatObjectiveEntry.Key.Combat.ClearEncounterCooldowns();
-                CombatObjectiveEntry.Key.Orders.EndCombatObjective(CombatObjectiveEntry.Value);
+                ReleaseFromFight(CombatObjectiveEntry.Key, CombatObjectiveEntry.Value);
             }
 
             ProcessBanishments();
+        }
+
+        private void ReleaseFromFight(PlayerCharacter Combatant, AIObjective Objective)
+        {
+            FinishThrownWeapons(Combatant);
+            Combatant.Combat.EndStance();
+            // Out of the fight, nothing keeps a creature on the ground or behind its shield.
+            Combatant.Combat.Prone = false;
+            ShieldBlock.Lower(Combatant);
+            Combatant.Combat.Tactics.Reset();
+            Combatant.AI.LeavePartyFight();
+            CancelPlan(Combatant);
+            EndActiveSpells(Combatant);
+            // A spell that just ended can start a cooldown: out of the fight, it runs by the hour and no longer by the turn.
+            Combatant.Combat.ClearEncounterCooldowns();
+            Combatant.Orders.EndCombatObjective(Objective);
+        }
+
+        // The combatant gets out of a real-time fight that goes on without it, and its minions with it.
+        public void Leave(PlayerCharacter Combatant)
+        {
+            foreach (PlayerCharacter Minion in new List<PlayerCharacter>(Fight.Bodies))
+            {
+                if (Minion.Combat.Owner == Combatant && DicCombatObjectiveByCharacter.ContainsKey(Minion))
+                {
+                    Leave(Minion);
+                }
+            }
+
+            if (Combatant.Combat.Owner == null)
+            {
+                Fight.PlayAct(Fight.GetAct(Combatant));
+                EndAct();
+                Fight.PlaySharedAct();
+            }
+
+            ReleaseFromFight(Combatant, DicCombatObjectiveByCharacter[Combatant]);
+            DicCombatObjectiveByCharacter.Remove(Combatant);
+            Action.Dismiss(Combatant);
+            Fight.RemoveLeaver(Combatant);
         }
 
         // The encounter ends: nothing that was under way for the creature waits anymore.
@@ -6723,7 +6818,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                if (IsInSpaceOf(Mover, Point, Combatant, SpaceTolerance))
+                bool IsInSpace = IsInSpaceOf(Mover, Point, Combatant, SpaceTolerance);
+                if (IsInSpace && !SpaceSharing.CanShare(Fight, Mover, Combatant) && !MakingRoom.IsAllowed(this, Mover, Point, Combatant))
                 {
                     return true;
                 }
@@ -6784,8 +6880,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public readonly CombatRelations Relations;
         public OverworldEncounter Current;
+        // How often the others around a real-time fight look whether they join it.
+        private const double WitnessSeconds = .5d;
+        // One that gave up a fight takes it up again with a foe this close.
+        private const float TruceMeters = 6f;
+
         // The encounters that start from now on play in real time instead of in turns.
         public bool RealTimeEncounters;
+        private double WitnessRemaining;
         // Local players who watch the current encounter without a combatant, such as after Remote Control started one.
         public readonly List<PlayerOverseer> ListSpectator;
         // Every fight of the session, oldest first, kept in memory so its log can be read after it ends.
@@ -6891,6 +6993,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Current.Update(gameTime);
                     if (Current.RealTime)
                     {
+                        TakeInWitnesses(new List<MapInfo>(Areas), gameTime.ElapsedGameTime.TotalSeconds);
                         UpdateRealTimePanels(MapManager);
                     }
                     else
@@ -6935,7 +7038,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     if (ActiveSeenCharacter != null && ActiveSeenCharacter.SharedMapContex != null && ListSimulatedChunk.Contains(ActiveSeenCharacter.SharedMapContex.CurrentMapInfo)
                         && !ActiveSeenCharacter.Combat.HiddenFromBattle && !ActiveSeenCharacter.Combat.InPractice && ActiveSeenCharacter.DungeonMind == null && ActiveSeenCharacter.SceneHold == null
-                        && Relations.IsHostile(ActiveCharacter, ActiveSeenCharacter))
+                        && Relations.IsHostile(ActiveCharacter, ActiveSeenCharacter) && !IsAtTruce(ActiveCharacter, ActiveSeenCharacter))
                     {
                         Observer = ActiveCharacter;
                         Target = ActiveSeenCharacter;
@@ -6970,8 +7073,87 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            StartEncounter(new OverworldEncounter(ListParticipants, Relations, RealTimeEncounters));
+            OverworldEncounter StartedEncounter = new OverworldEncounter(ListParticipants, Relations, RealTimeEncounters);
+            StartedEncounter.IsOpenToOthers = RealTimeEncounters;
+            StartEncounter(StartedEncounter);
             return true;
+        }
+
+        // Those in sight of a foe that fights join it, with the others who guard the same room. One that only sees friends run by stays where it is.
+        private void TakeInWitnesses(List<MapInfo> ListSimulatedChunk, double Seconds)
+        {
+            WitnessRemaining -= Seconds;
+            if (WitnessRemaining > 0d || !Current.IsOpenToOthers)
+            {
+                return;
+            }
+
+            WitnessRemaining = WitnessSeconds;
+            List<PlayerCharacter> ListOutsider = GetOutsiders(ListSimulatedChunk);
+            List<PlayerCharacter> ListWitness = new List<PlayerCharacter>();
+            foreach (PlayerCharacter Outsider in ListOutsider)
+            {
+                if (IsInSightOfFoe(Outsider))
+                {
+                    ListWitness.Add(Outsider);
+                }
+            }
+
+            foreach (PlayerCharacter Witness in new List<PlayerCharacter>(ListWitness))
+            {
+                foreach (PlayerCharacter Outsider in ListOutsider)
+                {
+                    if (!ListWitness.Contains(Outsider) && WorldStream.DungeonPlaces.GuardTogether(Witness, Outsider))
+                    {
+                        ListWitness.Add(Outsider);
+                    }
+                }
+            }
+
+            Current.TakeIn(ListWitness);
+        }
+
+        // Everyone in the simulated chunks who could join the fight and isn't in it.
+        private List<PlayerCharacter> GetOutsiders(List<MapInfo> ListSimulatedChunk)
+        {
+            List<PlayerCharacter> ListOutsider = new List<PlayerCharacter>();
+            foreach (MapInfo SimulatedChunk in ListSimulatedChunk)
+            {
+                if (SimulatedChunk == null || SimulatedChunk.People == null)
+                {
+                    continue;
+                }
+
+                foreach (PlayerCharacter NearbyCharacter in SimulatedChunk.People)
+                {
+                    if (CanJoinEncounter(NearbyCharacter, SimulatedChunk) && NearbyCharacter.Combat.CombatEncounter == null)
+                    {
+                        ListOutsider.Add(NearbyCharacter);
+                    }
+                }
+            }
+
+            return ListOutsider;
+        }
+
+        // True when one of the two just gave up a fight, and the other one doesn't come right up to it.
+        private static bool IsAtTruce(PlayerCharacter First, PlayerCharacter Second)
+        {
+            return (First.AI.TruceRemaining > 0d || Second.AI.TruceRemaining > 0d) && CombatFrame.Distance(First, Second) > TruceMeters * PracticeMath.UnitsPerMeter;
+        }
+
+        private bool IsInSightOfFoe(PlayerCharacter Outsider)
+        {
+            foreach (PlayerCharacter Combatant in Current.Fight.Bodies)
+            {
+                if (Combatant.CurrentHP > 0 && Combatant.AI.Belief != null && Combatant.AI.Belief.ListVisibleCharacter.Contains(Outsider) && Relations.IsHostile(Combatant, Outsider)
+                    && !IsAtTruce(Combatant, Outsider))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // A living character filed in the chunk that can take part in a fight of the world, rather than a practice, a dungeon or a scene.
@@ -6982,7 +7164,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The observer, its target, and everyone in the simulated chunks that a participant is hostile or allied to, and sees or goes through a dungeon with, until no one
-        // else joins.
+        // else joins. In a real-time fight, all those who guard the same room of a dungeon are in it from the start.
         private List<PlayerCharacter> ParticipantsVisibleTo(List<MapInfo> ListSimulatedChunk, PlayerCharacter Observer, PlayerCharacter Target)
         {
             List<PlayerCharacter> ListParticipants = new List<PlayerCharacter>();
@@ -7013,7 +7195,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         foreach (PlayerCharacter ActiveParticipant in ListParticipants)
                         {
                             bool Visible = ActiveParticipant.AI.Belief != null && ActiveParticipant.AI.Belief.ListVisibleCharacter.Contains(NearbyCharacter);
-                            bool Together = WorldStream.DungeonPlaces.AreTogether(ActiveParticipant, NearbyCharacter);
+                            bool Together = WorldStream.DungeonPlaces.AreTogether(ActiveParticipant, NearbyCharacter)
+                                || (RealTimeEncounters && WorldStream.DungeonPlaces.GuardTogether(ActiveParticipant, NearbyCharacter));
                             bool Related = Relations.IsHostile(ActiveParticipant, NearbyCharacter) || Relations.IsAllied(ActiveParticipant, NearbyCharacter);
                             if ((Visible || Together) && Related)
                             {

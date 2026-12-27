@@ -34,16 +34,18 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
                 }
 
                 MovementAlgorithmTile FinalTile = ListMovement[ListMovement.Count - 1];
-                Vector3 FinalTilePosition = new Vector3(FinalTile.WorldPosition.X, FinalTile.WorldPosition.Y, FinalTile.LayerIndex);
+                Terrain TargetTerrain = Info.Map.GetTerrain(Target);
+                Vector3 TargetGridPosition = Info.Map.GetGridPosition(TargetTerrain);
 
-                if (FinalTilePosition == Target && _MinDistanceFromPoint > 0)
+                if (FinalTile == TargetTerrain && _MinDistanceFromPoint > 0)
                 {
                     ListMovement.Clear();
                     List<MovementAlgorithmTile> ListFinalChoice = new List<MovementAlgorithmTile>(ListMVChoice);
 
                     for (int M = ListFinalChoice.Count - 1; M >= 0; M--)
                     {
-                        float Distance = (Math.Abs(ListFinalChoice[M].WorldPosition.X - Target.X) + Math.Abs(ListFinalChoice[M].WorldPosition.Y - Target.Y));
+                        Vector3 ChoiceGridPosition = Info.Map.GetGridPosition(ListFinalChoice[M]);
+                        float Distance = Math.Abs(ChoiceGridPosition.X - TargetGridPosition.X) + Math.Abs(ChoiceGridPosition.Y - TargetGridPosition.Y);
                         if (Distance != _MinDistanceFromPoint)
                         {
                             ListFinalChoice.RemoveAt(M);
@@ -62,7 +64,7 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
                         {
                             break;
                         }
-                        if (Info.ActiveSquad.Position.X == FinalTile.WorldPosition.X && Info.ActiveSquad.Position.Y == FinalTile.WorldPosition.Y && Info.ActiveSquad.Position.Z == FinalTile.LayerIndex)
+                        if (FinalTile == Info.Map.GetTerrain(Info.ActiveSquad.Position))
                         {
                             ListMovement.Add(FinalTile);
                             break;

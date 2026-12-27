@@ -50,9 +50,10 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         public override void Draw(CustomSpriteBatch g)
         {
             Terrain ActiveTerrain = Map.GetTerrain(Map.CursorPosition);
-            DrawableTile ActiveTile = Map.LayerManager.ListLayer[ActiveTerrain.LayerIndex].ArrayTile[ActiveTerrain.GridPosition.X, ActiveTerrain.GridPosition.Y];
+            DeathmatchMap OwnerMap = Map.GetOwnerMap(ActiveTerrain);
+            DrawableTile ActiveTile = OwnerMap.LayerManager.ListLayer[ActiveTerrain.LayerIndex].ArrayTile[ActiveTerrain.GridPosition.X, ActiveTerrain.GridPosition.Y];
             g.Draw(Map.sprCursorTerrainSelection, new Vector2(FinalMenuX, FinalMenuY), Color.White);
-            g.Draw(Map.ListTileSet[ActiveTile.TilesetIndex], new Vector2(FinalMenuX + 6, FinalMenuY + 22), ActiveTile.Origin, Color.White);
+            g.Draw(OwnerMap.ListTileSet[ActiveTile.TilesetIndex], new Vector2(FinalMenuX + 6, FinalMenuY + 22), ActiveTile.Origin, Color.White);
             string BonusValue;
 
             //Draw the bonuses.

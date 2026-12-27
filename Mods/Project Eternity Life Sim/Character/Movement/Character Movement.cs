@@ -175,7 +175,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Steps[0] is FollowPath || Steps[0] is DriveLegAction || Steps[0] is EncounterJumpStep || Steps[0] is EncounterWallRunStep
-                || Steps[0] is EncounterSurfaceStride || Steps[0] is EncounterFlyStep || Steps[0] is EncounterCarryStep;
+                || Steps[0] is EncounterSurfaceStride || Steps[0] is EncounterFlyStep || Steps[0] is EncounterCarryStep || Steps[0] is EncounterPassageStep;
         }
 
         // Takes the character out of the physics of the world, for a dungeon or a scene that moves it.

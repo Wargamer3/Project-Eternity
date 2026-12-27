@@ -41,7 +41,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PlayerCharacter Creature = Death.Creature;
                 if (Death.IsPrevented || Creature.CurrentHP > 0)
                 {
-                    FightRoll.KeepAlive(Creature);
+                    if (!Death.KeepsDyingValue)
+                    {
+                        FightRoll.KeepAlive(Creature);
+                    }
                 }
                 else
                 {

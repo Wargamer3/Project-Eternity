@@ -41,21 +41,23 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             Map.CursorPosition = new Vector3(-1, -1, -1);
 
             Vector3 NextPosition = HubSquad.Position;
-            if (InputHelper.InputUpHold() && CheckTerrain(HubSquad.Position.X, HubSquad.Position.Y - 0.1f))
+            float MovementX = Map.TileSize.X * 0.1f;
+            float MovementY = Map.TileSize.Y * 0.1f;
+            if (InputHelper.InputUpHold() && CheckTerrain(HubSquad.Position.X, HubSquad.Position.Y - MovementY))
             {
-                NextPosition = new Vector3(HubSquad.Position.X, HubSquad.Position.Y - 0.1f, HubSquad.Z);
+                NextPosition = new Vector3(HubSquad.Position.X, HubSquad.Position.Y - MovementY, HubSquad.Z);
             }
-            if (InputHelper.InputDownHold() && CheckTerrain(HubSquad.Position.X, HubSquad.Position.Y + 0.1f))
+            if (InputHelper.InputDownHold() && CheckTerrain(HubSquad.Position.X, HubSquad.Position.Y + MovementY))
             {
-                NextPosition = new Vector3(HubSquad.Position.X, HubSquad.Position.Y + 0.1f, HubSquad.Z);
+                NextPosition = new Vector3(HubSquad.Position.X, HubSquad.Position.Y + MovementY, HubSquad.Z);
             }
-            if (InputHelper.InputLeftHold() && CheckTerrain(HubSquad.Position.X - 0.1f, HubSquad.Position.Y))
+            if (InputHelper.InputLeftHold() && CheckTerrain(HubSquad.Position.X - MovementX, HubSquad.Position.Y))
             {
-                NextPosition = new Vector3(HubSquad.Position.X - 0.1f, HubSquad.Position.Y, HubSquad.Z);
+                NextPosition = new Vector3(HubSquad.Position.X - MovementX, HubSquad.Position.Y, HubSquad.Z);
             }
-            if (InputHelper.InputRightHold() && CheckTerrain(HubSquad.Position.X + 0.1f, HubSquad.Position.Y))
+            if (InputHelper.InputRightHold() && CheckTerrain(HubSquad.Position.X + MovementX, HubSquad.Position.Y))
             {
-                NextPosition = new Vector3(HubSquad.Position.X + 0.1f, HubSquad.Position.Y, HubSquad.Z);
+                NextPosition = new Vector3(HubSquad.Position.X + MovementX, HubSquad.Position.Y, HubSquad.Z);
             }
 
             if (NextPosition != HubSquad.Position)
@@ -75,29 +77,29 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             foreach (MapSwitchPoint ActiveSwitchPoint in Map.LayerManager[0].ListMapSwitchPoint)
             {
-                if (CheckPositionOverlap(ActiveSwitchPoint.Position, NextPosition))
+                if (CheckPositionOverlap(ActiveSwitchPoint.Position, GetCornerGridPosition(NextPosition)))
                 {
                     ActionPanelMapSwitch.ChangeSquadBetweenMaps(Map, HubSquad, ActiveSwitchPoint);
                 }
             }
 
             //Update the camera if needed.
-            while (HubSquad.Position.X - Map.Camera2DPosition.X - 3 < 0 && Map.Camera2DPosition.X > 0)
+            while (HubSquad.Position.X - Map.Camera2DPosition.X - 3 * Map.TileSize.X < 0 && Map.Camera2DPosition.X > 0)
             {
-                Map.Camera2DPosition.X -= 0.1f;
+                Map.Camera2DPosition.X -= MovementX;
             }
-            while (HubSquad.Position.X - Map.Camera2DPosition.X >= Map.ScreenSize.X / 2 && Map.Camera2DPosition.X + Map.ScreenSize.X < Map.MapSize.X)
+            while (HubSquad.Position.X - Map.Camera2DPosition.X >= Map.ScreenSize.X * Map.TileSize.X / 2 && Map.Camera2DPosition.X + Map.ScreenSize.X * Map.TileSize.X < Map.MapSize.X * Map.TileSize.X)
             {
-                Map.Camera2DPosition.X += 0.1f;
+                Map.Camera2DPosition.X += MovementX;
             }
 
-            if (HubSquad.Position.Y - Map.Camera2DPosition.Y - 3 < 0 && Map.Camera2DPosition.Y > 0)
+            if (HubSquad.Position.Y - Map.Camera2DPosition.Y - 3 * Map.TileSize.Y < 0 && Map.Camera2DPosition.Y > 0)
             {
-                Map.Camera2DPosition.Y -= 0.1f;
+                Map.Camera2DPosition.Y -= MovementY;
             }
-            while (HubSquad.Position.Y - Map.Camera2DPosition.Y >= Map.ScreenSize.Y / 2 && Map.Camera2DPosition.Y + Map.ScreenSize.Y < Map.MapSize.Y)
+            while (HubSquad.Position.Y - Map.Camera2DPosition.Y >= Map.ScreenSize.Y * Map.TileSize.Y / 2 && Map.Camera2DPosition.Y + Map.ScreenSize.Y * Map.TileSize.Y < Map.MapSize.Y * Map.TileSize.Y)
             {
-                Map.Camera2DPosition.Y += 0.1f;
+                Map.Camera2DPosition.Y += MovementY;
             }
         }
 
@@ -119,31 +121,39 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             throw new NotImplementedException();
         }
 
-        private Squad CheckHubSquad(Vector3 Position)
+        /// <summary>
+        /// The squad stands between tiles, so its place is not rounded.
+        /// </summary>
+        private Vector3 GetCornerGridPosition(Vector3 WorldPosition)
+        {
+            return Map.ConvertToGridDistance(WorldPosition) - new Vector3(0.5f, 0.5f, 0);
+        }
+
+        private Squad CheckHubSquad(Vector3 WorldPosition)
         {
             foreach (Squad ActiveSquad in Map.ListPlayer[Map.ActivePlayerIndex].ListSquad)
             {
                 if (ActiveSquad == HubSquad)
                     continue;
 
-                if (CheckPositionOverlap(ActiveSquad.Position, Position))
+                if (CheckPositionOverlap(GetCornerGridPosition(ActiveSquad.Position), GetCornerGridPosition(WorldPosition)))
                     return ActiveSquad;
             }
 
             return null;
         }
 
-        private bool CheckPositionOverlap(Vector3 Position1, Vector3 Position2)
+        private bool CheckPositionOverlap(Vector3 GridPosition1, Vector3 GridPosition2)
         {
-            float FinalPos1XTrunc = (float)Math.Truncate(Position1.X);
-            float FinalPos1XRound = (float)Math.Round(Position1.X);
-            float FinalPos1YTrunc = (float)Math.Truncate(Position1.Y);
-            float FinalPos1YRound = (float)Math.Round(Position1.Y);
+            float FinalPos1XTrunc = (float)Math.Truncate(GridPosition1.X);
+            float FinalPos1XRound = (float)Math.Round(GridPosition1.X);
+            float FinalPos1YTrunc = (float)Math.Truncate(GridPosition1.Y);
+            float FinalPos1YRound = (float)Math.Round(GridPosition1.Y);
 
-            float FinalPos2XTrunc = (float)Math.Truncate(Position2.X);
-            float FinalPos2XRound = (float)Math.Round(Position2.X);
-            float FinalPos2YTrunc = (float)Math.Truncate(Position2.Y);
-            float FinalPos2YRound = (float)Math.Round(Position2.Y);
+            float FinalPos2XTrunc = (float)Math.Truncate(GridPosition2.X);
+            float FinalPos2XRound = (float)Math.Round(GridPosition2.X);
+            float FinalPos2YTrunc = (float)Math.Truncate(GridPosition2.Y);
+            float FinalPos2YRound = (float)Math.Round(GridPosition2.Y);
 
             if ((FinalPos1XTrunc == FinalPos2XTrunc || FinalPos1XTrunc == FinalPos2XRound || FinalPos1XRound == FinalPos2XTrunc || FinalPos1XRound == FinalPos2XRound)
                 && (FinalPos1YTrunc == FinalPos2YTrunc || FinalPos1YTrunc == FinalPos2YRound || FinalPos1YRound == FinalPos2YTrunc || FinalPos1YRound == FinalPos2YRound))
@@ -152,17 +162,21 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             return false;
         }
 
-        private bool CheckTerrain(float PositionX, float PositionY)
+        private bool CheckTerrain(float WorldPositionX, float WorldPositionY)
         {
-            if (PositionX < 0 || PositionX >= Map.MapSize.X || PositionY < 0 || PositionY >= Map.MapSize.Y)
+            Vector3 CornerGridPosition = GetCornerGridPosition(new Vector3(WorldPositionX, WorldPositionY, 0));
+            float GridX = CornerGridPosition.X;
+            float GridY = CornerGridPosition.Y;
+
+            if (GridX < 0 || GridX > Map.MapSize.X - 1 || GridY < 0 || GridY > Map.MapSize.Y - 1)
                 return false;
 
-            float FinalPos1XTrunc = (float)Math.Truncate(PositionX);
-            float FinalPos1XRound = (float)Math.Round(PositionX);
-            float FinalPos1XCeil = (float)Math.Ceiling(PositionX);
-            float FinalPos1YTrunc = (float)Math.Truncate(PositionY);
-            float FinalPos1YRound = (float)Math.Round(PositionY);
-            float FinalPos1YCeil = (float)Math.Ceiling(PositionY);
+            float FinalPos1XTrunc = (float)Math.Truncate(GridX);
+            float FinalPos1XRound = (float)Math.Round(GridX);
+            float FinalPos1XCeil = (float)Math.Ceiling(GridX);
+            float FinalPos1YTrunc = (float)Math.Truncate(GridY);
+            float FinalPos1YRound = (float)Math.Round(GridY);
+            float FinalPos1YCeil = (float)Math.Ceiling(GridY);
 
             List<Vector2> ListPosition = new List<Vector2>();
             ListPosition.Add(new Vector2(FinalPos1XTrunc, FinalPos1YTrunc));
@@ -179,7 +193,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             foreach (Vector2 ActivePosition in ListPosition)
             {
-                Terrain ActiveTerrain = Map.GetTerrain(new Vector3(ActivePosition.X, ActivePosition.Y, 0f));
+                Terrain ActiveTerrain = Map.GetTerrainAtGridPosition((int)ActivePosition.X, (int)ActivePosition.Y, 0);
                 if (!Map.TerrainRestrictions.CanMove(HubSquad, HubSquad.CurrentLeader.UnitStat, ActiveTerrain.TerrainTypeIndex))
                     return false;
             }

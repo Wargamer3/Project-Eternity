@@ -83,7 +83,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return "falls back";
 
                 case CombatTactics.Postures.Free:
-                    if (Tactics.HasFocusTarget() && Tactics.GetFocusTarget().CurrentHP > 0)
+                    if (Tactics.HasFocusTarget())
                     {
                         return "on your target";
                     }

@@ -45,6 +45,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             if (!SwitchMap.IsInit)
             {
+                foreach (Player ActivePlayer in Map.ListAllPlayer)
+                {
+                    SwitchMap.SharePlayer(ActivePlayer, Map.ListLocalPlayer.Contains(ActivePlayer));
+                }
+
                 SwitchMap.Init();
                 SwitchMap.TogglePreview(true);
             }
@@ -55,9 +60,14 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             }
 
             ActiveSquad.ReloadSkills(SwitchMap.Params.DicUnitType, SwitchMap.Params.DicRequirement, SwitchMap.Params.DicEffect, SwitchMap.Params.DicAutomaticSkillTarget, SwitchMap.Params.DicManualSkillTarget);
+
+            Vector3 EntryWorldPosition = SwitchMap.GetCenterWorldPosition(SwitchMap.GetTerrainAtGridPosition(ActiveSwitchPoint.OtherMapEntryPoint.X, ActiveSwitchPoint.OtherMapEntryPoint.Y, ActiveSwitchPoint.LayerIndex));
+            Vector3 EmptyWorldPosition;
+            SwitchMap.GetEmptyPosition(EntryWorldPosition, out EmptyWorldPosition);
+            ActiveSquad.SetPosition(EmptyWorldPosition);
+
             SwitchMap.ListPlayer[Map.ActivePlayerIndex].ListSquad.Add(ActiveSquad);
             SwitchMap.ListPlayer[Map.ActivePlayerIndex].UpdateAliveStatus();
-            ActiveSquad.SetPosition(new Vector3(ActiveSwitchPoint.OtherMapEntryPoint.X, ActiveSwitchPoint.OtherMapEntryPoint.Y, ActiveSquad.Z));
 
             Map.ListGameScreen.Remove(Map);
             Map.ListGameScreen.Insert(0, SwitchMap);

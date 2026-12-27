@@ -28,6 +28,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string SickenedOnDamagingSourceFlag = "SickenedOnDamagingSource";
         // A creature dispersed into air: it can't be attacked or targeted, it doesn't take up space, and its auras and emanations are suppressed.
         public const string UntargetableFlag = "Untargetable";
+        // The creature can't use a hostile action against anybody, as one a spell calms.
+        public const string PeacefulFlag = "Peaceful";
         public const string TakesNoSpaceFlag = "TakesNoSpace";
         public const string SuppressesEmanationsFlag = "SuppressesEmanations";
         // The creature isn't off-guard to the condition's source, as eyes that steal an attacker's power.
@@ -58,6 +60,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The creature is off-guard to every creature but the source of the condition, as one that watches it stumble.
         public const string OffGuardToOthersFlag = "OffGuardToOthers";
         public const string CannotFlankSourceFlag = "CannotFlankSource";
+        // The creature flanks every enemy within its reach without an ally, as one whose shadow dances around them.
+        public const string FlanksAloneFlag = "FlanksAlone";
         // The creature flanks nobody, nor helps its allies flank.
         public const string CannotFlankFlag = "CannotFlank";
         // A raised shield and a cover lower than greater give the creature no bonus to Armor Class.
@@ -80,6 +84,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string CannotStandFlag = "CannotStand";
         // The source of the condition sees the creature through its invisibility, as one whose mark only it can see.
         public const string SeenBySourceFlag = "SeenBySource";
+        // The creature sees the source of the condition through its invisibility, as the one a hunter lets see it.
+        public const string SeesSourceFlag = "SeesSource";
         // Nothing lets another creature see through its invisibility, neither a spell nor a revealing light.
         public const string NeverRevealedFlag = "NeverRevealed";
         // The creature is concealed in a way that shows where it is: it can't Hide or Sneak with that.
@@ -454,7 +460,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            return false;
+            return Creature.Combat.HasFlag(PeacefulFlag);
         }
 
         // The first condition an Interact action works at ending, such as a spell's blindness, or a concentrate one, such as an omen. Null when none.
@@ -1038,6 +1044,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Worst;
         }
 
+        // The same for a circumstance penalty, as that of a weapon covered with sap.
+        public static int GetSameAttackCircumstancePenalty(PlayerCharacter Attacker, string AttackSource)
+        {
+            int Worst = 0;
+            foreach (ActiveCondition HeldCondition in Attacker.Combat.Conditions)
+            {
+                if (HeldCondition.AttackSource == AttackSource && BattleCondition.Listed(HeldCondition.Circumstance, "Same Attack"))
+                {
+                    Worst = Math.Max(Worst, Math.Max(HeldCondition.CircumstanceValue, HeldCondition.Value));
+                }
+            }
+
+            return Worst;
+        }
+
         // A hostile action used against the creature ends its conditions that last until then, such as fascinated.
         public static void EndOnHostileAction(PlayerCharacter Creature)
         {
@@ -1056,6 +1077,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Creature.Combat.RefreshSpeed();
             }
+
+            EndConditionsWithoutAnchor(Creature);
         }
 
         // A full night's rest: each condition whose content says so loses 1 value, ending at 0, or ends. A creature that recovers fast from it loses more.

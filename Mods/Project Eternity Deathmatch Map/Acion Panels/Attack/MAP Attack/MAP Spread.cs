@@ -52,10 +52,12 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 {
                     if (CurrentAttack.MAPAttributes.ListChoice[X][Y])
                     {
-                        Vector3 NewPosition = new Vector3(Map.CursorPosition.X +X - CurrentAttack.MAPAttributes.Width,
-                                               Map.CursorPosition.Y + Y - CurrentAttack.MAPAttributes.Height, Map.CursorPosition.Z);
-                        ListAttackChoice.Add(NewPosition);
-                        ListAttackTerrain.Add(Map.GetTerrain(NewPosition));
+                        Terrain TargetTerrain = Map.GetNeighbourTerrain(Map.CursorPosition, X - CurrentAttack.MAPAttributes.Width, Y - CurrentAttack.MAPAttributes.Height, 0);
+                        if (TargetTerrain != null)
+                        {
+                            ListAttackChoice.Add(Map.GetCenterWorldPosition(TargetTerrain));
+                            ListAttackTerrain.Add(TargetTerrain);
+                        }
                     }
                 }
             }

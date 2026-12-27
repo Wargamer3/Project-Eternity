@@ -30,20 +30,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly Dictionary<int, FMOD.Channel> DicChannelByInstance;
 
         /// <summary>
-        /// The voice set 400 to 499 play from: the controlled character's (SndVoiceLoad(cur_chara)), 0 for Toan.
-        /// </summary>
-        public int VoiceSet;
-
-        /// <summary>
         /// The set the other numbers play from (SndSoundLoad): the dungeon's, or its boss floor's.
         /// </summary>
         public int SoundSet;
+
+        /// <summary>
+        /// The second player's camera: a sound is heard by the nearer of the two.
+        /// </summary>
+        public bool HasSecondCamera;
+        public Vector3 SecondCameraPosition;
+        public Vector3 SecondCameraRight;
 
         public DungeonSoundPlayer(FMOD.System SoundSystem, int SoundSet)
         {
             this.SoundSystem = SoundSystem;
             this.SoundSet = SoundSet;
-            VoiceSet = 0;
+            HasSecondCamera = false;
+            SecondCameraPosition = Vector3.Zero;
+            SecondCameraRight = Vector3.UnitX;
             ListMissingSound = new List<string>();
             DicSoundByPath = new Dictionary<string, FMOD.Sound>();
             DicChannelByInstance = new Dictionary<int, FMOD.Channel>();
@@ -61,11 +65,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 switch (ActiveRequest.Kind)
                 {
                     case DungeonSoundRequest.RequestKinds.Play:
-                        Play(GetSoundPath(ActiveRequest.SoundNumber), Instance, ActiveRequest, CameraPosition, CameraRight, false);
+                        Play(GetSoundPath(ActiveRequest.SoundNumber, ActiveRequest.VoiceSet), Instance, ActiveRequest, CameraPosition, CameraRight, false);
                         break;
 
                     case DungeonSoundRequest.RequestKinds.PlaySilent:
-                        Play(GetSoundPath(ActiveRequest.SoundNumber), Instance, ActiveRequest, CameraPosition, CameraRight, true);
+                        Play(GetSoundPath(ActiveRequest.SoundNumber, ActiveRequest.VoiceSet), Instance, ActiveRequest, CameraPosition, CameraRight, true);
                         break;
 
                     case DungeonSoundRequest.RequestKinds.PlaySpecial:
@@ -110,7 +114,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Sounds.ClearRequests();
         }
 
-        private string GetSoundPath(int SoundNumber)
+        /// <summary>
+        /// 400 to 499 play from the voice set of the character that spoke (SndVoiceLoad(cur_chara)).
+        /// </summary>
+        private string GetSoundPath(int SoundNumber, int VoiceSet)
         {
             if (BrightSkyContent.IsVoiceSound(SoundNumber))
             {
@@ -181,11 +188,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicChannelByInstance[Instance] = NewChannel;
         }
 
-        private static void SetVolumePan(FMOD.Channel ActiveChannel, DungeonSoundRequest ActiveRequest, Vector3 CameraPosition, Vector3 CameraRight)
+        private void SetVolumePan(FMOD.Channel ActiveChannel, DungeonSoundRequest ActiveRequest, Vector3 CameraPosition, Vector3 CameraRight)
         {
             float Volume = 1f;
             float Pan = 0f;
-            if (ActiveRequest.IsPositional)
+            if (ActiveRequest.IsPositional && HasSecondCamera
+                && Vector3.Distance(ActiveRequest.Position, SecondCameraPosition) < Vector3.Distance(ActiveRequest.Position, CameraPosition))
+            {
+                DungeonSounds.GetVolumePan(ActiveRequest.Position, SecondCameraPosition, SecondCameraRight, ActiveRequest.Near, ActiveRequest.Far, out Volume, out Pan);
+            }
+            else if (ActiveRequest.IsPositional)
             {
                 DungeonSounds.GetVolumePan(ActiveRequest.Position, CameraPosition, CameraRight, ActiveRequest.Near, ActiveRequest.Far, out Volume, out Pan);
             }
@@ -207,7 +219,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (!IsPlaying)
             {
-                Play(GetSoundPath(ActiveRequest.SoundNumber), Instance, ActiveRequest, CameraPosition, CameraRight, true);
+                Play(GetSoundPath(ActiveRequest.SoundNumber, ActiveRequest.VoiceSet), Instance, ActiveRequest, CameraPosition, CameraRight, true);
             }
 
             if (!DicChannelByInstance.ContainsKey(Instance))

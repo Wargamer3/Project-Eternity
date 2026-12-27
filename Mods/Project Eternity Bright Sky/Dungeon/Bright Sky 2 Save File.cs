@@ -130,7 +130,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 BW.Write(ArrayGameData);
                 BW.Close();
                 FS.Close();
-                File.Move(UnfinishedPath, FilePath, true);
+                SavedFile.Replace(UnfinishedPath, FilePath);
                 return true;
             }
             catch (IOException)

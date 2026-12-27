@@ -99,7 +99,7 @@ namespace ProjectEternity.Editors.UnitNormalEditor
                 new EditorInfo(new string[] { EditorHelper.GUIRootPathUnitsNormal, EditorHelper.GUIRootPathUnits }, "Deathmatch/Units/Normal/", new string[] { ".peu", ".txt" }, typeof(UnitNormalEditor)),
                 new EditorInfo(new string[] { EditorHelper.GUIRootPathUnitsNormalMapSprites }, "Deathmatch/Units/Normal/Map Sprite/", new string[] { ".xnb" }, typeof(ProjectEternityImageViewer), false),
                 new EditorInfo(new string[] { EditorHelper.GUIRootPathUnitsNormalUnitSprites }, "Deathmatch/Units/Normal/Unit Sprite/", new string[] { ".xnb" }, typeof(ProjectEternityImageViewer), false),
-                new EditorInfo(new string[] { EditorHelper.GUIRootPathUnitsNormalUnitModels }, "Deathmatch/Units/Normal/Unit Models/", new string[] { ".xnb" }, typeof(ProjectEternityImageViewer), false, null, true),
+                new EditorInfo(new string[] { EditorHelper.GUIRootPathUnitsNormalUnitModels }, "Deathmatch/Units/Normal/Unit Models/", new string[] { ".glb" }, typeof(ProjectEternityImageViewer), false, null, true),
             };
 
             return Info;

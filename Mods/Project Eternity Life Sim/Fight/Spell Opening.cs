@@ -9,6 +9,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly CastableSpell FollowedCast;
         // What that spell was, once cast. Null when its last action was something else.
         public readonly CastRecord LastCastRecord;
+        // The name of the last action it used this turn, whatever it was. Empty before its first.
+        public readonly string FollowedActionName;
         // The creature a spell with a range starts from instead of its user, as an animal it casts through. Null for its user.
         public readonly PlayerCharacter Conduit;
         // The rank of the slot the spell is cast from whatever it holds, and how many ranks lower than it the spell is cast. 0 for a spell cast from its own slot.
@@ -21,12 +23,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Another spell the Strikes that deliver this one deliver with it, and the actions it is cast with. Null for none.
         public readonly CastableSpell JoinedSpell;
         public readonly int JoinedActions;
+        // How its user knows the spell, as an innate spell or one of its class. Null for a spell it doesn't know, as one of an item.
+        public readonly KnownSpell OwnSpell;
 
-        public SpellOpening(PlayerCharacter SpellUser)
+        public SpellOpening(PlayerCharacter SpellUser, Spell CastSpell)
         {
+            OwnSpell = SpellUser.Spells.GetSpellToCast(CastSpell.RelativePath, SpellUser);
             FollowedStrike = SpellUser.Combat.LastStrike;
             FollowedCast = SpellUser.Combat.LastCast;
             LastCastRecord = SpellUser.Combat.LastCastRecord;
+            FollowedActionName = string.Empty;
+            if (SpellUser.Combat.LatestAction != null)
+            {
+                FollowedActionName = SpellUser.Combat.LatestAction.Name;
+            }
+
             Conduit = SpellUser.Combat.SpellConduit;
             Spellshape = SpellUser.Combat.NextSpellshape;
             RankChange = SpellUser.Combat.NextSpellRankChange;
@@ -46,12 +57,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FollowedStrike = Source.FollowedStrike;
             FollowedCast = Source.FollowedCast;
             LastCastRecord = Source.LastCastRecord;
+            FollowedActionName = Source.FollowedActionName;
             Conduit = Source.Conduit;
             this.Spellshape = Spellshape;
             this.JoinedSpell = JoinedSpell;
             this.JoinedActions = JoinedActions;
             SpentSlotRank = Source.SpentSlotRank;
             SpentSlotLoss = Source.SpentSlotLoss;
+            OwnSpell = Source.OwnSpell;
+        }
+
+        // The same opening for a spell its user chose to cast in another of the ways it knows it.
+        public SpellOpening(SpellOpening Source, KnownSpell OwnSpell)
+            : this(Source, Source.Spellshape, Source.JoinedSpell, Source.JoinedActions)
+        {
+            this.OwnSpell = OwnSpell;
         }
     }
 }

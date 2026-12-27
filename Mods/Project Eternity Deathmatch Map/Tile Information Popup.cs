@@ -33,15 +33,14 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                             continue;
                         }
 
-                        if (ActiveSquad.Position.X == ActivePopup.CurrentTile.GridPosition.X
-                            && ActiveSquad.Position.Y == ActivePopup.CurrentTile.GridPosition.Y)
+                        if (Map.GetTerrain(ActiveSquad.Position) == ActivePopup.CurrentTile)
                         {
                             ActivePopup.ListVisibleExtraText.AddRange(TextHelper.FitToWidth(TextHelper.fntShadowFont, ActiveSquad.CurrentLeader.ToString(), 120));
                         }
                     }
                 }
 
-                MapLayer ActiveLayer = Map.LayerManager.ListLayer[ActivePopup.CurrentTile.LayerIndex];
+                MapLayer ActiveLayer = Map.GetOwnerMap(ActivePopup.CurrentTile).LayerManager.ListLayer[ActivePopup.CurrentTile.LayerIndex];
 
                 foreach (InteractiveProp ActiveProp in ActiveLayer.ListProp)
                 {

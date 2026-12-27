@@ -10,6 +10,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const string BystanderFaction = "Dungeon Bystander";
         // How long a way a creature goes for a noise.
         const float HearingDistance = 36f * PracticeMath.UnitsPerMeter;
+        // One this close to its place is home.
+        const float HomeDistance = 2f * DungeonKit.CellSize;
 
         static readonly string[] ArrayModel = new string[]
         {
@@ -109,6 +111,126 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
             }
+        }
+
+        // Whether the two are creatures that guard the same room.
+        public bool GuardTogether(PlayerCharacter First, PlayerCharacter Second)
+        {
+            int GuardedRoom = GetGuardedRoom(First);
+            return GuardedRoom >= 0 && GuardedRoom == GetGuardedRoom(Second);
+        }
+
+        bool GuardsLair(PlayerCharacter Body)
+        {
+            int GuardedRoom = GetGuardedRoom(Body);
+            return GuardedRoom >= 0 && Floor.RoomDetails[GuardedRoom].Purpose == DungeonPurpose.Lair;
+        }
+
+        // -1 for one that guards none, as one in the halls between the rooms, or that isn't of this floor.
+        int GetGuardedRoom(PlayerCharacter Body)
+        {
+            DungeonSpawn WaitingSpawn;
+            if (!DicSpawnByBody.TryGetValue(Body, out WaitingSpawn) || WaitingSpawn.Kind != DungeonPersonKind.Monster)
+            {
+                return -1;
+            }
+
+            return Floor.At(WaitingSpawn.X, WaitingSpawn.Y).RoomId;
+        }
+
+        // The creatures of the nearest room, by the way they have to go, that hear something from this far, in units, and are in no fight. Empty when nobody does.
+        public List<PlayerCharacter> GetListeners(DungeonPlace Place, Vector3 NoisePoint, float Distance)
+        {
+            List<PlayerCharacter> ListNearestListener = new List<PlayerCharacter>();
+            float ShortestWay = Distance;
+            List<List<PlayerCharacter>> ListRoomGuard = GetFreeGuards();
+            // The closest as the crow flies first: no way is shorter than that, and each way takes time to find.
+            ListRoomGuard.Sort(delegate (List<PlayerCharacter> ListFirst, List<PlayerCharacter> ListSecond)
+            {
+                float FirstDistance = Vector3.Distance(ArenaGround.GetWorldPosition(ListFirst[0]), NoisePoint);
+                return FirstDistance.CompareTo(Vector3.Distance(ArenaGround.GetWorldPosition(ListSecond[0]), NoisePoint));
+            });
+
+            foreach (List<PlayerCharacter> ListGuard in ListRoomGuard)
+            {
+                Vector3 GuardPoint = ArenaGround.GetWorldPosition(ListGuard[0]);
+                if (Vector3.Distance(GuardPoint, NoisePoint) > ShortestWay)
+                {
+                    break;
+                }
+
+                List<Vector3> ListWay = Place.GetWay(GuardPoint, NoisePoint);
+                if (ListWay.Count > 0 && GetLength(ListWay) <= ShortestWay)
+                {
+                    ShortestWay = GetLength(ListWay);
+                    ListNearestListener = ListGuard;
+                }
+            }
+
+            return ListNearestListener;
+        }
+
+        // Those on their feet in no fight, by the room they guard. The ones in the halls stay by themselves, and the master of the floor waits in its lair with its own.
+        List<List<PlayerCharacter>> GetFreeGuards()
+        {
+            List<List<PlayerCharacter>> ListRoomGuard = new List<List<PlayerCharacter>>();
+            foreach (KeyValuePair<PlayerCharacter, DungeonSpawn> WaitingDweller in DicSpawnByBody)
+            {
+                PlayerCharacter Guard = WaitingDweller.Key;
+                if (WaitingDweller.Value.Kind != DungeonPersonKind.Monster || Guard.CurrentHP <= 0 || Guard.Combat.CombatEncounter != null || GuardsLair(Guard))
+                {
+                    continue;
+                }
+
+                int RoomIndex = 0;
+                while (RoomIndex < ListRoomGuard.Count && !GuardTogether(ListRoomGuard[RoomIndex][0], Guard))
+                {
+                    RoomIndex++;
+                }
+
+                if (RoomIndex == ListRoomGuard.Count)
+                {
+                    ListRoomGuard.Add(new List<PlayerCharacter>());
+                }
+
+                ListRoomGuard[RoomIndex].Add(Guard);
+            }
+
+            return ListRoomGuard;
+        }
+
+        // One of the creatures that a fight or a noise took away walks back to its place, once nobody would see it there. The others follow at the next call.
+        public void SendOneHome(DungeonPlace Place, List<PlayerCharacter> ListVisitor)
+        {
+            foreach (KeyValuePair<PlayerCharacter, DungeonSpawn> WaitingDweller in DicSpawnByBody)
+            {
+                PlayerCharacter Stray = WaitingDweller.Key;
+                if (WaitingDweller.Value.Kind != DungeonPersonKind.Monster || Stray.CurrentHP <= 0 || Stray.Combat.CombatEncounter != null || Stray.Orders.TopObjective() != null)
+                {
+                    continue;
+                }
+
+                Vector3 HomePoint = Place.GetWorldPoint(Floor.At(WaitingDweller.Value.X, WaitingDweller.Value.Y));
+                if (Vector3.Distance(ArenaGround.GetWorldPosition(Stray), HomePoint) > HomeDistance && !IsWatched(Place, HomePoint, ListVisitor)
+                    && CharacterJourney.QueueWalk(Stray, ArenaGround.GetLocalPosition(Stray, HomePoint), Stray.SharedMapContex.CurrentMapInfo))
+                {
+                    return;
+                }
+            }
+        }
+
+        static bool IsWatched(DungeonPlace Place, Vector3 WorldPoint, List<PlayerCharacter> ListVisitor)
+        {
+            foreach (PlayerCharacter Visitor in ListVisitor)
+            {
+                Vector3 VisitorPoint = ArenaGround.GetWorldPosition(Visitor);
+                if (Vector3.Distance(VisitorPoint, WorldPoint) <= DungeonSight.GetRange() && Place.IsInSight(VisitorPoint, WorldPoint))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // The creatures that hear someone and can get to them come and look.

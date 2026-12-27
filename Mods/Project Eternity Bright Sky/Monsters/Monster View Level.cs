@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
@@ -25,8 +26,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private readonly List<DungeonMonster> ListNearMonster;
 
+        /// <summary>
+        /// The second player on the floor: a monster wakes for the nearer of the two.
+        /// </summary>
+        public bool HasSecondPlayer;
+        public Vector3 SecondPlayerPosition;
+
         public MonsterViewLevel()
         {
+            HasSecondPlayer = false;
+            SecondPlayerPosition = Vector3.Zero;
             ListAwakeMonster = new List<DungeonMonster>();
             ListNearMonster = new List<DungeonMonster>();
         }
@@ -44,6 +53,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 ActiveMonster.IsViewHeld = false;
                 ActiveMonster.PlayerDistance = Vector3.Distance(PlayerPosition, ActiveMonster.Position);
+                if (HasSecondPlayer)
+                {
+                    ActiveMonster.PlayerDistance = Math.Min(ActiveMonster.PlayerDistance, Vector3.Distance(SecondPlayerPosition, ActiveMonster.Position));
+                }
+
                 if (ActiveMonster.IsHiddenInBox)
                 {
                     ActiveMonster.IsAwake = false;

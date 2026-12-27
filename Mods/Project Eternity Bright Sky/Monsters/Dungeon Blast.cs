@@ -82,6 +82,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Update(DungeonPlayer Player, List<DungeonMonster> ListMonster)
         {
+            List<DungeonPlayer> ListPlayer = new List<DungeonPlayer>();
+            ListPlayer.Add(Player);
+            Update(ListPlayer, ListMonster);
+        }
+
+        public void Update(List<DungeonPlayer> ListPlayer, List<DungeonMonster> ListMonster)
+        {
             if (!IsActive)
             {
                 return;
@@ -92,14 +99,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 HitMonsters(ListMonster);
             }
 
-            if (Phase == TestPhase && (Target & PlayerTarget) != 0 && Player.CanBeHit && DungeonMonster.IsTouchingPlayer(Player, Position, Radius))
+            bool IsPlayerHit = false;
+            foreach (DungeonPlayer FloorPlayer in ListPlayer)
             {
-                Player.ReceiveHit(Damage, DungeonPlayer.HitEffects.None, true, Player.Position - BlowDirection, Position, null);
-                if (Target != BothTargets)
+                if (Phase == TestPhase && (Target & PlayerTarget) != 0 && FloorPlayer.CanBeHit && DungeonMonster.IsTouchingPlayer(FloorPlayer, Position, Radius))
                 {
-                    TicksLeft = 0;
-                    return;
+                    FloorPlayer.ReceiveHit(Damage, DungeonPlayer.HitEffects.None, true, FloorPlayer.Position - BlowDirection, Position, null);
+                    IsPlayerHit = true;
                 }
+            }
+
+            if (IsPlayerHit && Target != BothTargets)
+            {
+                TicksLeft = 0;
+                return;
             }
 
             if (Phase > 0)

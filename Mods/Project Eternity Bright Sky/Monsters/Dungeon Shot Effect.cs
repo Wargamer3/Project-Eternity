@@ -180,11 +180,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void Update(DungeonPlayer Player, DungeonCollision Collision, List<DungeonMonster> ListMonster, List<DungeonBlast> ListBlast,
             List<DungeonShotHit> ListShotHit)
         {
+            List<DungeonPlayer> ListPlayer = new List<DungeonPlayer>();
+            ListPlayer.Add(Player);
+            Update(ListPlayer, Collision, ListMonster, ListBlast, ListShotHit);
+        }
+
+        public void Update(List<DungeonPlayer> ListPlayer, DungeonCollision Collision, List<DungeonMonster> ListMonster, List<DungeonBlast> ListBlast,
+            List<DungeonShotHit> ListShotHit)
+        {
             foreach (DungeonShot ActiveShot in ArrayShot)
             {
                 if (ActiveShot.IsActive)
                 {
-                    UpdateShot(ActiveShot, Player, Collision, ListMonster, ListBlast, ListShotHit);
+                    UpdateShot(ActiveShot, ListPlayer, Collision, ListMonster, ListBlast, ListShotHit);
                 }
 
                 if (ActiveShot.IsActive)
@@ -198,7 +206,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        private void UpdateShot(DungeonShot ActiveShot, DungeonPlayer Player, DungeonCollision Collision, List<DungeonMonster> ListMonster,
+        private void UpdateShot(DungeonShot ActiveShot, List<DungeonPlayer> ListPlayer, DungeonCollision Collision, List<DungeonMonster> ListMonster,
             List<DungeonBlast> ListBlast, List<DungeonShotHit> ListShotHit)
         {
             MonsterMotion PhaseMotion = Definition.GetPhaseMotion(ActiveShot.Phase);
@@ -239,7 +247,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (ActiveShot.Phase < MonsterShot.ImpactPhase)
             {
-                Result = CheckCollision(out HitPosition, ActiveShot.Position, ActiveShot.Velocity, Radius, Player, Collision, ListMonster);
+                Result = CheckCollision(out HitPosition, ActiveShot.Position, ActiveShot.Velocity, Radius, ListPlayer, Collision, ListMonster);
             }
 
             if (Radius > 0f)
@@ -252,7 +260,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
                     else
                     {
-                        HitPlayer(ActiveShot, Player, HitPosition, Radius);
+                        foreach (DungeonPlayer FloorPlayer in ListPlayer)
+                        {
+                            HitPlayer(ActiveShot, FloorPlayer, HitPosition, Radius);
+                        }
+
                         if ((Definition.Target & MonsterTarget) != 0 && ActiveShot.Shooter != null)
                         {
                             ListShotHit.Add(new DungeonShotHit(HitPosition, Radius, ActiveShot.Damage, ActiveShot.Shooter, Definition.HitFlags));
@@ -274,13 +286,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (ActiveShot.Phase == MonsterShot.FlightPhase && ActiveShot.FlightTicksLeft != -1)
                 {
                     --ActiveShot.FlightTicksLeft;
-                    if (ActiveShot.FlightTicksLeft == -1 && !MoveToPhase(ActiveShot, MonsterShot.ExpiredPhase, HitPosition, ListBlast, Player.Sounds, true))
+                    if (ActiveShot.FlightTicksLeft == -1 && !MoveToPhase(ActiveShot, MonsterShot.ExpiredPhase, HitPosition, ListBlast, ListPlayer[0].Sounds, true))
                     {
                         return;
                     }
                 }
             }
-            else if (ActiveShot.Phase == MonsterShot.FlightPhase && !MoveToPhase(ActiveShot, MonsterShot.ImpactPhase, HitPosition, ListBlast, Player.Sounds, true))
+            else if (ActiveShot.Phase == MonsterShot.FlightPhase && !MoveToPhase(ActiveShot, MonsterShot.ImpactPhase, HitPosition, ListBlast, ListPlayer[0].Sounds, true))
             {
                 return;
             }
@@ -288,7 +300,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             // The game compares the key frame shown now with the end of the motion the tick started with.
             if ((ActiveShot.Phase == MonsterShot.ImpactPhase || ActiveShot.Phase == MonsterShot.ExpiredPhase) && IsAtMotionEnd(ActiveShot.MotionFrame, End, false))
             {
-                EndShot(ActiveShot, HitPosition, ListBlast, Player.Sounds);
+                EndShot(ActiveShot, HitPosition, ListBlast, ListPlayer[0].Sounds);
             }
         }
 
@@ -382,18 +394,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The game's checkCollision for a shot: the player when the end of its move comes within 6 plus its radius of the top of their head,
         /// then a monster's body sphere it overlaps where it is, then the floor its move crosses. A floor piece it meets is struck.
         /// </summary>
-        private CollisionResults CheckCollision(out Vector3 HitPosition, Vector3 Position, Vector3 Movement, float Radius, DungeonPlayer Player,
+        private CollisionResults CheckCollision(out Vector3 HitPosition, Vector3 Position, Vector3 Movement, float Radius, List<DungeonPlayer> ListPlayer,
             DungeonCollision Collision, List<DungeonMonster> ListMonster)
         {
             Vector3 Destination = Position + Movement;
 
             if (Definition.Target != MonsterTarget)
             {
-                Vector3 PlayerTop = Player.Position + new Vector3(0f, Player.Character.Height, 0f);
-                if (Vector3.Distance(PlayerTop, Destination) <= Radius + PlayerReach)
+                foreach (DungeonPlayer FloorPlayer in ListPlayer)
                 {
-                    HitPosition = PlayerTop;
-                    return CollisionResults.Player;
+                    Vector3 PlayerTop = FloorPlayer.Position + new Vector3(0f, FloorPlayer.Character.Height, 0f);
+                    if (Vector3.Distance(PlayerTop, Destination) <= Radius + PlayerReach)
+                    {
+                        HitPosition = PlayerTop;
+                        return CollisionResults.Player;
+                    }
                 }
             }
 

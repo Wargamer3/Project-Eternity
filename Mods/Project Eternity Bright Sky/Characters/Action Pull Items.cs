@@ -106,6 +106,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static readonly Vector3 SparkColor = new Vector3(1f, 0xB4 / 128f, 1f);
         private const float SparkSpread = 10f;
         private const float SparkDrop = 3f;
+        private const float FallenDistance = 100000f;
         private const float SparkFade = 0.0625f;
         private const float SparkSink = 0.5f;
         private const float SparkSizeBase = 1f;
@@ -305,8 +306,58 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// Every pickup's CPullItem::Step, then the sparks (CMiniEffPrimMan::Step). Player is character 0; what is picked goes to Bag or to
-        /// Player's weapons.
+        /// Whose each pickup is: the experience of a weapon goes to the character that won it, anything else to the nearest player until one picks it.
+        /// </summary>
+        public void ChooseTakers(List<ActionCharacter> ListPlayer)
+        {
+            foreach (ActionPullItem ActiveItem in ArrayItem)
+            {
+                if (ActiveItem.State == ActionPullItem.States.Free)
+                {
+                    continue;
+                }
+
+                bool IsPicked = ActiveItem.State == ActionPullItem.States.Collect || ActiveItem.State == ActionPullItem.States.Got;
+                if (!IsPicked || !ListPlayer.Contains(ActiveItem.Taker))
+                {
+                    ActiveItem.Taker = GetNearestPlayer(ListPlayer, ActiveItem.Position);
+                }
+
+                foreach (ActionCharacter ActivePlayer in ListPlayer)
+                {
+                    if (ActiveItem.Kind == ActionPullItem.Kinds.WeaponExp && ActivePlayer.Character.Number == ActiveItem.ExpOwner)
+                    {
+                        ActiveItem.Taker = ActivePlayer;
+                    }
+                }
+            }
+        }
+
+        private static ActionCharacter GetNearestPlayer(List<ActionCharacter> ListPlayer, Vector3 Position)
+        {
+            ActionCharacter NearestPlayer = null;
+            float NearestDistance = float.MaxValue;
+            foreach (ActionCharacter ActivePlayer in ListPlayer)
+            {
+                float Distance = Vector3.Distance(ActivePlayer.Position, Position);
+                if (ActivePlayer.HP <= 0)
+                {
+                    // Only when nobody stands.
+                    Distance += FallenDistance;
+                }
+
+                if (NearestPlayer == null || Distance < NearestDistance)
+                {
+                    NearestPlayer = ActivePlayer;
+                    NearestDistance = Distance;
+                }
+            }
+
+            return NearestPlayer;
+        }
+
+        /// <summary>
+        /// CPullItem::Step of every pickup that is Player's; what is picked goes to Bag or to Player's weapons.
         /// </summary>
         public void Step(ActionCharacter Player, ActionSounds Sounds, string BattleBank, string SystemBank, PartyBag Bag, DarkCloud2ItemTable ItemTable,
             ActionMessageTasks Messages, ActionLevelUpInfo LevelUpInfo)
@@ -315,13 +366,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 foreach (ActionPullItem ActiveItem in ArrayItem)
                 {
-                    if (ActiveItem.State != ActionPullItem.States.Free)
+                    if (ActiveItem.State != ActionPullItem.States.Free && ActiveItem.Taker == Player)
                     {
                         StepItem(ActiveItem, Player, Sounds, BattleBank, SystemBank, Bag, ItemTable, Messages, LevelUpInfo);
                     }
                 }
             }
+        }
 
+        /// <summary>
+        /// The sparks of the pickups (CMiniEffPrimMan::Step).
+        /// </summary>
+        public void StepSparks()
+        {
             for (int S = 0; S < SparkCount; ++S)
             {
                 if (ArraySparkAlpha[S] > 0f)
@@ -652,7 +709,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// CPullItem::IsGet for every pickup: a key or a stolen item flies as soon as it can be had; anything else once the player is within
         /// 20 times its range (an item or a badge with a sound).
         /// </summary>
-        public void CheckGet(Vector3 PlayerPosition, ActionSounds Sounds, string SystemBank)
+        public void CheckGet(ActionCharacter Player, ActionSounds Sounds, string SystemBank)
         {
             foreach (ActionPullItem ActiveItem in ArrayItem)
             {
@@ -668,8 +725,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
-                if (Vector3.Distance(PlayerPosition, ActiveItem.Position) < GetRangeScale * ActiveItem.GetRange)
+                if (Vector3.Distance(Player.Position, ActiveItem.Position) < GetRangeScale * ActiveItem.GetRange)
                 {
+                    ActiveItem.Taker = Player;
                     ActiveItem.State = ActionPullItem.States.Collect;
                     ActiveItem.CanGet = false;
                     if (ActiveItem.Kind == ActionPullItem.Kinds.Item || ActiveItem.Kind == ActionPullItem.Kinds.Badge)

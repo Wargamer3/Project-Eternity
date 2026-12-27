@@ -23,6 +23,10 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         bool InputRightHold();
         bool InputUpHold();
         bool InputDownHold();
+        bool InputConfirmHold();
+        bool InputCancelHold();
+        bool InputLButtonHold();
+        bool InputRButtonHold();
         bool IsInZone(float MinX, float MinY, float MaxX, float MaxY);
     }
 }

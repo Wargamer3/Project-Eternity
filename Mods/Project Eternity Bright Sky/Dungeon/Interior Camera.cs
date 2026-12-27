@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private const int FallbackLink = 0;
         private const int NoCamera = -1;
+        private const int ViewerCount = 2;
 
         /// <summary>
         /// The frames the player stands before another camera takes over.
@@ -23,15 +24,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private readonly List<DungeonSceneFunction> ListCamera;
         private readonly List<Matrix> ListInverseTransform;
-        private int ActiveCamera;
-        private int ChangeCount;
+        private readonly int[] ArrayActiveCamera;
+        private readonly int[] ArrayChangeCount;
+
+        /// <summary>
+        /// The player who looks, 0 or 1: each has its own camera in the house.
+        /// </summary>
+        public int Viewer;
 
         public InteriorCamera()
         {
             ListCamera = new List<DungeonSceneFunction>();
             ListInverseTransform = new List<Matrix>();
-            ActiveCamera = NoCamera;
-            ChangeCount = 0;
+            ArrayActiveCamera = new int[ViewerCount];
+            ArrayChangeCount = new int[ViewerCount];
+            for (int V = 0; V < ViewerCount; ++V)
+            {
+                ArrayActiveCamera[V] = NoCamera;
+            }
+
+            Viewer = 0;
         }
 
         public void AddCamera(DungeonSceneFunction NewCamera)
@@ -48,7 +60,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void ResetDelay()
         {
-            ChangeCount = 0;
+            ArrayChangeCount[Viewer] = 0;
         }
 
         /// <summary>
@@ -57,9 +69,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool Step(Vector3 PlayerPosition)
         {
             int WatchingCamera = FindCamera(PlayerPosition);
-            if (ActiveCamera == NoCamera)
+            if (ArrayActiveCamera[Viewer] == NoCamera)
             {
-                ActiveCamera = WatchingCamera;
+                ArrayActiveCamera[Viewer] = WatchingCamera;
             }
 
             if (WatchingCamera == NoCamera)
@@ -67,19 +79,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return false;
             }
 
-            if (ChangeCount <= 0)
+            if (ArrayChangeCount[Viewer] <= 0)
             {
-                ActiveCamera = WatchingCamera;
-                ChangeCount = 0;
+                ArrayActiveCamera[Viewer] = WatchingCamera;
+                ArrayChangeCount[Viewer] = 0;
             }
 
-            if (WatchingCamera == ActiveCamera)
+            if (WatchingCamera == ArrayActiveCamera[Viewer])
             {
-                ChangeCount = ChangeDelay;
+                ArrayChangeCount[Viewer] = ChangeDelay;
             }
             else
             {
-                --ChangeCount;
+                --ArrayChangeCount[Viewer];
             }
 
             return true;
@@ -90,12 +102,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public Vector3 GetEye()
         {
-            if (ActiveCamera == NoCamera)
+            if (ArrayActiveCamera[Viewer] == NoCamera)
             {
                 return Vector3.Zero;
             }
 
-            return ListCamera[ActiveCamera].Transform.Translation;
+            return ListCamera[ArrayActiveCamera[Viewer]].Transform.Translation;
         }
 
         private int FindCamera(Vector3 PlayerPosition)

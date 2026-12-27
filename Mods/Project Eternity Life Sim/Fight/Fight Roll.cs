@@ -179,6 +179,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // The flat check DC that ends persistent damage.
         private const int PersistentCheckDifficulty = 15;
+        // A day, for what a creature does once in it.
+        private const int DayRounds = 14400;
+        private const double DayHours = 24d;
         // Damage high enough to tell which of two types the defenses of a creature let more of through.
         private const int DefenseComparisonDamage = 1000;
 
@@ -189,8 +192,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            int DC = Math.Max(EncounterSight.GetTargetingDifficulty(Field, Attacker, Target, IgnoreConcealment), GetOwnSightCheck(Attacker, IgnoreConcealment));
-            return FailsFlatCheckAgainst(Field, Attacker, DC);
+            int SightDifficulty = EncounterSight.GetTargetingDifficulty(Field, Attacker, Target, IgnoreConcealment);
+            return FailsFlatCheckAgainst(Field, Attacker, Target, SightDifficulty, Math.Max(SightDifficulty, GetOwnSightCheck(Attacker, IgnoreConcealment)));
         }
 
         // An attack also asks the flat check its target's spells give against the attacks of its range, as a cloak of mist that has the target treated as hidden
@@ -216,7 +219,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return FailsFlatCheckAgainst(Field, Attacker, Math.Max(DC, Target.ActiveSpells.GetAttackFlatCheck(IsRanged)));
+            return FailsFlatCheckAgainst(Field, Attacker, Target, SightDifficulty, Math.Max(DC, Target.ActiveSpells.GetAttackFlatCheck(IsRanged)));
         }
 
         // The flat check the conditions of the attacker itself ask, as blinded or dazzled, with what it learned of fighting those it doesn't see well.
@@ -226,14 +229,51 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Training.GetDifficulty(BattleCondition.GetSightCheck(Attacker.Combat.Conditions, IgnoreConcealment || Training.IgnoresConcealment), false);
         }
 
-        private static bool FailsFlatCheckAgainst(Skirmish Field, PlayerCharacter Attacker, int DC)
+        // SightDifficulty: the part of the DC that comes from how well the target is concealed.
+        private static bool FailsFlatCheckAgainst(Skirmish Field, PlayerCharacter Attacker, PlayerCharacter Target, int SightDifficulty, int DC)
         {
             if (DC <= 0 || (Attacker.Combat.SeesConcealed && DC <= 5))
             {
                 return false;
             }
 
-            return RollFlatCheck(Field) < DC;
+            bool IsDazzled = SightDifficulty > 0 && DazzlesSeeker(Field, Attacker, Target);
+            DC += GetShadowDifficulty(Field, Attacker, Target);
+            int Flat = RollFlatCheck(Field);
+            if (IsDazzled)
+            {
+                Flat = Math.Min(Flat, RollFlatCheck(Field));
+            }
+
+            return Flat < DC;
+        }
+
+        // The target spends its reaction to dazzle an enemy that seeks it, when it has one for that. The rules read a flat check at once: it does so without being asked.
+        private static bool DazzlesSeeker(Skirmish Field, PlayerCharacter Attacker, PlayerCharacter Target)
+        {
+            string DazzleName = Target.Combat.SeekerDazzleName;
+            if (DazzleName.Length == 0 || !Field.Relations.IsHostile(Target, Attacker) || !Field.HasReaction(Target, DazzleName) || !Field.SpendReaction(Target, DazzleName))
+            {
+                return false;
+            }
+
+            Field.Report(new CombatLogLine().AddCombatant(Target).AddText(" uses ").AddAction(DazzleName).AddText(": ").AddCombatant(Attacker).AddText(" must find it twice."));
+            return true;
+        }
+
+        // How much harder the target makes the flat check to target it, with its reaction, while dim light or darkness conceals or hides it. As for a dazzled seeker, it does so
+        // without being asked.
+        private static int GetShadowDifficulty(Skirmish Field, PlayerCharacter Attacker, PlayerCharacter Target)
+        {
+            string ShadowName = Target.Combat.ShadowReactionName;
+            if (ShadowName.Length == 0 || !Field.Relations.IsHostile(Target, Attacker) || EncounterSight.GetLightDifficulty(Field, Attacker, Target) <= 0
+                || !Field.HasReaction(Target, ShadowName) || !Field.SpendReaction(Target, ShadowName))
+            {
+                return 0;
+            }
+
+            Field.Report(new CombatLogLine().AddCombatant(Target).AddText(" uses ").AddAction(ShadowName).AddText(": it is harder to target."));
+            return Target.Combat.ShadowReactionAmount;
         }
 
         // The die of a flat check.
@@ -675,6 +715,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     else if (Packet.Faces > 0)
                     {
                         TotalAdjustment2 = RandomHelper.Next(Packet.Faces) + 1;
+                        if (TotalAdjustment2 <= Packet.HighestRerolledFace)
+                        {
+                            TotalAdjustment2 = RandomHelper.Next(Packet.Faces) + 1;
+                        }
                     }
                     else
                     {
@@ -795,6 +839,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Amount = ApplyDamageDefenses(Who, DicDamageByType, PersistentRoll, Reactions, 0);
             Amount = Reactions.ReduceDamage(Fight, Who, Amount);
             Amount = Reactions.RedirectDamage(Fight, Who, Amount);
+            if (Amount > 0)
+            {
+                SpellPunishment.WearSpells(Who, Packet);
+            }
+
             // Out of an encounter, no sequence holds the damage for the reactions to it.
             if (Fight == null)
             {
@@ -1183,6 +1232,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             bool HasMisfortune = EndMisfortuneConditions(Creature, RollName);
             bool HasFortune = Creature.ActiveSpells.UseRollFortune(RollName, HasMisfortune);
+            if (HasFortune != HasMisfortune && FateTwist.Offer(Creature, HasMisfortune).IsDisrupted)
+            {
+                return Natural;
+            }
+
             return KeepNatural(Creature, Natural, HasFortune, HasMisfortune);
         }
 
@@ -1271,6 +1325,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The degree of a check, whose natural 1 can be only a 1 (CharacterActiveSpells.SteadiesRoll).
+        public static StrikeDegree GetCheckDegree(PlayerCharacter Creature, string RollName, int Natural, int Bonus, int Penalty, int DC)
+        {
+            if (Natural == 1 && Creature.ActiveSpells.SteadiesRoll(RollName))
+            {
+                return PracticeMath.Degree(Natural + 1, Bonus - 1, Penalty, DC);
+            }
+
+            return PracticeMath.Degree(Natural, Bonus, Penalty, DC);
+        }
+
         /// <summary>
         /// A creature's check against one DC, an attack roll, a Perception check or a skill check (SkillName for a skill check): its natural is kept as its misfortune says
         /// (RollCheckNatural), and in a fight the other creatures are asked about its result (Check Result). Returns its degree.
@@ -1288,15 +1353,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Kind == CheckEvent.CheckKinds.Skill && Creature.Combat.AssuredChecks.IsUsedFor(SkillName, Bonus, Penalty, DC))
             {
                 Creature.Combat.AssuredChecks.Take(SkillName);
-                return OfferCheckDegree(Creature, Opponent, Kind, SkillName, Creature.Combat.AssuredChecks.GetDegree(SkillName, DC), ActionName);
+                StrikeDegree SureDegree = Creature.Combat.AssuredChecks.GetDegree(SkillName, DC);
+                return OfferCheckDegree(Creature, Opponent, Kind, SkillName, Creature.Combat.GetImprovedDegree(ActionName, SkillName, SureDegree), ActionName);
             }
 
             bool HasMisfortune = EndMisfortuneConditions(Creature, RollName);
             bool HasFortune = Creature.ActiveSpells.UseRollFortune(RollName, HasMisfortune);
+            bool IsTwisted = HasMisfortune || HasFortune;
+            if (HasFortune != HasMisfortune)
+            {
+                FateTwist Twist = FateTwist.Offer(Creature, HasMisfortune);
+                Bonus += Twist.CircumstanceBonus;
+                if (Twist.IsDisrupted)
+                {
+                    HasFortune = false;
+                    HasMisfortune = false;
+                }
+            }
+
             int KeptNatural = KeepNatural(Creature, Natural, HasFortune, HasMisfortune);
-            StrikeDegree Degree = PracticeMath.Degree(KeptNatural, Bonus, Penalty, DC);
+            StrikeDegree Degree = GetCheckDegree(Creature, RollName, KeptNatural, Bonus, Penalty, DC);
             SpellReroll Reroll = null;
-            if (!HasMisfortune && !HasFortune && Degree < StrikeDegree.Success)
+            if (!IsTwisted && Degree < StrikeDegree.Success)
             {
                 Reroll = Creature.ActiveSpells.RerollNumber(RollName, KeptNatural);
                 if (Reroll != null)
@@ -1307,10 +1385,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             // A failed check without a fortune can be rolled again by a reaction of the creature.
-            if (Reroll == null && !HasMisfortune && !HasFortune)
+            if (Reroll == null && !IsTwisted)
             {
-                DefensiveRollChoice OwnReroll = RerollFailedCheck(new CheckEvent(Creature, Kind, SkillName, Degree, ActionName), KeptNatural);
-                if (OwnReroll != null)
+                CheckEvent RolledCheck = new CheckEvent(Creature, Kind, SkillName, Degree, ActionName);
+                RolledCheck.Opponent = Opponent;
+                RolledCheck.DifficultyClass = DC;
+                DefensiveRollChoice OwnReroll = RerollFailedCheck(RolledCheck, KeptNatural);
+                if (OwnReroll != null && OwnReroll.SureNatural > 0)
+                {
+                    Degree = PracticeMath.Degree(OwnReroll.SureNatural, Creature.Combat.AssuredChecks.GetBonus(SkillName), 0, DC);
+                }
+                else if (OwnReroll != null && OwnReroll.SoftensCriticalFailure)
+                {
+                    Degree = StrikeDegree.Failure;
+                }
+                else if (OwnReroll != null)
                 {
                     KeptNatural = OwnReroll.SelectedNatural;
                     Bonus += OwnReroll.CircumstanceBonus;
@@ -1332,7 +1421,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            return OfferCheckDegree(Creature, Opponent, Kind, SkillName, Degree, ActionName);
+            StrikeDegree FinalDegree = Creature.Combat.GetImprovedDegree(ActionName, SkillName, Degree);
+            if (Opponent != null)
+            {
+                FinalDegree = Opponent.Combat.GetOpponentDegree(ActionName, FinalDegree);
+            }
+
+            return OfferCheckDegree(Creature, Opponent, Kind, SkillName, FinalDegree, ActionName);
         }
 
         // The creatures are asked about the result of the check. Returns its degree.
@@ -1360,6 +1455,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void OfferCheckResult(CheckEvent Check)
         {
             Check.Creature.ActiveSpells.EndSpellsForRoll(CheckEvent.GetRollName(Check.Kind, Check.SkillName));
+            if (Check.Kind == CheckEvent.CheckKinds.Skill && Check.Opponent != null)
+            {
+                Check.Creature.ActiveSpells.UseNextRollModifiers(Check.SkillName, Check.Opponent);
+            }
+
             if (Check.Creature.Combat.CombatEncounter != null)
             {
                 Skirmish Fight = Check.Creature.Combat.CombatEncounter.Fight;
@@ -1579,7 +1679,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Target.Combat.TempHP = 0;
                 Hurt.ReducedToZeroHitPoints = WasAlive;
-                HoldDeath(FallingCreature, WasAlive);
+                HoldDeath(FallingCreature);
                 return;
             }
 
@@ -1622,14 +1722,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Hurt.ReducedToZeroHitPoints = WasAlive;
             if (Hurt.DeathCause != CreatureDeath.DeathCauses.None)
             {
-                HoldDeath(FallingCreature, WasAlive);
+                HoldDeath(FallingCreature);
                 return;
             }
 
             FallingCreature.Combat.KnockedOut = false;
             if (WasAlive || FallingCreature.Combat.DyingValue == 0)
             {
-                FallingCreature.Combat.Wounded = 0;
                 FallingCreature.Combat.DyingRecoveryRemaining = 6;
             }
 
@@ -1639,15 +1738,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // A creature the hurt would kill stays at 0 Hit Points, its dying condition at the value it dies at, until it dies or a reaction keeps it alive.
-        private static void HoldDeath(PlayerCharacter Target, bool WasAlive)
+        private static void HoldDeath(PlayerCharacter Target)
         {
             Target.CurrentHP = 0;
             Target.Combat.KnockedOut = false;
-            if (WasAlive || Target.Combat.DyingValue == 0)
-            {
-                Target.Combat.Wounded = 0;
-            }
-
             Target.Combat.DyingValue = GetMaximumDying(Target);
             Target.Combat.HasBeenDying = true;
             Target.Combat.DyingRecoveryRemaining = 0;
@@ -1664,6 +1758,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Stabilize(Target);
         }
 
+        // Spends the first ability left that keeps the creature from being more wounded as it stops dying. False when it has none.
+        private static bool SparesWound(PlayerCharacter Target)
+        {
+            foreach (string SparedWoundName in Target.Combat.ListSparedWoundName)
+            {
+                if (!Target.Combat.HasAbilityCooldown(SparedWoundName))
+                {
+                    Target.Combat.StartAbilityCooldown(SparedWoundName, DayRounds, DayHours);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         internal static void Stabilize(PlayerCharacter Target)
         {
             if (Target == null)
@@ -1673,7 +1782,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Target.Combat.DyingValue = 0;
             Target.Combat.DyingRecoveryRemaining = 0;
-            Target.Combat.Wounded = Math.Min(GetMaximumWounded(Target), Target.Combat.Wounded + 1);
+            if (!SparesWound(Target))
+            {
+                Target.Combat.Wounded = Math.Min(GetMaximumWounded(Target), Target.Combat.Wounded + 1);
+            }
+
             if (Target.CurrentHP <= 0)
             {
                 Target.Combat.KnockedOut = true;

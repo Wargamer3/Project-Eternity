@@ -25,7 +25,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter Seeker = Params.Owner;
             OverworldEncounter Encounter = Seeker.Combat.CombatEncounter;
 
-            return Encounter != null && Encounter.CanAct(Seeker) && Seeker.Combat.ActionsLeft >= Encounter.GetActionCost(Seeker, Capability);
+            if (Encounter == null || !Encounter.CanAct(Seeker) || Seeker.Combat.ActionsLeft < Encounter.GetActionCost(Seeker, Capability))
+            {
+                return false;
+            }
+
+            // One that costs nothing is for once a round.
+            return Capability.ActionCost > 0 || !Seeker.Combat.HasSpentOncePerRound(Capability.RelativePath, Encounter.Fight.Round);
         }
 
         public override void ActivateFromMenu(CharacterCapability Capability)

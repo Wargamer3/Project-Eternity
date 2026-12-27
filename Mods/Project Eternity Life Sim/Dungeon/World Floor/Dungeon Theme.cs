@@ -228,6 +228,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SuitsHalls(Creature) && HoldsAny(GetTraitNames(Creature), ArrayCreatureTrait);
         }
 
+        // Whether the two are of the same kind among those that live in dungeons of this theme, as two goblins.
+        public bool AreAlike(BestiaryEntry First, BestiaryEntry Second)
+        {
+            List<string> ListFirstTraitName = GetTraitNames(First);
+            List<string> ListSecondTraitName = GetTraitNames(Second);
+            foreach (string HousedTraitName in ArrayCreatureTrait)
+            {
+                if (ListFirstTraitName.Contains(HousedTraitName) && ListSecondTraitName.Contains(HousedTraitName))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // Whether the creature can live in a dungeon at all, with the body it has.
         public static bool SuitsHalls(BestiaryEntry Creature)
         {

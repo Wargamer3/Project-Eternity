@@ -22,6 +22,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HasBasicSave;
         // The affliction the save keeps away, or that the creature has already. Empty for an effect without one.
         public string AfflictionPath;
+        // The circumstance bonus it gives to the saves against it, as a charm on a creature that is being threatened.
+        public int CircumstanceBonus;
         // The types of the damage the effect deals, as Fire. Empty for an effect without damage.
         public readonly List<string> ListDamageType;
         // The creatures the effect targets, as every creature in its area.

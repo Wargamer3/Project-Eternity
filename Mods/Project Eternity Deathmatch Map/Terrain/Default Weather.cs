@@ -20,14 +20,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 			DicTile2DByTileset = new Dictionary<int, Tile2DHolder>();
             DicTile2DByLayerByTileset = new Dictionary<int, Dictionary<int, Tile2DHolder>>();
 
-            if (Map.ListTilesetPreset.Count > 0)
-			{
-				for (int L = 0; L < Map.LayerManager.ListLayer.Count; L++)
-				{
-					CreateMap(Map, Map.LayerManager.ListLayer[L], L, null);
-				}
-			}
-		}
+            for (int L = 0; L < Map.LayerManager.ListLayer.Count; L++)
+            {
+                CreateMap(Map, Map.LayerManager.ListLayer[L], L, null);
+            }
+        }
 
 		public void CreateMap(DeathmatchMap Map, MapLayer Owner, int LayerIndex, Effect WetEffect)
         {

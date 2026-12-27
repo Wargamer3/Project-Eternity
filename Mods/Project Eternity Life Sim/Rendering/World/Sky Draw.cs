@@ -14,6 +14,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public static Vector3 FogColor;
         public static Vector3 SunDirection;
+        // Whether the sun of the hour is up, wherever a scene puts its own.
+        public static bool IsSunUp;
 
         static Effect Effect;
         static VertexPosition[] Vertices;
@@ -104,6 +106,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (UndergroundView.IsInDungeon)
             {
                 PutOut();
+                SceneWorldLight.Apply();
             }
         }
 
@@ -234,6 +237,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Cover = Air.Cover;
             float Warm = Air.Warm;
             SunDirection = CelestialBodies.GetSunDirection(Hour);
+            IsSunUp = SunDirection.Y >= 0f;
             PlaceMoon(DayIndex, Hour);
             float Day = MathHelper.Clamp(SunDirection.Y * 2.4f + 0.05f, 0f, 1f);
             float Golden = MathHelper.Clamp(1f - Math.Abs(SunDirection.Y) * 4.5f, 0f, 1f);
@@ -279,10 +283,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ZenithColor *= Bolt;
                 FogColor = Vector3.Lerp(FogColor, new Vector3(0.85f, 0.88f, 0.95f), (Bolt - 1f) * 0.8f);
             }
+
+            SceneWorldLight.Apply();
         }
 
         // The clear daytime sky of the world's sky look, overhead and at the horizon, before weather, night and sunset tint it.
-        static void GetDayColors(SkyLooks SkyLook, out Vector3 ZenithDay, out Vector3 HorizonDay)
+        public static void GetDayColors(SkyLooks SkyLook, out Vector3 ZenithDay, out Vector3 HorizonDay)
         {
             switch (SkyLook)
             {

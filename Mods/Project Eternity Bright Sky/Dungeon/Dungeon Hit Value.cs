@@ -47,6 +47,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public Vector3 Position;
         public bool FollowsPlayer;
+
+        /// <summary>
+        /// The character the number stays on.
+        /// </summary>
+        public DungeonPlayer FollowedPlayer;
         public bool IsActive;
 
         /// <summary>
@@ -85,6 +90,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Kind = HitValueKinds.Monster;
             Position = Vector3.Zero;
             FollowsPlayer = false;
+            FollowedPlayer = null;
             IsActive = false;
             Alpha = 0f;
             AlphaSpeed = 0f;
@@ -99,6 +105,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Position = Position;
             this.Kind = Kind;
             this.FollowsPlayer = FollowsPlayer;
+            FollowedPlayer = null;
             IsActive = true;
             Alpha = 0f;
             AlphaSpeed = StartAlphaSpeed;

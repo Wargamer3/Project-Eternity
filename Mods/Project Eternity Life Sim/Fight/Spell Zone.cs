@@ -9,6 +9,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // A zone can also give what the spell gives, such as a bonus, to the creatures standing in it, and only while they stand in it.
     public class SpellZone
     {
+        // How much closer a repelled creature can come without it counting, as when it turns around.
+        private const float RepelledSlackUnits = 2f;
+
         // A zone along the barrier of its spell follows its standing sections, as the spaces of a wall of thorns, or its destroyed ones, as rubble.
         public enum BarrierParts : byte { None, Standing, Destroyed }
 
@@ -398,12 +401,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ExtraCost = MoverState.StrideCost;
             }
 
-            if (ExtraCost == 0 || !Terrain.Slows(SourceSpell.SpellUser, CenterCreature, Mover, IsFlying) || !ContainsPoint(Position, Frame))
+            if (ExtraCost == 0 || IsIgnoredBy(Mover) || !Terrain.Slows(SourceSpell.SpellUser, CenterCreature, Mover, IsFlying) || !ContainsPoint(Position, Frame))
             {
                 return 0;
             }
 
             return ExtraCost;
+        }
+
+        // True when the terrain a spell of this kind makes doesn't slow the creature.
+        private bool IsIgnoredBy(PlayerCharacter Mover)
+        {
+            foreach (string IgnoredTraitPath in Mover.Combat.ListIgnoredTerrainTraitPath)
+            {
+                if (SaveEffect.HasTraitName(SourceSpell.CastSpell.ListTraitsRelativePath, IgnoredTraitPath))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public bool SlowsMovement()
@@ -429,6 +446,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             SpellZoneCreatureState CreatureState;
             return DicStateByCreature.TryGetValue(Creature, out CreatureState) && CreatureState.IsBarred;
+        }
+
+        // True when the creature would come closer to the user of the spell, which keeps it away. The points are in the frame.
+        public bool RepelsFrom(PlayerCharacter Creature, Vector3 Start, Vector3 Point, MapInfo Frame)
+        {
+            SpellZoneCreatureState CreatureState;
+            if (!DicStateByCreature.TryGetValue(Creature, out CreatureState) || !CreatureState.IsRepelled)
+            {
+                return false;
+            }
+
+            Vector3 SpellUserPosition = CombatFrame.PositionIn(SourceSpell.SpellUser, Frame);
+            return Vector3.Distance(Point, SpellUserPosition) < Vector3.Distance(Start, SpellUserPosition) - RepelledSlackUnits;
         }
 
         public bool SparesUntilTurnEnd(PlayerCharacter Creature)

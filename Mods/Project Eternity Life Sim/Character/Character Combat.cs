@@ -149,6 +149,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<RunningSpeed> ListRunningSpeed;
         // Its Speed in water. 0 for one that only swims as it walks, slower.
         public int SwimSpeedFeet;
+        // Its Speed on land with fins for feet. 0 without.
+        public int FinnedLandSpeedFeet;
+        // What it adds to its swim Speed when it has one, and to each action it swims without one.
+        public int SwimSpeedBonusFeet;
+        public int SwimCheckBonusFeet;
+        // Its own fly Speed, as with wings, and whether it flies at its land Speed when that is higher. 0 for a creature that can't fly by itself.
+        public int OwnFlySpeedFeet;
+        public bool FliesAtLandSpeed;
+        // How far it moves under the ground. 0 for a creature that can't burrow.
+        public int BurrowSpeedFeet;
+        // How far each of its Leaps goes in any direction. 0 for the usual distances.
+        public int OwnLeapFeet;
+        public bool JumpsWithoutRunUp;
+        // Its armor doesn't slow it, and one of its other penalties slows it by so many feet less.
+        public bool IgnoresArmorSpeedPenalty;
+        public int SpeedPenaltyReliefFeet;
+        // The status bonus to its Speeds while it has so many percent of its Hit Points or less. 0 for none.
+        public int WoundedSpeedBonusFeet;
+        public int WoundedSpeedPercent;
+        // Its Strides over water go half as far.
+        public bool CrossesWaterSlowly;
+        // The traits of the spells whose difficult terrain doesn't slow it.
+        public readonly List<string> ListIgnoredTerrainTraitPath;
+        // The creatures whose space it can end its moves in.
+        public readonly SpaceSharing SpaceSharing;
         // The terrains where it can Take Cover without anything to get behind.
         public readonly List<NaturalSurroundings.Terrains> ListCoverTerrain;
         // Its recovery checks don't get harder as it is closer to death.
@@ -250,6 +275,47 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HidesInFog;
         // It can Hide and Sneak without cover nor concealment, as one whose double draws the eyes.
         public bool HidesInPlainSight;
+        // How many feet farther than half its Speed it Sneaks, up to its Speed.
+        public int SneakBonusFeet;
+        // It can end a Sneak without cover nor concealment while it does nothing else, as long as it has one of them at the end of its turn: anywhere, or where the light is dim.
+        public bool SneaksInOpen;
+        public bool SneaksInDimLight;
+        // The creatures it can Hide behind though their cover isn't enough for others: its allies, and those larger than it, behind which it Sneaks too.
+        public bool HidesBehindAllies;
+        public bool HidesBehindLargerCreatures;
+        // The cover that creatures give it is one degree better.
+        public bool ImprovesCreatureCover;
+        // It can attempt the actions that ask for training in a skill it isn't trained in, with this circumstance bonus.
+        public bool UsesUntrainedActions;
+        public int UntrainedActionBonus;
+        // What it makes of its checks for some actions.
+        public readonly List<CheckImprovement> ListCheckImprovement;
+        // What becomes of the checks others make against it for some actions.
+        public readonly List<OpponentCheckChange> ListOpponentCheckChange;
+        // The traits of the effects and the names of the conditions its nature makes it immune to.
+        public readonly List<string> ListPassiveImmunity;
+        // The abilities that spare it a wound as it stops dying, each once a day.
+        public readonly List<string> ListSparedWoundName;
+        // The flat check to target it is 1 harder while it is concealed or hidden: always, or in smoke and mist.
+        public bool BlendsWhenConcealed;
+        public bool BlendsInFog;
+        // It can Take Cover in difficult terrain.
+        public bool CoversInDifficultTerrain;
+        // The reaction that has an enemy roll twice to target it while it is concealed. Empty for none.
+        public string SeekerDazzleName;
+        // The reaction that makes the flat check to target it harder while dim light or darkness conceals it, and by how much. Empty for none.
+        public string ShadowReactionName;
+        public int ShadowReactionAmount;
+        // It saves before the other creatures of an area, whom its reaction can help or spare.
+        public bool SavesFirstInAreas;
+        // The damage dice of its enemies, and of what belongs to nobody, all show 1 against it.
+        public bool TakesLeastDamage;
+        // How it helps an ally beside it jump, with its reaction. Null for one that doesn't.
+        public JumpBoost AllyJumpBoost;
+        // The ally that helps it with the jump whose check it rolls. Null outside of that check, or without help.
+        public PlayerCharacter JumpHelper;
+        // The maneuvers it needs no free hand for, as those it makes with its tongue.
+        public readonly List<string> ListHandlessManeuver;
         // It is only the likeness of a creature: it stands there, and nobody commands it.
         public bool IsDecoy;
         // It can Feint a creature within the range increment of a weapon it holds to throw.
@@ -335,6 +401,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public PlayerCharacter SpellConduit;
         // What its last action lets the character use for free, one of them in all. Empty once the character spends actions again.
         private readonly List<FreeActionOffer> ListFreeActionOffer;
+        // The action the character can still use several times for free. Null for none.
+        public RepeatedFreeAction RepeatedFreeAction;
         public bool HasShield;
         public WeaponVisual ShieldVisual;
         private readonly Dictionary<string, SpellcastingSource> DicSpellcastingSourceByName;
@@ -743,6 +811,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListWeaponFamiliarity = new List<WeaponFamiliarity>();
             ListSecuredWeaponPath = new List<string>();
             ListPassiveRollBonus = new List<PassiveRollBonus>();
+            ListCheckImprovement = new List<CheckImprovement>();
+            ListOpponentCheckChange = new List<OpponentCheckChange>();
+            ListPassiveImmunity = new List<string>();
+            ListSparedWoundName = new List<string>();
+            SeekerDazzleName = string.Empty;
+            ShadowReactionName = string.Empty;
+            ListHandlessManeuver = new List<string>();
             ListSeekBonus = new List<SeekBonus>();
             ListRunningSpeed = new List<RunningSpeed>();
             ListCoverTerrain = new List<NaturalSurroundings.Terrains>();
@@ -752,6 +827,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListSkillSubstitute = new List<SkillSubstitute>();
             DicEscapeAttackPenaltyBySkill = new Dictionary<string, int>(StringComparer.Ordinal);
             WallHolds = new WallHolds();
+            ListIgnoredTerrainTraitPath = new List<string>();
+            SpaceSharing = new SpaceSharing();
             ListSuspendedCondition = new List<SuspendedCondition>();
             ListOpeningConditionName = new List<string>();
             ListUnderstandingTraitPath = new List<string>();
@@ -1500,6 +1577,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListFreeActionOffer.Count > 0;
         }
 
+        // True when the character can use the capability for free on the creature.
+        public bool HasFreeActionOffer(string CapabilityPath, PlayerCharacter Target)
+        {
+            foreach (FreeActionOffer OpenOffer in ListFreeActionOffer)
+            {
+                if (OpenOffer.CapabilityPath == CapabilityPath && OpenOffer.Target == Target)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // The offer to use the capability for free on the creature. Null for none.
         public FreeActionOffer GetFreeActionOffer(CharacterCapability Capability, PlayerCharacter Target)
         {
@@ -1612,6 +1703,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NextSpellRankChange = null;
             SpellConduit = null;
             ListFreeActionOffer.Clear();
+            RepeatedFreeAction = null;
             ListDiscountedCapabilityTraitPath.Clear();
             CapabilityActionDiscount = 0;
         }
@@ -1665,6 +1757,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NextSpellRankChange = null;
             SpellConduit = null;
             ListFreeActionOffer.Clear();
+            RepeatedFreeAction = null;
             HasActedThisTurn = false;
             HasCompletedActions = false;
             OnlyActionTraitPath = string.Empty;
@@ -1978,7 +2071,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void StartAbilityCooldown(string Key, int Rounds, double Hours)
         {
-            StartEncounterCooldown(Key, Rounds);
+            if (CombatEncounter != null)
+            {
+                StartEncounterCooldown(Key, Rounds);
+            }
+
             DicTimedCooldownEndHour[Key] = Character.SimHour + Hours;
         }
 
@@ -2336,6 +2433,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return IsHeldBy(Grappler, true);
         }
 
+        // True when the grappler holds the creature with an attack of this name, as its jaws.
+        public bool IsHeldByAttack(PlayerCharacter Grappler, string AttackName)
+        {
+            foreach (GrappleHold ActiveHold in ListGrappleHold)
+            {
+                bool IsWithAttack = ActiveHold.GripWeapon != null && string.Equals(ActiveHold.GripWeapon.Name, AttackName, StringComparison.OrdinalIgnoreCase);
+                if (ActiveHold.Grappler == Grappler && IsWithAttack && ActiveHold.Holds(Character))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private bool IsHeldBy(PlayerCharacter Grappler, bool RequireHand)
         {
             foreach (GrappleHold ActiveHold in ListGrappleHold)
@@ -2362,10 +2474,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        public void HoldWithGrapple(PlayerCharacter Grappler, bool Restrained, float Reach, bool UsesHand)
+        // GripWeapon: the weapon or the attack that holds, as jaws. Null for a hand.
+        public void HoldWithGrapple(PlayerCharacter Grappler, bool Restrained, float Reach, Weapon GripWeapon)
         {
             ReleaseGrapple(Grappler);
-            ListGrappleHold.Add(new GrappleHold(Grappler, Restrained, Reach, UsesHand));
+            ListGrappleHold.Add(new GrappleHold(Grappler, Restrained, Reach, GripWeapon));
         }
 
         // A weapon driven through the creature holds it as a Grapple does, until it comes out: the creature bleeds then.
@@ -2457,6 +2570,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             public readonly PlayerCharacter Grappler;
             public readonly bool Restrained;
+            // The weapon or the attack that holds. Null for a hand.
+            public readonly Weapon GripWeapon;
             public readonly bool UsesHand;
             private readonly float ReachSquared;
             // Where the grappler stood as it grabbed, in the frame of the chunk it stood in. The hold ends once it moves away from there.
@@ -2468,17 +2583,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public readonly int BleedDamage;
 
             public GrappleHold(PlayerCharacter Grappler, float Reach, Weapon ImpalingWeapon, int BleedDamage)
-                : this(Grappler, false, Reach, false)
+                : this(Grappler, false, Reach, ImpalingWeapon)
             {
                 this.ImpalingWeapon = ImpalingWeapon;
                 this.BleedDamage = BleedDamage;
             }
 
-            public GrappleHold(PlayerCharacter Grappler, bool Restrained, float Reach, bool UsesHand)
+            public GrappleHold(PlayerCharacter Grappler, bool Restrained, float Reach, Weapon GripWeapon)
             {
                 this.Grappler = Grappler;
                 this.Restrained = Restrained;
-                this.UsesHand = UsesHand;
+                this.GripWeapon = GripWeapon;
+                UsesHand = GripWeapon == null;
                 ReachSquared = Reach * Reach;
                 GrapplerPosition = Grappler.Position;
                 GrapplerFrame = CombatFrame.FrameOf(Grappler);
@@ -2795,13 +2911,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (SeekBonus OwnBonus in ListSeekBonus)
             {
                 bool IsLost = OwnBonus.NeedsHearing && FindCondition("Deafened") != null;
-                if (!IsLost && OwnBonus.Bonus > Best && CombatFrame.Distance(Character, SoughtCreature) <= PracticeMath.ToUnits(OwnBonus.DistanceFeet))
+                if (!IsLost && OwnBonus.Bonus > Best && OwnBonus.CountsFor(SoughtCreature) && CombatFrame.Distance(Character, SoughtCreature) <= PracticeMath.ToUnits(OwnBonus.DistanceFeet))
                 {
                     Best = OwnBonus.Bonus;
                 }
             }
 
             return Best;
+        }
+
+        // What its wounds add to its Speeds now.
+        public int GetWoundedSpeedBonusFeet()
+        {
+            if (WoundedSpeedBonusFeet > 0 && Character.CurrentHP * 100 <= Character.MaxHP * WoundedSpeedPercent)
+            {
+                return WoundedSpeedBonusFeet;
+            }
+
+            return 0;
         }
 
         // The most its own ways to run add to its land Speed now.
@@ -3108,7 +3235,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int GetGearSpeedPenaltyFeet()
         {
             int PenaltyFeet = 0;
-            if (WornArmor != null)
+            if (WornArmor != null && !IgnoresArmorSpeedPenalty)
             {
                 PenaltyFeet += WornArmor.GetSpeedPenaltyFeet(Character.STR);
             }
@@ -3466,7 +3593,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.Inventory.RefreshDailyUses();
             bool PreparedSpellsChanged = PreparedSlots.Prepare();
             Character.Inventory.PrepareStaff(PreparedSlots.SpendSlotForStaff());
-            if (PreparedSpellsChanged)
+            if (PreparedSpellsChanged || Character.Spells.HasDrawnSpells())
             {
                 Character.UpdateStats();
             }
@@ -3748,6 +3875,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 DicSaveOutcomeChange.Add(ActiveSave.Key, new Dictionary<StrikeDegree, SavingThrowResult>(ActiveSave.Value));
             }
+        }
+
+        // True for a character whose successes with the save are critical ones, as those of a seasoned fighter.
+        public bool ImprovesSaveSuccess(string SavingThrow)
+        {
+            return DicSaveOutcomeChange.TryGetValue(SavingThrow, out Dictionary<StrikeDegree, SavingThrowResult> DicChange)
+                && DicChange.TryGetValue(StrikeDegree.Success, out SavingThrowResult ChangedOutcome) && ChangedOutcome.Degree == StrikeDegree.CriticalSuccess;
         }
 
         public void SetSaveOutcome(string SavingThrow, StrikeDegree OriginalDegree, StrikeDegree NewDegree, int DamageDivisor)
@@ -4112,6 +4246,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListSuspendedCondition.Add(new SuspendedCondition(HeldCondition, TurnEnds));
         }
 
+        // The character suffers nothing from the condition until so many of its turns end, however often it is put aside, as while it listens to a song.
+        public void PutConditionAside(string ConditionName, int TurnEnds)
+        {
+            foreach (SuspendedCondition PutAsideCondition in ListSuspendedCondition)
+            {
+                if (PutAsideCondition.HeldCondition.Name == ConditionName)
+                {
+                    PutAsideCondition.TurnEndsLeft = Math.Max(PutAsideCondition.TurnEndsLeft, TurnEnds);
+                }
+            }
+
+            ActiveCondition HeldCondition = FindCondition(ConditionName);
+            if (HeldCondition != null)
+            {
+                EndCondition(HeldCondition);
+                ListSuspendedCondition.Add(new SuspendedCondition(HeldCondition, TurnEnds));
+            }
+        }
+
+        public bool HasConditionAside(string ConditionName)
+        {
+            foreach (SuspendedCondition PutAsideCondition in ListSuspendedCondition)
+            {
+                if (PutAsideCondition.HeldCondition.Name == ConditionName)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // As a turn of the character ends: the conditions put aside long enough come back.
         public void ReturnSuspendedConditions()
         {
@@ -4211,7 +4377,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GetSkillCheckModifier(SkillName) + GetArmorCheckPenalty(SkillName);
         }
 
+        // The rank it has with the skill now, which a spell can raise.
         public Proficiency.ProficiencyRanks GetSkillRank(string SkillPath)
+        {
+            return Character.ActiveSpells.GetRaisedSkillRank(SkillPath, GetOwnSkillRank(SkillPath));
+        }
+
+        // The rank it learned.
+        public Proficiency.ProficiencyRanks GetOwnSkillRank(string SkillPath)
         {
             ProficiencyLink Training;
             if (!Character.DicProficiencyLevelByName.TryGetValue(SkillPath, out Training))
@@ -4220,6 +4393,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Training.ProficiencyRank;
+        }
+
+        // True when it can attempt an action that asks for training in the skill, as to Disarm: it is trained in it, or does without.
+        public bool CanUseTrainedAction(string SkillPath)
+        {
+            return UsesUntrainedActions || GetSkillRank(SkillPath) > Proficiency.ProficiencyRanks.None || Character.ActiveSpells.UsesSkillUntrained(SkillPath);
+        }
+
+        // Its circumstance bonus to such an action with a skill it isn't trained in.
+        public int GetUntrainedActionBonus(string SkillPath)
+        {
+            if (GetSkillRank(SkillPath) > Proficiency.ProficiencyRanks.None)
+            {
+                return 0;
+            }
+
+            return UntrainedActionBonus;
+        }
+
+        // What becomes of the degree another creature rolled against it for an action, as a Grapple.
+        public StrikeDegree GetOpponentDegree(string ActionName, StrikeDegree RolledDegree)
+        {
+            StrikeDegree ChangedDegree = RolledDegree;
+            foreach (OpponentCheckChange CheckChange in ListOpponentCheckChange)
+            {
+                ChangedDegree = CheckChange.GetDegree(Character, ActionName, ChangedDegree);
+            }
+
+            return ChangedDegree;
+        }
+
+        // What it makes of the degree it rolled for an action, as Escape. SkillName: empty for an attack roll or a Perception check.
+        public StrikeDegree GetImprovedDegree(string ActionName, string SkillName, StrikeDegree RolledDegree)
+        {
+            StrikeDegree BestDegree = RolledDegree;
+            foreach (CheckImprovement KnownImprovement in ListCheckImprovement)
+            {
+                if (KnownImprovement.FinalDegree > BestDegree && KnownImprovement.Improves(ActionName, GetSkillRank(SkillName), RolledDegree))
+                {
+                    BestDegree = KnownImprovement.FinalDegree;
+                }
+            }
+
+            return BestDegree;
         }
 
         public void ClearSkillSubstitutes()
@@ -4426,6 +4643,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Worst;
         }
 
+        // The worst circumstance penalty to an attempt to Escape made with the roll: one to the roll, or one to Escape alone, as in a firm grasp.
+        public int GetEscapePenalty(string Roll)
+        {
+            return Math.Max(CircumstancePenalty(Roll), CircumstancePenalty(RollNames.Escape));
+        }
+
         // Being prone doesn't open the guard of a creature that knows how to fight from the ground.
         private bool IsGuardedFrom(ActiveCondition HeldCondition, string Roll)
         {
@@ -4547,12 +4770,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             for (int F = ListOtherFlight.Count - 1; F >= 0; F--)
             {
-                if (ListOtherFlight[F].FlightSpell.CastSpell.RelativePath == AddedFlight.FlightSpell.CastSpell.RelativePath)
+                if (ListOtherFlight[F].HasSameSource(AddedFlight))
                 {
                     ListOtherFlight.RemoveAt(F);
                 }
             }
-            if (Flight != null && Flight.FlightSpell.CastSpell.RelativePath != AddedFlight.FlightSpell.CastSpell.RelativePath)
+            if (Flight != null && !Flight.HasSameSource(AddedFlight))
             {
                 if (Flight.Rule.PassableThicknessFeet > AddedFlight.Rule.PassableThicknessFeet)
                 {
@@ -4567,6 +4790,54 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Flight.SetPosition(Character, false);
             }
+        }
+
+        // Gives the creature the flight its own fly Speed lets it make in a fight, and takes it back once it has none anymore.
+        public void UpdateOwnFlight()
+        {
+            if (CombatEncounter == null)
+            {
+                return;
+            }
+
+            EncounterFlight OwnFlight = GetOwnFlight();
+            int SpeedFeet = OwnFlySpeedFeet;
+            if (FliesAtLandSpeed)
+            {
+                SpeedFeet = 0;
+            }
+
+            if (OwnFlySpeedFeet == 0)
+            {
+                if (OwnFlight != null)
+                {
+                    OwnFlight.End();
+                    AdvanceFlights();
+                }
+            }
+            else if (OwnFlight == null || OwnFlight.Rule.SpeedFeet != SpeedFeet || OwnFlight.Rule.MinimumSpeedFeet != OwnFlySpeedFeet)
+            {
+                AddFlight(new EncounterFlight(new EncounterFlightRule(false, SpeedFeet, OwnFlySpeedFeet)));
+            }
+        }
+
+        // Null for a creature without a fly Speed of its own, or out of a fight.
+        private EncounterFlight GetOwnFlight()
+        {
+            if (Flight != null && Flight.IsOwn())
+            {
+                return Flight;
+            }
+
+            foreach (EncounterFlight OtherFlight in ListOtherFlight)
+            {
+                if (OtherFlight.IsOwn())
+                {
+                    return OtherFlight;
+                }
+            }
+
+            return null;
         }
 
         internal void AdvanceFlights()
@@ -4792,10 +5063,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The name is a type of damage, a condition, a trait, or what else the damage of a hit can be (HitDefenses).
+        private bool HasPassiveImmunity(string ImmunityName)
+        {
+            foreach (string OwnImmunity in ListPassiveImmunity)
+            {
+                if (string.Equals(OwnImmunity, ImmunityName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public bool IsImmune(string Type)
         {
             TypedDefense Found = FindDefense(Type);
-            return (Found != null && Found.Immune) || Character.ActiveSpells.IsImmune(Type);
+            return (Found != null && Found.Immune) || Character.ActiveSpells.IsImmune(Type) || HasPassiveImmunity(Type);
         }
 
         // Every resistance the character has: its own, those of its spells and the one of its stance.
@@ -5231,6 +5515,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return FinalInitiative;
+        }
+
+        public bool TakesLeastDamageFrom(PlayerCharacter DamageSource)
+        {
+            if (!TakesLeastDamage || DamageSource == Character)
+            {
+                return false;
+            }
+
+            return DamageSource == null || CombatEncounter == null || CombatEncounter.Fight.Relations.IsEnemy(Character, DamageSource);
+        }
+
+        // The circumstance bonus the ally that helps with the jump gives its check, 0 without one.
+        public int GetJumpHelpBonus()
+        {
+            if (JumpHelper == null)
+            {
+                return 0;
+            }
+
+            return JumpHelper.Combat.AllyJumpBoost.GetCheckBonus(JumpHelper);
+        }
+
+        // How much farther a High Jump or a Long Jump whose check succeeded goes.
+        public int GetJumpSuccessBonusFeet(bool High)
+        {
+            if (JumpHelper == null)
+            {
+                return JumpDistanceBonusFeet;
+            }
+
+            if (High)
+            {
+                return JumpDistanceBonusFeet + JumpHelper.Combat.AllyJumpBoost.HighFeet;
+            }
+
+            return JumpDistanceBonusFeet + JumpHelper.Combat.AllyJumpBoost.LongFeet;
         }
     }
 }

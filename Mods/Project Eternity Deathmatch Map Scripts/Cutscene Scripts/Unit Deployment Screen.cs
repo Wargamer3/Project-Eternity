@@ -132,18 +132,20 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                             {
                                 Spawn.HasBeenUsed = true;
                                 AnimationSprite = new AnimatedSprite(Map.Content, "Animations/Bitmap Animations/" + SpawnTexturePath,
-                                    new Vector2((Spawn.Position.X - Map.Camera2DPosition.X) * Map.TileSize.X, (Spawn.Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y),
+                                    new Vector2(Spawn.Position.X * Map.TileSize.X - Map.Camera2DPosition.X, Spawn.Position.Y * Map.TileSize.Y - Map.Camera2DPosition.Y),
                                     0.5f);
 
                                 Vector3 FinalPosition;
 
-                                Map.GetEmptyPosition(Spawn.Position, out FinalPosition);
+                                Vector3 SpawnWorldPosition = Map.GetCenterWorldPosition(Map.GetTerrainAtGridPosition((int)Spawn.Position.X, (int)Spawn.Position.Y, 0));
+                                Map.GetEmptyPosition(SpawnWorldPosition, out FinalPosition);
+                                Terrain FinalTerrain = Map.GetTerrain(FinalPosition);
 
                                 Squad NewSquad = new Squad("", CurrentUnit);
 
-                                Map.SpawnSquad(0, NewSquad, 0, new Vector2(FinalPosition.X, FinalPosition.Y), (int)FinalPosition.Z);
+                                Map.SpawnSquad(0, NewSquad, 0, new Vector2(FinalTerrain.GridPosition.X, FinalTerrain.GridPosition.Y), FinalTerrain.LayerIndex);
 
-                                Map.MovementAnimation.Add(NewSquad, Spawn.Position, FinalPosition);
+                                Map.MovementAnimation.Add(NewSquad, SpawnWorldPosition, FinalTerrain.WorldPosition);
                             }
                         }
                     }

@@ -40,6 +40,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             /// A monster shot it: it homes on the player.
             /// </summary>
             public bool IsAimedAtPlayer;
+            public int AimedPlayerNumber;
             public float Speed;
             public float SpeedAdd;
             public float SpeedMaximum;
@@ -463,7 +464,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (Rocket.State == ShotStates.Burst)
                 {
                     Vector3 EffectPosition = GetTowardCamera(Rocket.Position);
-                    CreateEffect(GrenadeBurstEffectName, EffectPosition);
+                    CreateEffect(Rocket, GrenadeBurstEffectName, EffectPosition);
                     PlayBattleSound(SoundGrenadeBurst);
                     if (Rocket.Life > 0 && Monsters.BattleEffects != null)
                     {
@@ -564,7 +565,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 if (Shot.IsAimedAtPlayer)
                 {
-                    Shot.TargetPosition = Monsters.GetTarget(ActionCollisionPrimitive.PlayerCharacterId).GetEntryPosition(ActionEntryObject.GroupTarget);
+                    ActionCharacter AimedPlayer = Monsters.GetTarget(Shot.AimedPlayerNumber);
+                    if (AimedPlayer == null)
+                    {
+                        AimedPlayer = Monsters.Player;
+                    }
+
+                    Shot.TargetPosition = AimedPlayer.GetEntryPosition(ActionEntryObject.GroupTarget);
                 }
 
                 Vector3 ToTarget = GetNormal(Shot.TargetPosition - Shot.Position);
@@ -591,7 +598,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private void FlashLaser(TrailShot Laser)
         {
-            ActionEffect Flash = CreateEffect(LaserFlashEffectName, GetTowardCamera(Laser.Position));
+            ActionEffect Flash = CreateEffect(Laser, LaserFlashEffectName, GetTowardCamera(Laser.Position));
             if (Flash != null)
             {
                 Flash.WorkVector2 = Laser.Color;
@@ -660,6 +667,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             Shot.TargetNumber = -1;
             Shot.IsAimedAtPlayer = false;
+            Shot.AimedPlayerNumber = ActionCollisionPrimitive.PlayerCharacterId;
             Shot.Primitive = null;
             Shot.Position = Start;
             Shot.TargetPosition = Target;
@@ -750,16 +758,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// FxScriptMan's CreateEffSpt: the effect from Max's list, its first work vector at Position.
+        /// FxScriptMan's CreateEffSpt: the effect from the list of who fired (the character in play for a monster's shot), its first work vector
+        /// at Position.
         /// </summary>
-        private ActionEffect CreateEffect(string EffectName, Vector3 Position)
+        private ActionEffect CreateEffect(TrailShot Shot, string EffectName, Vector3 Position)
         {
             if (Monsters.Effects == null || Monsters.Player == null)
             {
                 return null;
             }
 
-            ActionEffect NewEffect = Monsters.Effects.Create(EffectName, Monsters.Player.Character, ActionCollisionPrimitive.PlayerCharacterId, false);
+            ActionCharacter Shooter = Monsters.Player;
+            if (Shot.Primitive != null && Monsters.GetTarget(Shot.Primitive.Owner) != null)
+            {
+                Shooter = Monsters.GetTarget(Shot.Primitive.Owner);
+            }
+
+            ActionEffect NewEffect = Monsters.Effects.Create(EffectName, Shooter.Character, Shooter.CharacterId, false);
             if (NewEffect != null)
             {
                 NewEffect.WorkVector1 = Position;

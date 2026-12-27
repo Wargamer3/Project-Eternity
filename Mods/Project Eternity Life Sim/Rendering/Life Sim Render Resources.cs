@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.Rendering;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -55,6 +56,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The span of draws in progress that share the frame lighting, or 0 outside one. LastSharedLightingSpan numbers the spans.
         private int SharedLightingSpan;
         private int LastSharedLightingSpan;
+        // What a scene lights the character being drawn with.
+        public readonly SceneCharacterLight SceneLight;
 
         static LifeSimRenderResources()
         {
@@ -77,6 +80,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Forest = new ForestDraw(Content);
             PassTimings = new LifeSimPassTimings(Device);
             Costs = new RenderCostFrame();
+            SceneLight = new SceneCharacterLight();
             InteriorVisibility = new StructureInteriorVisibility(Device);
             ForestBatches = new ForestModelBatches();
             DicForestModel = new Dictionary<string, LifeSimForestModel>(StringComparer.OrdinalIgnoreCase);
@@ -191,6 +195,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SharedLightingSpan = 0;
         }
 
+        // Until HideSceneLight, what is drawn takes the lights of a scene in place of those of the world.
+        public void ShowSceneLight(SceneLighting Lighting, Matrix RenderWorld)
+        {
+            SceneLight.Show(Device, Lighting, RenderWorld);
+            RenewSharedLighting();
+        }
+
+        public void HideSceneLight()
+        {
+            SceneLight.Hide();
+            RenewSharedLighting();
+        }
+
+        // The model effects that already took the frame lighting in this span take it again.
+        private void RenewSharedLighting()
+        {
+            if (SharedLightingSpan != 0)
+            {
+                BeginSharedLighting();
+            }
+        }
+
         // The span the current draws share, or 0 when the frame lighting can change between two draws.
         public int GetSharedLightingSpan()
         {
@@ -236,6 +262,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Forest.Dispose();
             PassTimings.Dispose();
             InteriorVisibility.Dispose();
+            SceneLight.Dispose();
             ForestBatches.Clear();
             foreach (LifeSimForestModel Model in DicForestModel.Values)
             {

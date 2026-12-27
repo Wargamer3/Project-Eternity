@@ -9,14 +9,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsSummoning;
         // The user of the spell leaves a double of itself behind (SpellDecoy).
         public bool LeavesDecoy;
+        // The Hit Points of the double of its target it makes. 0 for none.
+        public int DuplicateHitPoints;
+        public bool DuplicateDealsHalfDamage;
         public int MaxLevel;
         public readonly List<string> ListTraitPath;
         public readonly List<string> ListExcludedTraitPath;
+        // It must also have one of these. Empty for no other trait.
+        public readonly List<string> ListOtherTraitPath;
 
         public SpellSummon()
         {
             ListTraitPath = new List<string>();
             ListExcludedTraitPath = new List<string>();
+            ListOtherTraitPath = new List<string>();
         }
 
         public bool IsRequested()
@@ -40,7 +46,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            foreach (string TraitPath in ListTraitPath)
+            return HasOneOf(Creature, ListTraitPath) && (ListOtherTraitPath.Count == 0 || HasOneOf(Creature, ListOtherTraitPath));
+        }
+
+        private static bool HasOneOf(BestiaryEntry Creature, List<string> ListNeededTraitPath)
+        {
+            foreach (string TraitPath in ListNeededTraitPath)
             {
                 if (Creature.GetAbilityPaths().Contains(TraitPath))
                 {
@@ -55,9 +66,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             IsSummoning = false;
             LeavesDecoy = false;
+            DuplicateHitPoints = 0;
+            DuplicateDealsHalfDamage = false;
             MaxLevel = 0;
             ListTraitPath.Clear();
             ListExcludedTraitPath.Clear();
+            ListOtherTraitPath.Clear();
         }
     }
 }

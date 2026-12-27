@@ -99,6 +99,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return InputHelper.InputDownHold();
         }
 
+        public bool InputConfirmHold()
+        {
+            return KeyboardHelper.InputConfirmHold() || (Owner.IsMouseInPane() && MouseHelper.InputLeftButtonHold());
+        }
+
+        public bool InputCancelHold()
+        {
+            return KeyboardHelper.InputCancelHold() || (Owner.IsMouseInPane() && MouseHelper.InputRightButtonHold());
+        }
+
+        public bool InputLButtonHold()
+        {
+            return InputHelper.InputLButtonHold();
+        }
+
+        public bool InputRButtonHold()
+        {
+            return InputHelper.InputRButtonHold();
+        }
+
         public bool IsInZone(float MinX, float MinY, float MaxX, float MaxY)
         {
             int PaneX = MouseHelper.MouseStateCurrent.X - Owner.Pane.X;

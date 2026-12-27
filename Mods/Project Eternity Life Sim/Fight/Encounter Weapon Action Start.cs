@@ -15,7 +15,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private StrikeContact Contact;
 
         public EncounterWeaponActionStart(OverworldEncounter Encounter, PlayerCharacter WeaponUser, CharacterCapability Capability, EncounterWeaponAction ActionRules,
-            EncounterWeaponTarget Selection)
+            EncounterWeaponTarget Selection, CreatureAction StartedAction)
         {
             this.Encounter = Encounter;
             this.WeaponUser = WeaponUser;
@@ -24,6 +24,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (SaveEffect.HasTraitName(Capability.ListTraitsRelativePath, "Manipulate"))
             {
                 OpeningReactions = new EncounterWatcherReactions(Encounter, WeaponUser, EncounterWatcherReactions.Openings.ManipulateAction);
+                OpeningReactions.WatchedAction = StartedAction;
+            }
+            else if (StartedAction.ListFoe.Count > 0)
+            {
+                OpeningReactions = new EncounterWatcherReactions(Encounter, StartedAction);
             }
         }
 

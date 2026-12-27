@@ -47,8 +47,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string LandedUnharmedRequirementName = "Life Sim Landed Unharmed";
         public const string GainsConditionRequirementName = "Life Sim Gains Condition";
         public const string OwnRollFailsRequirementName = "Life Sim Own Roll Fails";
+        public const string AllyRollFailsRequirementName = "Life Sim Ally Roll Fails";
+        public const string FateTwistedRequirementName = "Life Sim Fate Twisted";
+        public const string BeforeRecoveryCheckRequirementName = "Life Sim Before Recovery Check";
         public const string GrowsRequirementName = "Life Sim Grows";
         public const string SeekFailsRequirementName = "Life Sim Seek Fails";
+        public const string SeekFindsRequirementName = "Life Sim Seek Finds";
         public const string WouldBeMovedRequirementName = "Life Sim Would Be Moved";
         public const string CompletesLastActionRequirementName = "Life Sim Completes Last Action";
         public const string CastsOwnSpellRequirementName = "Life Sim Casts Own Spell";
@@ -56,6 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string RegainsConsciousnessRequirementName = "Life Sim Regains Consciousness";
         public const string TouchedRequirementName = "Life Sim Touched";
         public const string GrabbedRequirementName = "Life Sim Grabbed";
+        public const string EscapesRequirementName = "Life Sim Escapes";
         public const string BarrierStruckRequirementName = "Life Sim Barrier Struck";
         public const string BarrierSectionDestroyedRequirementName = "Life Sim Barrier Section Destroyed";
         public const string BarrierUserTurnStartRequirementName = "Life Sim Barrier User Turn Start";

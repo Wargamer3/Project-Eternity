@@ -60,7 +60,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             ListAttackChoice = new List<Vector3>();
             foreach (MovementAlgorithmTile ActiveTerrain in ListAttackTerrain)
             {
-                ListAttackChoice.Add(new Vector3(ActiveTerrain.WorldPosition.X, ActiveTerrain.WorldPosition.Y, ActiveTerrain.WorldPosition.Z));
+                ListAttackChoice.Add(Map.GetCenterWorldPosition(ActiveTerrain));
             }
         }
 
@@ -84,8 +84,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         {
                             if (CurrentAttack.MAPAttributes.ListChoice[X][Y])
                             {
-                                ListAttackTerrain.Add(Map.GetTerrain(new Vector3(Map.CursorPosition.X + (X - CurrentAttack.MAPAttributes.Width) * Map.TileSize.X,
-                                    Map.CursorPosition.Y + (Y - CurrentAttack.MAPAttributes.Height) * Map.TileSize.Y, Map.CursorPosition.Z)));
+                                Terrain TargetTerrain = Map.GetNeighbourTerrain(Map.CursorPosition, X - CurrentAttack.MAPAttributes.Width, Y - CurrentAttack.MAPAttributes.Height, 0);
+                                if (TargetTerrain != null)
+                                {
+                                    ListAttackTerrain.Add(TargetTerrain);
+                                }
                             }
                         }
                     }
@@ -138,8 +141,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 Map.CursorPositionVisible = Map.CursorPosition;
                 UpdateExplosionPositions();
 
-                if (TemptativeTargetSquad.X < Map.Camera2DPosition.X || TemptativeTargetSquad.Y < Map.Camera2DPosition.Y ||
-                    TemptativeTargetSquad.X >= Map.Camera2DPosition.X + Map.ScreenSize.X || TemptativeTargetSquad.Y >= Map.Camera2DPosition.Y + Map.ScreenSize.Y)
+                if (!Map.IsOnScreen(TemptativeTargetSquad))
                 {
                     Map.PushScreen(new CenterOnSquadCutscene(Map.CenterCamera, Map, TemptativeTargetSquad.Position));
                 }
@@ -183,8 +185,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 Map.CursorPositionVisible = Map.CursorPosition;
                 UpdateExplosionPositions();
 
-                if (TemptativeTargetSquad.X < Map.Camera2DPosition.X || TemptativeTargetSquad.Y < Map.Camera2DPosition.Y ||
-                    TemptativeTargetSquad.X >= Map.Camera2DPosition.X + Map.ScreenSize.X || TemptativeTargetSquad.Y >= Map.Camera2DPosition.Y + Map.ScreenSize.Y)
+                if (!Map.IsOnScreen(TemptativeTargetSquad))
                 {
                     Map.PushScreen(new CenterOnSquadCutscene(Map.CenterCamera, Map, TemptativeTargetSquad.Position));
                 }
@@ -204,18 +205,14 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             if (CurrentAttack.ExplosionOption.ExplosionRadius > 0)
             {
                 ListExplosionTerrain.Clear();
-                float X = Map.CursorPosition.X;
-                float Y = Map.CursorPosition.Y;
-                float Z = Map.CursorPosition.Z;
-
                 for (float OffsetX = -CurrentAttack.ExplosionOption.ExplosionRadius; OffsetX < CurrentAttack.ExplosionOption.ExplosionRadius; ++OffsetX)
                 {
                     for (float OffsetY = -CurrentAttack.ExplosionOption.ExplosionRadius; OffsetY < CurrentAttack.ExplosionOption.ExplosionRadius; ++OffsetY)
                     {
-                        if (Math.Abs(OffsetX) + Math.Abs(OffsetY) < CurrentAttack.ExplosionOption.ExplosionRadius
-                            && X + OffsetX < Map.MapSize.X && Y + OffsetY < Map.MapSize.Y && X + OffsetX > 0 && Y + OffsetY > 0)
+                        Terrain ExplosionTerrain = Map.GetTerrain(Map.CursorPosition + Map.ConvertToWorldDistance(new Vector3(OffsetX, OffsetY, 0)));
+                        if (Math.Abs(OffsetX) + Math.Abs(OffsetY) < CurrentAttack.ExplosionOption.ExplosionRadius && ExplosionTerrain != null)
                         {
-                            ListExplosionTerrain.Add(Map.GetTerrain(new Vector3(X + OffsetX, Y + OffsetY, Z)));
+                            ListExplosionTerrain.Add(ExplosionTerrain);
                         }
                     }
                 }

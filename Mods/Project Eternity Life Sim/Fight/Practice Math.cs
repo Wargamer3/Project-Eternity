@@ -6,6 +6,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class PracticeMath
     {
+        private const int UsualSpeedFeet = 25;
         // The penalty of a ranged attack for each range increment beyond the first.
         public const int IncrementPenalty = 2;
         public const float FeetToMeters = 0.3048f;
@@ -42,6 +43,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return LifeSimCharacterParams.Rules.GetRankBonus(Rank);
         }
 
+        // The Speed its people gives a creature, before what changes it.
+        public static int GetOwnLandSpeedFeet(PlayerCharacter Who)
+        {
+            if (Who.Ancestry != null && Who.Ancestry.Speed > 0)
+            {
+                return Who.Ancestry.Speed;
+            }
+
+            return UsualSpeedFeet;
+        }
+
+        // What a creature moves in water: its swim Speed or, without one, what a success to Swim gives, 10 feet and 5 more for each 20 feet of its land Speed. That check isn't
+        // rolled. A creature of the bestiary moves at its printed Speed wherever it lives.
+        private static int GetSwimSpeedFeet(PlayerCharacter Who, int LandSpeedFeet)
+        {
+            CharacterCombat Combat = Who.Combat;
+            if (Combat.SwimSpeedFeet > 0)
+            {
+                return Combat.SwimSpeedFeet + Combat.SwimSpeedBonusFeet;
+            }
+
+            if (Who.Class == null)
+            {
+                return LandSpeedFeet;
+            }
+
+            return 10 + LandSpeedFeet / 20 * 5 + Combat.SwimCheckBonusFeet;
+        }
+
         public static int LandSpeedFeet(PlayerCharacter Who)
         {
             if (Who == null)
@@ -57,14 +87,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
-                if (Who.Ancestry != null && Who.Ancestry.Speed > 0)
+                Speed = GetOwnLandSpeedFeet(Who);
+                if (Who.Combat.FinnedLandSpeedFeet > 0)
                 {
-                    Speed = Who.Ancestry.Speed;
-                }
-
-                if (Who.Movement.Swimming.Active && Who.Combat.SwimSpeedFeet > 0)
-                {
-                    Speed = Who.Combat.SwimSpeedFeet;
+                    Speed = Who.Combat.FinnedLandSpeedFeet;
                 }
                 else
                 {
@@ -72,6 +98,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Speed += Who.AutomaticBonuses.GetSpeedBonusFeet();
+                if (Who.Movement.Swimming.Active)
+                {
+                    Speed = GetSwimSpeedFeet(Who, Speed);
+                }
+
                 // The armor and the shield never slow it under 5 feet.
                 PenaltyFeet += System.Math.Min(Who.Combat.GetGearSpeedPenaltyFeet(), System.Math.Max(0, Speed - 5));
             }
@@ -82,8 +113,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PenaltyFeet = 0;
             }
 
-            int EffectiveSpeed = System.Math.Max(0, Speed + Who.ActiveSpells.GetStatusSpeedBonusFeet() - PenaltyFeet);
-            EffectiveSpeed = Who.Inventory.AdjustSpeedForEncumbrance(EffectiveSpeed);
+            int BonusFeet = Who.ActiveSpells.GetStatusSpeedBonusFeet() + Who.ActiveSpells.GetBonus("Circumstance", "Speed");
+            int EasedPenaltyFeet = System.Math.Max(0, PenaltyFeet - Who.Combat.SpeedPenaltyReliefFeet);
+            int FreeSpeed = System.Math.Max(0, Speed + BonusFeet - EasedPenaltyFeet);
+            int EffectiveSpeed = Who.Inventory.AdjustSpeedForEncumbrance(FreeSpeed);
+            // What eases its penalties eases a single one: that of its load when nothing else slows it.
+            if (PenaltyFeet == 0)
+            {
+                EffectiveSpeed = System.Math.Min(FreeSpeed, EffectiveSpeed + Who.Combat.SpeedPenaltyReliefFeet);
+            }
+
             return Who.Combat.GetFlightLandSpeed(EffectiveSpeed);
         }
 

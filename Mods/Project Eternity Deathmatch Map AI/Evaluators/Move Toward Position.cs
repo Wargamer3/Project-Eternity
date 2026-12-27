@@ -26,19 +26,15 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
                 Vector3 StartPosition = Info.ActiveSquad.Position;
 
                 float DistanceMax = 99999;
-                List<Vector3> ListMVChoice = new List<Vector3>();
-                List<MovementAlgorithmTile> ListMVTile = Info.Map.GetMVChoice(Info.ActiveSquad, Info.Map);
-                foreach (MovementAlgorithmTile ActiveTerrain in ListMVTile)
-                {
-                    ListMVChoice.Add(new Vector3(ActiveTerrain.WorldPosition.X, ActiveTerrain.WorldPosition.Y, ActiveTerrain.LayerIndex));
-                }
-                ListMVChoice = FilterMVChoice(ListMVChoice);
+                List<MovementAlgorithmTile> ListMVChoice = Info.Map.GetMVChoiceForWholeSquad(Info.ActiveSquad);
+                Vector3 StartGridPosition = Info.Map.ConvertToGridPosition(StartPosition);
                 int FinalMV = 0;
                 //If for some reason, there's no target on to move at, don't move.
                 //Remove everything that is closer then DistanceMax.
                 for (int M = 0; M < ListMVChoice.Count; M++)
                 {
-                    float Distance = (Math.Abs(ListMVChoice[M].X - TargetPosition.X) + Math.Abs(ListMVChoice[M].Y - TargetPosition.Y));
+                    Vector3 ChoiceGridPosition = Info.Map.GetGridPosition(ListMVChoice[M]);
+                    float Distance = Math.Abs(ChoiceGridPosition.X - TargetPosition.X) + Math.Abs(ChoiceGridPosition.Y - TargetPosition.Y);
                     //Remove MV choices if they are not at the furthest distance and if there is at least 1 MV(protection against bugs)
                     if (Distance < DistanceMax && ListMVChoice.Count > 1)
                     {
@@ -46,14 +42,13 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
                         FinalMV = M;
                     }
                 }
-                if (DistanceMax < Math.Abs(Info.ActiveSquad.X - TargetPosition.X) + Math.Abs(Info.ActiveSquad.Y - TargetPosition.Y))
+                if (DistanceMax < Math.Abs(StartGridPosition.X - TargetPosition.X) + Math.Abs(StartGridPosition.Y - TargetPosition.Y))
                 {
                     //Prepare the Cursor to move.
-                    Info.Map.CursorPosition.X = ListMVChoice[FinalMV].X;
-                    Info.Map.CursorPosition.Y = ListMVChoice[FinalMV].Y;
+                    Info.Map.CursorPosition = Info.Map.GetCenterWorldPosition(ListMVChoice[FinalMV]);
                     Info.Map.CursorPositionVisible = Info.Map.CursorPosition;
                     //Move the Unit to the target position;
-                    Info.ActiveSquad.SetPosition(ListMVChoice[FinalMV]);
+                    Info.ActiveSquad.SetPosition(Info.Map.CursorPosition);
                     Info.Map.FinalizeMovement(Info.ActiveSquad, (int)Info.Map.GetTerrain(Info.ActiveSquad.Position).MovementCost, new List<Vector3>());
                 }
                 else
@@ -61,7 +56,7 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
                     Info.Map.FinalizeMovement(Info.ActiveSquad, 1, new List<Vector3>());
                 }
 
-                Info.Map.MovementAnimation.Add(Info.ActiveSquad, StartPosition, Info.ActiveSquad.Position);
+                Info.Map.MovementAnimation.Add(Info.ActiveSquad, StartPosition, Info.Map.GetTerrain(Info.ActiveSquad.Position).WorldPosition);
 
                 Result = new List<object>();
                 IsCompleted = true;
@@ -72,36 +67,6 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
                 base.Load(BR);
 
                 _TargetPosition = new Vector2(BR.ReadSingle(), BR.ReadSingle());
-            }
-
-            private List<Vector3> FilterMVChoice(List<Vector3> ListMVChoice)
-            {
-                List<Vector3> ListFinalMVChoice = new List<Vector3>();
-
-                foreach (Vector3 ActiveMVChoice in ListMVChoice)
-                {
-                    bool CanMove = true;
-                    for (int CurrentSquadOffsetX = 0; CurrentSquadOffsetX < Info.ActiveSquad.ArrayMapSize.GetLength(0) && CanMove; ++CurrentSquadOffsetX)
-                    {
-                        for (int CurrentSquadOffsetY = 0; CurrentSquadOffsetY < Info.ActiveSquad.ArrayMapSize.GetLength(1) && CanMove; ++CurrentSquadOffsetY)
-                        {
-                            float RealX = ActiveMVChoice.X + CurrentSquadOffsetX;
-                            float RealY = ActiveMVChoice.Y + CurrentSquadOffsetY;
-
-                            if (!ListMVChoice.Contains(new Vector3((int)RealX, (int)RealY, (int)Info.ActiveSquad.Position.Z)))
-                            {
-                                CanMove = false;
-                            }
-                        }
-                    }
-
-                    if (CanMove)
-                    {
-                        ListFinalMVChoice.Add(ActiveMVChoice);
-                    }
-                }
-
-                return ListFinalMVChoice;
             }
 
             public override void Save(BinaryWriter BW)

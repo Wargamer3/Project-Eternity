@@ -73,6 +73,16 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public abstract void Update(GameTime gameTime);
 
+        /// <summary>
+        /// The Position of a prop is in tiles, unlike the one of the units.
+        /// </summary>
+        protected bool IsOnSameTile(BattleMap Map, Vector3 WorldPosition)
+        {
+            Vector3 GridPosition = Map.ConvertToGridPosition(WorldPosition);
+
+            return GridPosition.X == Position.X && GridPosition.Y == Position.Y;
+        }
+
         public void FinishMoving(Squad MovingSquad, List<Vector3> ListMVHoverPoints)
         {
             foreach (Vector3 MovedOverPoint in ListMVHoverPoints)
@@ -91,6 +101,22 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             }
 
             OnUnitStop(MovingUnit, UnitPosition);
+        }
+
+        /// <summary>
+        /// A prop with a moving model can carry a platform on one of its parts.
+        /// </summary>
+        public virtual bool HasModelPart(string PartName)
+        {
+            return false;
+        }
+
+        /// <summary>
+        /// How far a part of the model is from its place at rest, on the map.
+        /// </summary>
+        public virtual Matrix GetModelPartMovement(string PartName)
+        {
+            return Matrix.Identity;
         }
 
         public abstract void OnUnitSelected(ActionPanel PanelOwner, Squad SelectedUnit);

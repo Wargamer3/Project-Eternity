@@ -53,6 +53,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int SelectedNatural;
         // The circumstance bonus of the natural it keeps, when an effect of the reaction gives it one.
         public int CircumstanceBonus;
+        // The number that stands for the roll, with the proficiency bonus alone, when an effect of the reaction gives one. 0 for a roll.
+        public int SureNatural;
+        // The status bonus of a save rolled again, when an effect of the reaction gives one.
+        public int StatusBonus;
+        // An effect of the reaction makes the critical failure only a failure, without another roll.
+        public bool SoftensCriticalFailure;
     }
 
     // The attack the character reacts to, made against it or against another creature of the fight, and the reaction it uses.
@@ -309,6 +315,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly SpellHealingHarm HealingHarm;
         // The traits the version cast with the actions spent adds to the spell's, such as concentrate for the two-action Heal.
         public readonly List<string> ListActionTraitPath;
+        // The traits of the spell that casting it doesn't have, as one cast without a gesture.
+        public readonly List<string> ListLostTraitPath;
         // The traits the option or the moment gives what the spell does, besides those of the spell.
         public readonly List<string> ListEffectTraitPath;
         // The spell is cast at most once each round.
@@ -392,6 +400,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WeaponHandling = new SpellWeaponHandling();
             ListStrikeDamageType = new List<string>();
             ListActionTraitPath = new List<string>();
+            ListLostTraitPath = new List<string>();
             ListEffectTraitPath = new List<string>();
             Choice = string.Empty;
             SustainChoice = string.Empty;

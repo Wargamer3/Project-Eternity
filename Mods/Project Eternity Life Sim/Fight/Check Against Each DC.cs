@@ -16,6 +16,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The creature doesn't roll it (AssuredChecks).
         private bool IsAssured;
         private StrikeDegree WorstDegree;
+        // The last DC it was compared to.
+        private int LastDifficultyClass;
+        // The number that stands for the roll, with the proficiency bonus alone (DefensiveRollChoice). 0 for a rolled check.
+        private int SureNatural;
 
         public CheckAgainstEachDC(PlayerCharacter Creature, CheckEvent.CheckKinds Kind, string SkillName, int Natural)
             : this(Creature, Kind, SkillName, Natural, string.Empty)
@@ -47,6 +51,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The degree of the check against one DC. The first one decides whether the check is rolled.
         public StrikeDegree GetDegree(int Bonus, int Penalty, int DC)
         {
+            LastDifficultyClass = DC;
             AssuredChecks SureChecks = Creature.Combat.AssuredChecks;
             if (!IsRolled && Kind == CheckEvent.CheckKinds.Skill && SureChecks.IsUsedFor(SkillName, Bonus, Penalty, DC))
             {
@@ -60,24 +65,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return SureChecks.GetDegree(SkillName, DC);
             }
 
-            return PracticeMath.Degree(RollNatural(), Bonus, Penalty, DC);
+            if (SureNatural > 0)
+            {
+                return PracticeMath.Degree(SureNatural, SureChecks.GetBonus(SkillName), 0, DC);
+            }
+
+            return FightRoll.GetCheckDegree(Creature, CheckEvent.GetRollName(Kind, SkillName), RollNatural(), Bonus, Penalty, DC);
         }
 
         // True when a reaction of the creature rolls the check again after this comparison failed: it is compared again, and the next DCs to the new roll.
         public bool RerollsFailure(StrikeDegree Degree)
         {
-            if (IsAssured)
+            if (IsAssured || SureNatural > 0)
             {
                 return false;
             }
 
-            DefensiveRollChoice OwnReroll = FightRoll.RerollFailedCheck(new CheckEvent(Creature, Kind, SkillName, Degree), Natural);
+            CheckEvent FailedCheck = new CheckEvent(Creature, Kind, SkillName, Degree, ActionName);
+            FailedCheck.DifficultyClass = LastDifficultyClass;
+            DefensiveRollChoice OwnReroll = FightRoll.RerollFailedCheck(FailedCheck, Natural);
             if (OwnReroll == null)
             {
                 return false;
             }
 
             Natural = OwnReroll.SelectedNatural;
+            SureNatural = OwnReroll.SureNatural;
             return true;
         }
 

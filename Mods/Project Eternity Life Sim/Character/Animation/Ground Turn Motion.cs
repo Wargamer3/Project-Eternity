@@ -107,6 +107,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return MovementScale;
             }
             float Rate = Xna.MathHelper.ToRadians(150f + 150f * Math.Clamp(Speed / MathF.Max(1f, Owner.Movement.BaseMoveSpeed * 1.75f), 0f, 1f));
+            if (Owner.Combat.CombatEncounter != null && Owner.Combat.CombatEncounter.RealTime)
+            {
+                Rate *= ActionStep.GetQuicknessShare(Owner);
+            }
+
             float Step = Error * (1f - MathF.Exp(-Response * Seconds));
             Step = Math.Clamp(Step, -Rate * Seconds, Rate * Seconds);
             Owner.RotationMatrix = Xna.Matrix.CreateRotationY(Yaw + Step);

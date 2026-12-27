@@ -638,6 +638,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// A thing still held as the shop fades out goes back where it came from.
         /// </summary>
+        protected override void PutHeldBack()
+        {
+            if (Held != null)
+            {
+                PressCircle();
+            }
+        }
+
         protected override void OnFadedOut()
         {
             LandFlyingGoods();

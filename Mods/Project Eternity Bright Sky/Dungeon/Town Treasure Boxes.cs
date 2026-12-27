@@ -27,7 +27,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The boxes opened so far, by the flags the map gives them.
         /// </summary>
-        private readonly List<int> ListOpenedFlag;
+        public readonly List<int> ListOpenedFlag;
 
         /// <summary>
         /// The box whose lid turns, or null.
@@ -36,10 +36,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int TickCount;
         private float LidTurn;
 
-        public TownTreasureBoxes()
+        public TownTreasureBoxes(List<int> ListOpenedFlag)
         {
             ListBox = new List<GridPlacedEvent>();
-            ListOpenedFlag = new List<int>();
+            this.ListOpenedFlag = ListOpenedFlag;
             OpenedBox = null;
             TickCount = 0;
             LidTurn = 0f;

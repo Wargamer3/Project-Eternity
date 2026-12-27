@@ -66,6 +66,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Simulation PhysicSimulation;
         private CharacterControllers Characters;
         private readonly Dictionary<PlayerCharacter, BodyHandle> DicBodyByCharacter;
+        // The creature each creature shares its space with, for those that share one.
+        private readonly Dictionary<PlayerCharacter, PlayerCharacter> DicSharerByCreature;
         private readonly Dictionary<PlayerCharacter, Vector2> Commanded;
         private readonly HashSet<PlayerCharacter> Steered;
         private StaticHandle[] MapMeshHandles;
@@ -109,6 +111,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             DicForestCells = new Dictionary<MapInfo, HashSet<Microsoft.Xna.Framework.Point>>();
             DicBodyByCharacter = new Dictionary<PlayerCharacter, BodyHandle>();
+            DicSharerByCreature = new Dictionary<PlayerCharacter, PlayerCharacter>();
             Commanded = new Dictionary<PlayerCharacter, Vector2>();
             Steered = new HashSet<PlayerCharacter>();
             DicTerrainMeshHandleByChunk = new Dictionary<MapInfo, List<StaticHandle>>();
@@ -578,6 +581,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             DicBodyByCharacter.Remove(Who);
             BodyFrames.Remove(Who);
+            DicSharerByCreature.Remove(Who);
             Commanded.Remove(Who);
             Steered.Remove(Who);
             Who.Movement.BodyPhysics = null;
@@ -618,12 +622,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (DicBodyByCharacter.ContainsKey(Who))
             {
                 StopPassing(DicBodyByCharacter[Who]);
+                PlayerCharacter Sharer;
+                if (DicSharerByCreature.TryGetValue(Who, out Sharer))
+                {
+                    PassThrough(Who, Sharer);
+                }
             }
         }
 
         private void StopPassing(BodyHandle Handle)
         {
             Characters.IgnoredContacts.Clear(GetBody(Handle));
+        }
+
+        /// <summary>The bodies of the two creatures go through each other from now on, whatever else theirs do, as they share a space. Null: the creature shares it no longer.</summary>
+        public void ShareSpace(PlayerCharacter Who, PlayerCharacter Sharer)
+        {
+            PlayerCharacter LastSharer;
+            DicSharerByCreature.TryGetValue(Who, out LastSharer);
+            if (LastSharer == Sharer)
+            {
+                return;
+            }
+
+            DicSharerByCreature.Remove(Who);
+            if (Sharer == null)
+            {
+                StopPassing(Who);
+                return;
+            }
+
+            DicSharerByCreature.Add(Who, Sharer);
+            PassThrough(Who, Sharer);
         }
 
         private static CollidableReference GetBody(BodyHandle Handle)

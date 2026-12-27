@@ -284,6 +284,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Takes a trait away from a weapon already in use, as the one that keeps a fist from killing.
+        public void RemoveTrait(string TraitPath)
+        {
+            EnsureTraits();
+            for (int T = ListTraitsRelativePath.Count - 1; T >= 0; T--)
+            {
+                if (string.Equals(ListTraitsRelativePath[T], TraitPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    ListTraitsRelativePath.RemoveAt(T);
+                }
+            }
+
+            for (int T = ListTraits.Count - 1; T >= 0; T--)
+            {
+                if (string.Equals(ListTraits[T].AssetPath, TraitPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    ListTraits.RemoveAt(T);
+                }
+            }
+        }
+
+        // The range of an attack made from afar. One that has a greatest range keeps it at the same distance.
+        public void SetRange(int RangeFeet)
+        {
+            EnsureTraits();
+            FarRange = RangeFeet * PracticeMath.FeetToMeters;
+            NearRange = FarRange;
+            if (MaximumStrikeRangeFeet > 0f)
+            {
+                MaximumStrikeRangeFeet = RangeFeet;
+            }
+        }
+
         // What it looks like in a hand, in the air and on the ground: its own model, or a common one of its group. Null for what has neither, as an attack of the body.
         public WeaponVisual GetShownVisual()
         {

@@ -20,9 +20,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
+            // The nearest one is its target anyway.
+            PlayerCharacter BestTarget = GetAIBestTarget();
+            if (BestTarget != null && BestTarget != Params.Owner.Combat.CombatEncounter.Fight.NearestHostile(Params.Owner))
+            {
+                ListSteps.Add(new CombatPickTargetStep(Params.Owner, BestTarget));
+            }
+
+            return ListSteps;
+        }
+
+        // The hostile the owner wants the most, for its worth and how close it is. Null when it can target none.
+        protected PlayerCharacter GetAIBestTarget()
+        {
             PlayerCharacter Owner = Params.Owner;
             Skirmish Fight = Owner.Combat.CombatEncounter.Fight;
-            PlayerCharacter NearestHostile = Fight.NearestHostile(Owner);
             PlayerCharacter BestTarget = null;
             float BestWorth = 0f;
             foreach (PlayerCharacter Hostile in Fight.Bodies)
@@ -40,13 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            // The nearest one is its target anyway.
-            if (BestTarget != null && BestTarget != NearestHostile)
-            {
-                ListSteps.Add(new CombatPickTargetStep(Owner, BestTarget));
-            }
-
-            return ListSteps;
+            return BestTarget;
         }
 
         // How much the owner wants this hostile, in feet it would walk for it.

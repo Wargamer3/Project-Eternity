@@ -23,6 +23,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicEndHourByCreatureByMemory[MemoryName][Creature] = EndHour;
         }
 
+        public void Forget(string MemoryName, PlayerCharacter Creature)
+        {
+            if (DicEndHourByCreatureByMemory.ContainsKey(MemoryName))
+            {
+                DicEndHourByCreatureByMemory[MemoryName].Remove(Creature);
+            }
+        }
+
         public bool Remembers(string MemoryName, PlayerCharacter Creature, double CurrentHour)
         {
             if (!DicEndHourByCreatureByMemory.ContainsKey(MemoryName))
@@ -32,6 +40,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             double EndHour;
             return DicEndHourByCreatureByMemory[MemoryName].TryGetValue(Creature, out EndHour) && CurrentHour < EndHour;
+        }
+
+        // True when the character still remembers the creature, or another one of the same entry of the bestiary.
+        public bool RemembersKind(string MemoryName, PlayerCharacter Creature, double CurrentHour)
+        {
+            if (!DicEndHourByCreatureByMemory.ContainsKey(MemoryName))
+            {
+                return false;
+            }
+
+            foreach (KeyValuePair<PlayerCharacter, double> Memory in DicEndHourByCreatureByMemory[MemoryName])
+            {
+                if (CurrentHour < Memory.Value && (Memory.Key == Creature || IsSameKind(Memory.Key, Creature)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsSameKind(PlayerCharacter FirstCreature, PlayerCharacter SecondCreature)
+        {
+            BestiaryEntry FirstKind = FirstCreature.Combat.Creature;
+            BestiaryEntry SecondKind = SecondCreature.Combat.Creature;
+            return FirstKind != null && SecondKind != null && FirstKind.RelativePath == SecondKind.RelativePath;
         }
     }
 }

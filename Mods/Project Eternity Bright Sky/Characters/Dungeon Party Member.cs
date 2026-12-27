@@ -48,6 +48,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public WeaponStock Stock;
 
+        /// <summary>
+        /// The other player controls it.
+        /// </summary>
+        public bool IsTaken;
+
         public DungeonPartyMember(PlayerCharacter Character, CharacterModel Model, Weapon StartingWeapon, Weapon BrokenWeapon)
         {
             this.Character = Character;
@@ -63,6 +68,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Player = null;
             ShadowSheet = null;
             Stock = null;
+            IsTaken = false;
         }
 
         /// <summary>
@@ -73,6 +79,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             get
             {
                 return Player != null && Player.HP > 0;
+            }
+        }
+
+        public bool CanBeChosen
+        {
+            get
+            {
+                return IsAlive && !IsTaken;
             }
         }
     }

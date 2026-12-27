@@ -36,6 +36,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return NeedsNoFreeHand(Character) || HasFreeHand(Fight, Character);
         }
 
+        // For one maneuver, which some characters make without their hands.
+        public static bool HasManeuverHand(Skirmish Fight, PlayerCharacter Character, string ManeuverName)
+        {
+            return Character.Combat.ListHandlessManeuver.Contains(ManeuverName) || HasManeuverHand(Fight, Character);
+        }
+
+        public static void FreeManeuverHand(PlayerCharacter Character, string ManeuverName)
+        {
+            if (!Character.Combat.ListHandlessManeuver.Contains(ManeuverName))
+            {
+                FreeManeuverHand(Character);
+            }
+        }
+
         private static bool NeedsNoFreeHand(PlayerCharacter Character)
         {
             return Character.Combat.ManeuversWithoutFreeHand
@@ -130,7 +144,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CharacterActiveSpells Spells = Character.ActiveSpells;
             int SkillBonus = Math.Max(Spells.GetBonus("Circumstance", "Skill"), Spells.GetBonus("Circumstance", "Athletics"));
             int SpellBonus = Math.Max(SkillBonus, Math.Max(Spells.GetBonus("Circumstance", RollNames.AthleticsAttack), Spells.GetBonus("Circumstance", RollNames.Disarm)));
-            return GetAthleticsModifier(Character, DisarmWeapon, RollNames.Disarm) + Math.Max(0, Character.Combat.GetStanceDisarmBonus() - SpellBonus);
+            int DisarmBonus = Math.Max(Character.Combat.GetStanceDisarmBonus(), Character.Combat.GetUntrainedActionBonus("Athletics"));
+            return GetAthleticsModifier(Character, DisarmWeapon, RollNames.Disarm) + Math.Max(0, DisarmBonus - SpellBonus);
         }
 
         // The modifier of an Athletics check to Escape, which is an attack too.
@@ -139,8 +154,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<string> ListCheckName = new List<string>();
             ListCheckName.Add(RollNames.AthleticsAttack);
             ListCheckName.Add(RollNames.Escape);
-            return Character.Combat.GetSkillAttackModifier("Athletics") + Character.ActiveSpells.GetExtraSkillBonus("Athletics", ListCheckName)
-                - Character.Combat.CircumstancePenalty("Athletics");
+            return Character.Combat.GetSkillAttackModifier("Athletics") + Character.ActiveSpells.GetExtraSkillBonus("Athletics", ListCheckName) - Character.Combat.GetEscapePenalty("Athletics");
         }
 
         public static int GetMultipleAttackPenalty(PlayerCharacter Character, Weapon ManeuverWeapon)
@@ -209,7 +223,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Degree == StrikeDegree.CriticalSuccess || Degree == StrikeDegree.Success)
             {
                 float Reach = OverworldEncounter.GetMeleeReachUnits(Character, Target, GripWeapon);
-                Target.Combat.HoldWithGrapple(Character, Degree == StrikeDegree.CriticalSuccess, Reach, GripWeapon == null);
+                Target.Combat.HoldWithGrapple(Character, Degree == StrikeDegree.CriticalSuccess, Reach, GripWeapon);
                 OverworldEncounter.FaceStrikeTarget(Target, Character);
             }
             else

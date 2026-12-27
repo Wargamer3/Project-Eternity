@@ -56,9 +56,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Size = 1f + Radius / MaximumRadius;
             for (int S = 0; S < ShownCount; ++S)
             {
-                float StarRadius = 0.5f * Radius * SpreadRate * (1f + StarRandom.NextSingle());
-                float Angle = MathHelper.TwoPi * StarRandom.NextSingle();
-                ArrayStarPosition[S] = new Vector3(StarRadius * (float)Math.Sin(Angle), HalfSpan.Y * SpreadRate * StarRandom.NextSingle(), StarRadius * (float)Math.Cos(Angle));
+                float StarRadius = 0.5f * Radius * SpreadRate * (1f + (float)StarRandom.NextDouble());
+                float Angle = MathHelper.TwoPi * (float)StarRandom.NextDouble();
+                ArrayStarPosition[S] = new Vector3(StarRadius * (float)Math.Sin(Angle), HalfSpan.Y * SpreadRate * (float)StarRandom.NextDouble(), StarRadius * (float)Math.Cos(Angle));
             }
 
             Tick = 0;

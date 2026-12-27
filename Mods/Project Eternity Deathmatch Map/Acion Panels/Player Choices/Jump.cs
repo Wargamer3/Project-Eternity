@@ -54,53 +54,25 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 return;
             }
 
-            if (ActiveSquad.Position.X + 1 < Map.MapSize.Y)
+            if (IsNextToVoid(Map, ActiveSquad, 1, 0) || IsNextToVoid(Map, ActiveSquad, -1, 0) || IsNextToVoid(Map, ActiveSquad, 0, 1) || IsNextToVoid(Map, ActiveSquad, 0, -1))
             {
-                Terrain NeighborTerrin = Map.GetTerrain(new Vector3(ActiveSquad.Position.X + 1, ActiveSquad.Position.Y, ActiveSquad.Z));
-                if (NeighborTerrin.TerrainTypeIndex == UnitStats.TerrainVoidIndex)
-                {
-                    Owner.AddChoiceToCurrentPanel(new ActionPanelJump(Map, PlayerIndex, SquadIndex, ActiveSquad));
-                    return;
-                }
+                Owner.AddChoiceToCurrentPanel(new ActionPanelJump(Map, PlayerIndex, SquadIndex, ActiveSquad));
             }
+        }
 
-            if (ActiveSquad.Position.X - 1 >= 0)
-            {
-                Terrain NeighborTerrin = Map.GetTerrain(new Vector3(ActiveSquad.Position.X - 1, ActiveSquad.Position.Y, ActiveSquad.Z));
-                if (NeighborTerrin.TerrainTypeIndex == UnitStats.TerrainVoidIndex)
-                {
-                    Owner.AddChoiceToCurrentPanel(new ActionPanelJump(Map, PlayerIndex, SquadIndex, ActiveSquad));
-                    return;
-                }
-            }
+        private static bool IsNextToVoid(DeathmatchMap Map, Squad ActiveSquad, int GridOffsetX, int GridOffsetY)
+        {
+            Terrain NeighbourTerrain = Map.GetNeighbourTerrain(ActiveSquad.Position, GridOffsetX, GridOffsetY, 0);
 
-            if (ActiveSquad.Position.Y + 1 < Map.MapSize.Y)
-            {
-                Terrain NeighborTerrin = Map.GetTerrain(new Vector3(ActiveSquad.Position.X, ActiveSquad.Position.Y + 1, ActiveSquad.Z));
-                if (NeighborTerrin.TerrainTypeIndex == UnitStats.TerrainVoidIndex)
-                {
-                    Owner.AddChoiceToCurrentPanel(new ActionPanelJump(Map, PlayerIndex, SquadIndex, ActiveSquad));
-                    return;
-                }
-            }
-
-            if (ActiveSquad.Position.Y - 1 >= 0)
-            {
-                Terrain NeighborTerrin = Map.GetTerrain(new Vector3(ActiveSquad.Position.X, ActiveSquad.Position.Y - 1, ActiveSquad.Z));
-                if (NeighborTerrin.TerrainTypeIndex == UnitStats.TerrainVoidIndex)
-                {
-                    Owner.AddChoiceToCurrentPanel(new ActionPanelJump(Map, PlayerIndex, SquadIndex, ActiveSquad));
-                    return;
-                }
-            }
+            return NeighbourTerrain != null && NeighbourTerrain.TerrainTypeIndex == UnitStats.TerrainVoidIndex;
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
             if (Map.CursorControl(gameTime, ActiveInputManager))
             {
-                Vector3 StartPosition = Map.GetFinalPosition(ActiveSquad.Position + new Vector3(0.5f, 0.5f, 0f)) * 32;
-                Vector3 TargetPosition = Map.GetFinalPosition(Map.CursorPosition + new Vector3(0.5f, 0.5f, 0f)) * 32;
+                Vector3 StartPosition = Map.GetFinalPosition(ActiveSquad.Position);
+                Vector3 TargetPosition = Map.GetFinalPosition(Map.CursorPosition);
                 StartPosition = new Vector3(StartPosition.X, StartPosition.Z, StartPosition.Y);
                 TargetPosition = new Vector3(TargetPosition.X, TargetPosition.Z, TargetPosition.Y);
 
@@ -110,7 +82,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             if (ActiveInputManager.InputConfirmPressed())
             {
-                Vector3 StartPosition = Map.GetFinalPosition(ActiveSquad.Position + new Vector3(0.5f, 0.5f, 0f));
+                Vector3 StartPosition = Map.GetFinalPosition(ActiveSquad.Position);
                 ActiveSquad.SetPosition(StartPosition);
                 ActiveSquad.IsOnGround = false;
                 ActiveSquad.CurrentTerrainIndex = UnitStats.TerrainAirIndex;
@@ -128,21 +100,30 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             Map.LayerManager.AddDrawablePoints(ListMVChoice, Color.FromNonPremultiplied(0, 128, 0, 190));
         }
 
+        private bool CanJumpTo(Vector3 StartPosition, Terrain TargetTerrain)
+        {
+            Vector3 TargetWorldPosition = Map.GetFinalPosition(Map.GetCenterWorldPosition(TargetTerrain));
+            Vector3 TargetPosition = new Vector3(TargetWorldPosition.X, TargetWorldPosition.Z, TargetWorldPosition.Y);
+
+            return ArcBeamHelper.SolveBallisticArc(StartPosition, JumpSpeed, TargetPosition, 1, out _, out _) == 2;
+        }
+
         private List<MovementAlgorithmTile> GetJumpPositions()
         {
             List<MovementAlgorithmTile> ListMVChoice = new List<MovementAlgorithmTile>();
 
             int MaxDist = 5;
 
-            int StartX = (int)Math.Max(0, ActiveSquad.Position.X - MaxDist);
-            int StartY = (int)Math.Max(0, ActiveSquad.Position.Y - MaxDist);
-            int StartZ = (int)ActiveSquad.Position.Z;
-            Vector3 StartPosition = ActiveSquad.Position;
-            StartPosition = new Vector3(StartPosition.X, StartPosition.Z, StartPosition.Y);
+            DeathmatchMap OwnerMap = Map.GetMapAtPosition(ActiveSquad.Position);
+            Vector3 StartGridPosition = OwnerMap.ConvertToGridPosition(ActiveSquad.Position);
+            int StartX = (int)Math.Max(0, StartGridPosition.X - MaxDist);
+            int StartY = (int)Math.Max(0, StartGridPosition.Y - MaxDist);
+            int StartZ = (int)StartGridPosition.Z;
+            Vector3 StartPosition = new Vector3(ActiveSquad.Position.X, ActiveSquad.Position.Z, ActiveSquad.Position.Y);
 
-            int EndX = (int)Math.Min(Map.MapSize.X - 1, ActiveSquad.Position.X + MaxDist);
-            int EndY = (int)Math.Min(Map.MapSize.Y - 1, ActiveSquad.Position.Y + MaxDist);
-            int EndZ = Math.Min(Map.LayerManager.ListLayer.Count - 1, StartZ + 2);
+            int EndX = (int)Math.Min(OwnerMap.MapSize.X - 1, StartGridPosition.X + MaxDist);
+            int EndY = (int)Math.Min(OwnerMap.MapSize.Y - 1, StartGridPosition.Y + MaxDist);
+            int EndZ = Math.Min(OwnerMap.LayerManager.ListLayer.Count - 1, StartZ + 2);
 
             for (int X = EndX; X >= StartX; --X)
             {
@@ -152,18 +133,12 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                     for (int Z = EndZ; Z >= 0; --Z)
                     {
-                        Vector3 Position = new Vector3(X, Y, Z);
-                        Vector3 TargetPosition = Map.GetFinalPosition(new Vector3(X + 0.5f, Y + 0.5f, Z)) * 32;
-                        TargetPosition = new Vector3(TargetPosition.X, TargetPosition.Z, TargetPosition.Y);
-
-                        Terrain ActiveTerrain = Map.GetTerrain(new Vector3(X, Y, Z));
-
-                        byte CurrentTerrainIndex = ActiveTerrain.TerrainTypeIndex;
-                        TerrainType CurrentTerrainType = Map.TerrainRestrictions.ListTerrainType[CurrentTerrainIndex];
+                        Terrain ActiveTerrain = OwnerMap.GetTerrainAtGridPosition(X, Y, Z);
+                        TerrainType CurrentTerrainType = Map.TerrainRestrictions.ListTerrainType[ActiveTerrain.TerrainTypeIndex];
 
                         bool IsOnUsableTerrain = CurrentTerrainType.ListRestriction.Count > 0;
 
-                        if (IsOnUsableTerrain && ArcBeamHelper.SolveBallisticArc(StartPosition, JumpSpeed, TargetPosition, 1, out _, out _) == 2)
+                        if (IsOnUsableTerrain && CanJumpTo(StartPosition, ActiveTerrain))
                         {
                             ListMVChoice.Add(ActiveTerrain);
                             TerrainFound = true;
@@ -173,14 +148,10 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                     if (!TerrainFound)
                     {
-                        int Z = Math.Max(0, StartZ - 1);
-                        Vector3 Position = new Vector3(X, Y, Z);
-                        Vector3 TargetPosition = Map.GetFinalPosition(new Vector3(X + 0.5f, Y + 0.5f, Z)) * 32;
-                        TargetPosition = new Vector3(TargetPosition.X, TargetPosition.Z, TargetPosition.Y);
+                        Terrain ActiveTerrain = OwnerMap.GetTerrainAtGridPosition(X, Y, Math.Max(0, StartZ - 1));
 
-                        if (ArcBeamHelper.SolveBallisticArc(StartPosition, JumpSpeed, TargetPosition, 1, out _, out _) == 2)
+                        if (CanJumpTo(StartPosition, ActiveTerrain))
                         {
-                            Terrain ActiveTerrain = Map.GetTerrain(new Vector3(X, Y, Z));
                             ListMVChoice.Add(ActiveTerrain);
                         }
                     }
@@ -205,7 +176,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            Vector3 BeamOrigin = new Vector3(ActiveSquad.Position.X + 0.5f, ActiveSquad.Position.Z + 0.5f, ActiveSquad.Position.Y + 0.5f) * 32;
+            Vector3 BeamOrigin = new Vector3(ActiveSquad.Position.X, ActiveSquad.Position.Z + Map.LayerHeight / 2, ActiveSquad.Position.Y);
 
             ArcBeamEffect.DrawLine(g.GraphicsDevice, Map.Camera3D, BeamOrigin);
         }

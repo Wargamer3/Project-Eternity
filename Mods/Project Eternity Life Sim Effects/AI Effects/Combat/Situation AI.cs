@@ -4,7 +4,8 @@ using System.Collections.Generic;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// How a creature feels about the fight it is in: how hurt it is, and how many stand against it. What it measures goes from 0, when all is well, to 100.
+    /// How a creature feels about the fight it is in: how hurt it is, how many stand against it, and whether its leader just fell. What it measures goes from 0, when all is well,
+    /// to 100.
     /// </summary>
     public static class SituationAI
     {
@@ -13,20 +14,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float WoundsWorth = 70f;
         private const float OddsWorth = 12f;
         private const float MostOddsWorth = 36f;
+        // The leader of its group fell, in a real-time fight (ActionMorale).
+        private const int ShakenWorth = 45;
         // Those within this distance count for the odds.
         private const float NearFeet = 30f;
 
         /// <summary>The danger the creature is in. The odds alone never scare one that isn't hurt.</summary>
         public static int GetDanger(PlayerCharacter Creature)
         {
+            int Fear = 0;
+            OverworldEncounter Encounter = Creature.Combat.CombatEncounter;
+            if (Encounter.RealTime && Encounter.Action.Morale.IsShaken(Creature))
+            {
+                Fear = ShakenWorth;
+            }
+
             float Wounds = GetWounds(Creature);
             if (Wounds <= 0f)
             {
-                return 0;
+                return Fear;
             }
 
             float Odds = Math.Min(MostOddsWorth, OddsWorth * GetOdds(Creature));
-            return Math.Max(0, Convert.ToInt32(WoundsWorth * Wounds + Odds));
+            return Fear + Math.Max(0, Convert.ToInt32(WoundsWorth * Wounds + Odds));
         }
 
         /// <summary>From 0 at half its Hit Points or more to 1 when it has none left.</summary>

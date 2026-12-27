@@ -31,6 +31,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly CreatureMove Move;
         // The movement another creature forces on the triggering one, as one a reaction shortens. Null for a trigger other than a forced movement.
         public readonly ForcedMovement ForcedMovement;
+        // The fortune or the misfortune about to change the roll of the triggering creature, as one a reaction disrupts. Null for another trigger.
+        public readonly FateTwist Twist;
 
         public ReactionTrigger(PlayerCharacter TriggeringCreature, List<PlayerCharacter> ListThreatenedCreature, string AttackSource, Weapon StrikeWeapon, TriggeringSpell Spell,
             HurtEvent Hurt, CreatureDeath Death, FallLanding Landing, ActiveCondition GainedCondition, CheckEvent Check, CreatureMove Move)
@@ -86,6 +88,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             : this(ForcedMovement.MovedCreature, ForcedMovement.MovedCreature, "", null)
         {
             this.ForcedMovement = ForcedMovement;
+        }
+
+        // A fortune or a misfortune about to change the roll of a creature, which triggers the reaction.
+        public ReactionTrigger(FateTwist Twist)
+            : this(Twist.Creature)
+        {
+            this.Twist = Twist;
         }
 
         // A move or another trigger that threatens no creature.

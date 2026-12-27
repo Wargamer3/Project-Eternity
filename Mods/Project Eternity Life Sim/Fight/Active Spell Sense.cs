@@ -18,9 +18,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly string ExcludedImmunities;
         // Only a creature that touches the ground and moved in its last turn is sensed, as by the vibrations it makes.
         public readonly bool NeedsGroundMovement;
+        // The names of the conditions, separated by |, one of which the creature needs to be sensed, as the fear a creature smells of. Empty for any creature.
+        public readonly string NeededConditionNames;
 
         public ActiveSpellSense(int RangeFeet, bool IsPrecise, string NeededTraitPaths, string NeededArmorGroups, string ExcludedTraitPaths, string ExcludedImmunities,
-            bool NeedsGroundMovement)
+            bool NeedsGroundMovement, string NeededConditionNames)
         {
             this.RangeFeet = RangeFeet;
             this.IsPrecise = IsPrecise;
@@ -29,6 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.ExcludedTraitPaths = ExcludedTraitPaths;
             this.ExcludedImmunities = ExcludedImmunities;
             this.NeedsGroundMovement = NeedsGroundMovement;
+            this.NeededConditionNames = NeededConditionNames;
         }
 
         public bool Senses(PlayerCharacter Observer, PlayerCharacter Creature)
@@ -51,8 +54,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            if (NeededConditionNames.Length > 0 && !HasNeededCondition(Creature))
+            {
+                return false;
+            }
+
             bool NeedsSomething = NeededTraitPaths.Length > 0 || NeededArmorGroups.Length > 0;
             return !NeedsSomething || CharacterActiveSpells.HasOneTrait(Creature, NeededTraitPaths) || WearsNeededArmor(Creature);
+        }
+
+        private bool HasNeededCondition(PlayerCharacter Creature)
+        {
+            foreach (string NeededConditionName in NeededConditionNames.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (Creature.Combat.HasConditionOrHold(NeededConditionName))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private bool WearsNeededArmor(PlayerCharacter Creature)

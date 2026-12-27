@@ -172,9 +172,11 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public List<BattleMap> ListSubMap;
         public List<BattleMapPlatform> ListPlatform;
         public List<BattleMapRotatingModel> ListRotatingModel;
+        public List<InteractiveProp> ListCarrierProp;//The props with a moving model, a part of it can carry a platform.
         public List<Vehicle> ListVehicle;
         protected Matrix _World;
         public Matrix World => _World;
+        public Matrix CarriedMovement;//How far the scenery that carries this platform moved it. Only what is drawn follows it, the rules use World.
         public bool IsAPlatform;//Everything should be handled by the main map.
         public bool IsPlatformActive => _IsPlatformActive;//Tell if the platform has focus.
         protected bool _IsPlatformActive;
@@ -272,6 +274,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             SkillPoint = "";
             sndBattleThemePath = "";
             _World = Matrix.Identity;
+            CarriedMovement = Matrix.Identity;
 
             DicMapVariables = new Dictionary<string, double>();
             MovementAnimation = new MovementAnimations();
@@ -283,6 +286,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             ListSubMap = new List<BattleMap>();
             ListPlatform = new List<BattleMapPlatform>();
             ListRotatingModel = new List<BattleMapRotatingModel>();
+            ListCarrierProp = new List<InteractiveProp>();
             ListVehicle = new List<Vehicle>();
             ListMultiplayerColor = new List<Color>();
 
@@ -940,9 +944,25 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             }
         }
 
-        public bool IsInsideMap(Vector3 WorldPosition)
+        public virtual bool IsInsideMap(Vector3 WorldPosition)
         {
             return WorldPosition.X < MapSize.X * TileSize.X && WorldPosition.X >= 0 && WorldPosition.Y >= 0 && WorldPosition.Y < MapSize.Y * TileSize.Y;
+        }
+
+        /// <summary>
+        /// The cursor can leave a map that has platforms, its own CursorControl then looks for the closest one.
+        /// </summary>
+        protected virtual bool CanCursorLeaveMap()
+        {
+            return false;
+        }
+
+        /// <summary>
+        /// A unit that walks from one to the other appears there at once.
+        /// </summary>
+        public virtual bool HasTeleporterBetween(Vector3 StartWorldPosition, Vector3 EndWorldPosition)
+        {
+            return false;
         }
 
         public virtual Vector3 ConvertToGridPosition(Vector3 WorldPosition)
@@ -971,12 +991,12 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 {
                     Y = 0;
                     //As long as not out of map or out of range.
-                    while (TargetWorldPosition.Y + Y >= 0 && (X + Y) <= MaxValue && ObstacleFound)
+                    while ((X + Y) <= MaxValue && ObstacleFound)
                     {
                         if (ObstacleFound &&
                             IsInsideMap(new Vector3(TargetWorldPosition.X - X, TargetWorldPosition.Y + Y, TargetWorldPosition.Z)))
                         {
-                            ObstacleFound = CheckForObstacleAtPosition(TargetWorldPosition, new Vector3(-X, Y, 0));
+                            ObstacleFound = CheckForObstacleAtPosition(TargetWorldPosition, new Vector3(-X / TileSize.X, Y / TileSize.Y, 0));
 
                             if (!ObstacleFound)
                             {
@@ -988,7 +1008,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                         if (ObstacleFound &&
                             IsInsideMap(new Vector3(TargetWorldPosition.X + X, TargetWorldPosition.Y + Y, TargetWorldPosition.Z)))
                         {
-                            ObstacleFound = CheckForObstacleAtPosition(TargetWorldPosition, new Vector3(X, Y, 0));
+                            ObstacleFound = CheckForObstacleAtPosition(TargetWorldPosition, new Vector3(X / TileSize.X, Y / TileSize.Y, 0));
 
                             if (!ObstacleFound)
                             {
@@ -1000,7 +1020,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                         if (ObstacleFound &&
                             IsInsideMap(new Vector3(TargetWorldPosition.X - X, TargetWorldPosition.Y - Y, TargetWorldPosition.Z)))
                         {
-                            ObstacleFound = CheckForObstacleAtPosition(TargetWorldPosition, new Vector3(-X, -Y, 0));
+                            ObstacleFound = CheckForObstacleAtPosition(TargetWorldPosition, new Vector3(-X / TileSize.X, -Y / TileSize.Y, 0));
 
                             if (!ObstacleFound)
                             {
@@ -1012,7 +1032,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                         if (ObstacleFound &&
                             IsInsideMap(new Vector3(TargetWorldPosition.X + X, TargetWorldPosition.Y - Y, TargetWorldPosition.Z)))
                         {
-                            ObstacleFound = CheckForObstacleAtPosition(TargetWorldPosition, new Vector3(X, -Y, 0));
+                            ObstacleFound = CheckForObstacleAtPosition(TargetWorldPosition, new Vector3(X / TileSize.X, -Y / TileSize.Y, 0));
 
                             if (!ObstacleFound)
                             {
@@ -1025,7 +1045,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                     X += TileSize.X;//Proceed horizontally.
                 }
                 if (ObstacleFound)
-                    ++TileSize.X;
+                    MaxValue += TileSize.X;
             }
             while (ObstacleFound);
         }
@@ -1103,23 +1123,23 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             //X
             if (IsMovingLeft && CanKeyboardMove)
             {
-                GridOffset.X -= (CursorPosition.X > 0) ? 1 : 0;
+                GridOffset.X -= (CursorPosition.X > 0 || CanCursorLeaveMap()) ? 1 : 0;
                 CursorMoved = true;
             }
             else if (IsMovingRight && CanKeyboardMove)
             {
-                GridOffset.X += (CursorPosition.X < (MapSize.X - 1) * TileSize.X) ? 1 : 0;
+                GridOffset.X += (CursorPosition.X < (MapSize.X - 1) * TileSize.X || CanCursorLeaveMap()) ? 1 : 0;
                 CursorMoved = true;
             }
             //Y
             if (IsMovingUp && CanKeyboardMove)
             {
-                GridOffset.Y -= (CursorPosition.Y > 0) ? 1 : 0;
+                GridOffset.Y -= (CursorPosition.Y > 0 || CanCursorLeaveMap()) ? 1 : 0;
                 CursorMoved = true;
             }
             else if (IsMovingDown && CanKeyboardMove)
             {
-                GridOffset.Y += (CursorPosition.Y < (MapSize.Y - 1) * TileSize.Y) ? 1 : 0;
+                GridOffset.Y += (CursorPosition.Y < (MapSize.Y - 1) * TileSize.Y || CanCursorLeaveMap()) ? 1 : 0;
                 CursorMoved = true;
             }
 

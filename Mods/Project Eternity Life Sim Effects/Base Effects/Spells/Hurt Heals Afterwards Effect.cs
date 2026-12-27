@@ -62,6 +62,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return "Healing after the hurt";
         }
 
+        public override bool PreviewForAI()
+        {
+            return true;
+        }
+
         protected override BaseEffect DoCopy()
         {
             HurtHealsAfterwardsEffect NewEffect = new HurtHealsAfterwardsEffect(Params);

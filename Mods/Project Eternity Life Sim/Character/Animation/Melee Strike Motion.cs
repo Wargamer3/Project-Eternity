@@ -1,4 +1,6 @@
-﻿namespace ProjectEternity.GameScreens.LifeSimScreen
+﻿using System;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // The body motion of a melee Strike: its clip, and when the blow reaches the target in it.
     // The contact seconds are the ones the clips are authored with, in Tools/Blender/create_weapon_strikes.py.
@@ -82,7 +84,7 @@
             // The traits give the attack its damage type.
             StrikeWeapon.EnsureTraits();
             bool IsCreatureAttack = StrikeWeapon.HasPrintedAttackBonus;
-            if (StrikeWeapon.DamageType == "Slashing")
+            if (StrikeWeapon.DamageType == "Slashing" || (IsCreatureAttack && IsClaw(StrikeWeapon)))
             {
                 return ClawSwipe;
             }
@@ -109,6 +111,12 @@
             }
 
             return Kick;
+        }
+
+        // Claws swipe, even those that pierce as a fang does.
+        private static bool IsClaw(Weapon StrikeWeapon)
+        {
+            return StrikeWeapon.Name.EndsWith("Claw", StringComparison.Ordinal) || StrikeWeapon.Name.EndsWith("Talon", StringComparison.Ordinal);
         }
 
         // At the end of a leap the body strikes feet first. A weapon is used as on the ground.

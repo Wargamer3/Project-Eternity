@@ -56,8 +56,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     for (int T = RealCurrentTransformingIndex; T < TerrainAttribute.ListTerrainChangeLocation.Count && T < RealCurrentTransformingIndex + _MinSimultaneousTiles; T++)
                     {
                         Terrain ActiveTerrain = TerrainAttribute.ListTerrainChangeLocation[T];
-                        int PosX = (int)ActiveTerrain.WorldPosition.X;
-                        int PosY = (int)ActiveTerrain.WorldPosition.Y;
+                        int PosX = ActiveTerrain.GridPosition.X;
+                        int PosY = ActiveTerrain.GridPosition.Y;
                         DrawableTile ActiveTile = TerrainAttribute.ListTileChangeLocation[T];
                         ActiveLayer.ArrayTerrain[PosX, PosY] = ActiveTerrain;
                         ActiveLayer.ArrayTile[PosX, PosY] = ActiveTile;

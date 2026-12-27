@@ -123,6 +123,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// The player is taken elsewhere: the menu is gone at once.
+        /// </summary>
+        public void CloseAtOnce()
+        {
+            Step = Steps.Closed;
+        }
+
         protected abstract int GetEntryCount();
 
         protected abstract string GetEntryName(int Entry);

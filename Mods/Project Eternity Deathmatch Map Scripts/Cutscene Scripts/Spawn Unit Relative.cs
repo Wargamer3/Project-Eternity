@@ -116,7 +116,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     {
                         IsDrawn = true;
 
-                        AnimationSprite = new AnimatedSprite(Map.Content, "Animations/Bitmap Animations/" + _AnimationPath, new Microsoft.Xna.Framework.Vector2(AnimationPosition.X - Map.Camera2DPosition.X * Map.TileSize.X, AnimationPosition.Y - Map.Camera2DPosition.Y * Map.TileSize.Y), _AnimationSpeed);
+                        AnimationSprite = new AnimatedSprite(Map.Content, "Animations/Bitmap Animations/" + _AnimationPath, new Microsoft.Xna.Framework.Vector2(AnimationPosition.X - Map.Camera2DPosition.X, AnimationPosition.Y - Map.Camera2DPosition.Y), _AnimationSpeed);
                     }
 
                     if (File.Exists("Content/SFX/" + _SFXPath))
@@ -243,20 +243,21 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                 if (LeaderToSpawn != null && RelativeSpawnSquad != null)
                 {
-                    float SpawnPositionX = RelativeSpawnSquad.X + _RelativeSpawnPosition.X;
-                    float SpawnPositionY = RelativeSpawnSquad.Y + _RelativeSpawnPosition.Y;
+                    float SpawnPositionX = RelativeSpawnSquad.X + _RelativeSpawnPosition.X * Map.TileSize.X;
+                    float SpawnPositionY = RelativeSpawnSquad.Y + _RelativeSpawnPosition.Y * Map.TileSize.Y;
                     Microsoft.Xna.Framework.Vector3 FinalPosition;
 
-                    Map.GetEmptyPosition(new Microsoft.Xna.Framework.Vector3(SpawnPositionX, SpawnPositionY, _SpawnLayer), out FinalPosition);
+                    Map.GetEmptyPosition(new Microsoft.Xna.Framework.Vector3(SpawnPositionX, SpawnPositionY, _SpawnLayer * Map.LayerHeight), out FinalPosition);
                     
                     Squad NewSquad = new Squad("", LeaderToSpawn.SpawnUnit, WingmanAToSpawn.SpawnUnit, WingmanBToSpawn.SpawnUnit);
 
                     NewSquad.IsEventSquad = IsEventSquad;
                     NewSquad.IsPlayerControlled = IsPlayerControlled;
-                    AnimationPosition = new Microsoft.Xna.Framework.Vector2(NewSquad.X * Map.TileSize.X, NewSquad.Y * Map.TileSize.Y);
+                    AnimationPosition = new Microsoft.Xna.Framework.Vector2(FinalPosition.X, FinalPosition.Y);
                     UnitSpawned = true;
 
-                    Map.SpawnSquad(SpawnPlayer, NewSquad, _LeaderToSpawnID, new Microsoft.Xna.Framework.Vector2(FinalPosition.X, FinalPosition.Y), (int)FinalPosition.Z);
+                    Microsoft.Xna.Framework.Vector3 SpawnGridPosition = Map.ConvertToGridPosition(FinalPosition);
+                    Map.SpawnSquad(SpawnPlayer, NewSquad, _LeaderToSpawnID, new Microsoft.Xna.Framework.Vector2(SpawnGridPosition.X, SpawnGridPosition.Y), (int)SpawnGridPosition.Z);
                 }
             }
 

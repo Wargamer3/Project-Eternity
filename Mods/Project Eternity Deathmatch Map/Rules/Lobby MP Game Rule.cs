@@ -228,8 +228,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             if (DefeatedSquad.ItemHeld != null)
             {
-                Owner.LayerManager.ListLayer[(int)DefeatedSquad.Position.Z].ListHoldableItem.Add(DefeatedSquad.ItemHeld);
-                DefeatedSquad.ItemHeld.Position = DefeatedSquad.Position;
+                Owner.GetLayer(DefeatedSquad.Position).ListHoldableItem.Add(DefeatedSquad.ItemHeld);
+                DefeatedSquad.ItemHeld.Position = Owner.GetMapAtPosition(DefeatedSquad.Position).ConvertToGridPosition(DefeatedSquad.Position);
                 DefeatedSquad.DropItem();
             }
 
@@ -255,8 +255,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             TemporaryAttackPickup DroppedWeapon = DefeatedSquad.At(0).OnDeath();
             if (DroppedWeapon != null)
             {
-                DroppedWeapon.Position = AttackerSquad.Position;
-                Owner.LayerManager.ListLayer[(int)DefeatedSquad.Z].ListAttackPickup.Add(DroppedWeapon);
+                DroppedWeapon.Position = Owner.GetMapAtPosition(AttackerSquad.Position).ConvertToGridPosition(AttackerSquad.Position);
+                Owner.GetLayer(AttackerSquad.Position).ListAttackPickup.Add(DroppedWeapon);
             }
         }
 
@@ -446,9 +446,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             ActiveSquad.ReloadSkills(Owner.Params.DicUnitType, Owner.Params.DicRequirement, Owner.Params.DicEffect, Owner.Params.DicAutomaticSkillTarget, Owner.Params.DicManualSkillTarget);
 
             int RandomSapwnPointIndex = RandomHelper.Next(ListPossibleSpawnPoint.Count);
-            Vector3 RandomSpawnPoint = Owner.GetFinalPosition(ListPossibleSpawnPoint[RandomSapwnPointIndex]);
+            Vector3 SpawnGridPosition = ListPossibleSpawnPoint[RandomSapwnPointIndex];
 
-            Owner.CursorPosition = new Vector3(RandomSpawnPoint.X, RandomSpawnPoint.Y, RandomSpawnPoint.Z);
+            Vector3 SpawnWorldPosition = Owner.GetCenterWorldPosition(Owner.GetTerrainAtGridPosition((int)SpawnGridPosition.X, (int)SpawnGridPosition.Y, (int)SpawnGridPosition.Z));
+
+            Owner.GetEmptyPosition(SpawnWorldPosition, out Owner.CursorPosition);
             Owner.CursorPositionVisible = Owner.CursorPosition;
 
             ActiveSquad.At(0).HealUnit(ActiveSquad.At(0).MaxHP);

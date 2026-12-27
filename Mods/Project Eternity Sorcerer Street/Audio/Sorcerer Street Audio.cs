@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -20,6 +21,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly FMOD.FMODSound MenuCursorSound;
         private readonly FMOD.FMODSound MenuConfirmSound;
         private readonly FMOD.FMODSound MenuCancelSound;
+        private readonly FMOD.FMODSound CardDiscardSound;
         private readonly FMOD.FMODSound ShrineOpeningSound;
         private readonly FMOD.FMODSound ShrineOminousOpeningSound;
         private readonly Dictionary<string, FMOD.FMODSound> DicBoardSoundByPath;
@@ -36,6 +38,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MenuCursorSound = LoadSound("Content/SFX/Sorcerer Street/Menu/Menu Cursor.wav");
             MenuConfirmSound = LoadSound("Content/SFX/Sorcerer Street/Menu/Menu Confirm.wav");
             MenuCancelSound = LoadSound("Content/SFX/Sorcerer Street/Menu/Menu Cancel.wav");
+            CardDiscardSound = LoadSound("Content/SFX/Sorcerer Street/Terrain/Fountain Discard.wav");
             ShrineOpeningSound = LoadSound("Content/SFX/Sorcerer Street/Shrines/Shrine Opening.wav");
             ShrineOminousOpeningSound = LoadSound("Content/SFX/Sorcerer Street/Shrines/Shrine Ominous Opening.wav");
         }
@@ -344,6 +347,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Current.PlayMenuCancel();
         }
 
+        public static void PlayCardDiscarded(SorcererStreetMap Map)
+        {
+            SorcererStreetAudio Current = For(Map);
+            if (Current == null)
+            {
+                return;
+            }
+            Current.PlayCardDiscarded();
+        }
+
         public static void PlayBoardMusic(SorcererStreetMap Map)
         {
             SorcererStreetAudio Current = For(Map);
@@ -601,6 +614,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Play(MenuCancelSound);
         }
 
+        public void PlayCardDiscarded()
+        {
+            Play(CardDiscardSound);
+        }
+
         public void PlayBoardMusic()
         {
             CreatureBattleMusicActive = false;
@@ -729,6 +747,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Release(MenuCursorSound);
             Release(MenuConfirmSound);
             Release(MenuCancelSound);
+            Release(CardDiscardSound);
             Release(ShrineOpeningSound);
             Release(ShrineOminousOpeningSound);
         }
@@ -777,7 +796,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return null;
             }
 
+            //A board without a second music keeps the first one, and one without a battle music keeps the music of the board.
             string FullPath = "Content/Assets/BGM/" + MusicPath;
+            if (!File.Exists(ContentPaths.GetReadPath(FullPath)))
+            {
+                return null;
+            }
+
             return new FMOD.FMODSound(GameScreen.FMODSystem, FullPath, LoadingMode);
         }
 

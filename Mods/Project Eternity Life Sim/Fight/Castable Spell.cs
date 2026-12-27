@@ -73,14 +73,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public CastableSpell(PlayerCharacter SpellUser, Spell CastSpell, string Choice, Item SourceItem, int ItemSpellRank, bool SpendsSpellSlotWithItem)
             : this(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, false, Vector3.Zero, false, false, Vector3.Zero, null, null, null, null, null,
-                SpellUser.Position.Z, new SpellOpening(SpellUser), new SpellNaming())
+                SpellUser.Position.Z, new SpellOpening(SpellUser, CastSpell), new SpellNaming())
         {
         }
 
         // A spell another spell of its user grants while it lasts.
         public CastableSpell(PlayerCharacter SpellUser, Spell CastSpell, ActiveSpell GrantingSpell)
             : this(SpellUser, CastSpell, string.Empty, null, 0, false, false, Vector3.Zero, false, false, Vector3.Zero, GrantingSpell, null, null, null, null, SpellUser.Position.Z,
-                new SpellOpening(SpellUser), new SpellNaming())
+                new SpellOpening(SpellUser, CastSpell), new SpellNaming())
         {
         }
 
@@ -134,6 +134,78 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsShaped(int ActionsSpent)
         {
             return Prepare(GetCastRank(), ActionsSpent, null).IsShaped;
+        }
+
+        // The spell cast in each of the ways its user knows it and can cast it now, as an innate spell and with a slot.
+        public List<CastableSpell> CreateForEachWay()
+        {
+            List<CastableSpell> ListWayCast = new List<CastableSpell>();
+            if (SourceItem != null || GrantingSpell != null || CastSpell.IsAction())
+            {
+                ListWayCast.Add(this);
+                return ListWayCast;
+            }
+
+            foreach (KnownSpell Way in SpellUser.Spells.GetWaysToCast(CastSpell.RelativePath, SpellUser))
+            {
+                CastableSpell WayCast = new CastableSpell(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, HasDestination, Destination, Amped,
+                    AtGuessedSpace, GuessedSpace, GrantingSpell, Placement, SectionTarget, Aim, ChosenWeapon, StartHeight, new SpellOpening(Opening, Way), Naming);
+                if (WayCast.CanCast())
+                {
+                    ListWayCast.Add(WayCast);
+                }
+            }
+
+            if (ListWayCast.Count == 0)
+            {
+                ListWayCast.Add(this);
+            }
+
+            return ListWayCast;
+        }
+
+        // The spell cast as its user knows it from a pool of innate spells.
+        public CastableSpell CreateFromPool(string PoolName)
+        {
+            foreach (KnownSpell Way in SpellUser.Spells.GetWaysToCast(CastSpell.RelativePath, SpellUser))
+            {
+                if (Way.InnateRules != null && Way.InnateRules.PoolName == PoolName)
+                {
+                    return new CastableSpell(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, HasDestination, Destination, Amped,
+                        AtGuessedSpace, GuessedSpace, GrantingSpell, Placement, SectionTarget, Aim, ChosenWeapon, StartHeight, new SpellOpening(Opening, Way), Naming);
+                }
+            }
+
+            return this;
+        }
+
+        // How its user knows the spell now. Its user learns its spells again each time its statistics change, and a spell that lasts goes on after that.
+        private KnownSpell GetOwnSpell()
+        {
+            return SpellUser.Spells.GetCurrentEntry(CastSpell.RelativePath, Opening.OwnSpell);
+        }
+
+        // The rules of the pool the innate spell comes from. Null for another spell.
+        private InnateSpellRules GetPoolRules()
+        {
+            if (!IsInnate())
+            {
+                return null;
+            }
+
+            return GetOwnSpell().InnateRules;
+        }
+
+        // The pool the innate spell comes from. Empty for another spell.
+        public string GetInnatePoolName()
+        {
+            InnateSpellRules PoolRules = GetPoolRules();
+            if (PoolRules == null)
+            {
+                return string.Empty;
+            }
+
+            return PoolRules.PoolName;
         }
 
         public CastableSpell CreateWithDestination(Vector3 ChosenDestination)
@@ -856,7 +928,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<string> GetCastChoices(int ActionsSpent)
         {
             LifeSimSpellCastContext SpellCastContext = Prepare(GetCastRank(), ActionsSpent, null);
-            return new List<string>(SpellCastContext.ListCastChoice);
+            List<string> ListCastChoice = new List<string>(SpellCastContext.ListCastChoice);
+            InnateSpellRules PoolRules = GetPoolRules();
+            if (PoolRules != null)
+            {
+                for (int C = ListCastChoice.Count - 1; C >= 0; C--)
+                {
+                    if (!PoolRules.AllowsChoice(ListCastChoice[C]))
+                    {
+                        ListCastChoice.RemoveAt(C);
+                    }
+                }
+            }
+
+            return ListCastChoice;
         }
 
         // How many rounds the spell lasts. One that lasts until the daily preparations of its user, or without a set time, has no count of its own.
@@ -922,13 +1007,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return GrantingSpell.SourceCastableSpell.GetSourceName();
             }
 
-            if (SpellUser.Spells.Knows(CastSpell.RelativePath))
+            KnownSpell OwnSpell = GetOwnSpell();
+            if (OwnSpell != null && OwnSpell.SourceName.Length > 0)
             {
-                KnownSpell OwnedSpell = SpellUser.Spells.GetKnownSpell(CastSpell.RelativePath);
-                if (OwnedSpell.SourceName.Length > 0)
-                {
-                    return OwnedSpell.SourceName;
-                }
+                return OwnSpell.SourceName;
             }
 
             return SpellUser.Combat.SlotSpellcastingSourceName;
@@ -997,6 +1079,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // as a stance entered through another capability. A spell of a repertoire is cast at the highest rank it is known at that has a slot left, and a signature spell
         // or a spell outside a repertoire is heightened to the highest slot left from its rank. An action grows with the level of its user, as a cantrip does.
         // 0 means the spell cannot be cast now.
+        // The round of the fight its user is in. Out of a fight, each cast is in a round of its own.
+        private int GetFightRound()
+        {
+            if (SpellUser.Combat.CombatEncounter == null)
+            {
+                return SharedGrantedAction.NoRound;
+            }
+
+            return SpellUser.Combat.CombatEncounter.Fight.Round;
+        }
+
         private int GetOwnCastRank(bool SpendsResource)
         {
             if (Part != null)
@@ -1009,6 +1102,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (GrantingSpell != null)
             {
                 if (SpellUser.ActiveSpells.GetGrantingSpell(CastSpell.RelativePath) != GrantingSpell)
+                {
+                    return 0;
+                }
+
+                if (GrantingSpell.SharedGrant != null && !GrantingSpell.SharedGrant.CanUse(GetFightRound()))
                 {
                     return 0;
                 }
@@ -1100,13 +1198,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return AutomaticRank;
             }
 
-            if (SpellUser.Spells.Knows(CastSpell.RelativePath))
+            KnownSpell OwnSpell = GetOwnSpell();
+            if (OwnSpell != null && OwnSpell.ListKnownRank.Count > 0 && !OwnSpell.IsSignature)
             {
-                KnownSpell OwnedSpell = SpellUser.Spells.GetKnownSpell(CastSpell.RelativePath);
-                if (OwnedSpell.ListKnownRank.Count > 0 && !OwnedSpell.IsSignature)
-                {
-                    return GetHighestKnownRankWithSlot(OwnedSpell);
-                }
+                return GetHighestKnownRankWithSlot(OwnSpell);
             }
 
             return SpellUser.Combat.GetHighestSpellSlotRank(CastSpell.RelativePath, CastSpell.Rank);
@@ -1180,7 +1275,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private bool IsInnate()
         {
-            return SpellUser.Spells.Knows(CastSpell.RelativePath) && SpellUser.Spells.GetKnownSpell(CastSpell.RelativePath).IsInnate;
+            KnownSpell OwnSpell = GetOwnSpell();
+            return OwnSpell != null && OwnSpell.IsInnate && SourceItem == null && GrantingSpell == null;
         }
 
         // What casting the spell spends, or what it comes from.
@@ -1217,8 +1313,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // An innate spell is cast at its innate rank until it was cast as many times as it can be today.
         private int GetInnateCastRank(int AutomaticRank)
         {
-            KnownSpell InnateSpell = SpellUser.Spells.GetKnownSpell(CastSpell.RelativePath);
-            if (InnateSpell.InnateUsesPerDay > 0 && SpellUser.Combat.InnateUses.GetUseCount(CastSpell.RelativePath) >= InnateSpell.InnateUsesPerDay)
+            KnownSpell InnateSpell = GetOwnSpell();
+            if (!InnateSpell.HasInnateUseLeft(SpellUser))
             {
                 return 0;
             }
@@ -1581,6 +1677,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellCastContext.StrikeDiceFaces = 0;
             SpellCastContext.ListStrikeDamageType.Clear();
             SpellCastContext.ListActionTraitPath.Clear();
+            SpellCastContext.ListLostTraitPath.Clear();
             SpellCastContext.ListEffectTraitPath.Clear();
             SpellCastContext.CastsOncePerRound = false;
             SpellCastContext.KeepsUserHidden = false;
@@ -1898,6 +1995,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool CanTarget(Skirmish Fight, PlayerCharacter Target, int ActionsSpent)
         {
             if (CastSpell.TargetType == Spell.TargetTypes.Ally && Target == SpellUser || !EncounterAwareness.CanTarget(Fight, SpellUser, Target))
+            {
+                return false;
+            }
+
+            // Some innate spells are only for their user, or only for others.
+            InnateSpellRules PoolRules = GetPoolRules();
+            if (PoolRules != null && !PoolRules.AllowsTarget(SpellUser, Target))
             {
                 return false;
             }
@@ -2396,6 +2500,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimSpellCasts SpellCasts = LifeSimCharacterParams.GlobalParams.SpellCasts;
             SpellCasts.BeginNestedCast();
             LifeSimSpellCastContext SpellCastContext = PayCast(Fight, ListTarget, ActionsSpent, Trigger);
+            SpellCastContext.LastingSpell.UserPlaceAtCast = FramedPoint.GetPlaceOf(SpellUser);
             EncounterSpellCast SpellCast = new EncounterSpellCast(Fight, this, ListTarget, ActionsSpent, Natural, Trigger, SpellCastContext);
             SpellCasts.EndNestedCast();
             Fight.StartSequence(SpellCast, SpellUser);
@@ -2413,6 +2518,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             List<string> ListTraitPath = GetActionTraits();
             ListTraitPath.AddRange(SpellCastContext.ListActionTraitPath);
+            foreach (string LostTraitPath in SpellCastContext.ListLostTraitPath)
+            {
+                ListTraitPath.Remove(LostTraitPath);
+            }
+
             return new CreatureAction(SpellUser, GetActionKind(), Scope, CastSpell.Name, ListTraitPath, GetThreatenedFoes(Fight, ListTarget, SpellCastContext), SpellCastContext.IsSpellAttack());
         }
 
@@ -2882,10 +2992,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Outcome.EndSpell(CastDegree);
                         GiveCheckedConditions(SpellCastContext, GetEffectTraits(SpellCastContext), ReachedCreature, CastDegree);
                         Outcome.NoteCheckedCreature(SpellUser, ReachedCreature, CastDegree, Fight);
+                        Outcome.RaiseSave(CastDegree);
+                    }
+                    else
+                    {
+                        Outcome.RememberCreature(SpellUser, ReachedCreature);
                     }
 
                     Outcome.GrantImmunity(SpellUser, ReachedCreature, CastDegree);
-                    Outcome.RememberCreature(SpellUser, ReachedCreature);
                     Outcome.PropelMovement(SpellUser, ReachedCreature);
                     Outcome.ShelterWithCompanion(SpellUser, ReachedCreature, LastingSpell);
                     Outcome.ProtectFromTriggeringDamage(SpellUser, ReachedCreature, LastingSpell);
@@ -2942,6 +3056,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 MakeManeuvers(Fight, SpellCastContext, SpellCastContext.LastingSpell, SpellCastContext.ListManeuver, ListManeuverTarget, Natural, ListStartedSequence);
             }
             else if (SpellCastContext.ListDamage.Count == 0 && SpellCastContext.ListCondition.Count == 0 && !SpellCastContext.Outcome.ActsOnResult()
+                && !(SpellCastContext.Outcome.GoesOnWithResult && SpellCastContext.Defense != Spell.Defenses.None)
                 && !SpellCastContext.CarriesCaughtCreatures() && !HasSkillsForMoment(LifeSimRequirement.SpellCreatureReachedRequirementName))
             {
                 // A spell whose zone does everything, such as a storm that hurts the creatures starting their turn in it, has nothing to roll as it is cast.
@@ -3006,6 +3121,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SpellUser.Combat.CombatEncounter.SummonCreature(SpellUser, new BestiaryEntry(Choice), SpellCastContext.LastingSpell, GetSpellRangeFeet());
             }
 
+            if (SpellCastContext.Summon.DuplicateHitPoints > 0 && SpellUser.Combat.CombatEncounter != null && ListTarget.Count > 0)
+            {
+                BestiaryEntry Double = SpellDuplicate.CreateDouble(ListTarget[0], SpellCastContext.Summon.DuplicateHitPoints, SpellCastContext.Summon.DuplicateDealsHalfDamage);
+                SpellUser.Combat.CombatEncounter.SummonCreature(SpellUser, Double, SpellCastContext.LastingSpell, GetSpellRangeFeet());
+            }
+
             if (SpellCastContext.Summon.LeavesDecoy && SpellUser.Combat.CombatEncounter != null)
             {
                 SpellDecoy.Leave(SpellUser.Combat.CombatEncounter, SpellUser, SpellCastContext.LastingSpell);
@@ -3015,6 +3136,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (GrantingSpell != null && GrantingSpell.EndsWhenGrantedSpellCast)
             {
                 SpellUser.ActiveSpells.EndSpell(GrantingSpell);
+            }
+
+            if (GrantingSpell != null && GrantingSpell.SharedGrant != null)
+            {
+                GrantingSpell.SharedGrant.Use(GetFightRound());
+                if (GrantingSpell.SharedGrant.IsOver())
+                {
+                    GrantingSpell.SpellUser.ActiveSpells.EndSpell(GrantingSpell);
+                }
             }
 
             SpellCastContext.Aftermath.Apply(SpellUser);
@@ -3425,7 +3555,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikeRoll MomentRoll = BattleContext.Roll;
             Params.SpellCasts.BeginNestedCast();
             LifeSimSpellCastContext ReactionContext = Prepare(GetCastRank(), 0, null, Trigger);
-            bool HarmsTarget = ReactionContext.ListStrike.Count > 0 || ReactionContext.ListManeuver.Count > 0 || ReactionContext.Outcome.UserCheck != null
+            SpellUserCheck UserCheck = ReactionContext.Outcome.UserCheck;
+            bool HarmsTarget = ReactionContext.ListStrike.Count > 0 || ReactionContext.ListManeuver.Count > 0 || (UserCheck != null && !UserCheck.IsForPatient())
                 || ReactionContext.ListDamage.Count > 0 || ReactionContext.Outcome.RedirectsAttackWhen.Length > 0;
             foreach (RollCondition GivenCondition in ReactionContext.ListCondition)
             {
@@ -3451,7 +3582,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellCasts.BeginNestedCast();
             LifeSimSpellCastContext ReactionContext = Prepare(GetCastRank(), 0, Target, Trigger);
             SpellStrikeRules TargetStrike = GetTargetStrike(ReactionContext);
-            bool CanAct = TargetStrike == null || SpellStrikeTargets.GetTargets(this, ReactionContext, TargetStrike, Target, new List<PlayerCharacter>()).Count > 0;
+            bool CanAct = TargetStrike == null || MovesUserFirst(ReactionContext) || SpellStrikeTargets.GetTargets(this, ReactionContext, TargetStrike, Target, new List<PlayerCharacter>()).Count > 0;
             foreach (EncounterManeuver MadeManeuver in ReactionContext.ListManeuver)
             {
                 // The maneuvers that follow a Strike wait for it to hit.
@@ -3460,6 +3591,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             SpellCasts.EndNestedCast();
             return CanAct;
+        }
+
+        // The user moves before the rest of the spell, as in an ambush: what it strikes doesn't have to be in its reach before that.
+        private static bool MovesUserFirst(LifeSimSpellCastContext SpellCastContext)
+        {
+            foreach (GrantedMoveRules MoveRules in SpellCastContext.ListGrantedMove)
+            {
+                if (MoveRules.ComesBeforeEffects && MoveRules.Mover == GrantedMoveRules.Movers.SpellUser)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when all the reaction does is move its user, as a Stride away from a blow that missed.
+        public bool OnlyMovesUser(ReactionTrigger Trigger)
+        {
+            LifeSimCharacterParams Params = LifeSimCharacterParams.GlobalParams;
+            LifeSimBattleContext BattleContext = Params.BattleContext;
+            PlayerCharacter MomentSelf = BattleContext.Self;
+            PlayerCharacter MomentOpponent = BattleContext.Opponent;
+            StrikeRoll MomentRoll = BattleContext.Roll;
+            Params.SpellCasts.BeginNestedCast();
+            LifeSimSpellCastContext ReactionContext = Prepare(GetCastRank(), 0, Trigger.TriggeringCreature, Trigger);
+            bool OnlyMoves = ReactionContext.ListGrantedMove.Count > 0 && CastSpell.Defense == Spell.Defenses.None && ReactionContext.ListDamage.Count == 0
+                && ReactionContext.ListCondition.Count == 0 && ReactionContext.ListStrike.Count == 0 && ReactionContext.ListManeuver.Count == 0 && ReactionContext.ListFollowUp.Count == 0
+                && !ReactionContext.Outcome.ActsOnResult();
+            foreach (GrantedMoveRules MoveRules in ReactionContext.ListGrantedMove)
+            {
+                OnlyMoves = OnlyMoves && MoveRules.Mover == GrantedMoveRules.Movers.SpellUser;
+            }
+
+            Params.SpellCasts.EndNestedCast();
+            BattleContext.Self = MomentSelf;
+            BattleContext.Opponent = MomentOpponent;
+            BattleContext.Roll = MomentRoll;
+            return OnlyMoves;
         }
 
         // The creatures a reaction spell with a target can be cast at, nearest first: the creatures it can target within its range that its Spell Target Check allows,
@@ -4246,7 +4416,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True when casting the spell, with the actions the context was prepared for, is a manipulate action.
         public bool IsManipulateCast(LifeSimSpellCastContext SpellCastContext)
         {
-            if (Part != null && Part.LeavesOutGestures)
+            if ((Part != null && Part.LeavesOutGestures) || SaveEffect.HasTraitName(SpellCastContext.ListLostTraitPath, "Manipulate"))
             {
                 return false;
             }
@@ -4759,10 +4929,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else if (IsInnate())
             {
-                if (SpellUser.Spells.GetKnownSpell(CastSpell.RelativePath).InnateUsesPerDay > 0)
-                {
-                    SpellUser.Combat.InnateUses.Use(CastSpell.RelativePath);
-                }
+                GetOwnSpell().SpendInnateUse(SpellUser);
             }
             else if (CastSpell.SpellType == Spell.SpellTypes.Focus)
             {

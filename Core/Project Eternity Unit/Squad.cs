@@ -248,12 +248,12 @@ namespace ProjectEternity.Core.Units
 
             if (ItemHeld != null)
             {
-                ItemHeld.Item3D.SetPosition(Position.X, (Position.Z + 1f), (Position.Y - 0.5f));
+                ItemHeld.Item3D.SetPosition(Position.X, Position.Z + CurrentLeader.SpriteMap.Height, Position.Y - CurrentLeader.SpriteMap.Height / 2f);
             }
 
             if (CurrentLeader.Unit3DModel == null)
             {
-                CurrentLeader.Unit3DSprite.SetPosition(Position.X, Position.Y, Position.Z);
+                CurrentLeader.Unit3DSprite.SetPosition(Position.X, Position.Z + CurrentLeader.SpriteMap.Height / 2f, Position.Y);
             }
             else
             {
@@ -281,6 +281,7 @@ namespace ProjectEternity.Core.Units
             if (ItemHeld != null)
             {
                 ItemHeld.Item3D.SetViewMatrix(View);
+                ItemHeld.Item3D.SetProjectionMatrix(Projection);
 
                 ItemHeld.Item3D.Draw(GraphicsDevice);
             }
@@ -288,6 +289,7 @@ namespace ProjectEternity.Core.Units
             if (CurrentLeader.Unit3DModel == null)
             {
                 CurrentLeader.Unit3DSprite.SetViewMatrix(View);
+                CurrentLeader.Unit3DSprite.SetProjectionMatrix(Projection);
 
                 CurrentLeader.Unit3DSprite.Draw(GraphicsDevice);
             }

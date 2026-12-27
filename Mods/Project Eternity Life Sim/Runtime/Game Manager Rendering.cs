@@ -13,6 +13,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public partial class NavMapGameManager
     {
         private const string WallPictureFolder = "Animations/Life Sim/Textures/";
+        // Over the feet of the people of a chunk, with the wings of the largest.
+        private const float PeopleHeadroom = 6f * PracticeMath.UnitsPerMeter;
 
         readonly List<Map3DDrawable> RenderCursors;
         readonly List<Map3DDrawable> RenderWater;
@@ -1537,6 +1539,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Bottom = Math.Min(Bottom, Info.Heights.MinimumHeight);
                 Top = Math.Max(Top, Info.Heights.MaximumHeight + 512f);
             }
+
+            // The ground of the chunk can be far below someone who stands on a castle.
+            foreach (PlayerCharacter Resident in Info.People)
+            {
+                Bottom = Math.Min(Bottom, Resident.Position.Z);
+                Top = Math.Max(Top, Resident.Position.Z + PeopleHeadroom);
+            }
+
             BoundingBox Box = new BoundingBox(new Vector3(MinX, Bottom, MinZ), new Vector3(MinX + SpanX, Top, MinZ + SpanZ));
             return Sight.Intersects(Box);
         }

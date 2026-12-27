@@ -210,6 +210,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (OfferedReaction.IsKept() && CanUseOfferedReaction() && OfferedReaction.Spend(Fight))
             {
+                OfferedReaction.ReportUse(Fight);
                 TargetedAttackReaction UsedReaction = new TargetedAttackReaction(OfferedReaction.ReactionName, ActiveReactor);
                 Reactions.ListUsedReaction.Add(UsedReaction);
                 LifeSimTargetedAttackContext TargetedAttackContext = LifeSimCharacterParams.GlobalParams.TargetedAttackContext;

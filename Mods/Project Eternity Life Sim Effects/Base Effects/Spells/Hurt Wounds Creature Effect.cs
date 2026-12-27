@@ -44,6 +44,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return "Wounded " + HurtCombat.Wounded;
         }
 
+        public override bool PreviewForAI()
+        {
+            return true;
+        }
+
         protected override BaseEffect DoCopy()
         {
             HurtWoundsCreatureEffect NewEffect = new HurtWoundsCreatureEffect(Params);

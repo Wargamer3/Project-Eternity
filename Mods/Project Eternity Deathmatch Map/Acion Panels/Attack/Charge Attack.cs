@@ -36,7 +36,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void OnSelect()
         {
-            foreach (InteractiveProp ActiveProp in Map.LayerManager[(int)ActiveSquad.Position.Z].ListProp)
+            foreach (InteractiveProp ActiveProp in Map.GetLayer(ActiveSquad.Position).ListProp)
             {
                 ActiveProp.FinishMoving(ActiveSquad, ListMVHoverPoints);
             }

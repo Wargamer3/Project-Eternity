@@ -5,7 +5,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // What a spell asks its user to name once its target is chosen (SpellNaming), added by the effects of the Spell Cast moment: an action of the target, creatures, or both.
     public sealed class SpellNamingRules
     {
-        public enum NamedCreatures : byte { SpellUserOrAlly, Ally, Anyone }
+        public enum NamedCreatures : byte { SpellUserOrAlly, Ally, Anyone, Enemy }
 
         public bool NamesAction;
         // A Strike and a Stride, which every creature takes, are among the actions offered.
@@ -73,14 +73,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<PlayerCharacter> GetCreatureChoices(Skirmish Fight, PlayerCharacter SpellUser, PlayerCharacter Target)
         {
             List<PlayerCharacter> ListChoice = new List<PlayerCharacter>();
-            if (NamedCreature != NamedCreatures.Ally && SpellUser != Target && CanBeSeen(Fight, SpellUser, SpellUser, Target))
+            bool NamesItsUser = NamedCreature == NamedCreatures.SpellUserOrAlly || NamedCreature == NamedCreatures.Anyone;
+            if (NamesItsUser && SpellUser != Target && CanBeSeen(Fight, SpellUser, SpellUser, Target))
             {
                 ListChoice.Add(SpellUser);
             }
 
             foreach (PlayerCharacter Body in Fight.Bodies)
             {
-                if (Body == SpellUser || Body == Target || Body.CurrentHP <= 0 || (NamedCreature != NamedCreatures.Anyone && !Fight.Relations.IsAllied(SpellUser, Body)))
+                if (Body == SpellUser || Body == Target || Body.CurrentHP <= 0 || !HasNamedRelation(Fight, SpellUser, Body))
                 {
                     continue;
                 }
@@ -93,6 +94,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return ListChoice;
+        }
+
+        private bool HasNamedRelation(Skirmish Fight, PlayerCharacter SpellUser, PlayerCharacter Creature)
+        {
+            switch (NamedCreature)
+            {
+                case NamedCreatures.Anyone:
+                    return true;
+
+                case NamedCreatures.Enemy:
+                    return Fight.Relations.IsEnemy(SpellUser, Creature);
+
+                default:
+                    return Fight.Relations.IsAllied(SpellUser, Creature);
+            }
         }
 
         private bool CanBeSeen(Skirmish Fight, PlayerCharacter Creature, PlayerCharacter SpellUser, PlayerCharacter Target)

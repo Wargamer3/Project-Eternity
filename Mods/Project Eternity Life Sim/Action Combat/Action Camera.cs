@@ -34,6 +34,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float RaiseStepDegrees = 12f;
         private const float HighestPitchDegrees = 80f;
         private const float RaiseRate = 6f;
+        // In front of a foe larger than a person, the view goes back and up, to show the whole of it.
+        private const float DistanceShareBySize = .35f;
+        private const float FocusMetersBySize = .45f;
+        private const float LargestSizeShare = 4f;
+        private const float SizeFollowRate = 2f;
+        private const float WatchedMeters = 12f;
+        // How far a blow shakes the view.
+        private const float ShockLength = 2.4f;
+        private const float ShockSideRate = 61f;
+        private const float ShockHeightRate = 47f;
 
         private readonly NavMapGameManager MapManager;
         private PlayerCharacter Character;
@@ -47,6 +57,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private float RaisedPitch;
         // How far from what it looks at the view is now.
         private float BoomLength;
+        // How much larger than a person the foe it shows is: 0 for one of the same size.
+        private float AddedSize;
+        private float ShakenSeconds;
         // Whether it already looks at the character.
         private bool HasFocus;
         // Whether the mouse was held at the middle of the window last frame.
@@ -114,9 +127,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MouseCaptured = false;
         }
 
+        // The view shakes with the shock of a blow, from 0 to 1, once it is where it goes.
+        public void Shake(float Shock, double Seconds)
+        {
+            ShakenSeconds += Convert.ToSingle(Seconds);
+            Vector3 Side = new Vector3(-MathF.Cos(Rig.Yaw), 0f, MathF.Sin(Rig.Yaw)) * MathF.Sin(ShakenSeconds * ShockSideRate);
+            Vector3 Offset = (Side + Vector3.Up * MathF.Cos(ShakenSeconds * ShockHeightRate)) * (Shock * ShockLength);
+            Camera.CameraPosition3D += Offset;
+            WorldAnchor.Look(Camera);
+            Camera.CameraRotation = Camera.View;
+        }
+
+        private float GetAddedSize()
+        {
+            float LargestSize = 1f;
+            foreach (PlayerCharacter StandingFoe in Character.Combat.CombatEncounter.Action.GetStandingFoes(Character))
+            {
+                if (ActionArc.GetDistance(Character, StandingFoe) <= WatchedMeters * PracticeMath.UnitsPerMeter)
+                {
+                    LargestSize = Math.Max(LargestSize, 1f / ActionStep.GetQuicknessShare(StandingFoe));
+                }
+            }
+
+            return Math.Min(LargestSize, LargestSizeShare) - 1f;
+        }
+
         // LockedTarget: the foe the view turns to. Null without one.
         public void Update(PlayerCharacter LockedTarget, double Seconds)
         {
+            if (Character.Combat.CombatEncounter != null)
+            {
+                AddedSize = MathHelper.Lerp(AddedSize, GetAddedSize(), 1f - MathF.Exp(-SizeFollowRate * Convert.ToSingle(Seconds)));
+            }
+
             if (LockedTarget != null)
             {
                 float Turn = MathHelper.WrapAngle(ActionArc.GetYawTo(Character, LockedTarget) - Rig.Yaw);
@@ -127,7 +170,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Vector3 Feet = new Vector3(Character.Position.X, Character.Position.Z, Character.Position.Y);
             Vector3 Shoulder = new Vector3(-MathF.Cos(Rig.Yaw), 0f, MathF.Sin(Rig.Yaw)) * (ShoulderMeters * PracticeMath.UnitsPerMeter);
-            Vector3 Chest = ChunkOrigin.Camera(CombatFrame.FrameOf(Character), Feet) + Vector3.Up * (FocusMeters * PracticeMath.UnitsPerMeter);
+            Vector3 Chest = ChunkOrigin.Camera(CombatFrame.FrameOf(Character), Feet) + Vector3.Up * ((FocusMeters + AddedSize * FocusMetersBySize) * PracticeMath.UnitsPerMeter);
             Vector3 Focus = Chest + Vector3.Normalize(Shoulder) * GetFreeLength(Chest, Chest + Shoulder, false);
             if (!HasFocus)
             {
@@ -139,7 +182,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Camera.LookAtTarget = Vector3.Lerp(Camera.LookAtTarget, Focus, 1f - MathF.Exp(-FollowRate * Convert.ToSingle(Seconds)));
             }
 
-            bool GoesThroughWalls = IsInDungeon() && GetFreeBoom(0f, false) < Distance * RoomShare;
+            bool GoesThroughWalls = IsInDungeon() && GetFreeBoom(0f, false) < GetWantedLength() * RoomShare;
             RaisedPitch = MathHelper.Lerp(RaisedPitch, GetWantedRaise(GoesThroughWalls), 1f - MathF.Exp(-RaiseRate * Convert.ToSingle(Seconds)));
             float FreeLength = GetFreeBoom(RaisedPitch, GoesThroughWalls);
             // It comes closer at once, and goes back smoothly.
@@ -157,7 +200,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How far the view can go back from what it looks at, that much higher than the player asks.
         private float GetFreeBoom(float Raise, bool GoesThroughWalls)
         {
-            return GetFreeLength(Camera.LookAtTarget, Camera.LookAtTarget + Rig.Offset(Rig.Pitch + Raise, Distance), GoesThroughWalls);
+            return GetFreeLength(Camera.LookAtTarget, Camera.LookAtTarget + Rig.Offset(Rig.Pitch + Raise, GetWantedLength()), GoesThroughWalls);
+        }
+
+        private float GetWantedLength()
+        {
+            return Distance * (1f + AddedSize * DistanceShareBySize);
         }
 
         // The smallest raise that leaves the view enough room, or else the one that leaves it the most.
@@ -174,7 +222,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (float Raise = FirstRaise; Rig.Pitch + Raise <= MathHelper.ToRadians(HighestPitchDegrees); Raise += MathHelper.ToRadians(RaiseStepDegrees))
             {
                 float FreeBoom = GetFreeBoom(Raise, GoesThroughWalls);
-                if (FreeBoom >= Distance * FreeShare)
+                if (FreeBoom >= GetWantedLength() * FreeShare)
                 {
                     return Raise;
                 }

@@ -15,6 +15,11 @@ namespace ProjectEternity.UnitTests
         {
             DeathmatchMap DummyMap = new DeathmatchMap(new DeathmatchParams(GlobalDeathmatchContext));
             DummyMap.LayerManager.ListLayer.Add(new MapLayer(DummyMap, 0));
+            foreach (Terrain ActiveTerrain in DummyMap.LayerManager.ListLayer[0].ArrayTerrain)
+            {
+                ActiveTerrain.TerrainTypeIndex = UnitStats.TerrainLandIndex;
+            }
+
             DummyMap.LoadDeathmatchAIScripts();
 
             DummyMap.NonDemoScreen = new NonDemoScreen(DummyMap);
@@ -85,7 +90,7 @@ namespace ProjectEternity.UnitTests
             DummyUnit.ArrayCharacterActive = new Character[1] { DummyCharacter };
             DummyUnit.UnitStat.ListAttack.Add(DummyAttack);
             DummyUnit.CurrentAttack = DummyAttack;
-            DummyUnit.Unit3DModel = new AnimatedModel(string.Empty);
+            DummyUnit.Unit3DModel = new UnitModel3D(string.Empty);
             DummyUnit.UnitStat.DicRankByMovement.Add(0, 1);
             DummyUnit.UnitStat.DicRankByMovement.Add(1, 1);
             DummyUnit.UnitStat.DicRankByMovement.Add(2, 1);

@@ -43,6 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             Params.SpellCastContext.ListFollowUp.Add(new SpellResultActionFollowUp(_When, _ActionPath));
+            Params.SpellCastContext.Outcome.GoesOnWithResult = true;
             return "Goes on with another action";
         }
 

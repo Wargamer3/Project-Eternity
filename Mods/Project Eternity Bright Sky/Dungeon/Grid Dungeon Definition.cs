@@ -56,7 +56,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return new List<GridMapStatement>();
             }
 
-            return GridMapStatement.Split(File.ReadAllText(FilePath, Encoding.Latin1));
+            return GridMapStatement.Split(File.ReadAllText(FilePath, LatinText.Encoding));
         }
 
         private void ReadFloorStatements(List<GridMapStatement> ListStatement)
@@ -203,10 +203,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Save()
         {
-            File.WriteAllText(BrightSky2Content.GetFloorTaskPath(Dungeon), GetTaskText(), Encoding.Latin1);
-            File.WriteAllText(BrightSky2Content.GetFloorTitlePath(Dungeon), GetTitleText(), Encoding.Latin1);
-            File.WriteAllText(BrightSky2Content.GetMonsterPlacePath(Dungeon), GetMonsterText(), Encoding.Latin1);
-            File.WriteAllText(BrightSky2Content.GetTreasureTablePath(Dungeon), GetTreasureText(), Encoding.Latin1);
+            File.WriteAllText(BrightSky2Content.GetFloorTaskPath(Dungeon), GetTaskText(), LatinText.Encoding);
+            File.WriteAllText(BrightSky2Content.GetFloorTitlePath(Dungeon), GetTitleText(), LatinText.Encoding);
+            File.WriteAllText(BrightSky2Content.GetMonsterPlacePath(Dungeon), GetMonsterText(), LatinText.Encoding);
+            File.WriteAllText(BrightSky2Content.GetTreasureTablePath(Dungeon), GetTreasureText(), LatinText.Encoding);
         }
 
         private string GetTaskText()

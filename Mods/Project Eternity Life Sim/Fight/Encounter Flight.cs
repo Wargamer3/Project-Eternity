@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private static readonly JumpLandingProtection GentleLanding = new GentleLandingProtection();
         internal readonly EncounterFlightRule Rule;
-        // The active spell that gives the flight. The flight ends with it.
+        // The active spell that gives the flight. The flight ends with it. Null for a flight of the creature's own.
         internal readonly ActiveSpell FlightSpell;
         private readonly int SpellRank;
         private Vector3 HeldPosition;
@@ -19,6 +19,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal bool UsedFlyAction;
         // An effect brought the creature down: it doesn't hold its place in the air at the end of its turn while it falls. It ends once the creature Flies again.
         private bool WasGrounded;
+        // A flight of the creature's own is over, as a glide once it lands.
+        private bool IsOver;
         internal bool Holding { get; private set; }
 
         public EncounterFlight(EncounterFlightRule Rule, int SpellRank, ActiveSpell FlightSpell)
@@ -28,9 +30,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.FlightSpell = FlightSpell;
         }
 
+        public EncounterFlight(EncounterFlightRule Rule)
+            : this(Rule, 0, null)
+        {
+        }
+
+        // The creature loses its own flight, as wings that fold.
+        public void End()
+        {
+            IsOver = true;
+        }
+
+        public bool IsOwn()
+        {
+            return FlightSpell == null && !Rule.Glides;
+        }
+
+        // True for two flights that take the place of each other: from the same spell, or both of the creature's own.
+        public bool HasSameSource(EncounterFlight OtherFlight)
+        {
+            if (FlightSpell == null || OtherFlight.FlightSpell == null)
+            {
+                return FlightSpell == OtherFlight.FlightSpell && Rule.Glides == OtherFlight.Rule.Glides;
+            }
+
+            return FlightSpell.CastSpell.RelativePath == OtherFlight.FlightSpell.CastSpell.RelativePath;
+        }
+
         // The spell's rounds pass with the other active spells of the character, before its flights.
         internal bool IsActive()
         {
+            if (FlightSpell == null)
+            {
+                return !IsOver;
+            }
+
             return FlightSpell.RoundsLeft > 0;
         }
 
@@ -93,6 +127,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Character.Movement.CurrentPose = Pose.MidAir;
             }
+            else
+            {
+                EndGlide(Character);
+            }
+        }
+
+        private void EndGlide(PlayerCharacter Character)
+        {
+            if (Rule.Glides && !IsOver)
+            {
+                IsOver = true;
+                Character.Combat.AdvanceFlights();
+            }
         }
 
         internal bool HoldForPhysics(PlayerCharacter Character, PhysicsManager Physics)
@@ -118,6 +165,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Holding = false;
                 Character.Combat.Fall.Reset(Character, Character.Position.Z);
                 Character.Combat.Fall.BeginDrop(Character, Character.Position.Z);
+                EndGlide(Character);
             }
         }
 

@@ -123,6 +123,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (OfferedReaction.IsKept() && CanUseOfferedReaction() && OfferedReaction.Spend(Fight))
             {
+                OfferedReaction.ReportUse(Fight);
                 EncounterSequence ReactionCast = OfferedReaction.Activate(Fight, LifeSimRequirement.AllyReactionBenefitRequirementName, Trigger, CastTarget);
                 ReactionFollowUp = new EncounterReactionFollowUp(Fight, OfferedReaction, CastTarget, ReactionCast);
                 if (!OfferedReaction.ActsWithoutReaction)

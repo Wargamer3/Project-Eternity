@@ -74,7 +74,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public override void OnMovedOverBeforeStop(Squad SelectedUnit, Vector3 PositionMovedOn, Vector3 PositionStoppedOn)
         {
-            if (!IsUsed && PositionMovedOn.X == Position.X && PositionMovedOn.Y == Position.Y)
+            if (!IsUsed && IsOnSameTile(Map, PositionMovedOn))
             {
                 RefillAdrenaline(SelectedUnit.CurrentLeader);
             }
@@ -82,7 +82,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public override void OnMovedOverBeforeStop(Unit SelectedUnit, Vector3 PositionMovedOn, UnitMapComponent PositionStoppedOn)
         {
-            if (!IsUsed && PositionMovedOn.X == Position.X && PositionMovedOn.Y == Position.Y)
+            if (!IsUsed && IsOnSameTile(Map, PositionMovedOn))
             {
                 RefillAdrenaline(SelectedUnit);
             }
@@ -90,7 +90,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public override void OnUnitStop(Squad StoppedUnit)
         {
-            if (!IsUsed && StoppedUnit.X == Position.X && StoppedUnit.Y == Position.Y)
+            if (!IsUsed && IsOnSameTile(Map, StoppedUnit.Position))
             {
                 RefillAdrenaline(StoppedUnit.CurrentLeader);
             }
@@ -98,7 +98,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public override void OnUnitStop(Unit StoppedUnit, UnitMapComponent UnitPosition)
         {
-            if (!IsUsed && UnitPosition.X == Position.X && UnitPosition.Y == Position.Y)
+            if (!IsUsed && IsOnSameTile(Map, UnitPosition.Position))
             {
                 RefillAdrenaline(StoppedUnit);
             }

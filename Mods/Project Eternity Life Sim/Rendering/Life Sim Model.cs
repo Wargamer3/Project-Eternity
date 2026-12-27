@@ -221,6 +221,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     RenderResources.HouseLight.Apply(MaterialEffect);
                 }
+
+                if (RenderResources.SceneLight.IsShown)
+                {
+                    RenderResources.SceneLight.Apply(MaterialEffect);
+                }
             }
             else
             {

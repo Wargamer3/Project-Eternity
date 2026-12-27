@@ -9,6 +9,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class GamepadInput : PlayerInput
     {
         const float Dead = 0.5f;
+        public const Buttons ConfirmButton = Buttons.X;
+        public const Buttons CancelButton = Buttons.B;
+        public const Buttons LButton = Buttons.LeftTrigger;
+        public const Buttons RButton = Buttons.RightTrigger;
         // The sticks steer from this far on in an action fight.
         private const float StickDeadZone = .2f;
         // The button of each shortcut, in order.
@@ -30,12 +34,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool PreviousPressed()
         {
-            return Pad != null && Pad.IsButtonPressed(Buttons.LeftTrigger);
+            return Pad != null && Pad.IsButtonPressed(LButton);
         }
 
         public bool NextPressed()
         {
-            return Pad != null && Pad.IsButtonPressed(Buttons.RightTrigger);
+            return Pad != null && Pad.IsButtonPressed(RButton);
         }
 
         public bool PausePressed()
@@ -75,6 +79,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!Pad.IsButtonDown(Buttons.RightShoulder))
             {
                 Input.Dodges |= Pad.IsButtonPressed(Buttons.B);
+                Input.TakesStairs |= Pad.IsButtonPressed(Buttons.A);
                 if (Pad.IsButtonPressed(Buttons.DPadLeft))
                 {
                     Input.CharacterStep = -1;
@@ -193,7 +198,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool InputConfirmPressed()
         {
-            return Pad != null && Pad.IsButtonPressed(Buttons.X);
+            return Pad != null && Pad.IsButtonPressed(ConfirmButton);
         }
 
         public bool InputConfirmPressed(float MinX, float MinY, float MaxX, float MaxY)
@@ -203,7 +208,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool InputCancelPressed()
         {
-            return Pad != null && Pad.IsButtonPressed(Buttons.B);
+            return Pad != null && Pad.IsButtonPressed(CancelButton);
         }
 
         public bool InputCommand1Pressed()
@@ -254,6 +259,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool InputDownHold()
         {
             return Held(Buttons.DPadDown, Stick().Y < -Dead);
+        }
+
+        public bool InputConfirmHold()
+        {
+            return Pad != null && Pad.IsButtonDown(ConfirmButton);
+        }
+
+        public bool InputCancelHold()
+        {
+            return Pad != null && Pad.IsButtonDown(CancelButton);
+        }
+
+        public bool InputLButtonHold()
+        {
+            return Pad != null && Pad.IsButtonDown(LButton);
+        }
+
+        public bool InputRButtonHold()
+        {
+            return Pad != null && Pad.IsButtonDown(RButton);
         }
 
         public bool IsInZone(float MinX, float MinY, float MaxX, float MaxY)
@@ -391,6 +416,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool InputDownHold()
         {
             return Any(Source => Source.InputDownHold());
+        }
+
+        public bool InputConfirmHold()
+        {
+            return Any(Source => Source.InputConfirmHold());
+        }
+
+        public bool InputCancelHold()
+        {
+            return Any(Source => Source.InputCancelHold());
+        }
+
+        public bool InputLButtonHold()
+        {
+            return Any(Source => Source.InputLButtonHold());
+        }
+
+        public bool InputRButtonHold()
+        {
+            return Any(Source => Source.InputRButtonHold());
         }
 
         public bool IsInZone(float MinX, float MinY, float MaxX, float MaxY)

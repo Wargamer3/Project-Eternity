@@ -17,7 +17,6 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         private readonly Squad ActiveSquad;
         private readonly ActionPanel Owner;
         private List<MovementAlgorithmTile> ListMVChoice;
-        private List<Vector3> ListMVPoints;
 
         public ActionPanelRepair(DeathmatchMap Map)
             : base(PanelName, Map)
@@ -25,13 +24,12 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             ListMVChoice = new List<MovementAlgorithmTile>();
         }
 
-        public ActionPanelRepair(DeathmatchMap Map, ActionPanel Owner, Squad ActiveSquad, List<MovementAlgorithmTile> ListMVChoice, List<Vector3> ListMVPoints)
+        public ActionPanelRepair(DeathmatchMap Map, ActionPanel Owner, Squad ActiveSquad, List<MovementAlgorithmTile> ListMVChoice)
             : base(PanelName, Map)
         {
             this.ActiveSquad = ActiveSquad;
             this.Owner = Owner;
             this.ListMVChoice = ListMVChoice;
-            this.ListMVPoints = ListMVPoints;
         }
 
         public override void OnSelect()
@@ -68,7 +66,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     {
                         if (Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].HP < Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].MaxHP)
                         {
-                            ListMVChoice.Add(Map.GetTerrain(new Vector3(ActiveSquad.Position.X - 1, ActiveSquad.Position.Y, ActiveSquad.Position.Z)));
+                            ListMVChoice.Add(Map.GetNeighbourTerrain(ActiveSquad.Position, -1, 0, 0));
                             break;
                         }
                     }
@@ -85,7 +83,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     {
                         if (Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].HP < Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].MaxHP)
                         {
-                            ListMVChoice.Add(Map.GetTerrain(new Vector3(ActiveSquad.Position.X + 1, ActiveSquad.Position.Y, ActiveSquad.Position.Z)));
+                            ListMVChoice.Add(Map.GetNeighbourTerrain(ActiveSquad.Position, 1, 0, 0));
                             break;
                         }
                     }
@@ -102,7 +100,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     {
                         if (Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].HP < Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].MaxHP)
                         {
-                            ListMVChoice.Add(Map.GetTerrain(new Vector3(ActiveSquad.Position.X, ActiveSquad.Position.Y - 1, ActiveSquad.Position.Z)));
+                            ListMVChoice.Add(Map.GetNeighbourTerrain(ActiveSquad.Position, 0, -1, 0));
                             break;
                         }
                     }
@@ -119,7 +117,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     {
                         if (Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].HP < Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].MaxHP)
                         {
-                            ListMVChoice.Add(Map.GetTerrain(new Vector3(ActiveSquad.Position.X, ActiveSquad.Position.Y + 1, ActiveSquad.Position.Z)));
+                            ListMVChoice.Add(Map.GetNeighbourTerrain(ActiveSquad.Position, 0, 1, 0));
                             break;
                         }
                     }
@@ -129,13 +127,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                 if (ListMVChoice.Count > 0)
                 {
-                    List<Vector3> ListMVPoints = new List<Vector3>();
-                    foreach (MovementAlgorithmTile ActiveTerrain in ListMVChoice)
-                    {
-                        ListMVPoints.Add(new Vector3(ActiveTerrain.WorldPosition.X, ActiveTerrain.WorldPosition.Y, ActiveTerrain.LayerIndex));
-                    }
-
-                    Owner.AddChoiceToCurrentPanel(new ActionPanelRepair(Map, Owner, ActiveSquad, ListMVChoice, ListMVPoints));
+                    Owner.AddChoiceToCurrentPanel(new ActionPanelRepair(Map, Owner, ActiveSquad, ListMVChoice));
                 }
             }
         }
@@ -150,7 +142,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 //Find if a current player Unit is under the cursor.
                 int CursorSelect = Map.CheckForSquadAtPosition(Map.ActivePlayerIndex, Map.CursorPosition, Vector3.Zero);
 
-                if (CursorSelect >= 0 && ListMVPoints.Contains(Map.CursorPosition))
+                if (CursorSelect >= 0 && ListMVChoice.Contains(Map.GetTerrain(Map.CursorPosition)))
                 {
                     bool CanRepair = false;
 

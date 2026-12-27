@@ -22,6 +22,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const double HeavyBlowShare = .2d;
         // The same for a creature larger than the one that strikes it, which goes on through the lighter ones.
         private const double LargerBodyHeavyBlowShare = .4d;
+        // The shock of a blow: that of the lightest one, and how much the part of the Hit Points it takes adds to it.
+        private const float LightShock = .4f;
+        private const float ShockPerHitPointShare = 2f;
+        // What the one who deals it feels of it.
+        private const float StrikerShockShare = .6f;
 
         public static void Land(OverworldEncounter Encounter, ActionFighter Attacker, ActionFighter Defender, Weapon AttackWeapon, StrikeChoice Choice)
         {
@@ -65,7 +70,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Encounter.Fight.Report(new CombatLogLine().AddText("The blow still deals ").AddNumber(GlancingDamage).AddText(" damage to ").AddCombatant(Target).AddText("."));
             }
 
-            ShowResult(Encounter, Defender, Context, HitPointsBefore - Target.CurrentHP, IsGuarded);
+            int DamageTaken = HitPointsBefore - Target.CurrentHP;
+            if (DamageTaken > 0)
+            {
+                float Shock = Math.Min(1f, LightShock + ShockPerHitPointShare * DamageTaken / Target.MaxHP);
+                Defender.TakeShock(Shock);
+                Attacker.TakeShock(Shock * StrikerShockShare);
+                Target.Animation.TakeBlow(ActionArc.GetYawTo(Striker, Target), Shock);
+            }
+
+            ShowResult(Encounter, Defender, Context, DamageTaken, IsGuarded);
         }
 
         private static void ShowResult(OverworldEncounter Encounter, ActionFighter Defender, StrikeContext Context, int DamageTaken, bool IsGuarded)
@@ -109,7 +123,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             // A player's spell isn't taken from its hands.
             bool KeepsCasting = Defender.Stage == ActionFighter.Stages.Perform && ActionCombat.IsPlayed(Target);
-            if (Target.CurrentHP <= 0 || IsGuarded || KeepsCasting)
+            // Nor is a companion held back as it runs after the player who flees: it takes the blow, and goes on.
+            if (Target.CurrentHP <= 0 || IsGuarded || KeepsCasting || Encounter.Action.Team.IsCatchingUp(Target))
             {
                 return;
             }

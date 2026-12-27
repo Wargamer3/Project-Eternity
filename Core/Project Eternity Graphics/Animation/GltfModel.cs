@@ -254,7 +254,7 @@ namespace ProjectEternity.Core.Graphics
                     Group.ArrayMorphWeight = new float[SourceMesh.Primitives[0].MorphTargetsCount];
                     if (NamedMorphMesh.HasTargetNames(SourceMesh))
                     {
-                        AddNamedMorphMesh(SourceMesh, Drawable.Template.NodeName);
+                        Group.NamedMesh = AddNamedMorphMesh(SourceMesh, Drawable.Template.NodeName);
                     }
                     Groups.Add(Group);
                     foreach (MeshPrimitive Primitive in SourceMesh.Primitives)
@@ -1367,23 +1367,26 @@ namespace ProjectEternity.Core.Graphics
             MorphsDirty |= HasMorphs;
         }
 
-        // Shapes a mesh of the model until the next pose, which gives it the weights of its animation again: one weight for each target, at most eight in use.
+        // Shapes a mesh of the model until the next pose, which gives it the weights of its animation again: one weight for each target.
         public void SetMorphWeights(NamedMorphMesh MorphMesh, float[] ArrayWeight)
         {
-            MorphMesh.Node.MorphWeights = SparseWeight8.Create(ArrayWeight);
+            MorphMesh.SetWeights(ArrayWeight);
             MorphsDirty = true;
         }
 
-        private void AddNamedMorphMesh(Mesh SourceMesh, string NodeName)
+        private NamedMorphMesh AddNamedMorphMesh(Mesh SourceMesh, string NodeName)
         {
             foreach (NodeInstance MeshNode in Scene.Armature.LogicalNodes)
             {
                 if (MeshNode.Name == NodeName)
                 {
-                    ListNamedMorphMesh.Add(new NamedMorphMesh(SourceMesh, MeshNode));
-                    return;
+                    NamedMorphMesh NamedMesh = new NamedMorphMesh(SourceMesh, MeshNode);
+                    ListNamedMorphMesh.Add(NamedMesh);
+                    return NamedMesh;
                 }
             }
+
+            return null;
         }
 
         private void SampleTrack(int Track, float Seconds, bool RequirePose)
@@ -1448,7 +1451,12 @@ namespace ProjectEternity.Core.Graphics
                     continue;
                 }
 
-                CopyMorphWeights(Morph.MorphWeights, Group.Correctives, Group.ArrayMorphWeight);
+                if (Group.NamedMesh == null || !Group.NamedMesh.CopyGivenWeights(Group.ArrayMorphWeight))
+                {
+                    CopyMorphWeights(Morph.MorphWeights, Group.ArrayMorphWeight);
+                }
+
+                AddCorrectiveWeights(Group.Correctives, Group.ArrayMorphWeight);
                 foreach (MeshPart Part in Group.Parts)
                 {
                     if (Part.Morph == null)
@@ -1472,7 +1480,7 @@ namespace ProjectEternity.Core.Graphics
             }
         }
 
-        private static void CopyMorphWeights(SparseWeight8 Weights, JointPoseCorrectives Correctives, float[] ArrayMorphWeight)
+        private static void CopyMorphWeights(SparseWeight8 Weights, float[] ArrayMorphWeight)
         {
             Array.Clear(ArrayMorphWeight, 0, ArrayMorphWeight.Length);
             AddMorphWeight(ArrayMorphWeight, Weights.Index0, Weights.Weight0);
@@ -1483,6 +1491,10 @@ namespace ProjectEternity.Core.Graphics
             AddMorphWeight(ArrayMorphWeight, Weights.Index5, Weights.Weight5);
             AddMorphWeight(ArrayMorphWeight, Weights.Index6, Weights.Weight6);
             AddMorphWeight(ArrayMorphWeight, Weights.Index7, Weights.Weight7);
+        }
+
+        private static void AddCorrectiveWeights(JointPoseCorrectives Correctives, float[] ArrayMorphWeight)
+        {
             if (Correctives == null)
             {
                 return;
@@ -2386,6 +2398,8 @@ namespace ProjectEternity.Core.Graphics
             internal JointPoseCorrectives Correctives;
             // One for each morph target of the mesh: what its animation, its owner and its correctives ask together.
             public float[] ArrayMorphWeight;
+            // Null for a mesh whose targets have no names.
+            public NamedMorphMesh NamedMesh;
             public GltfAuthoredLod Detail;
             // The authored lower levels, from LOD1, each placed by RelativePose from the group's own node.
             public List<DrawableGroup> ListDetails;

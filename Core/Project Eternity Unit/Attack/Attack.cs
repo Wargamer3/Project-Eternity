@@ -336,10 +336,10 @@ namespace ProjectEternity.Core.Attacks
             }
         }
 
-        public void UpdateAttack(Unit CurrentUnit, Vector3 StartPosition, int UnitTeam, Vector3 TargetPosition, int TargetTeam, bool[,] ArrayTargetMapSize, Point TerrainSize, byte TargetMovementType,
+        public void UpdateAttack(Unit CurrentUnit, Vector3 StartWorldPosition, int UnitTeam, Vector3 TargetWorldPosition, int TargetTeam, bool[,] ArrayTargetMapSize, Point TerrainSize, byte TargetMovementType,
             bool CanMove)
         {
-            if (CanAttackTarget(CurrentUnit, StartPosition, UnitTeam, TargetPosition, TargetTeam, ArrayTargetMapSize, TerrainSize, TargetMovementType, CanMove))
+            if (CanAttackTarget(CurrentUnit, StartWorldPosition, UnitTeam, TargetWorldPosition, TargetTeam, ArrayTargetMapSize, TerrainSize, TargetMovementType, CanMove))
             {
                 _CanAttack = true;
             }
@@ -354,9 +354,17 @@ namespace ProjectEternity.Core.Attacks
             _CanAttack = false;
         }
 
-        private bool CanAttackTarget(Unit CurrentUnit, Vector3 StartPosition, int UnitTeam, Vector3 TargetPosition, int TargetTeam, bool[, ] ArrayTargetMapSize, Point TerrainSize,
+        private static Vector3 ConvertToGridPosition(Vector3 WorldPosition, Point TerrainSize)
+        {
+            return new Vector3((float)Math.Floor(WorldPosition.X / TerrainSize.X), (float)Math.Floor(WorldPosition.Y / TerrainSize.Y), WorldPosition.Z);
+        }
+
+        private bool CanAttackTarget(Unit CurrentUnit, Vector3 StartWorldPosition, int UnitTeam, Vector3 TargetWorldPosition, int TargetTeam, bool[, ] ArrayTargetMapSize, Point TerrainSize,
             byte TargetMovementType, bool CanMove)
         {
+            Vector3 StartGridPosition = ConvertToGridPosition(StartWorldPosition, TerrainSize);
+            Vector3 TargetGridPosition = ConvertToGridPosition(TargetWorldPosition, TerrainSize);
+
             //If the Mech have enough EN to use the weapon and the weapon have enough ammo to fire.
             if (CurrentUnit.EN < ENCost || (Ammo <= 0 && MaxAmmo > 0) || MoraleRequirement > CurrentUnit.PilotMorale)
             {
@@ -404,7 +412,7 @@ namespace ProjectEternity.Core.Attacks
                         {
                             if (ArrayTargetMapSize[X, Y])
                             {
-                                if (MAPAttributes.CanAttackTarget(StartPosition, new Vector3(TargetPosition.X + X * TerrainSize.X, TargetPosition.Y + Y * TerrainSize.Y, TargetPosition.Z),
+                                if (MAPAttributes.CanAttackTarget(StartGridPosition, new Vector3(TargetGridPosition.X + X, TargetGridPosition.Y + Y, TargetGridPosition.Z),
                                     (int)Math.Max(0, MinDistance + ExplosionOption.ExplosionRadius), MaxDistance + (int)ExplosionOption.ExplosionRadius))
                                 {
                                     return true;
@@ -427,7 +435,7 @@ namespace ProjectEternity.Core.Attacks
                         {
                             if (ArrayTargetMapSize[X, Y])
                             {
-                                float Distance = Math.Abs(StartPosition.X - (TargetPosition.X + X)) + Math.Abs(StartPosition.Y - (TargetPosition.Y + Y * TerrainSize.Y));
+                                float Distance = Math.Abs(StartGridPosition.X - (TargetGridPosition.X + X)) + Math.Abs(StartGridPosition.Y - (TargetGridPosition.Y + Y));
                                 //If a Unit is in range.
                                 if (Distance >= MinDistance && Distance <= MaxDistance)
                                 {

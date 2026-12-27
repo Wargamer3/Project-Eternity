@@ -96,7 +96,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             string ConfigPath = BrightSky2Content.DataPath + Path.ChangeExtension(PackPath, BrightSky2Content.RoomEventExtension);
             if (File.Exists(ConfigPath))
             {
-                foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(Encoding.Latin1.GetString(File.ReadAllBytes(ConfigPath))))
+                foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(LatinText.Encoding.GetString(File.ReadAllBytes(ConfigPath))))
                 {
                     if (ActiveStatement.Tag == "MOTION")
                     {

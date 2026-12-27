@@ -63,6 +63,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const float BoardCameraPitchAngle = 55f;
         private const float BoardCameraYawAngle = 45f;
         public const string IsometricCameraType = "Isometric";
+        private const float MagicEffectMaximumDepth = 0.01f;
         private const float IsometricCameraPitchAngle = 60f;
         private const float IsometricCameraViewHeightInSquares = 4.949747f;
         // Lower and wider than the usual camera, for a board whose scenery is all around it.
@@ -1572,6 +1573,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (IsBattleCoveringBoard())
             {
+                g.End();
+                g.Begin();
                 GlobalSorcererStreetBattleContext.Background.Draw(g, Constants.Width, Constants.Height);
             }
             else
@@ -2142,6 +2145,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ActivePlatform.Draw(g, Camera3D, Camera3DOverride);
             }
 
+            if (LayerManager.IsBoardShownIn3D())
+            {
+                DrawMagicEffects(g.GraphicsDevice);
+            }
+
             DrawWeather(g);
 
             if (ListForeground.Count > 0)
@@ -2159,6 +2167,33 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 ActiveMutator.DrawBoard(g);
             }
+        }
+
+        /// <summary>
+        /// The effects are centered on the feet of their target, so they are drawn in front of the squares that would hide their lower half.
+        /// </summary>
+        private void DrawMagicEffects(GraphicsDevice g)
+        {
+            Viewport BoardViewport = g.Viewport;
+            Viewport EffectViewport = BoardViewport;
+            EffectViewport.MaxDepth = MagicEffectMaximumDepth;
+            g.Viewport = EffectViewport;
+            g.DepthStencilState = DepthStencilState.Default;
+            g.SamplerStates[0] = SamplerState.LinearWrap;
+
+            Camera3D ShownCamera = GetShownCamera();
+            if (ListActionMenuChoice.HasMainPanel && ListActionMenuChoice.Last() is ActionPanelSpellAnimation SpellPanel)
+            {
+                SpellPanel.DrawEffect(ShownCamera.View, ShownCamera.Projection);
+            }
+
+            if (ActiveShrineEventAnimation != null)
+            {
+                ActiveShrineEventAnimation.DrawEffect(g, ShownCamera.View, ShownCamera.Projection);
+            }
+
+            g.DepthStencilState = DepthStencilState.Default;
+            g.Viewport = BoardViewport;
         }
 
         private void DrawWeather(CustomSpriteBatch g)

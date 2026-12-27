@@ -14,6 +14,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public enum Stages { OfferBeforeSave, RollSave, WaitForReroll, OfferSaveResult }
 
+        // The roll a save made again keeps (RollAgain).
+        public enum KeptRolls : byte { New, Better, Worse }
+
         public readonly SaveEffect Effect;
         public readonly PlayerCharacter Defender;
         public readonly string Save;
@@ -36,8 +39,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int NudgeBonus;
         // The circumstance bonus the defender's reroll gives the save, 0 for none.
         private int RerollBonus;
+        // The status bonus the defender's reroll gives the save, 0 for none.
+        private int RerollStatusBonus;
         // A spell gave the defender a fortune on this save.
         private bool UsesSpellFortune;
+        // The save had its fortune or its misfortune: no other one changes it.
+        private bool IsFateSettled;
+        // The circumstance bonus of a reaction that disrupted a misfortune on the save, 0 for none.
+        private int FateBonus;
         // The save critically fails whatever its roll, as a lucky number that came up twice (SpellReroll).
         private bool FailsCritically;
 
@@ -103,6 +112,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 RerollChoice = Fight.AskSaveReroll(this, GetResult(Natural).Degree, Natural);
+                if (RerollChoice == null && !UsesFortune() && GetResult(Natural).Degree < StrikeDegree.Success && Effect.Reactions.SharesReroll(Fight, Defender))
+                {
+                    RollAgain(KeptRolls.Better);
+                }
+
                 Stage = Stages.WaitForReroll;
             }
 
@@ -117,6 +131,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                     Natural = RerollChoice.SelectedNatural;
                     RerollBonus = RerollChoice.CircumstanceBonus;
+                    RerollStatusBonus = RerollChoice.StatusBonus;
+                    IsFateSettled = IsFateSettled || RerollChoice.IsRerolled;
                     RerollChoice = null;
                 }
 
@@ -166,22 +182,68 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Defender.ActiveSpells.UseNextRollModifiers(Save, Effect.Source);
         }
 
-        // A reaction or a spell that gives the save a fortune has it rolled twice, the better kept. The spell isn't used when a reaction already gave one.
+        // A reaction or a spell that gives the save a fortune has it rolled twice, the better kept, and a condition that gives it a misfortune the worse. One cancels the
+        // other. The spell isn't used when a reaction already gave one.
         private void RollWithFortune()
         {
-            if (!Effect.Reactions.RollsTwice(Defender))
+            bool HasMisfortune = FightRoll.EndMisfortuneConditions(Defender, Save);
+            bool HasFortune = Effect.Reactions.RollsTwice(Defender);
+            if (!HasFortune)
             {
-                UsesSpellFortune = !Effect.Reactions.HasFortune(Defender) && Defender.ActiveSpells.UseRollFortune(Save, false);
-                if (!UsesSpellFortune)
-                {
-                    return;
-                }
+                UsesSpellFortune = !Effect.Reactions.HasFortune(Defender) && Defender.ActiveSpells.UseRollFortune(Save, HasMisfortune);
+                HasFortune = UsesSpellFortune;
+            }
+
+            IsFateSettled = HasMisfortune || HasFortune;
+            if (HasMisfortune == HasFortune || IsFateDisrupted(HasMisfortune))
+            {
+                return;
             }
 
             int SecondNatural = RandomHelper.Next(20) + 1;
             Fight.ReportOutcome(new CombatLogLine().AddCombatant(Defender).AddText(" rolls the ").AddAction(Save).AddText(" save twice: ").AddNumber(Natural).AddText(" and ")
                 .AddNumber(SecondNatural).AddText("."));
-            Natural = Math.Max(Natural, SecondNatural);
+            if (HasMisfortune)
+            {
+                Natural = Math.Min(Natural, SecondNatural);
+            }
+            else
+            {
+                Natural = Math.Max(Natural, SecondNatural);
+            }
+        }
+
+        private bool IsFateDisrupted(bool IsMisfortune)
+        {
+            FateTwist Twist = FateTwist.Offer(Defender, IsMisfortune);
+            FateBonus = Math.Max(FateBonus, Twist.CircumstanceBonus);
+            return Twist.IsDisrupted;
+        }
+
+        /// <summary>The save is rolled again once its result is known, by a creature that isn't its defender, as a curse that turns a success into a failure.</summary>
+        public void RollAgain(KeptRolls KeptRoll)
+        {
+            IsFateSettled = true;
+            if (IsFateDisrupted(KeptRoll == KeptRolls.Worse))
+            {
+                return;
+            }
+
+            int NewNatural = RandomHelper.Next(20) + 1;
+            Fight.ReportOutcome(new CombatLogLine().AddCombatant(Defender).AddText(" rolls the ").AddAction(Save).AddText(" save again: ").AddNumber(Natural).AddText(", then ")
+                .AddNumber(NewNatural).AddText("."));
+            if (KeptRoll == KeptRolls.Better)
+            {
+                Natural = Math.Max(Natural, NewNatural);
+            }
+            else if (KeptRoll == KeptRolls.Worse)
+            {
+                Natural = Math.Min(Natural, NewNatural);
+            }
+            else
+            {
+                Natural = NewNatural;
+            }
         }
 
         // A failed save without a fortune whose d20 shows the number of a spell on the defender is rolled again.
@@ -203,7 +265,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool UsesFortune()
         {
-            return UsesSpellFortune || Effect.Reactions.HasFortune(Defender);
+            return UsesSpellFortune || IsFateSettled || Effect.Reactions.HasFortune(Defender);
         }
 
         public bool HasResult()
@@ -214,7 +276,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A spell counteracted before the save was rolled, or an effect the creature is spared from: it affects the creature in no way.
         public bool IsNegated()
         {
-            return IsSpared || (Effect.Spell != null && Effect.Spell.Counteracted);
+            return IsSpared || Effect.Reactions.SparesCreature(Defender) || (Effect.Spell != null && Effect.Spell.Counteracted);
         }
 
         // The result of the save: the degree of its roll, or of a check a reaction rolled for it when better, changed by the effect's own rules,
@@ -240,12 +302,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SaveReactions Reactions = Effect.Reactions;
             StrikeDegree Degree = Reactions.GetBetterCheckDegree(Defender, RolledResult.Degree, DC);
             Degree = Effect.AdjustDegree(Defender, Degree, Reactions.GetIncapacitationLevels(Defender));
-            if (Degree == StrikeDegree.Success && (Defender.ActiveSpells.ImprovesSaveSuccess(Effect.ListTraitPath) || Defender.Afflictions.ImprovesSaveSuccess(Effect.AfflictionPath)))
+            bool ImprovesSuccess = Defender.ActiveSpells.ImprovesSaveSuccess(Effect.ListTraitPath) || Defender.Afflictions.ImprovesSaveSuccess(Effect.AfflictionPath);
+            if (Degree == StrikeDegree.Success && ImprovesSuccess)
             {
                 Degree = StrikeDegree.CriticalSuccess;
             }
 
-            Degree = Reactions.ChangeDegree(Defender, Degree);
+            Degree = Reactions.ChangeDegree(Defender, Degree, ImprovesSuccess || Defender.Combat.ImprovesSaveSuccess(Save));
             return new SavingThrowResult(Degree, RolledResult.DamageDivisor);
         }
 
@@ -273,17 +336,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int ExtraStatusPenalty = Math.Max(0, Reactions.GetStatusPenalty(Defender) - Defender.Combat.GetSaveStatusPenalty(Save));
-            int StatusBonus = Math.Max(Math.Max(EffectStatusBonus, NudgeBonus), Reactions.GetStatusBonus(Defender));
+            int StatusBonus = Math.Max(Math.Max(EffectStatusBonus, Math.Max(NudgeBonus, RerollStatusBonus)), Reactions.GetStatusBonus(Defender));
             StatusBonus = Math.Max(StatusBonus, Defender.ActiveSpells.GetBonusAgainst("Status", Save, Effect.Source));
             int CircumstanceBonus = Math.Max(Reactions.GetCircumstanceBonus(Defender), Defender.ActiveSpells.GetCircumstanceDefense(Effect.ListTraitPath));
-            CircumstanceBonus = Math.Max(CircumstanceBonus, RerollBonus);
+            CircumstanceBonus = Math.Max(CircumstanceBonus, Math.Max(Math.Max(RerollBonus, FateBonus), Effect.CircumstanceBonus));
             CircumstanceBonus = Math.Max(CircumstanceBonus, Defender.Afflictions.GetCareBonus(Effect.AfflictionPath));
             if (Effect.Spell != null)
             {
                 CircumstanceBonus = Math.Max(CircumstanceBonus, Effect.Spell.GetRecognitionBonus(Defender));
             }
 
-            int CircumstancePenalty = Math.Max(Penalty, Defender.Afflictions.GetCarePenalty(Effect.AfflictionPath));
+            int CircumstancePenalty = Math.Max(Math.Max(Penalty, Reactions.GetCircumstancePenalty(Defender)), Defender.Afflictions.GetCarePenalty(Effect.AfflictionPath));
             CircumstanceBonus = Math.Max(CircumstanceBonus, Defender.ActiveSpells.GetBonusAgainst("Circumstance", Save, Effect.Source));
             return Defender.Combat.GetSaveResult(Save, RolledNatural, SaveModifier, CircumstancePenalty + ExtraStatusPenalty, DC, StatusBonus, CircumstanceBonus);
         }

@@ -56,7 +56,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             foreach (PERAttack ActivePERAttack in ListNewPERAttack)
             {
                 Terrain CurrentTerrain = Map.GetTerrain(ActivePERAttack.Position);
-                Vector3 NextPosition = ActivePERAttack.Position + ActivePERAttack.Speed;
+                Vector3 NextPosition = ActivePERAttack.Position + Map.ConvertToWorldDistance(ActivePERAttack.Speed);
                 ListPERAttackToUpdate.Add(new PERAttackMovement(ActivePERAttack, ActivePERAttack.Position, NextPosition, CurrentTerrain));
             }
         }
@@ -66,7 +66,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             foreach (PERAttack ActivePERAttack in ListNewPERAttack)
             {
                 Terrain CurrentTerrain = Map.GetTerrain(ActivePERAttack.Position);
-                Vector3 NextPosition = ActivePERAttack.Position + ActivePERAttack.Speed;
+                Vector3 NextPosition = ActivePERAttack.Position + Map.ConvertToWorldDistance(ActivePERAttack.Speed);
                 ListPERAttackToUpdate.Add(new PERAttackMovement(ActivePERAttack, ActivePERAttack.Position, NextPosition, CurrentTerrain));
             }
         }
@@ -92,7 +92,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         else
                         {
                             Terrain CurrentTerrain = Map.GetTerrain(ActiveAttack.Position);
-                            Vector3 NextPosition = ActiveAttack.Position + ActiveAttack.Speed;
+                            Vector3 NextPosition = ActiveAttack.Position + Map.ConvertToWorldDistance(ActiveAttack.Speed);
                             ListPERAttackToUpdate.Add(new PERAttackMovement(ActiveAttack, ActiveAttack.Position, NextPosition, CurrentTerrain));
                         }
                     }
@@ -125,23 +125,24 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             {
                 TimeElapsed += gameTime.ElapsedGameTime.TotalSeconds;
                 double Progress = TimeElapsed / AnimationLengthInSeconds;
+                float MaxIncline = MaxInclineDeviationAllowed * Map.LayerHeight;
 
                 for (int P = ListPERAttackToUpdate.Count - 1; P >= 0; --P)
                 {
                     PERAttackMovement ActiveAttack = ListPERAttackToUpdate[P];
                     Terrain StartTerrain = Map.GetTerrain(ActiveAttack.StartPosition);
 
-                    double Movement = ActiveAttack.Movement.Length() * Progress;
+                    double Movement = Map.ConvertToGridDistance(ActiveAttack.Movement).Length() * Progress;
                     ActiveAttack.Owner.DistanceTravelled = Movement;
 
                     Vector3 NextPosition = ActiveAttack.StartPosition + ActiveAttack.Movement * (float)Progress;
 
                     if (ActiveAttack.Owner.ActiveAttack.PERAttributes.AffectedByGravity && !ActiveAttack.Owner.IsOnGround)
                     {
-                        NextPosition = ActiveAttack.StartPosition + (ActiveAttack.Movement - new Vector3(0, 0, (float)Progress * 16f)) * (float)Progress;
+                        NextPosition = ActiveAttack.StartPosition + (ActiveAttack.Movement - Map.ConvertToWorldDistance(new Vector3(0, 0, (float)Progress * 16f))) * (float)Progress;
                     }
 
-                    if (NextPosition.X < 0 || NextPosition.X >= Map.MapSize.X || NextPosition.Y < 0 || NextPosition.Y >= Map.MapSize.Y || NextPosition.Z < 0 || NextPosition.Z >= Map.LayerManager.ListLayer.Count)
+                    if (!Map.IsInsideLayers(NextPosition))
                     {
                         ListPERAttackToUpdate.RemoveAt(P);
                         ActiveAttack.Owner.IsOnGround = true;
@@ -155,7 +156,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         continue;
                     }
 
-                    Terrain NextTerrain = Map.GetTerrain(new Vector3((int)NextPosition.X, (int)NextPosition.Y, (int)NextPosition.Z));
+                    Terrain NextTerrain = Map.GetTerrain(NextPosition);
                     Vector3 NextTerrainRealPosition = Map.GetFinalPosition(NextPosition);
                     float Incline = NextPosition.Z - ActiveAttack.LastRealPosition.Z;
                     if (ActiveAttack.Owner.IsOnGround)
@@ -163,9 +164,9 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         Incline = NextTerrainRealPosition.Z - ActiveAttack.LastRealPosition.Z;
                     }
 
-                    if (ActiveAttack.Owner.IsOnGround && NextTerrain.TerrainTypeIndex == UnitStats.TerrainWallIndex && ActiveAttack.LastRealPosition.Z + MaxInclineDeviationAllowed < Map.LayerManager.ListLayer.Count)
+                    if (ActiveAttack.Owner.IsOnGround && NextTerrain.TerrainTypeIndex == UnitStats.TerrainWallIndex && ActiveAttack.LastRealPosition.Z + MaxIncline < Map.LayerManager.ListLayer.Count * Map.LayerHeight)
                     {
-                        Terrain UpperNextTerrain = Map.GetTerrain(new Vector3(NextPosition.X, NextPosition.Y, NextPosition.Z + MaxInclineDeviationAllowed));
+                        Terrain UpperNextTerrain = Map.GetTerrain(new Vector3(NextPosition.X, NextPosition.Y, NextPosition.Z + MaxIncline));
                         if (UpperNextTerrain != NextTerrain)
                         {
                             Vector3 UpperNextTerrainRealPosition = Map.GetFinalPosition(NextPosition);
@@ -192,12 +193,12 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                         ActiveAttack.Owner.UpdateSkills(AttackPERRequirement.OnTileChange);
                     }
-                    else if (ActiveAttack.Owner.IsOnGround && Incline > 0 && Incline < MaxInclineDeviationAllowed && ActiveAttack.Owner.Speed.Z == 0)
+                    else if (ActiveAttack.Owner.IsOnGround && Incline > 0 && Incline < MaxIncline && ActiveAttack.Owner.Speed.Z == 0)
                     {
                         ActiveAttack.Owner.SetPosition(NextPosition);
                         ActiveAttack.Owner.IsOnGround = true;
                     }
-                    else if (Incline > 0 && Incline < MaxInclineDeviationAllowed && ActiveAttack.Owner.Speed.Z == 0)
+                    else if (Incline > 0 && Incline < MaxIncline && ActiveAttack.Owner.Speed.Z == 0)
                     {
                         ActiveAttack.Owner.SetPosition(NextPosition);
                         ActiveAttack.Owner.IsOnGround = true;

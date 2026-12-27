@@ -38,7 +38,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True for a creature that is prone, stands beside a wall, already has cover from a foe, or is where it finds cover anywhere.
         public static bool CanTake(Skirmish Fight, PlayerCharacter Creature)
         {
-            return Creature.Combat.Prone || IsInCoverTerrain(Creature) || HasCover(Fight, Creature);
+            bool IsInDifficultCover = Creature.Combat.CoversInDifficultTerrain && Fight.IsInDifficultTerrain(Creature);
+            return Creature.Combat.Prone || IsInCoverTerrain(Creature) || IsInDifficultCover || HasCover(Fight, Creature);
         }
 
         private static bool IsInCoverTerrain(PlayerCharacter Creature)

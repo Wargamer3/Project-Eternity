@@ -49,9 +49,9 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 }
 
                 Map3DComponent.SetPosition(
-                    Position.X * Map.TileSize.X + 16 + 0.5f,
-                    Position.Z * Map.LayerHeight,
-                    Position.Y * Map.TileSize.Y + 16 + 0.5f);
+                    Position.X,
+                    Position.Z,
+                    Position.Y);
             }
 
             Unit3DModel = ActiveAttack.PERAttributes.Projectile3DModel;
@@ -70,9 +70,9 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 }
 
                 Map3DComponent.SetPosition(
-                    CurrentPosition.X * Map.TileSize.X + 0.5f,
-                    CurrentPosition.Z * Map.LayerHeight,
-                    CurrentPosition.Y * Map.TileSize.Y + 0.5f);
+                    CurrentPosition.X,
+                    CurrentPosition.Z,
+                    CurrentPosition.Y);
             }
         }
 
@@ -82,7 +82,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             Stack<Tuple<int, int>> ListAttackTarget = new Stack<Tuple<int, int>>();
 
-            Tuple<int, int> ActiveTarget = Map.CheckForEnemies(PlayerIndex, new Vector3(ActiveTerrain.WorldPosition.X, ActiveTerrain.WorldPosition.Y, ActiveTerrain.LayerIndex), true);
+            Tuple<int, int> ActiveTarget = Map.CheckForEnemies(PlayerIndex, ActiveTerrain.WorldPosition, true);
 
             if (ActiveTarget != null)
             {
@@ -93,7 +93,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
                 if (ActiveAttack.ExplosionOption.ExplosionRadius > 0)
                 {
-                    Map.AttackWithExplosion(PlayerIndex, Owner, ActiveAttack, Position);
+                    Map.AttackWithExplosion(PlayerIndex, Owner, ActiveAttack, NextPosition);
                 }
                 else
                 {
@@ -105,7 +105,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             }
             else if (ActiveTerrain.TerrainTypeIndex == UnitStats.TerrainWallIndex)
             {
-                DamageTemporaryTerrain(new Vector3(ActiveTerrain.WorldPosition.X, ActiveTerrain.WorldPosition.Y, ActiveTerrain.LayerIndex));
+                DamageTemporaryTerrain(ActiveTerrain);
 
                 if (ActiveAttack.ExplosionOption.ExplosionRadius > 0)
                 {
@@ -117,7 +117,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             SetPosition(NextPosition);
 
-            if (Position.X < 0 || Position.X >= Map.MapSize.X || Position.Y < 0 || Position.Y >= Map.MapSize.Y || Position.Z < 0 || Position.Z >= Map.LayerManager.ListLayer.Count)
+            if (!Map.IsInsideLayers(Position))
             {
                 return true;
             }
@@ -125,24 +125,28 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             return false;
         }
 
-        public static List<MovementAlgorithmTile> PredictAttackMovement(DeathmatchMap Map, Vector3 StartPosition, Vector3 CursorPosition)
+        public static List<MovementAlgorithmTile> PredictAttackMovement(DeathmatchMap Map, Vector3 StartWorldPosition, Vector3 TargetWorldPosition)
         {
+            DeathmatchMap OwnerMap = Map.GetMapAtPosition(StartWorldPosition);
+            Vector3 HalfLayer = new Vector3(0, 0, 0.5f);
+            Vector3 StartGridPosition = Map.ConvertToGridDistance(OwnerMap.ConvertToLocalPosition(StartWorldPosition)) + HalfLayer;
+            Vector3 TargetGridPosition = Map.ConvertToGridDistance(OwnerMap.ConvertToLocalPosition(TargetWorldPosition)) + HalfLayer;
             List<MovementAlgorithmTile> ListCrossedTerrain = new List<MovementAlgorithmTile>();
 
-            Vector3 Diff = CursorPosition - StartPosition;
+            Vector3 Diff = TargetGridPosition - StartGridPosition;
             Diff.Normalize();
 
-            Terrain NextTerrain = Map.GetTerrain(StartPosition);
+            Terrain NextTerrain = Map.GetTerrain(StartWorldPosition);
             ListCrossedTerrain.Add(NextTerrain);
 
             float Progress = 0;
 
-            int LastX = (int)StartPosition.X;
-            int LastY = (int)StartPosition.Y;
-            int LastZ = (int)StartPosition.Z;
-            int CurrentX = (int)StartPosition.X;
-            int CurrentY = (int)StartPosition.Y;
-            int CurrentZ = (int)StartPosition.Z;
+            int LastX = (int)StartGridPosition.X;
+            int LastY = (int)StartGridPosition.Y;
+            int LastZ = (int)StartGridPosition.Z;
+            int CurrentX = (int)StartGridPosition.X;
+            int CurrentY = (int)StartGridPosition.Y;
+            int CurrentZ = (int)StartGridPosition.Z;
             int NextX;
             int NextY;
             int NextZ;
@@ -151,11 +155,11 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             {
                 Progress += 1;
 
-                NextX = (int)(StartPosition.X + Progress * Diff.X);
-                NextY = (int)(StartPosition.Y + Progress * Diff.Y);
-                NextZ = (int)(StartPosition.Z + Progress * Diff.Z);
+                NextX = (int)(StartGridPosition.X + Progress * Diff.X);
+                NextY = (int)(StartGridPosition.Y + Progress * Diff.Y);
+                NextZ = (int)(StartGridPosition.Z + Progress * Diff.Z);
 
-                if (NextX < 0 || NextX >= Map.MapSize.X || NextY < 0 || NextY >= Map.MapSize.Y || NextZ < 0 || NextZ >= Map.LayerManager.ListLayer.Count)
+                if (NextX < 0 || NextX >= OwnerMap.MapSize.X || NextY < 0 || NextY >= OwnerMap.MapSize.Y || NextZ < 0 || NextZ >= OwnerMap.LayerManager.ListLayer.Count)
                 {
                     break;
                 }
@@ -183,13 +187,12 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                         CornerNextZ = CurrentZ;
                     }
 
-                    if (CornerNextX < 0 || CornerNextX >= Map.MapSize.X || CornerNextY < 0 || CornerNextY >= Map.MapSize.Y || CornerNextZ < 0 || CornerNextZ >= Map.LayerManager.ListLayer.Count)
+                    if (CornerNextX < 0 || CornerNextX >= OwnerMap.MapSize.X || CornerNextY < 0 || CornerNextY >= OwnerMap.MapSize.Y || CornerNextZ < 0 || CornerNextZ >= OwnerMap.LayerManager.ListLayer.Count)
                     {
                         break;
                     }
 
-                    Vector3 NextCornerPosition = new Vector3(CornerNextX, CornerNextY, CornerNextZ);
-                    NextTerrain = Map.GetTerrain(NextCornerPosition);
+                    NextTerrain = OwnerMap.GetTerrainAtGridPosition(CornerNextX, CornerNextY, CornerNextZ);
 
                     CurrentX = CornerNextX;
                     CurrentY = CornerNextY;
@@ -205,7 +208,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                         break;
                     }
 
-                    Tuple<int, int> ActiveCornerTarget = Map.CheckForEnemies(Map.ActivePlayerIndex, NextCornerPosition, true);
+                    Tuple<int, int> ActiveCornerTarget = Map.CheckForEnemies(Map.ActivePlayerIndex, NextTerrain.WorldPosition, true);
 
                     if (ActiveCornerTarget != null)
                     {
@@ -215,8 +218,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
                 #endregion
 
-                Vector3 NextPosition = new Vector3(NextX, NextY, NextZ);
-                NextTerrain = Map.GetTerrain(NextPosition);
+                NextTerrain = OwnerMap.GetTerrainAtGridPosition(NextX, NextY, NextZ);
 
                 if (!ListCrossedTerrain.Contains(NextTerrain))
                 {
@@ -228,7 +230,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                     break;
                 }
 
-                Tuple<int, int> ActiveTarget = Map.CheckForEnemies(Map.ActivePlayerIndex, NextPosition, true);
+                Tuple<int, int> ActiveTarget = Map.CheckForEnemies(Map.ActivePlayerIndex, NextTerrain.WorldPosition, true);
 
                 if (ActiveTarget != null)
                 {
@@ -247,23 +249,26 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             return ListCrossedTerrain;
         }
 
-        public List<Terrain> GetCrossedTerrain(Vector3 NextPosition)
+        public List<Terrain> GetCrossedTerrain(Vector3 NextWorldPosition)
         {
+            DeathmatchMap OwnerMap = Map.GetMapAtPosition(Position);
+            Vector3 StartGridPosition = Map.ConvertToGridDistance(OwnerMap.ConvertToLocalPosition(Position));
+            Vector3 NextGridPosition = Map.ConvertToGridDistance(OwnerMap.ConvertToLocalPosition(NextWorldPosition));
             List<Terrain> ListCrossedTerrain = new List<Terrain>();
 
-            Vector3 Diff = NextPosition - Position;
+            Vector3 Diff = NextGridPosition - StartGridPosition;
             float DistanceToTravel = Diff.Length();
             Diff.Normalize();
 
             Terrain NextTerrain = Map.GetTerrain(Position);
             float Progress = 0;
 
-            int LastX = (int)Position.X;
-            int LastY = (int)Position.Y;
-            int LastZ = (int)Position.Z;
-            int CurrentX = (int)Position.X;
-            int CurrentY = (int)Position.Y;
-            int CurrentZ = (int)Position.Z;
+            int LastX = (int)StartGridPosition.X;
+            int LastY = (int)StartGridPosition.Y;
+            int LastZ = (int)StartGridPosition.Z;
+            int CurrentX = (int)StartGridPosition.X;
+            int CurrentY = (int)StartGridPosition.Y;
+            int CurrentZ = (int)StartGridPosition.Z;
             int NextX;
             int NextY;
             int NextZ;
@@ -272,11 +277,11 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             while (NextTerrain != null)
             {
                 Progress += 1;
-                NextX = (int)(Position.X + Progress * Diff.X);
-                NextY = (int)(Position.Y + Progress * Diff.Y);
-                NextZ = (int)(Position.Z + Progress * Diff.Z);
+                NextX = (int)(StartGridPosition.X + Progress * Diff.X);
+                NextY = (int)(StartGridPosition.Y + Progress * Diff.Y);
+                NextZ = (int)(StartGridPosition.Z + Progress * Diff.Z);
 
-                if (NextX < 0 || NextX >= Map.MapSize.X || NextY < 0 || NextY >= Map.MapSize.Y || NextZ < 0 || NextZ >= Map.LayerManager.ListLayer.Count)
+                if (NextX < 0 || NextX >= OwnerMap.MapSize.X || NextY < 0 || NextY >= OwnerMap.MapSize.Y || NextZ < 0 || NextZ >= OwnerMap.LayerManager.ListLayer.Count)
                 {
                     break;
                 }
@@ -304,14 +309,12 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                         CornerNextZ = CurrentZ;
                     }
 
-                    if (CornerNextX < 0 || CornerNextX >= Map.MapSize.X || CornerNextY < 0 || CornerNextY >= Map.MapSize.Y || CornerNextZ < 0 || CornerNextZ >= Map.LayerManager.ListLayer.Count)
+                    if (CornerNextX < 0 || CornerNextX >= OwnerMap.MapSize.X || CornerNextY < 0 || CornerNextY >= OwnerMap.MapSize.Y || CornerNextZ < 0 || CornerNextZ >= OwnerMap.LayerManager.ListLayer.Count)
                     {
                         break;
                     }
 
-                    Vector3 CornerNextPosition = new Vector3(CornerNextX, CornerNextY, CornerNextZ);
-
-                    NextTerrain = Map.GetTerrain(CornerNextPosition);
+                    NextTerrain = OwnerMap.GetTerrainAtGridPosition(CornerNextX, CornerNextY, CornerNextZ);
 
                     CurrentX = CornerNextX;
                     CurrentY = CornerNextY;
@@ -327,7 +330,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                         break;
                     }
 
-                    Tuple<int, int> ActiveCornerTarget = Map.CheckForEnemies(Map.ActivePlayerIndex, CornerNextPosition, true);
+                    Tuple<int, int> ActiveCornerTarget = Map.CheckForEnemies(Map.ActivePlayerIndex, NextTerrain.WorldPosition, true);
 
                     if (ActiveCornerTarget != null)
                     {
@@ -337,8 +340,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
                 #endregion
 
-                Vector3 FinalNextPosition = new Vector3(NextX, NextY, NextZ);
-                NextTerrain = Map.GetTerrain(FinalNextPosition);
+                NextTerrain = OwnerMap.GetTerrainAtGridPosition(NextX, NextY, NextZ);
 
                 if (!ListCrossedTerrain.Contains(NextTerrain))
                 {
@@ -367,18 +369,20 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             Map.ListPERAttack.Remove(this);
         }
 
-        private void DamageTemporaryTerrain(Vector3 Position)
+        private void DamageTemporaryTerrain(Terrain HitTerrain)
         {
+            DeathmatchMap OwnerMap = Map.GetOwnerMap(HitTerrain);
+            Vector3 GridPosition = new Vector3(HitTerrain.GridPosition.X, HitTerrain.GridPosition.Y, HitTerrain.LayerIndex);
             DestructibleTerrain TemporaryTerrain;
 
-            if (Map.DicTemporaryTerrain.TryGetValue(Position, out TemporaryTerrain))
+            if (OwnerMap.DicTemporaryTerrain.TryGetValue(GridPosition, out TemporaryTerrain))
             {
-                Map.DicTemporaryTerrain.Remove(Position);
+                OwnerMap.DicTemporaryTerrain.Remove(GridPosition);
 
-                MapLayer ActiveLayer = Map.LayerManager.ListLayer[(int)Position.Z];
+                MapLayer ActiveLayer = OwnerMap.LayerManager.ListLayer[(int)GridPosition.Z];
                 for (int P = 0; P < ActiveLayer.ListProp.Count; P++)
                 {
-                    if (ActiveLayer.ListProp[P].Position == Position)
+                    if (ActiveLayer.ListProp[P].Position == GridPosition)
                     {
                         ActiveLayer.ListProp.RemoveAt(P);
                     }

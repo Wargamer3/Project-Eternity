@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public static List<OpeningCommand> Read(byte[] ArrayFile)
         {
             List<OpeningCommand> ListCommand = new List<OpeningCommand>();
-            string FileText = Encoding.Latin1.GetString(ArrayFile);
+            string FileText = LatinText.Encoding.GetString(ArrayFile);
             string CommandName = string.Empty;
             string CommandText = string.Empty;
             List<float> ListValue = new List<float>();

@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // observed on a critical failure.
     // Cover against a combatant all along the way, at the start and at the end, gives +2, or +4 for greater cover. A combatant the creature ends with neither cover against
     // nor concealment from observes it without a check, unless the creature blends in the wild, or the combatant can't see it at all, as an invisible one: such a
-    // creature is hidden at worst. A short way in a terrain it knows, one no foe detects needs no check: it stays undetected (TerrainStealth).
+    // creature is hidden at worst. One that Sneaks in the open stays undetected there on a success until its turn ends (StealthRules.CanSneakInOpen). A short way in a terrain it knows, one no foe detects needs no check: it stays undetected (TerrainStealth).
     public sealed class EncounterSneakEnd : AutomatedAction
     {
         private readonly Skirmish Fight;
@@ -42,6 +42,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StartPosition = Creature.Position;
             StartFrame = CombatFrame.FrameOf(Creature);
             KnownTerrain = Creature.Combat.WildSkills.GetUncheckedSneak();
+            if (KnownTerrain == null)
+            {
+                KnownTerrain = WildSkills.GetSharedStealth(Fight, Creature);
+            }
+
             if (KnownTerrain != null && (IsDetectedByFoe() || IsNearFoe(KnownTerrain.FoeDistanceFeet)))
             {
                 KnownTerrain = null;
@@ -119,6 +124,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             bool WasHidden = EncounterAwareness.IsHiddenFromFoe(Fight, Owner);
             bool IsChecked = NeedsCheck();
+            bool SneaksInOpen = StealthRules.CanSneakInOpen(Fight, Owner);
             CheckAgainstEachDC StealthCheck = new CheckAgainstEachDC(Owner, CheckEvent.CheckKinds.Skill, "Stealth", Natural);
             foreach (PlayerCharacter Observer in ListUnseenObserver)
             {
@@ -128,23 +134,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 int CoverBonus = Math.Min(DicStartCoverBonusByObserver[Observer], StealthRules.GetCoverBonus(Fight, Observer, Owner));
-                bool IsHidingPlace = CoverBonus > 0 || StealthRules.NeedsNoHidingPlace(Owner) || StealthRules.IsConcealedFrom(Fight, Observer, Owner);
-                if (!EncounterAwareness.IsUnseenBy(Observer, Owner) && !IsHidingPlace)
+                bool IsHidingPlace = CoverBonus > 0 || StealthRules.NeedsNoHidingPlace(Owner) || StealthRules.IsConcealedFrom(Fight, Observer, Owner)
+                    || StealthRules.IsBehindCreature(Fight, Observer, Owner, true);
+                bool IsInOpen = !EncounterAwareness.IsUnseenBy(Observer, Owner) && !IsHidingPlace;
+                if (IsInOpen && !SneaksInOpen)
                 {
                     Fight.Awareness.NoteStealth(Observer, Owner, EncounterAwareness.DetectionStates.Observed);
                     continue;
                 }
 
-                if (!IsChecked)
+                if (!IsChecked && !IsInOpen)
                 {
                     Fight.Awareness.NoteStealth(Observer, Owner, EncounterAwareness.DetectionStates.Undetected);
                     continue;
                 }
 
-                StrikeDegree Degree = StealthRules.RollStealth(Owner, StealthCheck, CoverBonus, Observer);
+                int CircumstanceBonus = Math.Max(CoverBonus, StealthRules.GetSneakBonus(Owner));
+                StrikeDegree Degree = StealthRules.RollStealth(Owner, StealthCheck, CircumstanceBonus, Observer);
                 if (StealthCheck.RerollsFailure(Degree))
                 {
-                    Degree = StealthRules.RollStealth(Owner, StealthCheck, CoverBonus, Observer);
+                    Degree = StealthRules.RollStealth(Owner, StealthCheck, CircumstanceBonus, Observer);
                 }
 
                 if (Degree == StrikeDegree.Failure && Owner.Combat.SneaksSurely)
@@ -153,6 +162,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 StealthCheck.NoteDegree(Degree);
+                if (IsInOpen)
+                {
+                    NoteOpenSneak(Observer, Degree);
+                    continue;
+                }
+
                 switch (Degree)
                 {
                     case StrikeDegree.CriticalSuccess:
@@ -175,6 +190,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (IsChecked)
             {
                 StealthCheck.OfferResult();
+            }
+        }
+
+        // Where nothing hides the creature, only a success keeps it unseen, and only until the end of its turn.
+        private void NoteOpenSneak(PlayerCharacter Observer, StrikeDegree Degree)
+        {
+            if (Degree >= StrikeDegree.Success)
+            {
+                Fight.Awareness.NoteOpenSneak(Observer, Owner);
+            }
+            else
+            {
+                Fight.Awareness.NoteStealth(Observer, Owner, EncounterAwareness.DetectionStates.Observed);
             }
         }
 

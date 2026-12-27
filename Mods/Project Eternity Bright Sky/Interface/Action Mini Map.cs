@@ -133,6 +133,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// What the other player's map of the same floor already shows.
+        /// </summary>
+        public void CopySight(ActionMiniMap OtherMap)
+        {
+            Array.Copy(OtherMap.ArrayVisible, ArrayVisible, ArrayVisible.Length);
+        }
+
+        /// <summary>
         /// MINIMAP_REVEAL_ROOMS (the Map picked up): every cell of the floor shown.
         /// </summary>
         public void RevealRooms()
@@ -279,7 +287,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Draw(CustomSpriteBatch g, BrightSky2Interface Interface, Vector3 Center, float Facing, List<Vector3> ListMonsterPosition,
             List<bool> ListMonsterBlink, List<Vector3> ListBoxPosition, List<Vector3> ListCirclePosition, List<Vector3> ListGeostonePosition,
-            bool IsSymbolRevealed, StoryEventSpheda Spheda)
+            List<Vector3> ListPartnerPosition, bool IsSymbolRevealed, StoryEventSpheda Spheda)
         {
             if (Mode == MapModes.Off || Floor == null)
             {
@@ -317,6 +325,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DrawMarks(g, Interface, new Point(X, Y), Center, ListBoxPosition, BrightSkyInterface.GetColor(96, 64, 0, 0x80), IsSymbolRevealed);
             DrawMarks(g, Interface, new Point(X, Y), Center, ListCirclePosition, BrightSkyInterface.GetColor(255, 255, 0, 0x80), IsSymbolRevealed);
             DrawMarks(g, Interface, new Point(X, Y), Center, ListGeostonePosition, BrightSkyInterface.GetColor(255, 0, 180, 0x80), IsSymbolRevealed);
+
+            DrawMarks(g, Interface, new Point(X, Y), Center, ListPartnerPosition, BrightSkyInterface.GetColor(64, 128, 255, 0x80), true);
 
             if (Spheda.IsPlaying)
             {

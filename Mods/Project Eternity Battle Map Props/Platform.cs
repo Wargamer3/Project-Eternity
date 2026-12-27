@@ -37,7 +37,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                     List<string> Items = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathMaps);
                     if (Items != null)
                     {
-                        value = Items[0].Substring(0, Items[0].Length - 4).Substring(13);
+                        value = EditorHelper.GetMapPathWithType(Items[0]);
                     }
                 }
                 return value;
@@ -51,6 +51,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private BattleMap PlatformMap;
 
         private string _MapPath;
+        private Vector3 _Offset;
+        private string _CarrierPartName;
 
         public PlatformSpawner(BattleMap Map)
             : base("Platform", PropCategories.Interactive, new bool[,] { { true } }, false)
@@ -58,6 +60,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             this.Map = Map;
 
             _MapPath = string.Empty;
+            _CarrierPartName = string.Empty;
             Platform = new BattleMapPlatform();
         }
 
@@ -86,12 +89,15 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             float Yaw = BR.ReadSingle();
             float Pitch = BR.ReadSingle();
             float Roll = BR.ReadSingle();
+            _Offset = new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
+            _CarrierPartName = BR.ReadString();
 
             LoadPlatformMap();
 
             Platform.Yaw = Yaw;
             Platform.Pitch = Pitch;
             Platform.Roll = Roll;
+            UpdatePlacement();
 
             Map.AddPlatform(Platform);
         }
@@ -104,7 +110,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             }
 
             string MapType = _MapPath.Split(new string[] { "/" }, StringSplitOptions.RemoveEmptyEntries)[0];
-            BattleMap NewMap = BattleMap.DicBattmeMapType[MapType].GetNewMap(Map.GetAvailableGameModes()[Map.GameRule.Name].Copy(), "Platform " + Map.ListPlatform.Count + 1);
+            BattleMap NewMap = BattleMap.DicBattmeMapType[MapType].GetNewMap(null, "Platform " + Map.ListPlatform.Count + 1);
 
             NewMap.BattleMapPath = _MapPath.Remove(0, MapType.Length + 1);
             NewMap.ListGameScreen = Map.ListGameScreen;
@@ -116,7 +122,6 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             NewMap.Init();
             NewMap.TogglePreview(true);
             NewMap.IsEditor = Map.IsEditor;
-            Platform.Position = Position;
             PlatformMap = NewMap;
         }
 
@@ -126,6 +131,29 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             BW.Write(Yaw);
             BW.Write(Pitch);
             BW.Write(Roll);
+            BW.Write(_Offset.X);
+            BW.Write(_Offset.Y);
+            BW.Write(_Offset.Z);
+            BW.Write(_CarrierPartName);
+        }
+
+        private void UpdatePlacement()
+        {
+            Vector3 GridPosition = Position + _Offset;
+            Platform.WorldPosition = new Vector3(GridPosition.X * Map.TileSize.X, GridPosition.Y * Map.TileSize.Y, GridPosition.Z * Map.LayerHeight);
+            Platform.UpdateWorld();
+        }
+
+        private void FollowCarrier()
+        {
+            foreach (InteractiveProp CarrierProp in Map.ListCarrierProp)
+            {
+                if (CarrierProp.HasModelPart(_CarrierPartName))
+                {
+                    PlatformMap.CarriedMovement = CarrierProp.GetModelPartMovement(_CarrierPartName);
+                    return;
+                }
+            }
         }
 
         public override void Update(GameTime gameTime)
@@ -135,17 +163,12 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 return;
             }
 
-            /*Rotation += (float)gameTime.ElapsedGameTime.TotalSeconds * 10;
-            Platform.Yaw = MathHelper.ToRadians(Rotation);
+            UpdatePlacement();
 
-            float CenterX = Map.MapSize.X * Map.TileSize.X / 2;
-            float CenterY = Map.MapSize.Y * Map.TileSize.Y / 2;
-            float LengthX = CenterX * (float)Math.Sin(Platform.Yaw);
-            float LengthY = CenterY * (float)Math.Cos(Platform.Yaw);
-
-            Platform.Position = new Vector3(CenterX + LengthX, 32, CenterY + LengthY);*/
-            Platform.Position = new Vector3(Position.X, Position.Z, Position.Y);
-            Platform.UpdateWorld();
+            if (_CarrierPartName.Length > 0)
+            {
+                FollowCarrier();
+            }
         }
 
         public override void OnUnitSelected(ActionPanel PanelOwner, Squad SelectedUnit)
@@ -182,8 +205,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            float PosX = Position.X - Map.Camera2DPosition.X;
-            float PosY = Position.Y - Map.Camera2DPosition.Y;
+            float PosX = Position.X * Map.TileSize.X - Map.Camera2DPosition.X;
+            float PosY = Position.Y * Map.TileSize.Y - Map.Camera2DPosition.Y;
             g.Draw(GameScreen.sprPixel, new Rectangle((int)PosX, (int)PosY, 32, 32), Color.Red);
         }
 
@@ -204,7 +227,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         [Editor(typeof(MapSelector), typeof(UITypeEditor))]
 #endif
         [CategoryAttribute("Platform"),
-        DescriptionAttribute("The Weapon path."),
+        DescriptionAttribute("The map that stands on the platform."),
         DefaultValueAttribute(0)]
         public string MapPath
         {
@@ -261,6 +284,35 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             set
             {
                 Platform.Roll = MathHelper.ToRadians(value);
+            }
+        }
+
+        [CategoryAttribute("Platform"),
+        DescriptionAttribute("How far the platform is from the square that holds this prop. X and Y are in squares, Z is in layers. The platform can be outside of the map.")]
+        public Vector3 Offset
+        {
+            get
+            {
+                return _Offset;
+            }
+            set
+            {
+                _Offset = value;
+            }
+        }
+
+        [CategoryAttribute("Platform"),
+        DescriptionAttribute("The part of a 3D model of this map that carries the platform, such as a swinging basket. What stands on the platform is drawn following it. Empty when nothing carries it."),
+        DefaultValueAttribute("")]
+        public string CarrierPartName
+        {
+            get
+            {
+                return _CarrierPartName;
+            }
+            set
+            {
+                _CarrierPartName = value;
             }
         }
     }

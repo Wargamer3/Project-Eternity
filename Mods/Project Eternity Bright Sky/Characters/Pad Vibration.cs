@@ -17,6 +17,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly float[] ArrayStrength;
         private readonly double[] ArraySecondsLeft;
         private bool HasChanged;
+        private PlayerIndex PadIndex;
         private bool _IsEnabled;
 
         public bool IsEnabled
@@ -40,7 +41,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ArrayStrength = new float[MotorCount];
             ArraySecondsLeft = new double[MotorCount];
             HasChanged = false;
+            PadIndex = PlayerIndex.One;
             _IsEnabled = true;
+        }
+
+        /// <summary>
+        /// The pad that shakes from now on; the old one is left still.
+        /// </summary>
+        public void SetPad(PlayerIndex NewPadIndex)
+        {
+            if (NewPadIndex != PadIndex)
+            {
+                Stop();
+                PadIndex = NewPadIndex;
+            }
         }
 
         public void Set(Motors Motor, int Strength, int Refreshes)
@@ -78,7 +92,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (HasChanged)
             {
-                GamePad.SetVibration(PlayerIndex.One, ArrayStrength[(int)Motors.Large], ArrayStrength[(int)Motors.Small]);
+                GamePad.SetVibration(PadIndex, ArrayStrength[(int)Motors.Large], ArrayStrength[(int)Motors.Small]);
                 HasChanged = false;
             }
         }
@@ -91,7 +105,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ArraySecondsLeft[M] = 0d;
             }
 
-            GamePad.SetVibration(PlayerIndex.One, 0f, 0f);
+            GamePad.SetVibration(PadIndex, 0f, 0f);
             HasChanged = false;
         }
     }

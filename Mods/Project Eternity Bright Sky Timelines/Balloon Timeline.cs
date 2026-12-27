@@ -205,6 +205,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return NewBalloon;
         }
 
+#if !WINDOWS_UAP
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame,
             System.Drawing.Point MousePosition)
         {
@@ -218,6 +219,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             return ListNewBalloon;
         }
+#endif
 
         /// <summary>
         /// One frame of the box: a new dialogue opens the balloon, then it grows. The scene can still turn the page or show letters after this.

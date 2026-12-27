@@ -182,7 +182,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// its chapter (GetNowChapter).
         /// </summary>
         private const int SaveProgress = 0;
-        private const int ChannelProgress = 2;
+        public const int ChannelProgress = 2;
         private const int TrainProgress = 3;
         private const int ProgressBeforeChapter = 2;
 
@@ -217,9 +217,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly StoryEventPad Pad;
 
         /// <summary>
-        /// How far the story went (game_progress), which gives the save's chapter.
+        /// The story's own memory, the same for every place a player is in.
         /// </summary>
-        public int GameProgress;
+        public readonly StoryEventRecord Record;
 
         /// <summary>
         /// mc_load: the map starts from a save, the party stands by its save point.
@@ -262,18 +262,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The door whose program runs turns out to be closed: the player tries it all the same.
         /// </summary>
         public bool IsDoorClosed;
-        private readonly Dictionary<int, int> DicFlagByNumber;
         private readonly Dictionary<int, int> DicLocalFlagByNumber;
-
-        /// <summary>
-        /// The save's short flags (_SET_CNT): how far the longer parts of the story went, such as the swamp's.
-        /// </summary>
-        private readonly Dictionary<int, int> DicCounterByNumber;
-
-        /// <summary>
-        /// The townspeople who joined the party and what they asked for.
-        /// </summary>
-        public readonly TownspeopleRecord Recruits;
 
         /// <summary>
         /// _SET_MENU_ETC: what the script asks the player to type, its question, and what came of it.
@@ -294,7 +283,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private static readonly Vector3 TalkCameraOffset = new Vector3(105f, 32.5f, -28.5f);
         private static readonly Vector3 TalkCameraHeight = new Vector3(0f, 30f, 0f);
-        private readonly List<int> ListPartyMember;
         private readonly List<int> ListUnknownFunction;
 
         private MonsterScriptMachine Machine;
@@ -342,7 +330,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private bool IsSceneStarted;
         private bool _IsRunning;
-        private bool _IsPartyLocked;
 
         /// <summary>
         /// The ambience _LOAD_SOUND took for the scenes of the map, empty for the map's own.
@@ -390,8 +377,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private bool IsItemNotice;
 
         public StoryEventPlayer(IStoryEventStage Stage, BrightSky2Interface Interface, MessageWindow Window, Texture2D Sheet, ActionSounds Sounds,
-            ActionMusic Music, ActionEffects Effects, DarkCloud2MoviePlayer Movies)
+            ActionMusic Music, ActionEffects Effects, DarkCloud2MoviePlayer Movies, StoryEventRecord Record)
         {
+            this.Record = Record;
             this.Stage = Stage;
             this.Interface = Interface;
             this.Sounds = Sounds;
@@ -419,15 +407,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ArrayMessage[M] = new StoryEventMessage(Interface, Window, Sheet, LetterSpeed);
             }
 
-            DicFlagByNumber = new Dictionary<int, int>();
             DicLocalFlagByNumber = new Dictionary<int, int>();
-            DicCounterByNumber = new Dictionary<int, int>();
-            Recruits = new TownspeopleRecord();
             KeywordTopic = string.Empty;
             Keyword = string.Empty;
             KeywordResult = KeywordCancelled;
-            ListPartyMember = new List<int>();
-            ListPartyMember.Add(ActionCharacter.CharacterMax);
             ListUnknownFunction = new List<int>();
             Machine = null;
             Texts = null;
@@ -446,7 +429,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             NextFloor = 0;
             SkipStep = SkipSteps.None;
             _IsRunning = false;
-            _IsPartyLocked = false;
             SceneAmbience = string.Empty;
             HasFollowCamera = false;
             FollowAngle = 0f;
@@ -464,7 +446,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             TalkTownsperson = 0;
             SavePointNumber = 0;
             IsItemNotice = false;
-            GameProgress = ChannelProgress;
             IsSaveLoaded = false;
             IsExitAsked = false;
         }
@@ -474,22 +455,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Save(BinaryWriter BW)
         {
-            BW.Write(GameProgress);
-            BW.Write(_IsPartyLocked);
-            BrightSky2SaveData.WriteNumbers(BW, ListPartyMember);
-            BrightSky2SaveData.WriteValues(BW, DicFlagByNumber);
-            BrightSky2SaveData.WriteValues(BW, DicCounterByNumber);
-            Recruits.Save(BW);
+            Record.Save(BW);
         }
 
         public void Load(BinaryReader BR)
         {
-            GameProgress = BR.ReadInt32();
-            _IsPartyLocked = BR.ReadBoolean();
-            BrightSky2SaveData.ReadNumbers(BR, ListPartyMember);
-            BrightSky2SaveData.ReadValues(BR, DicFlagByNumber);
-            BrightSky2SaveData.ReadValues(BR, DicCounterByNumber);
-            Recruits.Load(BR);
+            Record.Load(BR);
+        }
+
+        public int GameProgress
+        {
+            get
+            {
+                return Record.GameProgress;
+            }
+            set
+            {
+                Record.GameProgress = value;
+            }
+        }
+
+        public TownspeopleRecord Recruits
+        {
+            get
+            {
+                return Record.Recruits;
+            }
         }
 
         public bool IsRunning
@@ -507,7 +498,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             get
             {
-                return _IsPartyLocked;
+                return Record.IsPartyLocked;
             }
         }
 
@@ -533,12 +524,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public int GetFlag(int FlagNumber)
         {
-            return GetValue(DicFlagByNumber, FlagNumber);
+            return GetValue(Record.DicFlagByNumber, FlagNumber);
         }
 
         public void SetFlag(int FlagNumber, int Value)
         {
-            DicFlagByNumber[FlagNumber] = Value;
+            Record.DicFlagByNumber[FlagNumber] = Value;
         }
 
         /// <summary>
@@ -561,25 +552,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public int GetCounter(int CounterNumber)
         {
-            return GetValue(DicCounterByNumber, CounterNumber);
+            return GetValue(Record.DicCounterByNumber, CounterNumber);
         }
 
         public void SetCounter(int CounterNumber, int Value)
         {
-            DicCounterByNumber[CounterNumber] = Value;
+            Record.DicCounterByNumber[CounterNumber] = Value;
         }
 
         public bool HasPartyMember(int CharacterNumber)
         {
-            return ListPartyMember.Contains(CharacterNumber);
+            return Record.ListPartyMember.Contains(CharacterNumber);
         }
 
         public void SetPartyMember(int CharacterNumber, bool IsJoined)
         {
-            ListPartyMember.Remove(CharacterNumber);
+            Record.ListPartyMember.Remove(CharacterNumber);
             if (IsJoined)
             {
-                ListPartyMember.Add(CharacterNumber);
+                Record.ListPartyMember.Add(CharacterNumber);
             }
         }
 
@@ -1021,6 +1012,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MonsterTalker = null;
         }
 
+        /// <summary>
+        /// The player the event held is taken elsewhere before its end.
+        /// </summary>
+        public void GiveUp()
+        {
+            Finish();
+        }
+
         public bool IsAskingSelect()
         {
             for (int M = 0; M < MessageCount; ++M)
@@ -1402,17 +1401,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 1085: // _SET_BIT_CTRL(bit, on)
                     if (Machine.GetInteger(A) == PartyLockBit)
                     {
-                        _IsPartyLocked = Machine.GetInteger(A + 1) == 1;
+                        Record.IsPartyLocked = Machine.GetInteger(A + 1) == 1;
                     }
 
                     return true;
 
                 case 1086: // _GET_BIT_CTRL(bit, &on)
-                    Machine.SetInteger(A + 1, GetFlag(Machine.GetInteger(A) == PartyLockBit && _IsPartyLocked));
+                    Machine.SetInteger(A + 1, GetFlag(Machine.GetInteger(A) == PartyLockBit && Record.IsPartyLocked));
                     return true;
 
                 case 1228: // _CHECK_ENABLE_CHARA_CHANGE(character, &can)
-                    Machine.SetInteger(A + 1, GetFlag(!_IsPartyLocked && ListPartyMember.Contains(Machine.GetInteger(A))));
+                    Machine.SetInteger(A + 1, GetFlag(!Record.IsPartyLocked && Record.ListPartyMember.Contains(Machine.GetInteger(A))));
                     return true;
 
                 case 94: // _GET_NOW_MAP_NO(&map)
@@ -3111,7 +3110,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 1078: // _JOIN_PARTY_MEMBER(character, on), or (character, &joined)
                     if (Machine.GetKind(A + 1) == MonsterScriptValue.ValueKinds.Reference)
                     {
-                        Machine.SetInteger(A + 1, GetFlag(ListPartyMember.Contains(Machine.GetInteger(A))));
+                        Machine.SetInteger(A + 1, GetFlag(Record.ListPartyMember.Contains(Machine.GetInteger(A))));
                     }
                     else
                     {

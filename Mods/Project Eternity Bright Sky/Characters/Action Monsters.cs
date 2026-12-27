@@ -76,6 +76,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int ShakeTicks = 4;
 
         /// <summary>
+        /// With two players a monster turns to the other one once it is clearly nearer, then keeps it for two seconds at least.
+        /// </summary>
+        private const float NearerPlayerRate = 0.7f;
+        private const int TargetKeepTicks = 60;
+
+        /// <summary>
         /// DistCheck_Action2 and SearchMapFlatPosition's numbers.
         /// </summary>
         private const float LockOnRange = 400f;
@@ -165,7 +171,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly List<float> ListSphereSize;
         private readonly List<CollisionTriangle> ListPlaceTriangle;
         public DungeonCollision Collision;
+
+        /// <summary>
+        /// The character whose turn it is, and the second one with it when two play together.
+        /// </summary>
         public ActionCharacter Player;
+        public readonly List<ActionCharacter> ListPlayer;
+
+        /// <summary>
+        /// The eyes of the players' cameras, for the monsters too close to one of them.
+        /// </summary>
+        public readonly List<Vector3> ListCameraPosition;
         public ActionEffects Effects;
         public ActionSounds Sounds;
         public ActionBattleEffects BattleEffects;
@@ -178,7 +194,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The pad shakes when the player is hurt.
         /// </summary>
-        public readonly PadVibration Vibration;
+        public PadVibration Vibration;
 
         /// <summary>
         /// The pictures bosses change to, and the event's clock, at whose end the moon falls.
@@ -331,6 +347,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             GunShots = new ActionGunShots(this);
             Collision = null;
             Player = null;
+            ListPlayer = new List<ActionCharacter>();
+            ListCameraPosition = new List<Vector3>();
             Sounds = null;
             BattleEffects = null;
             DamageScores = null;
@@ -404,9 +422,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
 
                 if (ActiveMonster.Definition.BadgeNumber == FormKind && !ActiveMonster.Definition.IsBoss && ActiveMonster.LocateParam != -1
-                    && ActiveMonster.Gekirin > 0f && Nearest > ActiveMonster.TargetDistance)
+                    && ActiveMonster.Gekirin > 0f && Nearest > GetPlayerDistance(ActiveMonster))
                 {
-                    Nearest = ActiveMonster.TargetDistance;
+                    Nearest = GetPlayerDistance(ActiveMonster);
                     Talker = ActiveMonster;
                 }
             }
@@ -603,16 +621,75 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The character a monster aims at: the player is character 0.
+        /// The player's character a monster aims at, or the one of the two with that number, or null.
         /// </summary>
         public ActionCharacter GetTarget(int TargetNumber)
         {
-            if (TargetNumber == ActionCollisionPrimitive.PlayerCharacterId)
+            if (Player != null && Player.CharacterId == TargetNumber)
             {
                 return Player;
             }
 
+            foreach (ActionCharacter ActivePlayer in ListPlayer)
+            {
+                if (ActivePlayer.CharacterId == TargetNumber)
+                {
+                    return ActivePlayer;
+                }
+            }
+
             return null;
+        }
+
+        /// <summary>
+        /// How far a monster is from the player whose turn it is; the monster itself only measures its own target.
+        /// </summary>
+        public float GetPlayerDistance(ActionMonster ActiveMonster)
+        {
+            if (Player == null || Player.CharacterId == ActiveMonster.TargetNumber)
+            {
+                return ActiveMonster.TargetDistance;
+            }
+
+            return Vector3.Distance(Player.Position, ActiveMonster.Position);
+        }
+
+        /// <summary>
+        /// Which of the players a monster goes after: the one it has while it stands, unless the other is clearly nearer.
+        /// </summary>
+        private void ChooseTarget(ActionMonster ActiveMonster)
+        {
+            if (ActiveMonster.TargetKeepTicks > 0)
+            {
+                --ActiveMonster.TargetKeepTicks;
+            }
+
+            ActionCharacter Target = GetTarget(ActiveMonster.TargetNumber);
+            if (ListPlayer.Count < 2 && Target != null)
+            {
+                return;
+            }
+
+            float BestDistance = float.MaxValue;
+            if (Target != null && Target.HP > 0)
+            {
+                BestDistance = Vector3.Distance(Target.Position, ActiveMonster.Position) * NearerPlayerRate;
+                if (ActiveMonster.TargetKeepTicks > 0)
+                {
+                    return;
+                }
+            }
+
+            foreach (ActionCharacter ActivePlayer in ListPlayer)
+            {
+                float Distance = Vector3.Distance(ActivePlayer.Position, ActiveMonster.Position);
+                if (ActivePlayer.CharacterId != ActiveMonster.TargetNumber && ActivePlayer.HP > 0 && Distance < BestDistance)
+                {
+                    BestDistance = Distance;
+                    ActiveMonster.TargetNumber = ActivePlayer.CharacterId;
+                    ActiveMonster.TargetKeepTicks = TargetKeepTicks;
+                }
+            }
         }
 
         /// <summary>
@@ -623,6 +700,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void ThinkHost(Vector3 CameraPosition)
         {
             this.CameraPosition = CameraPosition;
+            int RankLimit = PriorityLimit * Math.Max(1, ListPlayer.Count);
             ++BattleTimer;
             for (int M = 0; M < MonsterCount; ++M)
             {
@@ -639,12 +717,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
 
                 ActiveMonster.StepStatus();
+                ChooseTarget(ActiveMonster);
                 ActionCharacter Target = GetTarget(ActiveMonster.TargetNumber);
                 if (Target != null)
                 {
                     ActiveMonster.TargetDistance = Vector3.Distance(Target.Position, ActiveMonster.Position);
                     ActiveMonster.CameraDistance = Vector3.Distance(CameraPosition, ActiveMonster.Position);
-                    if (ActiveMonster.State != ActionMonster.StateDead && ActiveMonster.CheckView(PriorityLimit) == ActionMonster.ViewOut)
+                    foreach (Vector3 OtherCameraPosition in ListCameraPosition)
+                    {
+                        ActiveMonster.CameraDistance = Math.Min(ActiveMonster.CameraDistance, Vector3.Distance(OtherCameraPosition, ActiveMonster.Position));
+                    }
+
+                    if (ActiveMonster.State != ActionMonster.StateDead && ActiveMonster.CheckView(RankLimit) == ActionMonster.ViewOut)
                     {
                         continue;
                     }
@@ -693,9 +777,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void ThinkHeld(ActionMonster HeldMonster)
         {
-            if (Player != null)
+            if (HeldMonster.Holder != null)
             {
-                HeldMonster.CatchWorld = Player.GetCatchWorld();
+                HeldMonster.CatchWorld = HeldMonster.Holder.GetCatchWorld();
             }
 
             HeldMonster.RunScript();
@@ -732,6 +816,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ActiveMonster.CatchState = ActionMonster.CatchHeld;
                 ActiveMonster.NoHitTime = 0;
                 ActiveMonster.RequestedProgram = ActionMonster.ProgramCatch;
+                ActiveMonster.Holder = Player;
                 if (Player != null)
                 {
                     ActiveMonster.CatchWorld = Player.GetCatchWorld();
@@ -790,6 +875,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Player.UpdateDamagePositions();
             }
 
+            foreach (ActionCharacter ActivePlayer in ListPlayer)
+            {
+                if (ActivePlayer != Player)
+                {
+                    ActivePlayer.UpdateDamagePositions();
+                }
+            }
+
             for (int M = 0; M < MonsterCount; ++M)
             {
                 if (ArrayMonster[M] != null)
@@ -820,6 +913,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 && IsBodyOverlapping(Next, Center, MovingMonster.BodyHeight, MovingMonster.BodyWidth, Player.Position, Player.BodyHeight, Player.BodyWidth))
             {
                 Push = Vector3.Zero;
+            }
+
+            foreach (ActionCharacter ActivePlayer in ListPlayer)
+            {
+                if (ActivePlayer != Player && MovingMonster.CatchState != ActionMonster.CatchThrown
+                    && IsBodyOverlapping(Next, Center, MovingMonster.BodyHeight, MovingMonster.BodyWidth, ActivePlayer.Position, ActivePlayer.BodyHeight,
+                        ActivePlayer.BodyWidth))
+                {
+                    Push = Vector3.Zero;
+                }
             }
 
             for (int M = 0; M < MonsterCount; ++M)
@@ -981,7 +1084,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
-                float Distance = ActiveMonster.TargetDistance;
+                float Distance = GetPlayerDistance(ActiveMonster);
                 if (Distance < LockOnRange || ActiveMonster.Definition.IsBoss)
                 {
                     if (!(BestDistance <= Distance) || ActiveMonster.Definition.IsBoss)
@@ -1011,7 +1114,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return true;
             }
 
-            return Target.TargetDistance <= Range;
+            return GetPlayerDistance(Target) <= Range;
         }
 
         /// <summary>
@@ -1123,7 +1226,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
 
                 FloorTask.AddHit(Hit.Hit.Kind);
+                ActionCharacter TurnPlayer = Player;
+                if (GetTarget(Hit.Owner) != null)
+                {
+                    Player = GetTarget(Hit.Owner);
+                }
+
                 TakeHit(ActiveMonster, Hit);
+                Player = TurnPlayer;
 
                 if ((ActiveMonster.RequestedProgram == ActionMonster.ProgramDamage || ActiveMonster.RequestedProgram == ActionMonster.ProgramKnock)
                     && (Hit.Hit.HitFlags & ActionHit.HitStun) != 0)

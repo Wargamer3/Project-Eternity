@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AthleticsManeuverRules.FreeManeuverHand(Character);
             }
 
-            Target.Combat.HoldWithGrapple(Character, false, OverworldEncounter.GetMeleeReachUnits(Character, Target, GripWeapon), GripWeapon == null);
+            Target.Combat.HoldWithGrapple(Character, false, OverworldEncounter.GetMeleeReachUnits(Character, Target, GripWeapon), GripWeapon);
             OverworldEncounter.FaceStrikeTarget(Target, Character);
             Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" grabs ").AddCombatant(Target).AddText("."));
             AthleticsManeuverRules.OfferGrapple(Fight, Character, Target, GripWeapon, StrikeDegree.Success);

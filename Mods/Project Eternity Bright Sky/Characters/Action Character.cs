@@ -579,6 +579,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int TargetNumber;
 
         /// <summary>
+        /// Its number among the characters of the floor: 0, or 1 for the second player's.
+        /// </summary>
+        public int CharacterId;
+
+        /// <summary>
         /// The game's life has fractions and shows them rounded up: what it has under HP, less than 1.
         /// </summary>
         private float MissingHP;
@@ -802,6 +807,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Position = Position;
             this.Facing = Facing;
             OldPosition = Position;
+            CharacterId = ActionCollisionPrimitive.PlayerCharacterId;
 
             Machine = null;
             if (Script != null)
@@ -978,13 +984,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         ProgramNumber = ProgramRunning;
                     }
                 }
-                else
+                else if (!Machine.IsEnd)
                 {
                     Machine.Resume(this, null);
-                    if (Machine.IsEnd)
-                    {
-                        ProgramNumber = ProgramMain;
-                    }
+                }
+
+                // The character lies where it fell: the game's event stops it there.
+                if (ProgramNumber == ProgramRunning && Machine.IsEnd && !IsDeathRequested)
+                {
+                    ProgramNumber = ProgramMain;
                 }
             }
 
@@ -1239,7 +1247,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 IsMeleeHit = false;
             }
 
-            if ((HP <= 0 || IsFormSpent) && !IsDeathRequested)
+            if (HP > 0 && !IsFormSpent)
+            {
+                IsDeathRequested = false;
+            }
+            else if (!IsDeathRequested)
             {
                 IsDeathRequested = true;
                 DamageRequest = DamageRequestDead;
@@ -1293,7 +1305,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                             continue;
                         }
 
-                        ActiveDamage.Primitive = Monsters.Primitives.Create(Hit, ActionCollisionPrimitive.PlayerCharacterId);
+                        ActiveDamage.Primitive = Monsters.Primitives.Create(Hit, CharacterId);
                         if (ActiveDamage.Primitive != null)
                         {
                             Vector3 Start;
@@ -1527,7 +1539,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             GetHitSpheres();
-            ActionCollisionPrimitive Hit = Monsters.Primitives.CheckHit(ActionCollisionPrimitive.PlayerCharacterId, ListSpherePosition, ListSphereSize);
+            ActionCollisionPrimitive Hit = Monsters.Primitives.CheckHit(CharacterId, ListSpherePosition, ListSphereSize);
             if (Hit == null)
             {
                 return false;
@@ -1596,7 +1608,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ActionEffect Glow = CreateEffectAt(ItemGlowEffectName, Position);
                 if (Glow != null)
                 {
-                    Glow.TargetId = ActionCollisionPrimitive.PlayerCharacterId;
+                    Glow.TargetId = CharacterId;
                 }
 
                 PlaySystemSound(SystemSoundRecover);
@@ -1640,11 +1652,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 if (!IsGuarded)
                 {
-                    Monsters.DamageScores.SetPlayerDamage((int)Damage, BodyHeight);
+                    Monsters.DamageScores.SetPlayerDamage(CharacterId, (int)Damage, BodyHeight);
                 }
                 else if (Damage > 0f)
                 {
-                    Monsters.DamageScores.SetPlayerDamage((int)Damage, 0f);
+                    Monsters.DamageScores.SetPlayerDamage(CharacterId, (int)Damage, 0f);
                 }
             }
 
@@ -1769,7 +1781,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 if (Monsters.DamageScores != null)
                 {
-                    Monsters.DamageScores.SetPlayerDamage(PoisonDamage, BodyHeight);
+                    Monsters.DamageScores.SetPlayerDamage(CharacterId, PoisonDamage, BodyHeight);
                 }
 
                 Palette.Set(0x60, 0x20, 0x60, 1, 30, 0);
@@ -1881,10 +1893,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (Monsters.Effects != null)
             {
-                ActionEffect Glow = Monsters.Effects.Create(ItemGlowEffectName, Character, ActionCollisionPrimitive.PlayerCharacterId, false);
+                ActionEffect Glow = Monsters.Effects.Create(ItemGlowEffectName, Character, CharacterId, false);
                 if (Glow != null)
                 {
-                    Glow.TargetId = ActionCollisionPrimitive.PlayerCharacterId;
+                    Glow.TargetId = CharacterId;
                     Glow.SetValue(0, ActiveItems.GlowKind);
                 }
             }
@@ -1904,7 +1916,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            ThrowEffect = Monsters.Effects.Create(ThrowItemEffectName, Character, ActionCollisionPrimitive.PlayerCharacterId, true,
+            ThrowEffect = Monsters.Effects.Create(ThrowItemEffectName, Character, CharacterId, true,
                 ActiveItems.GetThrowModel(Slot.ItemNumber));
             if (ThrowEffect == null)
             {
@@ -1977,7 +1989,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return null;
             }
 
-            ActionEffect NewEffect = Monsters.Effects.Create(EffectName, Character, ActionCollisionPrimitive.PlayerCharacterId, false);
+            ActionEffect NewEffect = Monsters.Effects.Create(EffectName, Character, CharacterId, false);
             if (NewEffect != null)
             {
                 NewEffect.WorkVector1 = EffectPosition;
@@ -4017,7 +4029,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ActionCollisionPrimitive Primitive = null;
             if (Hit != null)
             {
-                Primitive = Monsters.Primitives.Create(Hit, ActionCollisionPrimitive.PlayerCharacterId);
+                Primitive = Monsters.Primitives.Create(Hit, CharacterId);
             }
 
             if (Primitive != null)
@@ -4191,6 +4203,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void ThrowStone()
         {
+            if (HoldType == HoldStone && HeldStone != null && Monsters.RandomStones.PotStone != HeldStone)
+            {
+                // The other player lifted a stone of its own since.
+                Monsters.RandomStones.Hold(HeldStone);
+            }
+
             Monsters.RandomStones.Throw(Facing, Character.GetHit(ActionRandomStones.StoneHitName), Monsters.Primitives);
         }
 
@@ -4288,7 +4306,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return null;
             }
 
-            ActionCollisionPrimitive Primitive = Monsters.Primitives.Create(Hit, ActionCollisionPrimitive.PlayerCharacterId);
+            ActionCollisionPrimitive Primitive = Monsters.Primitives.Create(Hit, CharacterId);
             if (Primitive != null)
             {
                 Primitive.Range = Range;
@@ -4742,7 +4760,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 151: // _ESM_SET_VECT1(slot, x, y, z): a negative slot is the last effect started
                     if (Monsters.Effects != null)
                     {
-                        Monsters.Effects.SetWorkVector1(ActionCollisionPrimitive.PlayerCharacterId, Math.Max(-1, Machine.GetInteger(A)), GetScriptVector(Machine, A + 1));
+                        Monsters.Effects.SetWorkVector1(CharacterId, Math.Max(-1, Machine.GetInteger(A)), GetScriptVector(Machine, A + 1));
                     }
 
                     break;
@@ -4750,7 +4768,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 152: // _ESM_SET_VECT2
                     if (Monsters.Effects != null)
                     {
-                        Monsters.Effects.SetWorkVector2(ActionCollisionPrimitive.PlayerCharacterId, Math.Max(-1, Machine.GetInteger(A)), GetScriptVector(Machine, A + 1));
+                        Monsters.Effects.SetWorkVector2(CharacterId, Math.Max(-1, Machine.GetInteger(A)), GetScriptVector(Machine, A + 1));
                     }
 
                     break;
@@ -4758,7 +4776,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 153: // _ESM_FINISH: the effect in that slot starts its program 300
                     if (Monsters.Effects != null && Machine.GetInteger(A) >= 0)
                     {
-                        Monsters.Effects.SetProgram(ActionCollisionPrimitive.PlayerCharacterId, Machine.GetInteger(A), ActionEffect.ProgramFinish);
+                        Monsters.Effects.SetProgram(CharacterId, Machine.GetInteger(A), ActionEffect.ProgramFinish);
                     }
 
                     break;
@@ -4766,7 +4784,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 154: // _ESM_DELETE
                     if (Monsters.Effects != null && Machine.GetInteger(A) >= 0)
                     {
-                        Monsters.Effects.DeleteSlot(ActionCollisionPrimitive.PlayerCharacterId, Machine.GetInteger(A));
+                        Monsters.Effects.DeleteSlot(CharacterId, Machine.GetInteger(A));
                     }
 
                     break;
@@ -4897,7 +4915,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void TurnToTarget(float Radius, float Divisor)
         {
             ActionMonster Target = Monsters.GetMonster(TargetNumber);
-            if (Target == null || !(Target.TargetDistance < Radius + Radius + Target.BodyWidth))
+            if (Target == null || !(Monsters.GetPlayerDistance(Target) < Radius + Radius + Target.BodyWidth))
             {
                 return;
             }
@@ -4919,11 +4937,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             string EffectName = Machine.GetString(A);
             if (ArgumentCount == 1)
             {
-                Monsters.Effects.Create(EffectName, Character, ActionCollisionPrimitive.PlayerCharacterId, false);
+                Monsters.Effects.Create(EffectName, Character, CharacterId, false);
             }
             else if (ArgumentCount == 2)
             {
-                ActionEffect NewEffect = Monsters.Effects.Create(EffectName, Character, ActionCollisionPrimitive.PlayerCharacterId, true);
+                ActionEffect NewEffect = Monsters.Effects.Create(EffectName, Character, CharacterId, true);
                 if (NewEffect != null)
                 {
                     Machine.SetInteger(A + 1, NewEffect.Slot);
@@ -4938,11 +4956,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MonsterScriptValue.ValueKinds Kind = Machine.GetKind(A + 2);
             if (Kind == MonsterScriptValue.ValueKinds.Integer)
             {
-                Monsters.Effects.SetValue(ActionCollisionPrimitive.PlayerCharacterId, Slot, Index, Machine.GetInteger(A + 2));
+                Monsters.Effects.SetValue(CharacterId, Slot, Index, Machine.GetInteger(A + 2));
             }
             else if (Kind == MonsterScriptValue.ValueKinds.Float)
             {
-                Monsters.Effects.SetValue(ActionCollisionPrimitive.PlayerCharacterId, Slot, Index, BitConverter.SingleToInt32Bits(Machine.GetFloat(A + 2)));
+                Monsters.Effects.SetValue(CharacterId, Slot, Index, BitConverter.SingleToInt32Bits(Machine.GetFloat(A + 2)));
             }
         }
 

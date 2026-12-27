@@ -33,9 +33,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Plans the path of a move that can pass through what the crossing holds, as the space of an enemy, instead of going around it.
-        public FollowPath PlanPath(MapInfo Chunk, Vector3 Goal, SpaceCrossing Crossing)
+        public FollowPath PlanPath(MapInfo Chunk, Vector3 Goal, bool Hurried, SpaceCrossing Crossing)
         {
-            return PlanPathWithGait(Chunk, Goal, PrefersRunning(), Crossing);
+            return PlanPathWithGait(Chunk, Goal, Hurried || PrefersRunning(), Crossing);
         }
 
         // True when the objective the character pursues is urgent or one of its personalities prefers running.

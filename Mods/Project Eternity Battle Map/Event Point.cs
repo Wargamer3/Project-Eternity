@@ -121,7 +121,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         #region Properties
 
 #if !WINDOWS_UAP
-        [Editor(typeof(Selectors.MapSelector), typeof(UITypeEditor))]
+        [Editor(typeof(Selectors.MapWithTypeSelector), typeof(UITypeEditor))]
 #endif
         [CategoryAttribute("Map Switch Attributes"),
         DescriptionAttribute(".")]
@@ -172,9 +172,12 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         #region Properties
 
-        [CategoryAttribute("Map Switch Attributes"),
-        DescriptionAttribute(".")]
+        [CategoryAttribute("Teleporter Attributes"),
+        DescriptionAttribute("The square where the units come out, counted from the first square of the map. It can be on a platform, before the first square or after the last one.")]
         public Point OtherMapEntryPoint { get; set; }
+
+        [CategoryAttribute("Teleporter Attributes"),
+        DescriptionAttribute("The layer of the square where the units come out, counted from the first layer of the map.")]
         public int OtherMapEntryLayer { get; set; }
 
         #endregion

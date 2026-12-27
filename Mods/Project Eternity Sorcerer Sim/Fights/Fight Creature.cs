@@ -9,7 +9,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
 {
     /// <summary>
     /// Sets a creature of the bestiary against the sorcerer, in real time. It takes the place of the one who lives in the world under its look, who goes back to
-    /// its nest meanwhile. This panel stays under those of the fight and tells how it went once they are gone.
+    /// its nest meanwhile. The companion of the sorcerer fights beside them. This panel stays under those of the fight and tells how it went once they are gone.
     /// </summary>
     public sealed class ActionPanelFightCreature : ActionPanelLifeSimPlayer
     {
@@ -64,7 +64,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         {
             if (Encounter == null)
             {
-                if (Creature.Animation.BodyModel != null)
+                if (Creature.Animation.BodyModel != null && !PlayingSorcerers.GetSorcerer(Fighter).IsCompanionComing())
                 {
                     SendResidentToNest();
                     StartFight();
@@ -89,6 +89,12 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             Creature.Combat.HiddenFromBattle = false;
             List<PlayerCharacter> ListCombatant = new List<PlayerCharacter>();
             ListCombatant.Add(Fighter);
+            PlayerCharacter CompanionBody = PlayingSorcerers.GetSorcerer(Fighter).CompanionBody;
+            if (CompanionBody != null)
+            {
+                ListCombatant.Add(CompanionBody);
+            }
+
             ListCombatant.Add(Creature);
             Encounter = new OverworldEncounter(ListCombatant, MapManager.Encounters.Relations, true);
             MapManager.Encounters.StartEncounter(Encounter);
@@ -97,11 +103,19 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         // Nothing heals wounds in this world, so the sorcerer gets up with all their strength, whoever won.
         private void FinishFight()
         {
-            bool HasWon = Fighter.CurrentHP > 0;
-            Creature.SharedMapContex.CurrentMapInfo.Drop(Creature);
-            if (MapManager.Physics.Drives(Creature))
+            // Their companion can still win once they are down.
+            bool HasWon = Creature.CurrentHP <= 0;
+            if (HasWon)
             {
-                MapManager.Physics.Release(Creature);
+                PlayingSorcerers.GetSorcerer(Fighter).BeatenCreature = Creature;
+            }
+            else
+            {
+                Creature.SharedMapContex.CurrentMapInfo.Drop(Creature);
+                if (MapManager.Physics.Drives(Creature))
+                {
+                    MapManager.Physics.Release(Creature);
+                }
             }
 
             Fighter.Combat.Dead = false;

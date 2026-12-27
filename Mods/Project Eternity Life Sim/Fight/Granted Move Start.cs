@@ -12,7 +12,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private static readonly GrantedMoveRules.Moves[] ArrayMove = new GrantedMoveRules.Moves[]
         {
             GrantedMoveRules.Moves.Stand, GrantedMoveRules.Moves.Stride, GrantedMoveRules.Moves.Travel, GrantedMoveRules.Moves.Fly, GrantedMoveRules.Moves.Teleport,
-            GrantedMoveRules.Moves.Carry, GrantedMoveRules.Moves.Leap, GrantedMoveRules.Moves.Step
+            GrantedMoveRules.Moves.Carry, GrantedMoveRules.Moves.Passage, GrantedMoveRules.Moves.Burrow, GrantedMoveRules.Moves.Glide, GrantedMoveRules.Moves.Leap,
+            GrantedMoveRules.Moves.Step
         };
 
         public static List<GrantedMoveRules.Moves> GetPossibleMoves(OverworldEncounter Encounter, GrantedMove Move)
@@ -58,11 +59,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case GrantedMoveRules.Moves.Fly:
                     return Encounter.CanFlyHere(Mover) && Move.GetDistanceUnits(Kind) > 0f;
 
+                case GrantedMoveRules.Moves.Burrow:
+                    return Encounter.CanStride(Mover) && Move.GetDistanceUnits(Kind) > 0f && DiggableGround.IsAt(Mover, Mover.Position);
+
+                case GrantedMoveRules.Moves.Glide:
+                    return OverworldEncounter.CanLeaveGround(Mover) && Move.GetDistanceUnits(Kind) > 0f;
+
                 case GrantedMoveRules.Moves.Teleport:
                 case GrantedMoveRules.Moves.Carry:
                     return Move.GetDistanceUnits(Kind) > 0f;
 
                 default:
+                    if (Move.Rules.IsCrawl)
+                    {
+                        return Mover.Combat.Prone && !Mover.Combat.Immobilized && !Mover.Combat.Grabbed && Move.GetDistanceUnits(Kind) > 0f;
+                    }
+
                     return Encounter.CanStride(Mover) && Move.GetDistanceUnits(Kind) > 0f;
             }
         }
@@ -75,6 +87,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case GrantedMoveRules.Moves.Fly:
                 case GrantedMoveRules.Moves.Teleport:
                 case GrantedMoveRules.Moves.Carry:
+                case GrantedMoveRules.Moves.Burrow:
+                case GrantedMoveRules.Moves.Passage:
                     return LandingSpace.GetRestingPlace(Mover, Point);
 
                 default:
@@ -96,6 +110,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case GrantedMoveRules.Moves.Fly:
                     return BeginFlight(Encounter, Move, Destination);
+
+                case GrantedMoveRules.Moves.Burrow:
+                case GrantedMoveRules.Moves.Passage:
+                    return StraightPassage.Begin(Encounter, Move, Kind, Destination);
+
+                case GrantedMoveRules.Moves.Glide:
+                    return Gliding.Begin(Encounter, Move, Destination);
 
                 case GrantedMoveRules.Moves.Carry:
                     return BeginCarry(Encounter, Move, Destination);
@@ -179,12 +200,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
+            Move.GroundMovement = Movement;
             Move.Crossing = Movement.Crossing;
             Move.SpentUnits = Movement.SpentUnits;
             if (Move.Rules.IsSneak)
             {
                 Report(Encounter, Mover, "Sneak");
                 return Encounter.BeginSneak(Mover, Movement, Move.Rules.ProvokesReactions, CreatureAction.CreateMove(Mover, "Sneak", CreatureAction.Scopes.Part));
+            }
+
+            if (Move.Rules.IsCrawl)
+            {
+                Report(Encounter, Mover, "Crawl");
+                Movement.IsCrawl = true;
+                Movement.Pace = OverworldEncounter.CrawlPace;
+                return Encounter.BeginGroundMovement(Mover, Movement, 0, Move.Rules.ProvokesReactions, false, false, CreatureAction.CreateMove(Mover, "Crawl", CreatureAction.Scopes.Part));
             }
 
             Report(Encounter, Mover, GetName(Kind));
@@ -242,6 +272,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 case GrantedMoveRules.Moves.Travel:
                     return "Move";
+
+                case GrantedMoveRules.Moves.Passage:
+                    return "Go through";
 
                 case GrantedMoveRules.Moves.Carry:
                     return "Land";

@@ -86,6 +86,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly List<Vector3> ListAvoid;
         private readonly List<int> ListNearSlot;
         private readonly List<float> ListNearDistance;
+        private readonly List<int> ListTalkingSlot;
+
+        /// <summary>
+        /// The second player in the town: the villagers stop for either, and show for either's camera.
+        /// </summary>
+        public bool HasSecondPlayer;
+        public Vector3 SecondPlayerPosition;
+        public Vector3 SecondCameraPosition;
+        public Vector3 SecondCameraDirection;
 
         /// <summary>
         /// The georama's system messages (gedit/system/editsys, the language's), which hold the villagers' names.
@@ -122,8 +131,42 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListAvoid = new List<Vector3>();
             ListNearSlot = new List<int>();
             ListNearDistance = new List<float>();
+            ListTalkingSlot = new List<int>();
+            HasSecondPlayer = false;
+            SecondPlayerPosition = Vector3.Zero;
+            SecondCameraPosition = Vector3.Zero;
+            SecondCameraDirection = Vector3.Forward;
             ResetAppear();
             CreateTables();
+        }
+
+        /// <summary>
+        /// The villagers of a house, in slots of their own, while the town keeps its own outside: who appears where is the same for both.
+        /// </summary>
+        public GeoramaVillagers(GeoramaVillagers TownVillagers)
+        {
+            MapInfo = TownVillagers.MapInfo;
+            Town = TownVillagers.Town;
+            Randomizer = TownVillagers.Randomizer;
+            ArraySlot = new GeoramaVillager[SlotCount];
+            for (int S = 0; S < SlotCount; ++S)
+            {
+                ArraySlot[S] = new GeoramaVillager();
+            }
+
+            ArrayAppear = TownVillagers.ArrayAppear;
+            ArrayAppearDestination = TownVillagers.ArrayAppearDestination;
+            ArrayTimeTable = TownVillagers.ArrayTimeTable;
+            ArraySelect = new int[SlotCount];
+            ListCandidate = new List<int>();
+            ListAvoid = new List<Vector3>();
+            ListNearSlot = new List<int>();
+            ListNearDistance = new List<float>();
+            ListTalkingSlot = new List<int>();
+            HasSecondPlayer = false;
+            SecondPlayerPosition = Vector3.Zero;
+            SecondCameraPosition = Vector3.Zero;
+            SecondCameraDirection = Vector3.Forward;
         }
 
         /// <summary>
@@ -695,6 +738,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             ListNearSlot.Clear();
             ListNearDistance.Clear();
+            ListTalkingSlot.Clear();
             for (int S = 0; S < SlotCount; ++S)
             {
                 GeoramaVillager ActiveSlot = ArraySlot[S];
@@ -715,6 +759,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
+                if (ActiveSlot.IsTalking)
+                {
+                    ActiveSlot.IsSequenceEnabled = false;
+                    ListTalkingSlot.Add(S);
+                    continue;
+                }
+
                 if (!ActiveSlot.Walks)
                 {
                     ActiveSlot.Position = ActiveSlot.HomePosition;
@@ -723,7 +774,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 else
                 {
                     ActiveSlot.IsSequenceEnabled = true;
-                    if (Vector3.Distance(PlayerPosition, ActiveSlot.Position) < FreezeDistance)
+                    if (Vector3.Distance(PlayerPosition, ActiveSlot.Position) < FreezeDistance
+                        || (HasSecondPlayer && Vector3.Distance(SecondPlayerPosition, ActiveSlot.Position) < FreezeDistance))
                     {
                         ActiveSlot.IsSequenceEnabled = false;
                         ActiveSlot.Motion = GeoramaVillager.StandMotion;
@@ -732,13 +784,37 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     SetNextStep(ActiveSlot, Ground);
                 }
 
-                if (Vector3.Dot(ActiveSlot.Position - CameraPosition, CameraDirection) > 0f)
+                bool IsBeforeCamera = Vector3.Dot(ActiveSlot.Position - CameraPosition, CameraDirection) > 0f;
+                float NearestDistance = Vector3.Distance(PlayerPosition, ActiveSlot.Position);
+                if (HasSecondPlayer && Vector3.Dot(ActiveSlot.Position - SecondCameraPosition, SecondCameraDirection) > 0f)
                 {
-                    AddNear(S, Vector3.Distance(PlayerPosition, ActiveSlot.Position));
+                    float SecondDistance = Vector3.Distance(SecondPlayerPosition, ActiveSlot.Position);
+                    if (!IsBeforeCamera || SecondDistance < NearestDistance)
+                    {
+                        NearestDistance = SecondDistance;
+                    }
+
+                    IsBeforeCamera = true;
+                }
+
+                if (IsBeforeCamera)
+                {
+                    AddNear(S, NearestDistance);
                 }
             }
 
-            for (int N = 0; N < ListNearSlot.Count && N < NearCount; ++N)
+            int ShownCount = NearCount;
+            if (HasSecondPlayer)
+            {
+                ShownCount *= 2;
+            }
+
+            foreach (int TalkingSlot in ListTalkingSlot)
+            {
+                ArraySlot[TalkingSlot].IsNearCamera = true;
+            }
+
+            for (int N = 0; N < ListNearSlot.Count && N < ShownCount; ++N)
             {
                 if (ListNearDistance[N] < NearDistance)
                 {

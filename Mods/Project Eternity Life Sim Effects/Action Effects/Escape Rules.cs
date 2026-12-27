@@ -50,7 +50,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Binding = Creature.Combat.GetEscapableCondition();
             }
 
-            StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Creature, Check.Kind, Check.SkillName, Natural, Check.Modifier, Penalty, GetDifficulty(Obstacle, Binding));
+            StrikeDegree Degree = FightRoll.RollCheck(Creature, null, Check.Kind, Check.SkillName, Natural, Check.Modifier, Penalty, GetDifficulty(Obstacle, Binding), RollNames.Escape);
+            Creature.ActiveSpells.EndSpellsForAction(RollNames.Escape);
             if (EscapesFreely(Creature, Binding))
             {
                 Degree = StrikeDegree.Success;
@@ -73,6 +74,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Fight.Report(new CombatLogLine().AddCombatant(Creature).AddText(" used ").AddAction("Escape").AddText(" against " + ObstacleName + ": ").AddDegree(Degree).AddText("."));
+            if (Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess)
+            {
+                Fight.OfferEscape(Creature, Obstacle);
+            }
+
             return Degree;
         }
 

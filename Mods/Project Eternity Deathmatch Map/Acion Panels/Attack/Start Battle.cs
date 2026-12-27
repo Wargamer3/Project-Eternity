@@ -9,6 +9,7 @@ using ProjectEternity.Core.Effects;
 using ProjectEternity.Core.Attacks;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.GameScreens.AnimationScreen;
+using ProjectEternity.GameScreens.BattleMapScreen;
 using static ProjectEternity.GameScreens.BattleMapScreen.BattleMap;
 using static ProjectEternity.GameScreens.DeathmatchMapScreen.DeathmatchMap;
 
@@ -456,7 +457,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 }
                 else if (FinalAttack.Pri == WeaponPrimaryProperty.Dash)
                 {
-                    Map.MovementAnimation.Add(FinalActiveSquad, FinalActiveSquad.Position, GetDashPosition(FinalActiveSquad, FinalAttack, FinalTargetSquad));
+                    Map.MovementAnimation.Add(FinalActiveSquad, FinalActiveSquad.Position, GetDashWorldPosition(FinalActiveSquad, FinalAttack, FinalTargetSquad));
                 }
 
                 if (!AttackingResult.ArrayResult[0].AttackMissed)
@@ -538,19 +539,35 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             InitPlayerBattle(false);
         }
 
-        private Vector3 GetDashPosition(Squad ActiveSquad, Attack FinalAttack, Squad TargetSquad)
+        private Vector3 GetDashWorldPosition(Squad ActiveSquad, Attack FinalAttack, Squad TargetSquad)
         {
-            Vector3 FinalPosition = ActiveSquad.Position;
+            Vector3 GridDistance = Map.ConvertToGridPosition(TargetSquad.Position) - Map.ConvertToGridPosition(ActiveSquad.Position);
 
-            float DiffX = TargetSquad.X - ActiveSquad.X;
-            float DiffY = TargetSquad.Y - ActiveSquad.Y;
+            float DiffX = GridDistance.X;
+            float DiffY = GridDistance.Y;
             int MovementX = Math.Min(FinalAttack.DashMaxReach, (int)Math.Abs(DiffX) - 1);
             int MovementY = Math.Min(FinalAttack.DashMaxReach, (int)Math.Abs(DiffY) - 1);
 
-            FinalPosition = new Vector3(ActiveSquad.X + MovementX * Math.Sign(DiffX), ActiveSquad.Y + MovementY * Math.Sign(DiffY), ActiveSquad.Z);
-            ActiveSquad.SetPosition(FinalPosition);
+            Terrain FinalTerrain = Map.GetTerrain(ActiveSquad.Position);
+            int DashLength = Math.Max(MovementX, MovementY);
 
-            return FinalPosition;
+            for (int D = 1; D <= DashLength; ++D)
+            {
+                Terrain NextTerrain = Map.GetNeighbourTerrain(ActiveSquad.Position, Math.Min(D, MovementX) * Math.Sign(DiffX), Math.Min(D, MovementY) * Math.Sign(DiffY), 0);
+
+                //A wall, a hole or another squad stops the dash.
+                if (NextTerrain == null || NextTerrain.TerrainTypeIndex == Core.Units.UnitStats.TerrainWallIndex || NextTerrain.TerrainTypeIndex == Core.Units.UnitStats.TerrainVoidIndex
+                    || Map.CheckForObstacleAtPosition(NextTerrain.WorldPosition, Vector3.Zero))
+                {
+                    break;
+                }
+
+                FinalTerrain = NextTerrain;
+            }
+
+            ActiveSquad.SetPosition(Map.GetCenterWorldPosition(FinalTerrain));
+
+            return FinalTerrain.WorldPosition;
         }
 
         private void HandleKnockback(int ActivePlayerIndex, int ActiveSquadIndex, Squad ActiveSquad, Attack FinalAttack, int TargetPlayerIndex, int TargetSquadIndex, Squad TargetSquad)

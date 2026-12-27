@@ -195,6 +195,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The player is taken elsewhere: the menu is gone at once.
+        /// </summary>
+        public void CloseAtOnce()
+        {
+            Step = Steps.Closed;
+        }
+
+        /// <summary>
         /// Whether the board's script was imported.
         /// </summary>
         public bool IsReady

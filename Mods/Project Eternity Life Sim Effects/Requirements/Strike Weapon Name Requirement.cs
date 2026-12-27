@@ -34,7 +34,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Weapon StrikeWeapon = Params.BattleContext.Roll.Weapon;
 
-            return StrikeWeapon != null && string.Equals(StrikeWeapon.Name, _WeaponName, StringComparison.OrdinalIgnoreCase);
+            if (StrikeWeapon == null)
+            {
+                return false;
+            }
+
+            foreach (string AllowedName in _WeaponName.Split('|'))
+            {
+                if (string.Equals(StrikeWeapon.Name, AllowedName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public override BaseSkillRequirement Copy()
@@ -56,7 +69,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Strike")]
-        [Description("Name of the weapon or unarmed attack the Strike must be made with.")]
+        [Description("Name of the weapon or unarmed attack the Strike must be made with. Several names are separated by |, such as Claw|Claws.")]
         [DefaultValue("")]
         public string WeaponName
         {

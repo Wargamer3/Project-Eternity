@@ -27,6 +27,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly int[] ArrayKeptVoice;
         private readonly int[] ArrayKeptLength;
         private readonly int[] ArrayKeptStep;
+        private readonly int[] ArrayKeptVoiceSet;
+
+        /// <summary>
+        /// The voice of the character that makes the next sounds.
+        /// </summary>
+        public int VoiceSet;
 
         public DungeonSounds()
         {
@@ -35,6 +41,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ArrayKeptVoice = new int[KeptSoundCount];
             ArrayKeptLength = new int[KeptSoundCount];
             ArrayKeptStep = new int[KeptSoundCount];
+            ArrayKeptVoiceSet = new int[KeptSoundCount];
+            VoiceSet = 0;
 
             for (int K = 0; K < KeptSoundCount; ++K)
             {
@@ -42,12 +50,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        private void AddRequest(DungeonSoundRequest NewRequest)
+        {
+            NewRequest.VoiceSet = VoiceSet;
+            ListRequest.Add(NewRequest);
+        }
+
         /// <summary>
         /// SndSePlay(number, -1, 0): the sound at its default volume, in the middle.
         /// </summary>
         public void Play(int SoundNumber)
         {
-            ListRequest.Add(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.Play, SoundNumber, 0));
+            AddRequest(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.Play, SoundNumber, 0));
         }
 
         /// <summary>
@@ -55,7 +69,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void PlayAt(int SoundNumber, Vector3 Position, float Near, float Far)
         {
-            ListRequest.Add(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.Play, SoundNumber, 0, Position, Near, Far));
+            AddRequest(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.Play, SoundNumber, 0, Position, Near, Far));
         }
 
         /// <summary>
@@ -63,7 +77,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void PlaySilent(int SoundNumber)
         {
-            ListRequest.Add(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.PlaySilent, SoundNumber, 0));
+            AddRequest(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.PlaySilent, SoundNumber, 0));
         }
 
         /// <summary>
@@ -71,7 +85,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void PlaySpecial(int SpecialNumber)
         {
-            ListRequest.Add(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.PlaySpecial, SpecialNumber, 0));
+            AddRequest(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.PlaySpecial, SpecialNumber, 0));
         }
 
         /// <summary>
@@ -79,7 +93,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void StopSpecial(int SpecialNumber)
         {
-            ListRequest.Add(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.StopSpecial, SpecialNumber, 0));
+            AddRequest(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.StopSpecial, SpecialNumber, 0));
         }
 
         /// <summary>
@@ -87,7 +101,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void PlaceSpecial(int SpecialNumber, Vector3 Position, float Near, float Far)
         {
-            ListRequest.Add(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.PlaceSpecial, SpecialNumber, 0, Position, Near, Far));
+            AddRequest(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.PlaceSpecial, SpecialNumber, 0, Position, Near, Far));
         }
 
         /// <summary>
@@ -95,7 +109,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Stop(int SoundNumber, int Voice)
         {
-            ListRequest.Add(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.Stop, SoundNumber, Voice));
+            AddRequest(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.Stop, SoundNumber, Voice));
         }
 
         /// <summary>
@@ -103,7 +117,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Place(int SoundNumber, int Voice, Vector3 Position, float Near, float Far)
         {
-            ListRequest.Add(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.Place, SoundNumber, Voice, Position, Near, Far));
+            AddRequest(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.Place, SoundNumber, Voice, Position, Near, Far));
         }
 
         /// <summary>
@@ -111,7 +125,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Mix(int SoundNumber, int Voice, float Volume, float Pan)
         {
-            ListRequest.Add(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.Mix, SoundNumber, Voice, Volume, Pan));
+            AddRequest(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.Mix, SoundNumber, Voice, Volume, Pan));
         }
 
         /// <summary>
@@ -119,7 +133,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Silence(int SoundNumber, int Voice)
         {
-            ListRequest.Add(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.Silence, SoundNumber, Voice));
+            AddRequest(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.Silence, SoundNumber, Voice));
         }
 
         /// <summary>
@@ -153,6 +167,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ArrayKeptVoice[Slot] = Voice;
             ArrayKeptLength[Slot] = Length;
             ArrayKeptStep[Slot] = 0;
+            ArrayKeptVoiceSet[Slot] = VoiceSet;
         }
 
         /// <summary>
@@ -176,6 +191,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Step()
         {
+            int CurrentVoiceSet = VoiceSet;
             for (int K = 0; K < KeptSoundCount; ++K)
             {
                 if (ArrayKeptNumber[K] == FreeSlot)
@@ -185,7 +201,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 if (ArrayKeptStep[K] == 0)
                 {
-                    ListRequest.Add(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.Play, ArrayKeptNumber[K], ArrayKeptVoice[K]));
+                    VoiceSet = ArrayKeptVoiceSet[K];
+                    AddRequest(new DungeonSoundRequest(DungeonSoundRequest.RequestKinds.Play, ArrayKeptNumber[K], ArrayKeptVoice[K]));
+                    VoiceSet = CurrentVoiceSet;
                 }
 
                 if (ArrayKeptStep[K] >= ArrayKeptLength[K])

@@ -907,6 +907,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Restock();
         }
 
+        protected override void PutHeldBack()
+        {
+            if (HeldState == ShopGoodState)
+            {
+                Held = null;
+                HeldState = EmptyState;
+            }
+
+            ReturnHeldToFreeCell();
+        }
+
         protected override void OnFadedOut()
         {
             CancelMarks();

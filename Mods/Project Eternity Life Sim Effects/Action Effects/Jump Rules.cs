@@ -31,17 +31,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             JumpModifiers Modifiers = Character.Combat.GetJumpModifiers();
             if (Jump == EncounterJumpEffect.Jumps.Leap)
             {
-                int SpellLeapFeet = Character.ActiveSpells.GetLeapFeet();
-                if (SpellLeapFeet > 0)
+                int SetLeapFeet = Math.Max(Character.ActiveSpells.GetLeapFeet(), Character.Combat.OwnLeapFeet);
+                if (SetLeapFeet > 0)
                 {
-                    return new FixedLeap(SpellLeapFeet).GetOutcome(Character, Vertical, RunUpFeet, Natural);
+                    return new FixedLeap(SetLeapFeet).GetOutcome(Character, Vertical, RunUpFeet, Natural);
                 }
 
                 return GetLeap(Character, Speed, Vertical, Modifiers, false, "lands.", Character.Combat.JumpDistanceBonusFeet);
             }
 
             bool High = Jump == EncounterJumpEffect.Jumps.HighJump || Jump == EncounterJumpEffect.Jumps.StandingHighJump || Jump == EncounterJumpEffect.Jumps.WallHighJump;
-            if (HasRunUp && RunUpFeet < 10f)
+            if (HasRunUp && RunUpFeet < 10f && !Character.Combat.JumpsWithoutRunUp)
             {
                 return GetLeap(Character, Speed, High, Modifiers, false, "automatically fails the check with a run-up under 10 feet.");
             }
@@ -55,7 +55,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             // A status penalty to jumps alone, as on churning sand, doesn't add up with the status penalty already counted in the Athletics modifier.
             int JumpStatusPenalty = Math.Max(0, Character.Combat.StatusPenalty("Jump") - Character.Combat.GetAthleticsStatusPenalty());
-            int Athletics = Character.Combat.GetAthleticsModifier() - Character.Combat.CircumstancePenalty("Athletics") - JumpStatusPenalty;
+            int Athletics = Character.Combat.GetAthleticsModifier() + Character.Combat.GetJumpHelpBonus() - Character.Combat.CircumstancePenalty("Athletics") - JumpStatusPenalty;
             // One that doesn't roll its jump knows how far it goes.
             if (Character.Combat.AssuredChecks.IsChosen("Athletics"))
             {
@@ -80,12 +80,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CharacterCombat Combat = Character.Combat;
             if (High)
             {
-                int Height = Math.Min(LimitFeet, Total / 5 * 5 + Modifiers.VerticalFeet) + Combat.JumpDistanceBonusFeet;
+                int Height = Math.Min(LimitFeet, Total / 5 * 5 + Modifiers.VerticalFeet) + Combat.GetJumpSuccessBonusFeet(true);
                 return new JumpOutcome(5 + Combat.LeapHorizontalBonusFeet, Height, false, Result);
             }
 
             int Distance = Total / 5 * 5 + Modifiers.HorizontalFeet + Combat.LeapHorizontalBonusFeet + Combat.LongJumpBonusFeet;
-            return new JumpOutcome(Math.Min(LimitFeet, Distance * Combat.LongJumpMultiplier) + Combat.JumpDistanceBonusFeet, 0, false, Result);
+            return new JumpOutcome(Math.Min(LimitFeet, Distance * Combat.LongJumpMultiplier) + Combat.GetJumpSuccessBonusFeet(false), 0, false, Result);
         }
 
         // Where the jump lands once its Athletics check has the degree.
@@ -102,10 +102,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 switch (Degree)
                 {
                     case StrikeDegree.CriticalSuccess:
-                        return new JumpOutcome(10 + Character.Combat.LeapHorizontalBonusFeet, 8 + Modifiers.VerticalFeet + Character.Combat.JumpDistanceBonusFeet, false, Result);
+                        return new JumpOutcome(10 + Character.Combat.LeapHorizontalBonusFeet, 8 + Modifiers.VerticalFeet + Character.Combat.GetJumpSuccessBonusFeet(true), false, Result);
 
                     case StrikeDegree.Success:
-                        return new JumpOutcome(5 + Character.Combat.LeapHorizontalBonusFeet, 5 + Modifiers.VerticalFeet + Character.Combat.JumpDistanceBonusFeet, false, Result);
+                        return new JumpOutcome(5 + Character.Combat.LeapHorizontalBonusFeet, 5 + Modifiers.VerticalFeet + Character.Combat.GetJumpSuccessBonusFeet(true), false, Result);
 
                     case StrikeDegree.CriticalFailure:
                         return new JumpOutcome(0, 0, true, Result);
@@ -119,7 +119,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 int Distance = Math.Max(0, Total / 5 * 5) + Modifiers.HorizontalFeet + Character.Combat.LeapHorizontalBonusFeet + Character.Combat.LongJumpBonusFeet;
 
-                return new JumpOutcome(Math.Min(LimitFeet, Distance * Character.Combat.LongJumpMultiplier) + Character.Combat.JumpDistanceBonusFeet, 0, false, Result);
+                return new JumpOutcome(Math.Min(LimitFeet, Distance * Character.Combat.LongJumpMultiplier) + Character.Combat.GetJumpSuccessBonusFeet(false), 0, false, Result);
             }
 
             return GetLeap(Character, Speed, false, Modifiers, Degree == StrikeDegree.CriticalFailure, Result);

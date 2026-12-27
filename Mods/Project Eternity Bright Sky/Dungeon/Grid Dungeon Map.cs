@@ -77,7 +77,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             GridDungeonMapCell ActiveCell = null;
-            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(Encoding.Latin1.GetString(File.ReadAllBytes(MapPath))))
+            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(LatinText.Encoding.GetString(File.ReadAllBytes(MapPath))))
             {
                 switch (ActiveStatement.Tag)
                 {

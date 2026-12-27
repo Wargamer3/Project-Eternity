@@ -21,7 +21,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             this.ArrayIndex = ArrayIndex;
             TriangleCount = ArrayIndex.Length / 3;
 
-            CollisionBox = new BoundingBox(ArrayVertex[0].Position, ArrayVertex[3].Position - new Vector3(0, 32, 0));
+            CollisionBox = new BoundingBox(ArrayVertex[0].Position, ArrayVertex[ArrayVertex.Length - 1].Position - new Vector3(0, 32, 0));
         }
 
         public Tile3D(Tile3D Clone)

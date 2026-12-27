@@ -620,13 +620,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A night lamp is on while the sun is below the horizon, where the sky's own light has faded.
         public static bool IsLampOn(FurnitureItem Lamp)
         {
-            return IsAlwaysOn(Lamp) || SkyDraw.SunDirection.Y < 0f;
+            return IsAlwaysOn(Lamp) || !SkyDraw.IsSunUp;
         }
 
         public static void Gather(IList<MapInfo> Maps, Vector3 Eye, Matrix View, Matrix Projection, GraphicsDevice Device)
         {
             Count = 0;
-            if (!PictureOptions.Lamps || Device == null)
+            // The lights of a scene shine even where the player turned the lamps of the world off.
+            bool HasSceneLight = SceneWorldLight.ListLamp.Count > 0;
+            if ((!PictureOptions.Lamps && !HasSceneLight) || Device == null)
             {
                 return;
             }
@@ -649,7 +651,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Origin = new Vector2(Pane.X, Pane.Y);
             Grid = new Vector2(TilesX, TilesY);
             HouseLightAtlas Baked = LifeSimRenderResources.Get(Device).HouseLight;
-            if (Maps != null && Pane.Width > 0 && Pane.Height > 0)
+            if (PictureOptions.Lamps && Maps != null && Pane.Width > 0 && Pane.Height > 0)
             {
                 for (int M = 0; M < Maps.Count; M++)
                 {
@@ -711,6 +713,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            GatherSceneLights(Eye, View, Projection, Pane);
             for (int B = 0; B < Count; B++)
             {
                 Stamp(B, Best[B], SpanX[B], SpanY[B], SpanRadius[B], Pane, TilesX, TilesY);
@@ -779,6 +782,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 int Index = Keep(new Vector4(At, Reach), new Vector4(CarriedColor, 0f), Distance);
+                if (Index < 0)
+                {
+                    continue;
+                }
+
+                SpanX[Index] = ScreenX;
+                SpanY[Index] = ScreenY;
+                SpanRadius[Index] = PixelRadius;
+            }
+        }
+
+        // The lights a scene places in the world.
+        static void GatherSceneLights(Vector3 Eye, Matrix View, Matrix Projection, Viewport Pane)
+        {
+            for (int L = 0; L < SceneWorldLight.ListLamp.Count; L++)
+            {
+                Vector4 Lamp = SceneWorldLight.ListLamp[L];
+                float ScreenX;
+                float ScreenY;
+                float PixelRadius;
+                float Distance;
+                if (!Covers(new Vector3(Lamp.X, Lamp.Y, Lamp.Z), Lamp.W, Eye, View, Projection, Pane, out ScreenX, out ScreenY, out PixelRadius, out Distance))
+                {
+                    continue;
+                }
+
+                int Index = Keep(Lamp, new Vector4(SceneWorldLight.ListLampColor[L], 0f), Distance);
                 if (Index < 0)
                 {
                     continue;

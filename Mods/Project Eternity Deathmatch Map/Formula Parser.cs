@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Linq;
 using System.Collections.Generic;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Units;
 using ProjectEternity.Core.Characters;
@@ -14,6 +15,20 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         public DeathmatchFormulaParser(DeathmatchMap Map)
         {
             this.Map = Map;
+        }
+
+        private string GetSquadGridPosition(Squad ActiveSquad)
+        {
+            Vector3 SquadGridPosition = Map.ConvertToGridPosition(ActiveSquad.Position);
+
+            return "[" + SquadGridPosition.X + "," + SquadGridPosition.Y + "]";
+        }
+
+        private bool IsAtGridPosition(Squad ActiveSquad, int GridX, int GridY)
+        {
+            Vector3 SquadGridPosition = Map.ConvertToGridPosition(ActiveSquad.Position);
+
+            return SquadGridPosition.X == GridX && SquadGridPosition.Y == GridY;
         }
 
         protected override string ValueFromVariable(string Input)
@@ -236,8 +251,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                             {
                                 for (int Y = StartY; Y < EndY; ++Y)
                                 {
-                                    if (ListPlayer[P].ListSquad[S].X == X &&
-                                        ListPlayer[P].ListSquad[S].Y == Y)
+                                    if (IsAtGridPosition(ListPlayer[P].ListSquad[S], X, Y))
                                     {
                                         for (int U = ListPlayer[P].ListSquad[S].UnitsAliveInSquad - 1; U >= 0; --U)
                                         {
@@ -278,7 +292,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             {
                 case "position":
                 case "location":
-                    ReturnExpression = "[" + ActiveSquad.X + "," + ActiveSquad.Y + "]";
+                    ReturnExpression = GetSquadGridPosition(ActiveSquad);
                     break;
 
                 case "name":
@@ -468,8 +482,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                             {
                                 for (int Y = StartY; Y <= EndY; ++Y)
                                 {
-                                    if (ListPlayer[P].ListSquad[S].X == X &&
-                                        ListPlayer[P].ListSquad[S].Y == Y)
+                                    if (IsAtGridPosition(ListPlayer[P].ListSquad[S], X, Y))
                                     {
                                         for (int U = ListPlayer[P].ListSquad[S].UnitsAliveInSquad - 1; U >= 0; --U)
                                         {
@@ -520,7 +533,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
                     case "position":
                     case "location":
-                        ReturnExpression = "[" + ActiveSquad.X + "," + ActiveSquad.Y + "]";
+                        ReturnExpression = GetSquadGridPosition(ActiveSquad);
                         break;
 
                     case "name":

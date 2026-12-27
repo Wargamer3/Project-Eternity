@@ -35,6 +35,36 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// A number that stays on the character hit.
+        /// </summary>
+        public void AddOnPlayer(DungeonPlayer HitPlayer, Vector3 Offset, int Amount)
+        {
+            foreach (DungeonHitValue ActiveValue in ArrayHitValue)
+            {
+                if (!ActiveValue.IsActive)
+                {
+                    ActiveValue.Set(Offset, Amount, DungeonHitValue.HitValueKinds.Player, true);
+                    ActiveValue.FollowedPlayer = HitPlayer;
+                    return;
+                }
+            }
+        }
+
+        /// <summary>
+        /// The numbers on a character go on with the one that takes its place.
+        /// </summary>
+        public void FollowPlayer(DungeonPlayer OldPlayer, DungeonPlayer NewPlayer)
+        {
+            foreach (DungeonHitValue ActiveValue in ArrayHitValue)
+            {
+                if (ActiveValue.FollowedPlayer == OldPlayer)
+                {
+                    ActiveValue.FollowedPlayer = NewPlayer;
+                }
+            }
+        }
+
         public void Update()
         {
             foreach (DungeonHitValue ActiveValue in ArrayHitValue)

@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(FilePath))))
+            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(LatinText.Encoding.GetString(File.ReadAllBytes(FilePath))))
             {
                 if (ActiveStatement.Tag == "NPC_INFO")
                 {

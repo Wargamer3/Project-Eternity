@@ -15,6 +15,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The player is character 0, the monsters 24 to 47 (CScene's character slots).
         /// </summary>
         public const int PlayerCharacterId = 0;
+
+        /// <summary>
+        /// The character of the second player, when two play together.
+        /// </summary>
+        public const int SecondPlayerCharacterId = 1;
         public const int FirstMonsterCharacterId = 24;
 
         /// <summary>
@@ -107,7 +112,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if ((Hit.Target & ActionHit.TargetByOwner) != 0)
             {
-                if (Owner == PlayerCharacterId)
+                if (IsPlayer(Owner))
                 {
                     Target = ActionHit.TargetMonster;
                 }
@@ -120,6 +125,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 Target = Hit.Target;
             }
+        }
+
+        public static bool IsPlayer(int CharacterId)
+        {
+            return CharacterId == PlayerCharacterId || CharacterId == SecondPlayerCharacterId;
         }
 
         /// <summary>
@@ -239,12 +249,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return false;
             }
 
-            if (CharacterId == PlayerCharacterId && (Target & ActionHit.TargetPlayer) == 0)
+            if (IsPlayer(CharacterId) && (Target & ActionHit.TargetPlayer) == 0)
             {
                 return false;
             }
 
-            if (CharacterId != PlayerCharacterId && (Target & ActionHit.TargetMonster) == 0)
+            if (!IsPlayer(CharacterId) && (Target & ActionHit.TargetMonster) == 0)
             {
                 return false;
             }

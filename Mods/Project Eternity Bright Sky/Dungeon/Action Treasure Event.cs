@@ -278,6 +278,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The window and the gauges of the player who opens the box.
+        /// </summary>
+        public void SetSeat(ActionCommandWindow NewWindow, ActionStatusBoard NewStatusBoard)
+        {
+            Window = NewWindow;
+            StatusBoard = NewStatusBoard;
+        }
+
+        /// <summary>
         /// What the event shows and plays through, once the screen loaded it. OpenSound is the dungeon's sound of its base bank (func_1446c).
         /// </summary>
         public void SetInterface(ActionCommandWindow Window, ActionStatusBoard StatusBoard, MenuMessageBank Messages, MenuMessageBank SystemMessages,

@@ -16,6 +16,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The actions the spell is cast with, and the actions its user pays, fewer for a cast made quicker.
         private readonly int ActionsSpent;
         private readonly int ActionCost;
+        // Tells an innate cast from the same spell cast another way. Empty when there is only one way.
+        private readonly string WayText;
 
         public ActionPanelOverworldEncounterSpellCastChoice(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character,
             CharacterCapability Capability, CastableSpell ChosenSpell, int ActionsSpent, int ActionCost)
@@ -25,6 +27,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.ChosenSpell = ChosenSpell;
             this.ActionsSpent = ActionsSpent;
             this.ActionCost = ActionCost;
+            WayText = string.Empty;
+            if (ChosenSpell.GetCastKind() == CastKinds.Innate && ChosenSpell.CreateForEachWay().Count > 1)
+            {
+                WayText = "innate, rank " + ChosenSpell.GetCastRank() + ", ";
+            }
         }
 
         // The chosen cast goes on to its target, or to the place of its barrier.
@@ -60,7 +67,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override string ToString()
         {
-            string Way = string.Empty;
+            string Way = WayText;
             if (ChosenSpell.SpendsSpellSlotWithItem)
             {
                 Way = "1 charge and a spell slot, ";

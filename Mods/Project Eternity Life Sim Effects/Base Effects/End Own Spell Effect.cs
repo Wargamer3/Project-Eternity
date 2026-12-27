@@ -55,7 +55,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.BattleContext.Self.ActiveSpells.EndOwnSpells(_SpellPath);
+            // Ending the spell writes in the battle context, which the next effects of the moment read.
+            LifeSimBattleContext BattleContext = Params.BattleContext;
+            PlayerCharacter MomentSelf = BattleContext.Self;
+            PlayerCharacter MomentOpponent = BattleContext.Opponent;
+            StrikeRoll MomentRoll = BattleContext.Roll;
+            MomentSelf.ActiveSpells.EndOwnSpells(_SpellPath);
+            BattleContext.Self = MomentSelf;
+            BattleContext.Opponent = MomentOpponent;
+            BattleContext.Roll = MomentRoll;
             return "Ends a spell";
         }
 

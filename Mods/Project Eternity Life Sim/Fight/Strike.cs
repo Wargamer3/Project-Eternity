@@ -1141,6 +1141,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roll.RaiseCircumstancePenalty(Attacker.Combat.CircumstancePenalty("Attack"));
             Roll.RaiseCircumstancePenalty(ConditionRules.GetCircumstancePenaltyAgainst(Attacker, Target, "Attack"));
             string AttackSource = ReactionTrigger.GetAttackSource(Attack.Name, Context.Ranged);
+            Roll.RaiseCircumstancePenalty(ConditionRules.GetSameAttackCircumstancePenalty(Attacker, AttackSource));
             int SameAttackPenalty = ConditionRules.GetSameAttackPenalty(Attacker, AttackSource);
             Context.StatusPenalty = Math.Max(Context.StatusPenalty, Math.Max(Attacker.Combat.StatusPenalty("Attack"), SameAttackPenalty));
             Roll.OffGuard = Roll.OffGuard || Field.TargetOffGuard(Attacker, Target, Context.Ranged);
@@ -1161,7 +1162,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Bonus += Attacker.DayAttackBonus + Roll.Potency;
             }
 
-            Roll.RaiseCircumstanceBonus(Attacker.ActiveSpells.GetBonusAgainst("Circumstance", "Attack", Target));
+            Roll.RaiseCircumstanceBonus(Math.Max(Attacker.ActiveSpells.GetBonus("Circumstance", "Attack"), Attacker.ActiveSpells.GetBonusAgainst("Circumstance", "Attack", Target)));
             int AttackStatusBonus = Math.Max(Attacker.ActiveSpells.GetAttackBonus("Status", AttackSource), Attacker.ActiveSpells.GetBonusAgainst("Status", "Attack", Target));
             AttackStatusBonus = Math.Max(AttackStatusBonus, Roll.StatusBonus);
             if (Augmentation != null)
@@ -1192,6 +1193,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             bool HasSpellFortune = !Context.UsesFortune && Attacker.ActiveSpells.UseRollFortune(RollNames.Attack, HasMisfortune);
+            if (HasMisfortune != (Context.UsesFortune || HasSpellFortune))
+            {
+                FateTwist Twist = FateTwist.Offer(Attacker, HasMisfortune);
+                Roll.RaiseCircumstanceBonus(Twist.CircumstanceBonus);
+                if (Twist.IsDisrupted)
+                {
+                    // The roll had its fortune: nothing else changes it.
+                    Context.Natural = Context.RolledNatural;
+                    Context.UsesFortune = true;
+                    HasMisfortune = false;
+                    HasSpellFortune = false;
+                }
+            }
+
             if (HasMisfortune)
             {
                 Context.Natural = FightRoll.RollWithMisfortune(Attacker, Context.Natural, Context.RolledNatural, Context.UsesFortune || HasSpellFortune);
@@ -1252,6 +1267,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // and its cover.
         private int GetStrikeArmor(StrikeContext Context, int ReactionArmor)
         {
+            int ReplacementArmor = Context.Reactions.GetReplacementArmor();
+            if (ReplacementArmor > 0)
+            {
+                return ReplacementArmor;
+            }
+
             int Defense = Math.Max(Field.GetDefenseBonus(Context.Target, Context.Ranged, Context.TriggeredByMovement), ReactionArmor);
             if (!Context.Attack.IgnoresCover)
             {
@@ -1333,6 +1354,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikeRoll Roll = Context.Roll;
             StrikeAugmentation Augmentation = Context.Augmentation;
             int DieFace = Context.DieFace;
+            if (Target.Combat.TakesLeastDamageFrom(Attacker))
+            {
+                DieFace = 1;
+            }
+
             StrikeDegree Degree = Context.GetDegree();
             Field.LastDegree = Degree;
             bool Hit = Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess;

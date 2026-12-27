@@ -1994,7 +1994,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public static string ReadText(string FilePath)
         {
-            return Encoding.Latin1.GetString(File.ReadAllBytes(FilePath));
+            return LatinText.Encoding.GetString(File.ReadAllBytes(FilePath));
         }
 
         /// <summary>

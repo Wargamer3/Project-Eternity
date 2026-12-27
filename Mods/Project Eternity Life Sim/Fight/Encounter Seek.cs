@@ -63,6 +63,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Seeker.Combat.SpendEncounterActions(Cost);
+            if (Cost == 0)
+            {
+                Seeker.Combat.SpendOncePerRound(Capability.RelativePath, Fight.Round);
+            }
+
             CreatureAction SeekAction = new CreatureAction(Fight, Seeker, CreatureAction.Kinds.Other, CreatureAction.Scopes.Whole, Capability, null);
             Fight.StartAction(SeekAction, new EncounterSeekAction(Fight, Seeker, Capability.Name, ScannedArea, Natural));
             return true;
@@ -73,7 +78,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Fight.Report(new CombatLogLine().AddCombatant(Seeker).AddText(" used ").AddAction(ActionName).AddText("."));
             bool HasFound = false;
+            int ActionBonus = Seeker.ActiveSpells.GetBonus("Circumstance", ActionName);
             List<PlayerCharacter> ListMissedCreature = new List<PlayerCharacter>();
+            List<PlayerCharacter> ListFoundCreature = new List<PlayerCharacter>();
             CheckAgainstEachDC PerceptionCheck = new CheckAgainstEachDC(Seeker, CheckEvent.CheckKinds.Perception, "", Natural);
             foreach (PlayerCharacter Creature in Fight.Bodies)
             {
@@ -88,10 +95,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                StrikeDegree Degree = StealthRules.RollPerception(Seeker, PerceptionCheck.RollNatural(), Creature);
+                StrikeDegree Degree = StealthRules.RollPerception(Seeker, PerceptionCheck.RollNatural(), Creature, ActionBonus);
                 if (PerceptionCheck.RerollsFailure(Degree))
                 {
-                    Degree = StealthRules.RollPerception(Seeker, PerceptionCheck.RollNatural(), Creature);
+                    Degree = StealthRules.RollPerception(Seeker, PerceptionCheck.RollNatural(), Creature, ActionBonus);
                 }
 
                 bool IsMissed = Degree == StrikeDegree.Failure || Degree == StrikeDegree.CriticalFailure;
@@ -119,6 +126,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 // A creature found but still hidden, as an invisible one, is in the space the seeker now knows.
                 Fight.Awareness.NoteFound(Seeker, Creature, Found);
+                ListFoundCreature.Add(Creature);
                 HasFound = true;
                 if (EncounterAwareness.GetDetectionState(Fight, Seeker, Creature) == EncounterAwareness.DetectionStates.Observed)
                 {
@@ -156,6 +164,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ListMissedCreature.Count > 0)
             {
                 Fight.OfferFailedSeek(Seeker, ListMissedCreature);
+            }
+
+            if (ListFoundCreature.Count > 0)
+            {
+                Fight.OfferSuccessfulSeek(Seeker, ListFoundCreature);
             }
         }
     }

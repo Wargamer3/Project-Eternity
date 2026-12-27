@@ -91,6 +91,26 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             return InputHelper.InputDownHold();
         }
 
+        public bool InputConfirmHold()
+        {
+            return InputHelper.InputConfirmHold();
+        }
+
+        public bool InputCancelHold()
+        {
+            return InputHelper.InputCancelHold();
+        }
+
+        public bool InputLButtonHold()
+        {
+            return InputHelper.InputLButtonHold();
+        }
+
+        public bool InputRButtonHold()
+        {
+            return InputHelper.InputRButtonHold();
+        }
+
         public bool IsInZone(float MinX, float MinY, float MaxX, float MaxY)
         {
             return MouseHelper.MouseStateCurrent.X >= MinX && MouseHelper.MouseStateCurrent.X <= MaxX

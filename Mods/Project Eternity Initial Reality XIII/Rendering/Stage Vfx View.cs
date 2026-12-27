@@ -8,14 +8,17 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
     public sealed class StageVfxView
     {
         // Camera: turned like it. Upright: standing, turned like it. Eye: toward it from its own place. UprightEye: standing, toward it from its own place.
-        // OwnAxis: turned around its own height until it is toward it, as a ray of light.
-        public enum Facings { None, Camera, Upright, Eye, UprightEye, OwnAxis }
+        // OwnAxis: turned around its own height until it is toward it, as a ray of light. Lens: turned like the camera, and as big on the picture wherever it is:
+        // its size counts in halves of the picture.
+        public enum Facings { None, Camera, Upright, Eye, UprightEye, OwnAxis, Lens }
 
         // The game draws a spark one pixel wide in a picture of this height.
         private const float SparkPictureHeight = 720;
 
         private Matrix CameraTurn;
         private float PixelSize;
+        // Half of what the camera sees one metre in front of it.
+        private Vector3 HalfPicture;
 
         public Matrix ViewProjection { get; private set; }
         public Vector3 CameraPosition { get; private set; }
@@ -27,6 +30,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             CameraTurn.Translation = Vector3.Zero;
             ViewProjection = View * Projection;
             PixelSize = 2 / (Projection.M22 * SparkPictureHeight);
+            HalfPicture = new Vector3(1 / Projection.M11, 1 / Projection.M22, 1);
         }
 
         /// <summary>
@@ -39,6 +43,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             {
                 case Facings.Camera:
                     return CameraTurn;
+
+                case Facings.Lens:
+                    return Matrix.CreateScale(HalfPicture * Vector3.Dot(Position - CameraPosition, CameraTurn.Forward)) * CameraTurn;
 
                 case Facings.Eye:
                     Front = CameraPosition - Position;

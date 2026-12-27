@@ -32,6 +32,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override bool CanActivatePassive()
         {
             StrikeRoll Roll = Params.BattleContext.Roll;
+            // A failed spell attack has no Strike.
+            if (Roll == null)
+            {
+                return false;
+            }
+
             if (Roll.IsThrown && Roll.Weapon.WeaponType == Weapon.WeaponTypes.Melee)
             {
                 return false;

@@ -151,7 +151,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void OnMovedOverBeforeStop(Squad SelectedUnit, Vector3 PositionMovedOn, Vector3 PositionStoppedOn)
         {
-            if (!IsUsed && PositionMovedOn.X == Position.X && PositionMovedOn.Y == Position.Y)
+            if (!IsUsed && IsOnSameTile(Map, PositionMovedOn))
             {
                 GragFlag(SelectedUnit.CurrentLeader, SelectedUnit);
             }
@@ -160,7 +160,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void OnMovedOverBeforeStop(Unit SelectedUnit, Vector3 PositionMovedOn, UnitMapComponent PositionStoppedOn)
         {
-            if (!IsUsed && PositionMovedOn.X == Position.X && PositionMovedOn.Y == Position.Y)
+            if (!IsUsed && IsOnSameTile(Map, PositionMovedOn))
             {
                 GragFlag(SelectedUnit, PositionStoppedOn);
             }
@@ -168,7 +168,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void OnUnitStop(Squad StoppedUnit)
         {
-            if (!IsUsed && StoppedUnit.X == Position.X && StoppedUnit.Y == Position.Y)
+            if (!IsUsed && IsOnSameTile(Map, StoppedUnit.Position))
             {
                 GragFlag(StoppedUnit.CurrentLeader, StoppedUnit);
             }
@@ -176,7 +176,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void OnUnitStop(Unit StoppedUnit, UnitMapComponent UnitPosition)
         {
-            if (!IsUsed && UnitPosition.X == Position.X && UnitPosition.Y == Position.Y)
+            if (!IsUsed && IsOnSameTile(Map, UnitPosition.Position))
             {
                 GragFlag(StoppedUnit, UnitPosition);
             }
@@ -192,8 +192,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            float PosX = (Position.X - Map.Camera2DPosition.X) * Map.TileSize.X;
-            float PosY = (Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y;
+            float PosX = Position.X * Map.TileSize.X - Map.Camera2DPosition.X;
+            float PosY = Position.Y * Map.TileSize.Y - Map.Camera2DPosition.Y;
 
             if (sprFlag == null)
             {

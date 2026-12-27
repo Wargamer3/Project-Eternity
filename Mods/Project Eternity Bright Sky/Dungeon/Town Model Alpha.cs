@@ -137,7 +137,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             string Key;
             using (MD5 Hash = MD5.Create())
             {
-                Key = Convert.ToHexString(Hash.ComputeHash(Picture.Content.Content.ToArray()));
+                Key = BitConverter.ToString(Hash.ComputeHash(Picture.Content.Content.ToArray()));
             }
 
             PictureKinds Kind;

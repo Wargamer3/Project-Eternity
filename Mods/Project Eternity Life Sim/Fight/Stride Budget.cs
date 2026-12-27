@@ -307,7 +307,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     ListLeavableZone.Remove(BarringZone);
                 }
-                else if (!ListLeavableZone.Contains(BarringZone))
+                else if (!ListLeavableZone.Contains(BarringZone) || BarringZone.RepelsFrom(Mover, Start, Point, Frame))
                 {
                     return true;
                 }

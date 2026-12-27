@@ -41,7 +41,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     Player ActivePlayer = Map.ListPlayer[P];
                     foreach (Core.Units.Squad ActiveSquad in ActivePlayer.ListSquad)
                     {
-                        if (!ActiveSquad.IsDead && ListTerrainDamageLocation.Contains(new Vector2(ActiveSquad.Position.X, ActiveSquad.Position.Y)))
+                        Vector3 SquadGridPosition = Map.ConvertToGridPosition(ActiveSquad.Position);
+                        if (!ActiveSquad.IsDead && ListTerrainDamageLocation.Contains(new Vector2(SquadGridPosition.X, SquadGridPosition.Y)))
                         {
                             for (int U = 0; U < ActiveSquad.UnitsAliveInSquad; ++U)
                             {

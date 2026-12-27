@@ -45,6 +45,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int ExpOwner;
         public int ItemNumber;
 
+        /// <summary>
+        /// Whose it is, of the players on the floor.
+        /// </summary>
+        public ActionCharacter Taker;
+
         public ActionPullItem()
         {
             Kind = Kinds.Money;
@@ -74,6 +79,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Exp = 0f;
             ExpOwner = -1;
             ItemNumber = -1;
+            Taker = null;
         }
 
         /// <summary>
@@ -90,6 +96,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             FallTime = 300;
             ExpOwner = -1;
             ItemNumber = -1;
+            Taker = null;
             Exp = 0f;
             Alpha = 128f;
             IsGlowing = false;

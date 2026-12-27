@@ -44,7 +44,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen.Online
                 {
                     ActiveSquad = Map.ListPlayer[P].ListSquad[ActiveSquadIndex];
                     ActiveSquad.SetPosition(FinalPosition);
-                    Owner.BattleMapGame.MovementAnimation.Add(ActiveSquad, StartPosition, FinalPosition);
+                    Owner.BattleMapGame.MovementAnimation.Add(ActiveSquad, StartPosition, Map.GetTerrain(FinalPosition).WorldPosition);
                     return;
                 }
             }

@@ -9,6 +9,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // A failure still tells it the true answer, with a false one it can't tell from it.
         public bool RecallsDoubtfully;
+        // The same for its checks with some skills only.
+        public readonly List<string> ListDoubtfulSkillPath;
         // A critical failure with a Lore is only a failure.
         public bool AvoidsLoreMistakes;
         // How many more questions a critical success with a Lore gives it once it has the rank. 0 for none.
@@ -19,11 +21,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public KnowledgeTraining()
         {
             ListTraitKnowledge = new List<TraitKnowledge>();
+            ListDoubtfulSkillPath = new List<string>();
         }
 
         public void Clear()
         {
             RecallsDoubtfully = false;
+            ListDoubtfulSkillPath.Clear();
             AvoidsLoreMistakes = false;
             LoreQuestions = 0;
             LoreQuestionRank = Proficiency.ProficiencyRanks.None;

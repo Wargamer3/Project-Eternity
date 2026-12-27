@@ -34,12 +34,12 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
                     Flag DroppedFlag = GetFlag();
                     if (DroppedFlag != null)
                     {
-                        return DroppedFlag.Position;
+                        return Info.Map.GetCenterWorldPosition(Info.Map.GetTerrainAtGridPosition((int)DroppedFlag.Position.X, (int)DroppedFlag.Position.Y, (int)DroppedFlag.Position.Z));
                     }
                 }
                 else
                 {
-                    return FlagSpawnerCache.Position;
+                    return Info.Map.GetCenterWorldPosition(Info.Map.GetTerrainAtGridPosition((int)FlagSpawnerCache.Position.X, (int)FlagSpawnerCache.Position.Y, (int)FlagSpawnerCache.Position.Z));
                 }
 
                 return Info.ActiveSquad.Position;

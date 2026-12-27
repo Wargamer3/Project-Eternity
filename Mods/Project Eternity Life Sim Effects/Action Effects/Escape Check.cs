@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -19,8 +20,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static EscapeCheck CreateUnarmed(PlayerCharacter Creature, Weapon UnarmedAttack)
         {
-            int Penalty = Creature.Combat.StatusPenalty("Attack") + Creature.Combat.CircumstancePenalty("Attack");
-            return new EscapeCheck(CheckEvent.CheckKinds.Attack, string.Empty, PracticeMath.AttackBonus(Creature, UnarmedAttack) - Penalty);
+            int Penalty = Creature.Combat.StatusPenalty("Attack") + Creature.Combat.GetEscapePenalty("Attack");
+            return new EscapeCheck(CheckEvent.CheckKinds.Attack, string.Empty, PracticeMath.AttackBonus(Creature, UnarmedAttack) + Creature.ActiveSpells.GetBonus("Circumstance", RollNames.Escape) - Penalty);
         }
 
         // SkilledCreature: the creature whose modifier the check uses, which can be the user of the spell that frees another one.
@@ -34,14 +35,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             switch (SkillName)
             {
                 case "Acrobatics":
-                    return SkilledCreature.Combat.GetSkillAttackModifier("Acrobatics") - SkilledCreature.Combat.CircumstancePenalty("Acrobatics");
+                    return SkilledCreature.Combat.GetSkillAttackModifier("Acrobatics") + GetEscapeBonus(SkilledCreature, "Acrobatics") - SkilledCreature.Combat.GetEscapePenalty("Acrobatics");
 
                 case "Athletics":
                     return AthleticsManeuverRules.GetEscapeModifier(SkilledCreature);
 
                 default:
-                    return SkilledCreature.Combat.GetSkillAttackModifier(SkillName) - SkilledCreature.Combat.CircumstancePenalty(SkillName);
+                    return SkilledCreature.Combat.GetSkillAttackModifier(SkillName) + GetEscapeBonus(SkilledCreature, SkillName) - SkilledCreature.Combat.GetEscapePenalty(SkillName);
             }
+        }
+
+        // What a bonus to Escape alone adds to those it has with the skill.
+        private static int GetEscapeBonus(PlayerCharacter SkilledCreature, string SkillName)
+        {
+            List<string> ListCheckName = new List<string>();
+            ListCheckName.Add(RollNames.Escape);
+            return SkilledCreature.ActiveSpells.GetExtraSkillBonus(SkillName, ListCheckName);
         }
 
         // The best roll of the creature, with its own modifiers and those of the skills its helper lends it. HelperSkillNames: the skills separated by commas, empty for none.

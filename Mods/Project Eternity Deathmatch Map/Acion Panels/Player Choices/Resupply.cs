@@ -66,7 +66,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     {
                         if (Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].EN < Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].MaxEN)
                         {
-                            ListMVChoice.Add(ActiveSquad.Position - new Vector3(1, 0, 0));
+                            ListMVChoice.Add(Map.GetCenterWorldPosition(Map.GetNeighbourTerrain(ActiveSquad.Position, -1, 0, 0)));
                             break;
                         }
                     }
@@ -83,7 +83,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     {
                         if (Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].EN < Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].MaxEN)
                         {
-                            ListMVChoice.Add(ActiveSquad.Position + new Vector3(1, 0, 0));
+                            ListMVChoice.Add(Map.GetCenterWorldPosition(Map.GetNeighbourTerrain(ActiveSquad.Position, 1, 0, 0)));
                             break;
                         }
                     }
@@ -100,7 +100,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     {
                         if (Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].EN < Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].MaxEN)
                         {
-                            ListMVChoice.Add(ActiveSquad.Position - new Vector3(0, 1, 0));
+                            ListMVChoice.Add(Map.GetCenterWorldPosition(Map.GetNeighbourTerrain(ActiveSquad.Position, 0, -1, 0)));
                             break;
                         }
                     }
@@ -117,7 +117,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     {
                         if (Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].EN < Map.ListPlayer[Map.ActivePlayerIndex].ListSquad[SquadIndex][U].MaxEN)
                         {
-                            ListMVChoice.Add(ActiveSquad.Position + new Vector3(0, 1, 0));
+                            ListMVChoice.Add(Map.GetCenterWorldPosition(Map.GetNeighbourTerrain(ActiveSquad.Position, 0, 1, 0)));
                             break;
                         }
                     }

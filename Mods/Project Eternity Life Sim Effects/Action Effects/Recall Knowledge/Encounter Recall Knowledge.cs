@@ -58,6 +58,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 User.Combat.CloseFreeActionOffer(Offer);
                 TellAnswer(Fight, User, Creature, Question, CreatureFacts.GetAnswer(Creature, Question));
                 OfferQuestions(Fight, User, Capability, Creature, Offer.QuestionsLeft - 1);
+                if (User.Combat.RepeatedFreeAction != null)
+                {
+                    User.Combat.RepeatedFreeAction.Open(User);
+                }
+
                 return true;
             }
 
@@ -70,7 +75,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Offer.StartCooldown(User);
             }
 
+            RepeatedFreeAction RepeatedAction = User.Combat.RepeatedFreeAction;
             User.Combat.SpendEncounterActions(Cost);
+            if (Offer != null && RepeatedAction != null)
+            {
+                RepeatedAction.Use(User);
+            }
+
             RecallKnowledgeCheck KnowledgeCheck = Rules.GetEasiestCheck(User, Creature, ItemBonus);
             if (Rules.IsAssured())
             {
@@ -118,7 +129,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case StrikeDegree.Failure:
                     Attempts.NoteFailure();
-                    if (Training.RecallsDoubtfully && !Attempts.IsMistaken())
+                    if ((Training.RecallsDoubtfully || Training.ListDoubtfulSkillPath.Contains(KnowledgeCheck.SkillPath)) && !Attempts.IsMistaken())
                     {
                         TellAnswer(Fight, User, Creature, Question, GetDoubtfulAnswer(Creature, Question));
                     }

@@ -14,12 +14,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void OnSquadSelected(ActionPanel PanelOwner, int ActivePlayerIndex, int ActiveSquadIndex)
         {
-            Vector3 ActiveSquadPosition = Params.Map.ListPlayer[ActivePlayerIndex].ListSquad[ActiveSquadIndex].Position + new Vector3(0.5f, 0.5f, 0f);
+            Terrain SquadTerrain = Params.Map.GetTerrain(Params.Map.ListPlayer[ActivePlayerIndex].ListSquad[ActiveSquadIndex].Position);
 
             foreach (PERAttack ActiveAttack in Params.Map.ListPERAttack)
             {
-                if (ActiveAttack.IsOnGround && ActiveSquadPosition.X == ActiveAttack.Position.X
-                    && ActiveSquadPosition.Y == ActiveAttack.Position.Y && ActiveSquadPosition.Z == ActiveAttack.Position.Z)
+                if (ActiveAttack.IsOnGround && Params.Map.GetTerrain(ActiveAttack.Position) == SquadTerrain)
                 {
                     PanelOwner.AddChoiceToCurrentPanel(new ActionPanelThrowBomb(Params.Map, ActivePlayerIndex, ActiveSquadIndex, ActiveAttack));
                     return;

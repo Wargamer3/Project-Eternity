@@ -30,15 +30,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (GrantedMoveRules.Moves PossibleMove in ListPossibleMove)
             {
-                // The AI only flies for a move that is nothing else.
-                bool IsUsed = PossibleMove != GrantedMoveRules.Moves.Fly || Move.Rules.AllowedMoves == GrantedMoveRules.Moves.Fly;
-                if (IsUsed && ChooseDestination(Encounter, Move, PossibleMove))
+                // The AI only leaves the ground for a move that is nothing else, and never glides.
+                bool IsUsed = !LeavesGround(PossibleMove) || Move.Rules.AllowedMoves == PossibleMove;
+                if (IsUsed && PossibleMove != GrantedMoveRules.Moves.Glide && ChooseDestination(Encounter, Move, PossibleMove))
                 {
                     return true;
                 }
             }
 
             return false;
+        }
+
+        // True for a move through the air, under the ground or through walls.
+        private static bool LeavesGround(GrantedMoveRules.Moves Kind)
+        {
+            return Kind == GrantedMoveRules.Moves.Fly || Kind == GrantedMoveRules.Moves.Burrow || Kind == GrantedMoveRules.Moves.Passage;
         }
 
         private static bool ChooseDestination(OverworldEncounter Encounter, GrantedMove Move, GrantedMoveRules.Moves Kind)
@@ -56,14 +62,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (Move.FollowedMove != null)
+            if (Move.FollowedMove != null && Move.Rules.Ending == GrantedMoveRules.Endings.InFollowedDirection)
             {
                 float Distance = Math.Min(GetDistance(Move, Kind), GetFollowedDistance(Mover, Target, Move.FollowedMove));
                 Vector2 Direction = Move.FollowedMove.GetDirectionFor(Mover);
                 return Distance > 0f && Encounter.GrantedMoves.Choose(Mover, Kind, Mover.Position + new Vector3(Direction, 0f) * Distance);
             }
 
-            if (Move.Rules.Ending == GrantedMoveRules.Endings.Safe)
+            // Only one that shoots goes behind cover: the others go to their target.
+            if (Move.Rules.Ending == GrantedMoveRules.Endings.BehindCover)
+            {
+                Weapon HeldWeapon = Mover.Combat.CurrentWeapon();
+                return HeldWeapon != null && HeldWeapon.WeaponType == Weapon.WeaponTypes.Range && LeaveTarget(Encounter, Move, Kind, Target);
+            }
+
+            if (Move.Rules.Ending == GrantedMoveRules.Endings.Safe || Move.Rules.Ending == GrantedMoveRules.Endings.AwayFromEnemies)
             {
                 return Mover.CurrentHP * 2 < Mover.MaxHP && LeaveTarget(Encounter, Move, Kind, Target);
             }
@@ -112,7 +125,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!GrantedMoveEnding.IsAllowed(Encounter, Move, Destination))
             {
                 // Where it would rather strike from isn't a place the move can end at, as for a charge by a creature that also shoots: it goes beside its target.
-                List<Vector3> ListSpace = GetSpacesBeside(Encounter.Fight, Mover, Target);
+                // One that must end beside an ally goes there.
+                PlayerCharacter BesideCreature = Target;
+                if (Move.Rules.Ending == GrantedMoveRules.Endings.NextToTarget && Move.Target != null)
+                {
+                    BesideCreature = Move.Target;
+                }
+
+                List<Vector3> ListSpace = GetSpacesBeside(Encounter.Fight, Mover, BesideCreature);
                 if (ListSpace.Count > 0)
                 {
                     Destination = ListSpace[0];
@@ -132,7 +152,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Destination = Mover.Position + Vector3.Normalize(Way) * Distance;
             }
 
-            return Encounter.GrantedMoves.Choose(Mover, Kind, Destination);
+            if (!Encounter.GrantedMoves.Choose(Mover, Kind, Destination))
+            {
+                return false;
+            }
+
+            if (Kind == GrantedMoveRules.Moves.Stride)
+            {
+                Move.ApproachedCreature = Target;
+            }
+
+            return true;
         }
 
         // True when going the way the creature went brings the follower nearer to a target it can't strike from where it stands.
@@ -185,7 +215,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The kinds of moves that go to one point at once, without a path to follow.
         private static bool GoesStraight(GrantedMoveRules.Moves Kind)
         {
-            return Kind == GrantedMoveRules.Moves.Fly || Kind == GrantedMoveRules.Moves.Teleport || Kind == GrantedMoveRules.Moves.Carry;
+            return LeavesGround(Kind) || Kind == GrantedMoveRules.Moves.Teleport || Kind == GrantedMoveRules.Moves.Carry;
         }
 
         /// <summary>

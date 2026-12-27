@@ -774,7 +774,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawString(Map.fntMenuText, TotalPrice.ToString(), new Vector2(WindowX + 186 * Ratio, TotalY), SorcererStreetMap.TextColor);
             if (Step == ShopSteps.Quantity)
             {
-                MenuHelper.DrawFingerIcon(g, new Vector2(WindowX + 260 * Ratio, QuantityY), Ratio);
+                MenuHelper.DrawFingerIcon(g, new Vector2(WindowX + 234 * Ratio, QuantityY), Ratio);
             }
         }
 

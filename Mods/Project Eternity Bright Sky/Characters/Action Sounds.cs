@@ -53,6 +53,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public Vector3 MicrophonePosition;
         public Vector3 MicrophoneDirection;
 
+        /// <summary>
+        /// The second player's microphone: a sound is heard by the nearer of the two.
+        /// </summary>
+        public bool HasSecondMicrophone;
+        public Vector3 SecondMicrophonePosition;
+        public Vector3 SecondMicrophoneDirection;
+
         public ActionSounds()
         {
             ListRequest = new List<ActionSoundRequest>();
@@ -61,6 +68,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsLogging = false;
             MicrophonePosition = Vector3.Zero;
             MicrophoneDirection = Vector3.Forward;
+            HasSecondMicrophone = false;
+            SecondMicrophonePosition = Vector3.Zero;
+            SecondMicrophoneDirection = Vector3.Forward;
         }
 
         /// <summary>
@@ -237,7 +247,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void GetVolumePan(Vector3 Position, float NearDistance, float FarDistance, out float Volume, out float Pan)
         {
+            Vector3 HeardPosition = MicrophonePosition;
+            Vector3 HeardDirection = MicrophoneDirection;
             float Distance = Vector3.Distance(Position, MicrophonePosition);
+            if (HasSecondMicrophone && Vector3.Distance(Position, SecondMicrophonePosition) < Distance)
+            {
+                HeardPosition = SecondMicrophonePosition;
+                HeardDirection = SecondMicrophoneDirection;
+                Distance = Vector3.Distance(Position, SecondMicrophonePosition);
+            }
+
             Volume = 1f - (Distance - NearDistance) / (FarDistance - NearDistance);
             if (Distance > FarDistance)
             {
@@ -250,8 +269,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Pan = 0f;
-            Vector3 Direction = new Vector3(MicrophoneDirection.X, 0f, MicrophoneDirection.Z);
-            Vector3 Toward = new Vector3(Position.X - MicrophonePosition.X, 0f, Position.Z - MicrophonePosition.Z);
+            Vector3 Direction = new Vector3(HeardDirection.X, 0f, HeardDirection.Z);
+            Vector3 Toward = new Vector3(Position.X - HeardPosition.X, 0f, Position.Z - HeardPosition.Z);
             if (Direction.LengthSquared() <= 0f || Toward.LengthSquared() <= 0f)
             {
                 return;

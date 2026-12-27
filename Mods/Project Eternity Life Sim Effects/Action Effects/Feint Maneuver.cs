@@ -9,17 +9,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private readonly string DeceptionProficiency;
         private readonly int OpeningCount;
+        // What the DC comes from: Perception, or a save by its name.
+        private readonly string Defense;
 
         public FeintManeuver(string DeceptionProficiency, int OpeningCount)
+            : this(DeceptionProficiency, OpeningCount, RollNames.Perception)
+        {
+        }
+
+        public FeintManeuver(string DeceptionProficiency, int OpeningCount, string Defense)
             : base(true, false, false, false, ManeuverMotion.Feint)
         {
             this.DeceptionProficiency = DeceptionProficiency;
             this.OpeningCount = OpeningCount;
+            this.Defense = Defense;
         }
 
         public override bool CanUse(PlayerCharacter Character)
         {
-            return IsTrained(Character) || Character.ActiveSpells.UsesSkillUntrained("Deception");
+            return Character.Combat.CanUseTrainedAction("Deception");
         }
 
         private bool IsTrained(PlayerCharacter Character)
@@ -27,7 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Character.DicProficiencyLevelByName.TryGetValue(DeceptionProficiency, out ProficiencyLink Deception) && Deception.ProficiencyRank >= Proficiency.ProficiencyRanks.Trained;
         }
 
-        // An untrained creature a spell lets Feint adds its level instead of a proficiency bonus.
+        // An untrained creature a spell lets Feint adds its level instead of a proficiency bonus. One that does without training adds what it has for any skill.
         private int GetDeceptionModifier(PlayerCharacter Character)
         {
             if (IsTrained(Character))
@@ -35,7 +43,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Character.DicProficiencyLevelByName[DeceptionProficiency].GetValue(Character);
             }
 
-            return Character.CHA + Character.Level;
+            if (Character.ActiveSpells.UsesSkillUntrained("Deception"))
+            {
+                return Character.CHA + Character.Level;
+            }
+
+            return Character.CHA + Character.Combat.GetUntrainedBonus("Deception");
         }
 
         public override bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
@@ -77,6 +90,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<string> ListCheckName = new List<string>();
             ListCheckName.Add(RollNames.Feint);
             int FeintBonus = Math.Max(Character.Combat.GetStanceFeintBonus(), Character.ActiveSpells.GetExtraSkillBonus("Deception", ListCheckName));
+            FeintBonus = Math.Max(FeintBonus, Character.Combat.GetUntrainedActionBonus("Deception"));
             return GetDeceptionModifier(Character) + FeintBonus + Character.ActiveSpells.GetSkillBonus("Deception");
         }
 
@@ -85,9 +99,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Math.Max(Character.Combat.StatusPenalty("CHA"), Character.Combat.StatusPenalty("Deception")) + Character.Combat.CircumstancePenalty("Deception");
         }
 
-        private static int GetDifficultyClass(PlayerCharacter Target)
+        private int GetDifficultyClass(PlayerCharacter Target)
         {
-            return Target.Combat.GetPerceptionDC() + Target.ActiveSpells.GetBonus("Circumstance", RollNames.FeintDefense);
+            int DefenseBonus = Math.Max(Target.ActiveSpells.GetBonus("Circumstance", RollNames.FeintDefense), Target.ActiveSpells.GetBonus("Circumstance", RollNames.GetSkillDefense("Deception")));
+            if (Defense != RollNames.Perception)
+            {
+                return SaveDifficulty.GetDC(Target, Defense) + DefenseBonus;
+            }
+
+            return Target.Combat.GetPerceptionDC() + DefenseBonus;
         }
 
         public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)

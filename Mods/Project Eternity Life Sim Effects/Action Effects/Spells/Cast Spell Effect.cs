@@ -121,10 +121,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            List<CastableSpell> ListWayCast = SpellToCast.CreateForEachWay();
             List<string> ListCastChoice = SpellToCast.GetCastChoices();
             List<int> ListActionsSpent = GetActionsSpentChoices(Capability, SpellToCast);
             bool CanAmp = SpellToCast.CanAmp();
-            if (ListCastChoice.Count == 0 && ListActionsSpent.Count == 1 && !CanAmp && !SpellToCast.CanCastAtGuessedSpace(ListActionsSpent[0])
+            if (ListWayCast.Count == 1 && ListCastChoice.Count == 0 && ListActionsSpent.Count == 1 && !CanAmp && !SpellToCast.CanCastAtGuessedSpace(ListActionsSpent[0])
                 && !CanCastAtSection(Encounter, SpellToCast, ListActionsSpent[0]))
             {
                 Params.User.ActionHolder.AddToPanelListAndSelect(ActionPanelOverworldEncounterSpellTargets.CreateTargetPanel(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
@@ -133,7 +134,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             string Prompt = Capability.Name + "    Choose an option";
-            if (ListActionsSpent.Count > 1)
+            if (ListActionsSpent.Count > 1 || ListWayCast.Count > 1)
             {
                 Prompt = Capability.Name + "    Choose how to cast it";
             }
@@ -147,18 +148,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // The actions the spell is cast with cost its user as many, less what makes the cast quicker.
             int Discount = Capability.ActionCost - ActionCost;
             List<ActionPanel> ListChoicePanel = new List<ActionPanel>();
-            foreach (int ActionsSpent in ListActionsSpent)
+            foreach (CastableSpell WayCast in ListWayCast)
             {
-                List<string> ListOfferedChoice = SpellToCast.GetCastChoices(ActionsSpent);
-                if (ListOfferedChoice.Count == 0 && !HasOptions)
+                foreach (int ActionsSpent in ListActionsSpent)
                 {
-                    ListOfferedChoice.Add(string.Empty);
-                }
+                    List<string> ListOfferedChoice = WayCast.GetCastChoices(ActionsSpent);
+                    if (ListOfferedChoice.Count == 0 && !HasOptions)
+                    {
+                        ListOfferedChoice.Add(string.Empty);
+                    }
 
-                foreach (string CastChoice in ListOfferedChoice)
-                {
-                    ListChoicePanel.Add(new ActionPanelOverworldEncounterSpellCastChoice(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Encounter, SpellUser,
-                        Capability, SpellToCast.CreateWithChoice(CastChoice), ActionsSpent, ActionsSpent - Discount));
+                    foreach (string CastChoice in ListOfferedChoice)
+                    {
+                        ListChoicePanel.Add(new ActionPanelOverworldEncounterSpellCastChoice(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Encounter, SpellUser,
+                            Capability, WayCast.CreateWithChoice(CastChoice), ActionsSpent, ActionsSpent - Discount));
+                    }
                 }
             }
 

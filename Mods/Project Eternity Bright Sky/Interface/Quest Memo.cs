@@ -35,7 +35,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(Encoding.Latin1.GetString(File.ReadAllBytes(ListPath))))
+            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(LatinText.Encoding.GetString(File.ReadAllBytes(ListPath))))
             {
                 if (ActiveStatement.Tag == "NEW")
                 {
@@ -70,7 +70,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         protected override int[] GetBandHeights(int Entry)
         {
-            if (ListNote[Entry].GetThought(IsEntryDone(Entry)).Contains('\n'))
+            if (ListNote[Entry].GetThought(IsEntryDone(Entry)).Contains("\n"))
             {
                 return ArrayTallBandHeight;
             }

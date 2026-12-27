@@ -45,14 +45,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimRequirement.RegainsConsciousnessRequirementName,
             LifeSimRequirement.TouchedRequirementName,
             LifeSimRequirement.GrabbedRequirementName,
+            LifeSimRequirement.EscapesRequirementName,
             LifeSimRequirement.OpponentMovementRequirementName,
             LifeSimRequirement.OpponentMovedRequirementName,
             LifeSimRequirement.FinishedMoveRequirementName,
             LifeSimRequirement.OpponentEntersSpaceRequirementName,
             LifeSimRequirement.OpponentOpeningRequirementName,
             LifeSimRequirement.OwnRollFailsRequirementName,
+            LifeSimRequirement.AllyRollFailsRequirementName,
+            LifeSimRequirement.FateTwistedRequirementName,
             LifeSimRequirement.GrowsRequirementName,
             LifeSimRequirement.SeekFailsRequirementName,
+            LifeSimRequirement.SeekFindsRequirementName,
             LifeSimRequirement.WouldBeMovedRequirementName,
             LifeSimRequirement.CompletesLastActionRequirementName,
             LifeSimRequirement.CastsOwnSpellRequirementName,
@@ -242,7 +246,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ReactionSpell.GetReactionTargets(Fight, Trigger)[0];
         }
 
-        // True when the AI uses the reaction: always for a trait's reaction. One that follows a creature that moved must bring it nearer to its target.
+        // True when the AI uses the reaction: always for a trait's reaction. One that follows a creature that moved, without a blow at it, must bring it nearer to its target.
         // For a spell, the effects of its moment must say it is worth it (PreviewForAI), as a flight away only for a creature that fights at range, and the creature it is
         // cast at must fit: a hostile one for a spell with a defense,
         // as a foe that saves, and one that isn't hostile for a spell without one, as an ally it protects. A spell without a defense cast at the triggering
@@ -250,7 +254,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // a predicted failure is cast at a foe. One whose user strikes or wrestles its target harms it as a spell with a defense does.
         public bool IsWorthAI(Skirmish Fight, string MomentRequirementName, ReactionTrigger Trigger)
         {
-            if (Trigger.Move != null)
+            bool StrikesMover = ReactionSpell != null && ReactionSpell.HarmsReactionTarget(Trigger);
+            if (Trigger.Move != null && !StrikesMover)
             {
                 return GrantedMoveAI.IsWorthFollowing(Reactor, Trigger.Move);
             }
@@ -264,6 +269,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ReactionSpell == null)
             {
                 return true;
+            }
+
+            // A move away from a foe within its reach would be lost on the AI, which stays beside it.
+            if (!ActsWithoutReaction && ReactionSpell.OnlyMovesUser(Trigger))
+            {
+                return GrantedMoveAI.IsWorthApproaching(Reactor);
             }
 
             if (ReactionSpell.CastSpell.TargetType == Spell.TargetTypes.None || GetTargetChoices(Fight, Trigger).Count == 0)
@@ -280,6 +291,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return ReactionSpell.IsReactionWorthAI(Fight, ReactionSkill, MomentRequirementName, Trigger);
+        }
+
+        // The log tells the reaction of a trait or a feat that a creature spends. A spell cast as a reaction tells it itself.
+        public void ReportUse(Skirmish Fight)
+        {
+            if (ReactionSpell == null && GivingSpell == null && !ActsWithoutReaction)
+            {
+                Fight.ReportOutcome(new CombatLogLine().AddCombatant(Reactor).AddText(" uses ").AddAction(ReactionName).AddText(" as a reaction."));
+            }
         }
 
         // Uses the reaction once it was spent: the skill of a trait acts at the moment, that of a lasting spell in the spell's context, and a reaction spell is cast

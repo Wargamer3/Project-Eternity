@@ -66,6 +66,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     GroundDistance += SegmentDistance;
                 }
+                else if (Character.Combat.CrossesWaterSlowly && !Character.Combat.TemporaryStrideSupport && Budget.Advance(Previous, Ground, true) < SegmentDistance - .001f)
+                {
+                    return null;
+                }
 
                 if (Budget.Advance(Previous, Ground, true) < SegmentDistance - .001f || !Character.Movement.Physics.IsTraversalStepClear(Character, Previous, Ground))
                 {

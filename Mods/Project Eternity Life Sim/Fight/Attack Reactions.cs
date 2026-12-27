@@ -59,6 +59,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The highest circumstance bonus to Armor Class the reactions give the target against the attack. Such bonuses don't stack.
+        public int GetStatusArmor()
+        {
+            int StatusArmor = 0;
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                if (UsedReaction.StatusArmor > StatusArmor)
+                {
+                    StatusArmor = UsedReaction.StatusArmor;
+                }
+            }
+
+            return StatusArmor;
+        }
+
         public int GetCircumstanceArmor()
         {
             int CircumstanceArmor = 0;
@@ -148,6 +162,56 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // The degree of the attack once the reactions made it worse. Those that make it one degree worse don't stack.
+        public StrikeDegree WorsenDegree(StrikeDegree RolledDegree)
+        {
+            StrikeDegree Degree = RolledDegree;
+            if (Degree == StrikeDegree.CriticalSuccess && LowersCriticalHit())
+            {
+                Degree = StrikeDegree.Success;
+            }
+
+            bool IsWorse = false;
+            bool Misses = false;
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                IsWorse = IsWorse || UsedReaction.WorsensDegree;
+                Misses = Misses || UsedReaction.MakesAttackMiss;
+            }
+
+            if (Misses && Degree >= StrikeDegree.Success)
+            {
+                return StrikeDegree.Failure;
+            }
+
+            if (IsWorse && RolledDegree == StrikeDegree.CriticalSuccess)
+            {
+                return StrikeDegree.Success;
+            }
+
+            if (IsWorse && RolledDegree == StrikeDegree.Success)
+            {
+                return StrikeDegree.Failure;
+            }
+
+            return Degree;
+        }
+
+        // The highest DC the reactions have the attack rolled against instead of the Armor Class of its target. 0 when it is rolled against that.
+        public int GetReplacementArmor()
+        {
+            int ReplacementArmor = 0;
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                if (UsedReaction.ReplacementArmor > ReplacementArmor)
+                {
+                    ReplacementArmor = UsedReaction.ReplacementArmor;
+                }
+            }
+
+            return ReplacementArmor;
         }
 
         // True when a reaction has the attacker roll the attack twice and keep the worse result.

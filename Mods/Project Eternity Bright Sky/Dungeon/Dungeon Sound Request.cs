@@ -26,6 +26,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly float Volume;
         public readonly float Pan;
 
+        /// <summary>
+        /// Whose voice a voice's number plays.
+        /// </summary>
+        public int VoiceSet;
+
         public DungeonSoundRequest(RequestKinds Kind, int SoundNumber, int Voice)
         {
             this.Kind = Kind;
@@ -37,6 +42,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Far = 0f;
             Volume = 1f;
             Pan = 0f;
+            VoiceSet = 0;
         }
 
         public DungeonSoundRequest(RequestKinds Kind, int SoundNumber, int Voice, float Volume, float Pan)
@@ -50,6 +56,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Far = 0f;
             this.Volume = Volume;
             this.Pan = Pan;
+            VoiceSet = 0;
         }
 
         public DungeonSoundRequest(RequestKinds Kind, int SoundNumber, int Voice, Vector3 Position, float Near, float Far)
@@ -63,6 +70,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Far = Far;
             Volume = 1f;
             Pan = 0f;
+            VoiceSet = 0;
         }
     }
 }

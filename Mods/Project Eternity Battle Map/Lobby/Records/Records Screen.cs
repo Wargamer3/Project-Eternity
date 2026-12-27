@@ -47,8 +47,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             fntArial12 = Content.Load<SpriteFont>("Fonts/Arial12");
             fntOxanimumBoldTitle = Content.Load<SpriteFont>("Fonts/Oxanium Bold Title");
 
-            sprBarLeft = Content.Load<Texture2D>("Menus/Lobby/Shop/Bar Left");
-            sprBarMiddle = Content.Load<Texture2D>("Menus/Lobby/Shop/Bar Middle");
+            sprBarLeft = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Shop/Bar Left");
+            sprBarMiddle = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Shop/Bar Middle");
 
             sndButtonOver = new FMODSound(FMODSystem, "Content/Triple Thunder/Menus/SFX/Button Over.wav");
             sndButtonClick = new FMODSound(FMODSystem, "Content/Triple Thunder/Menus/SFX/Button Click.wav");

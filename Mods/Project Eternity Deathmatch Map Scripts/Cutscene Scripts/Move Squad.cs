@@ -5,6 +5,7 @@ using System.Drawing;
 using ProjectEternity.Core.Units;
 using ProjectEternity.Core.Scripts;
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 {
@@ -59,14 +60,15 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         Microsoft.Xna.Framework.Vector3 FinalPosition;
 
                         Map.GetEmptyPosition(new Microsoft.Xna.Framework.Vector3(TargetX, TargetY, 0), out FinalPosition);
+                        Terrain FinalTerrain = Map.GetTerrain(FinalPosition);
 
                         if (Map.MovementAnimation.Count == 1)
                             HasMovementFocus = true;
                         else
                             HasMovementFocus = false;
 
-                        Map.MovementAnimation.Add(MovingSquad, MovingSquad.Position, FinalPosition);
-                        MovingSquad.SetPosition(FinalPosition + new Microsoft.Xna.Framework.Vector3(Map.TileSize.X / 2, Map.TileSize.Y / 2, 0));
+                        Map.MovementAnimation.Add(MovingSquad, MovingSquad.Position, FinalTerrain.WorldPosition);
+                        MovingSquad.SetPosition(Map.GetCenterWorldPosition(FinalTerrain));
                     }
 
                     IsActive = true;

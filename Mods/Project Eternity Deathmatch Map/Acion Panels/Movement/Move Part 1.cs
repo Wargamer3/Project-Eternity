@@ -53,7 +53,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void OnSelect()
         {
-            ActiveSquad.SetPosition(LastPosition.WorldPosition + new Vector3(Map.TileSize.X / 2, Map.TileSize.Y / 2, 0));
+            ActiveSquad.SetPosition(Map.GetCenterWorldPosition(LastPosition));
             ActiveSquad.Direction = LastDirection;
             Map.CursorPosition = ActiveSquad.Position;
             Map.CursorPositionVisible = Map.CursorPosition;
@@ -61,7 +61,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             Map.Camera2DPosition = LastCameraPosition;
 
-            ListMVChoice = Map.GetMVChoice(ActiveSquad, (DeathmatchMap)LastPosition.Owner);
+            ListMVChoice = Map.GetMVChoice(ActiveSquad, Map);
             ListMovedOverTerrain = new List<MovementAlgorithmTile>();
             ListMovedOverPoint = new List<Vector3>();
             ListMovedOverTerrain.Add(Map.GetTerrain(ActiveSquad.Position));
@@ -80,17 +80,6 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             if (CursorMoved)
             {
-                foreach (TeleportPoint ActiveTeleport in Map.LayerManager.ListLayer[(int)Map.CursorPosition.Z].ListTeleportPoint)
-                {
-                    if (ActiveTeleport.Position.X == Map.CursorPosition.X && ActiveTeleport.Position.Y == Map.CursorPosition.Y)
-                    {
-                        Map.CursorPosition.X = ActiveTeleport.OtherMapEntryPoint.X;
-                        Map.CursorPosition.Y = ActiveTeleport.OtherMapEntryPoint.Y;
-                        Map.CursorPosition.Z = ActiveTeleport.OtherMapEntryLayer;
-                        break;
-                    }
-                }
-
                 if (Map.OnlineClient != null)
                 {
                     Map.OnlineClient.Host.Send(new UpdateMenuScriptClient(this));
@@ -117,17 +106,19 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             {
                 Terrain CursorTerrain = Map.GetTerrain(Map.CursorPosition);
 
-                if (Map.CursorPosition == ActiveSquad.Position)
+                if (CursorTerrain == Map.GetTerrain(ActiveSquad.Position))
                 {
                     ListMovedOverTerrain.Clear();
                     ListMovedOverPoint.Clear();
                     ListMovedOverTerrain.Add(CursorTerrain);
                     ListMovedOverPoint.Add(LastPosition.WorldPosition);
-                    LastCusorMVPosition = LastPosition.Owner.CursorTerrain;
+                    LastCusorMVPosition = CursorTerrain;
                 }
                 else if (ListMVChoice.Contains(CursorTerrain) && CursorTerrain != LastCusorMVPosition)
                 {
-                    if (Math.Abs(LastCusorMVPosition.GridPosition.X - CursorTerrain.GridPosition.X) + Math.Abs(LastCusorMVPosition.GridPosition.Y - CursorTerrain.GridPosition.Y) > 1)
+                    Vector3 LastGridPosition = Map.GetGridPosition(LastCusorMVPosition);
+                    Vector3 CursorGridPosition = Map.GetGridPosition(CursorTerrain);
+                    if (Math.Abs(LastGridPosition.X - CursorGridPosition.X) + Math.Abs(LastGridPosition.Y - CursorGridPosition.Y) > 1)
                     {
                         ComputeNewHoverPath();
                     }
@@ -140,7 +131,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                         AddHoverChoice();
                     }
 
-                    LastCusorMVPosition = LastPosition.Owner.CursorTerrain;
+                    LastCusorMVPosition = CursorTerrain;
                 }
             }
         }
@@ -209,8 +200,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 if (!ListMovedOverTerrain.Contains(CurrentTerrain))
                 {
                     ListMovedOverTerrain.Add(CurrentTerrain);
-                    ListMovedOverPoint.Add(new Vector3(CurrentTerrain.WorldPosition.X, CurrentTerrain.WorldPosition.Y, CurrentTerrain.LayerIndex));
-                    if (CurrentTerrain.WorldPosition == ActiveSquad.Position)
+                    ListMovedOverPoint.Add(CurrentTerrain.WorldPosition);
+                    if (CurrentTerrain == Map.GetTerrain(ActiveSquad.Position))
                     {
                         CurrentTerrain = null;
                     }
@@ -253,7 +244,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         protected override void OnCancelPanel()
         {
-            Map.CursorPosition = LastPosition.WorldPosition + new Vector3(Map.TileSize.X / 2, Map.TileSize.Y / 2, 0);
+            Map.CursorPosition = Map.GetCenterWorldPosition(LastPosition);
             Map.CursorPositionVisible = Map.CursorPosition;
 
             Map.Camera2DPosition = LastCameraPosition;

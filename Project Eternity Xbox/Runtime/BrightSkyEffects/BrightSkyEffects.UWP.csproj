@@ -1,0 +1,19 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{D1AFFB5C-2DF3-4278-973A-7278BA0C82E1}</ProjectGuid>
+    <AssemblyName>Project Eternity Bright Sky Effects</AssemblyName>
+    <RootNamespace>ProjectEternity.GameScreens.BrightSkyScreen</RootNamespace>
+    <RuntimeSource>..\..\..\Mods\Project Eternity Bright Sky Effects\</RuntimeSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Primitives" Version="4.3.0" />
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\BrightSky\BrightSky.UWP.csproj"><Name>BrightSky.UWP</Name></ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(RuntimeSource)Effects\*.cs"><Link>Shared\%(RecursiveDir)%(Filename)%(Extension)</Link></Compile>
+    <Compile Include="$(RuntimeSource)Requirements\*.cs"><Link>Shared\%(RecursiveDir)%(Filename)%(Extension)</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

@@ -186,7 +186,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case ModeRandom:
-                    Value = Start + (End - Start) * new Vector3(ValueRandom.NextSingle(), ValueRandom.NextSingle(), ValueRandom.NextSingle());
+                    Value = Start + (End - Start) * new Vector3((float)ValueRandom.NextDouble(), (float)ValueRandom.NextDouble(), (float)ValueRandom.NextDouble());
                     break;
 
                 case ModeClockMinute:

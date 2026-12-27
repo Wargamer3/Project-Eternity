@@ -11,6 +11,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int HiddenDifficulty;
         // It senses where an undetected creature of its level or lower beside it is: that creature is only hidden from it.
         public bool LocatesAdjacentCreatures;
+        // Smoke, mist and the like conceal nobody from it.
+        public bool SeesThroughFog;
+        // How near an ally must be for it to feel where that one is, in feet: it needs only an easy flat check to target one it can't see. 0 for one that doesn't.
+        public int AllyAwarenessFeet;
 
         public SightTraining()
         {
@@ -22,6 +26,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             IgnoresConcealment = false;
             HiddenDifficulty = EncounterSight.HiddenDifficulty;
             LocatesAdjacentCreatures = false;
+            SeesThroughFog = false;
+            AllyAwarenessFeet = 0;
         }
 
         // The flat check it needs instead of the usual one. One against a creature it doesn't detect stays the same.
@@ -33,6 +39,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return UsualDifficulty;
+        }
+
+        // True for an ally near enough to be felt.
+        public bool FeelsAlly(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            return AllyAwarenessFeet > 0 && Fight != null && Fight.Relations.IsAllied(Observer, Creature) && OverworldEncounter.IsWithinRange(Observer, Creature, AllyAwarenessFeet);
         }
 
         public bool Locates(PlayerCharacter Observer, PlayerCharacter Creature)

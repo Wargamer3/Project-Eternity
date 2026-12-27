@@ -37,15 +37,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (Rounded > 0f && Rounded > Exact)
             {
-                return MathF.BitDecrement(Rounded);
+                return GetNearerZero(Rounded);
             }
 
             if (Rounded < 0f && Rounded < Exact)
             {
-                return MathF.BitIncrement(Rounded);
+                return GetNearerZero(Rounded);
             }
 
             return Rounded;
+        }
+
+        /// <summary>
+        /// The float just before a value that is not zero, on the way to zero: its bits less one, whatever its sign.
+        /// </summary>
+        private static float GetNearerZero(float Value)
+        {
+            return BitConverter.Int32BitsToSingle(BitConverter.SingleToInt32Bits(Value) - 1);
         }
     }
 }

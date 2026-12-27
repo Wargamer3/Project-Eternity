@@ -136,7 +136,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Foot = Lot.Foot(Chunk);
             }
-            if (Foot == null)
+            // Asked at every step of everyone: the room is only searched under a roof, a lot can be as large as a country.
+            if (Foot == null || !HasRoof(Chunk, LocalX, LocalY, Floor))
             {
                 return false;
             }
@@ -144,12 +145,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Tile = TileOf(Chunk);
             RoomCells Area = Flood(Foot, Tile);
             int Id;
-            if (!Area.TryClosed(Key(Cell(LocalX, Tile), Cell(LocalY, Tile)), out Id))
-            {
-                return false;
-            }
-
-            return HasRoof(Chunk, LocalX, LocalY, Floor);
+            return Area.TryClosed(Key(Cell(LocalX, Tile), Cell(LocalY, Tile)), out Id);
         }
 
         static bool HasRoof(MapInfo Chunk, float LocalX, float LocalY, int Floor)

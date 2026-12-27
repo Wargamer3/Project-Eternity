@@ -28,14 +28,14 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
 
                 if (ClosestAttackPickup != null)
                 {
-                    return ClosestAttackPickup.Position;
+                    return Info.Map.GetCenterWorldPosition(GetSquadMap().GetTerrainAtGridPosition((int)ClosestAttackPickup.Position.X, (int)ClosestAttackPickup.Position.Y, (int)ClosestAttackPickup.Position.Z));
                 }
 
                 WeaponSpawner ClosestWeaponSpawner = GetClosestWeaponSpawner(StartingMV);
 
                 if (ClosestWeaponSpawner != null)
                 {
-                    return ClosestWeaponSpawner.Position;
+                    return Info.Map.GetCenterWorldPosition(GetSquadMap().GetTerrainAtGridPosition((int)ClosestWeaponSpawner.Position.X, (int)ClosestWeaponSpawner.Position.Y, (int)ClosestWeaponSpawner.Position.Z));
                 }
 
                 return Info.ActiveSquad.Position;
@@ -55,21 +55,30 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
                 BW.Write((byte)_FlagTeam);
             }
 
+            /// <summary>
+            /// The weapons of another platform are too far.
+            /// </summary>
+            private DeathmatchMap GetSquadMap()
+            {
+                return Info.Map.GetMapAtPosition(Info.ActiveSquad.Position);
+            }
+
             private TemporaryAttackPickup GetClosestTemporaryAttack(int StartingMV)
             {
+                DeathmatchMap SquadMap = GetSquadMap();
                 float MinDistance = float.MaxValue;
                 TemporaryAttackPickup ClosestAttackPickup = null;
 
-                for (int L = 0; L < Info.Map.LayerManager.ListLayer.Count; L++)
+                for (int L = 0; L < SquadMap.LayerManager.ListLayer.Count; L++)
                 {
-                    for (int A = 0; A < Info.Map.LayerManager.ListLayer[L].ListAttackPickup.Count; A++)
+                    for (int A = 0; A < SquadMap.LayerManager.ListLayer[L].ListAttackPickup.Count; A++)
                     {
-                        float Distance = (Info.Map.LayerManager.ListLayer[L].ListAttackPickup[A].Position - Info.ActiveSquad.Position).Length();
+                        float Distance = (SquadMap.LayerManager.ListLayer[L].ListAttackPickup[A].Position - SquadMap.ConvertToGridPosition(Info.ActiveSquad.Position)).Length();
 
                         if (Distance < MinDistance)
                         {
                             MinDistance = Distance;
-                            ClosestAttackPickup = Info.Map.LayerManager.ListLayer[L].ListAttackPickup[A];
+                            ClosestAttackPickup = SquadMap.LayerManager.ListLayer[L].ListAttackPickup[A];
                         }
                     }
                 }
@@ -86,17 +95,18 @@ namespace ProjectEternity.AI.DeathmatchMapScreen
 
             private WeaponSpawner GetClosestWeaponSpawner(int StartingMV)
             {
+                DeathmatchMap SquadMap = GetSquadMap();
                 float MinDistance = float.MaxValue;
                 WeaponSpawner ClosestWeaponSpawner = null;
 
-                for (int L = 0; L < Info.Map.LayerManager.ListLayer.Count; L++)
+                for (int L = 0; L < SquadMap.LayerManager.ListLayer.Count; L++)
                 {
-                    for (int P = 0; P < Info.Map.LayerManager.ListLayer[L].ListProp.Count; P++)
+                    for (int P = 0; P < SquadMap.LayerManager.ListLayer[L].ListProp.Count; P++)
                     {
-                        WeaponSpawner ActiveFlag = Info.Map.LayerManager.ListLayer[L].ListProp[P] as WeaponSpawner;
+                        WeaponSpawner ActiveFlag = SquadMap.LayerManager.ListLayer[L].ListProp[P] as WeaponSpawner;
                         if (ActiveFlag != null)
                         {
-                            float Distance = (ActiveFlag.Position - Info.ActiveSquad.Position).Length();
+                            float Distance = (ActiveFlag.Position - SquadMap.ConvertToGridPosition(Info.ActiveSquad.Position)).Length();
 
                             if (Distance < MinDistance)
                             {

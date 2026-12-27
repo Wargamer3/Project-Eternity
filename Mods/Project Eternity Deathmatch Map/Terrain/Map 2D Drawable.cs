@@ -419,12 +419,12 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             for (int P = 0; P < Owner.ListAttackPickup.Count; ++P)
             {
-                g.Draw(Owner.ListAttackPickup[P].sprWeapon, new Rectangle((int)(Owner.ListAttackPickup[P].Position.X), (int)(Owner.ListAttackPickup[P].Position.Y), Map.TileSize.X, Map.TileSize.Y), null, Color.White);
+                g.Draw(Owner.ListAttackPickup[P].sprWeapon, new Rectangle((int)(Owner.ListAttackPickup[P].Position.X * Map.TileSize.X - Map.Camera2DPosition.X), (int)(Owner.ListAttackPickup[P].Position.Y * Map.TileSize.Y - Map.Camera2DPosition.Y), Map.TileSize.X, Map.TileSize.Y), null, Color.White);
             }
 
             for (int I = 0; I < Owner.ListHoldableItem.Count; ++I)
             {
-                g.Draw(Owner.ListHoldableItem[I].sprItem, new Rectangle((int)(Owner.ListHoldableItem[I].Position.X), (int)(Owner.ListHoldableItem[I].Position.Y), Map.TileSize.X, Map.TileSize.Y), null, Color.White);
+                g.Draw(Owner.ListHoldableItem[I].sprItem, new Rectangle((int)(Owner.ListHoldableItem[I].Position.X * Map.TileSize.X - Map.Camera2DPosition.X), (int)(Owner.ListHoldableItem[I].Position.Y * Map.TileSize.Y - Map.Camera2DPosition.Y), Map.TileSize.X, Map.TileSize.Y), null, Color.White);
             }
         }
 

@@ -386,6 +386,18 @@
     <Compile Include="Items\Dark Cloud 2 Shop File.cs" />
     <Compile Include="Items\Dark Cloud 2 Party Goods.cs" />
     <Compile Include="Interface\Bright Sky 2 Start Menu.cs" />
+    <Compile Include="Characters\Pad Stick.cs" />
+    <Compile Include="Characters\Pad Keys.cs" />
+    <Compile Include="Characters\Player Pad.cs" />
+    <Compile Include="Characters\Player Seat.cs" />
+    <Compile Include="Characters\Dungeon Seat.cs" />
+    <Compile Include="Dungeon\Town Place.cs" />
+    <Compile Include="Dungeon\Dungeon Place.cs" />
+    <Compile Include="Events\Story Event Record.cs" />
+    <Compile Include="Characters\Floor Event Steps.cs" />
+    <Compile Include="Characters\Gate Steps.cs" />
+    <Compile Include="Dungeon\Latin Text.cs" />
+    <Compile Include="Dungeon\Saved File.cs" />
     <Compile Include="Effects\Dark Cloud 2 Effect.cs" />
     <Compile Include="Effects\Dark Cloud 2 Effect Params.cs" />
     <Compile Include="Effects\Dark Cloud 2 Requirement.cs" />
@@ -581,6 +593,7 @@
     <Compile Include="Interface\Menu Message Bank.cs" />
     <Compile Include="Interface\Menu Message File.cs" />
     <Compile Include="Interface\Action Mini Map.cs" />
+    <Compile Include="Interface\Action Player Score.cs" />
     <Compile Include="Interface\Action Status Board.cs" />
     <Compile Include="Interface\Bright Sky 2 Interface.cs" />
     <Compile Include="Interface\Bright Sky Interface.cs" />

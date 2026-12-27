@@ -341,12 +341,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                foreach (PlayerCharacter OtherCombatant in Bodies)
+                // The combatant itself is one of them, for what it does for its own roll.
+                foreach (PlayerCharacter HelpedCombatant in Bodies)
                 {
-                    if (OtherCombatant != Combatant)
-                    {
-                        TraitMoment.Play(this, Combatant, OtherCombatant, LifeSimRequirement.BeforeInitiativeRequirementName);
-                    }
+                    TraitMoment.Play(this, Combatant, HelpedCombatant, LifeSimRequirement.BeforeInitiativeRequirementName);
                 }
             }
         }
@@ -579,7 +577,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Who.Combat.OffGuardMelee = false;
             Who.Combat.OffGuardMeleeFrom = null;
             Awareness.EndObservationBlocks(Who);
-            Awareness.EndDiversions(Who);
+            Awareness.EndDiversions(this, Who);
             Awareness.ForgetTurnStart(Who);
 
             return FlightResult;
@@ -602,6 +600,49 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             PlaySharedAct();
+        }
+
+        // The combatant comes into a real-time fight under way, and starts its first turn there.
+        public void AddArrival(PlayerCharacter Arrival)
+        {
+            Bodies.Add(Arrival);
+            Order.Add(Arrival);
+            EncounterAct ArrivalAct = new EncounterAct(Encounter);
+            DicActByCombatant.Add(Arrival, ArrivalAct);
+            ListAct.Add(ArrivalAct);
+            StartRealTimeTurn(Arrival);
+            PlaySharedAct();
+        }
+
+        // The combatant is out of a real-time fight that goes on: nothing of the others counts by its turns anymore, nor holds it.
+        public void RemoveLeaver(PlayerCharacter Leaver)
+        {
+            List<PlayerCharacter> ListLeaver = new List<PlayerCharacter> { Leaver };
+            Leaver.Combat.ExpireTemporaryHitPoints();
+            Leaver.Combat.CountTimedSourceConditionsOnOwnTurns(Bodies);
+            Leaver.Combat.ClearStrikeOpenings();
+            Leaver.Combat.ClearNextActionEffects();
+            Leaver.Combat.StanceDefenseArmor = 0;
+            Leaver.Combat.ClearGrappleHolds();
+            Remove(Leaver);
+            foreach (PlayerCharacter Combatant in Bodies)
+            {
+                Combatant.Combat.CountTimedSourceConditionsOnOwnTurns(ListLeaver);
+            }
+
+            EncounterAct LeaverAct;
+            if (DicActByCombatant.TryGetValue(Leaver, out LeaverAct))
+            {
+                DicActByCombatant.Remove(Leaver);
+                ListAct.Remove(LeaverAct);
+            }
+
+            // The one whose action the rules last looked at may be the one that left, or the last in the order.
+            if (Order.Count > 0)
+            {
+                SetActing(Order[0]);
+                PlaySharedAct();
+            }
         }
 
         // What is under way for the creature: the shared act in a fight in turns. A minion acts within the act of its master.
@@ -764,16 +805,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StartMinionTurns(Who);
             if (Who.CurrentHP <= 0)
             {
-                if (Who.Combat.DyingValue > 0)
+                if (Who.Combat.DyingValue <= 0)
                 {
+                    return;
+                }
+
+                if (!WakesBeforeRecoveryCheck(Who))
+                {
+                    int DyingValueBeforeCheck = Who.Combat.DyingValue;
                     LastResult = FightRoll.RollRecoveryCheck(Who, RandomHelper.Next(20) + 1);
                     if (Who.Combat.DyingValue >= FightRoll.GetMaximumDying(Who))
                     {
-                        StartDeath(Who, CreatureDeath.DeathCauses.Dying);
+                        StartRecoveryDeath(Who, DyingValueBeforeCheck);
                     }
-                }
 
-                return;
+                    return;
+                }
             }
 
             StartTurnActions(Who);
@@ -1686,7 +1733,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return AskReroll(FindReroll(LifeSimRequirement.DefensiveRollRequirementName, new ReactionTrigger(Source, Defender, "", null), Source, Defender, DefensiveRollKinds.Attack, Degree,
-                Natural, UsesFortune, null));
+                Natural, UsesFortune, null, null));
         }
 
         // The defender's chance to reroll its saving throw against another creature.
@@ -1699,38 +1746,84 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return AskReroll(FindReroll(LifeSimRequirement.DefensiveRollRequirementName, new ReactionTrigger(Source, Save.Defender, "", null), Source, Save.Defender, DefensiveRollKinds.Save,
-                Degree, Natural, Save.UsesFortune(), Save));
+                Degree, Natural, Save.UsesFortune(), Save, null));
         }
 
         // The attacker's chance to reroll its failed attack roll (Own Roll Fails).
-        public DefensiveRollChoice AskAttackReroll(CheckEvent FailedAttack, PlayerCharacter Target, int Natural, bool UsesFortune)
+        // FailedStrike: the Strike it was, null for a spell attack.
+        public DefensiveRollChoice AskAttackReroll(CheckEvent FailedAttack, StrikeRoll FailedStrike, PlayerCharacter Target, int Natural, bool UsesFortune)
         {
             return AskReroll(FindReroll(LifeSimRequirement.OwnRollFailsRequirementName, new ReactionTrigger(FailedAttack.Creature, null, null, null, null, FailedAttack, null), Target,
-                FailedAttack.Creature, DefensiveRollKinds.Own, FailedAttack.Degree, Natural, UsesFortune, null));
+                FailedAttack.Creature, DefensiveRollKinds.Own, FailedAttack.Degree, Natural, UsesFortune, null, FailedStrike));
         }
 
         // The reroll of a creature's failed check. The rules read a check at once: the creature uses its reaction without being asked. Null when it has none for it.
         public DefensiveRollChoice RerollCheck(CheckEvent FailedCheck, int Natural)
         {
-            DefensiveRollChoice Choice = FindReroll(LifeSimRequirement.OwnRollFailsRequirementName, new ReactionTrigger(FailedCheck.Creature, null, null, null, null, FailedCheck, null), null,
-                FailedCheck.Creature, DefensiveRollKinds.Own, FailedCheck.Degree, Natural, false, null);
+            ReactionTrigger Trigger = new ReactionTrigger(FailedCheck.Creature, null, null, null, null, FailedCheck, null);
+            DefensiveRollChoice Choice = FindReroll(LifeSimRequirement.OwnRollFailsRequirementName, Trigger, FailedCheck.Opponent, FailedCheck.Creature, DefensiveRollKinds.Own, FailedCheck.Degree,
+                Natural, false, null, null);
+            if (Choice == null)
+            {
+                Choice = FindAllyReroll(Trigger, FailedCheck, Natural);
+            }
+
             if (Choice != null)
             {
                 CompleteDefensiveRoll(Choice, true);
-                ReportOutcome(new CombatLogLine().AddCombatant(FailedCheck.Creature).AddText(" uses ").AddAction(Choice.ReactionName).AddText(" and rerolls ").AddNumber(Natural)
-                    .AddText(" into ").AddNumber(Choice.SelectedNatural).AddText("."));
+                CombatLogLine RerollLine = new CombatLogLine().AddCombatant(Choice.Defender).AddText(" uses ").AddAction(Choice.ReactionName);
+                if (Choice.Defender != FailedCheck.Creature)
+                {
+                    RerollLine.AddText(" for ").AddCombatant(FailedCheck.Creature);
+                }
+
+                if (Choice.SoftensCriticalFailure)
+                {
+                    ReportOutcome(RerollLine.AddText(": only a failure."));
+                }
+                else if (Choice.SureNatural > 0)
+                {
+                    int SureTotal = Choice.SureNatural + FailedCheck.Creature.Combat.AssuredChecks.GetBonus(FailedCheck.SkillName);
+                    ReportOutcome(RerollLine.AddText(" instead of a failure: a sure ").AddNumber(SureTotal).AddText("."));
+                }
+                else
+                {
+                    ReportOutcome(RerollLine.AddText(" and rerolls ").AddNumber(Natural).AddText(" into ").AddNumber(Choice.SelectedNatural).AddText("."));
+                }
             }
 
             return Choice;
         }
 
+        // The first reaction of an ally that lets the creature roll its failed check again (Ally Roll Fails). Null for none.
+        private DefensiveRollChoice FindAllyReroll(ReactionTrigger Trigger, CheckEvent FailedCheck, int Natural)
+        {
+            foreach (PlayerCharacter Ally in Bodies)
+            {
+                if (Ally == FailedCheck.Creature || Ally.CurrentHP <= 0 || !Relations.IsAllied(Ally, FailedCheck.Creature))
+                {
+                    continue;
+                }
+
+                DefensiveRollChoice Choice = FindReroll(LifeSimRequirement.AllyRollFailsRequirementName, Trigger, FailedCheck.Creature, Ally, DefensiveRollKinds.Own, FailedCheck.Degree,
+                    Natural, false, null, null);
+                if (Choice != null)
+                {
+                    return Choice;
+                }
+            }
+
+            return null;
+        }
+
         // The first reaction that lets the creature reroll at the moment. Null for none.
         private DefensiveRollChoice FindReroll(string MomentRequirementName, ReactionTrigger Trigger, PlayerCharacter Source, PlayerCharacter Defender, DefensiveRollKinds RollKind,
-            StrikeDegree Degree, int Natural, bool UsesFortune, DefensiveSave Save)
+            StrikeDegree Degree, int Natural, bool UsesFortune, DefensiveSave Save, StrikeRoll FailedStrike)
         {
             foreach (CharacterReaction OwnedReaction in Defender.GetReactions())
             {
                 DefensiveRollChoice Choice = new DefensiveRollChoice(OwnedReaction, Source, Defender, RollKind, Degree, Natural, UsesFortune, MomentRequirementName, Trigger, Save);
+                Choice.FailedStrike = FailedStrike;
                 WriteDefensiveRollContext(Choice);
                 if (OwnedReaction.IsAvailable(this) && OwnedReaction.CanUse(this, MomentRequirementName, Trigger)
                     && (OverworldEncounter.GetManualUser(Defender) != null || OwnedReaction.IsWorthAI(this, MomentRequirementName, Trigger)))
@@ -1779,12 +1872,65 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     LifeSimDefensiveRollContext RollContext = LifeSimCharacterParams.GlobalParams.DefensiveRollContext;
                     Natural = RollContext.SelectedNatural;
                     Choice.CircumstanceBonus = RollContext.CircumstanceBonus;
+                    Choice.SureNatural = RollContext.SureNatural;
+                    Choice.StatusBonus = RollContext.StatusBonus;
+                    Choice.SoftensCriticalFailure = RollContext.SoftensCriticalFailure;
                     Choice.IsRerolled = true;
+                    if (IsRerollDisrupted(Choice, Natural))
+                    {
+                        Natural = Choice.Natural;
+                        Choice.CircumstanceBonus = 0;
+                        Choice.SureNatural = 0;
+                        Choice.StatusBonus = 0;
+                    }
                 }
             }
 
             Choice.Completed = true;
             Choice.SelectedNatural = Natural;
+            // The reroll of a check tells itself (RerollCheck).
+            if (Choice.IsRerolled && (Choice.Trigger.Check == null || Choice.Trigger.Check.Kind == CheckEvent.CheckKinds.Attack))
+            {
+                ReportReroll(Choice);
+            }
+        }
+
+        // The log tells what a reaction made of a save or of an attack roll.
+        private void ReportReroll(DefensiveRollChoice Choice)
+        {
+            CombatLogLine RerollLine = new CombatLogLine().AddCombatant(Choice.Defender).AddText(" uses ").AddAction(Choice.ReactionName).AddText(": the roll of ").AddNumber(Choice.Natural);
+            if (Choice.SelectedNatural == Choice.Natural)
+            {
+                RerollLine.AddText(" stands.");
+            }
+            else
+            {
+                RerollLine.AddText(" becomes ").AddNumber(Choice.SelectedNatural).AddText(".");
+            }
+
+            ReportOutcome(RerollLine);
+        }
+
+        // A roll made again is a fortune, or a misfortune for an attacker whose target has it roll again: a creature can disrupt it.
+        private bool IsRerollDisrupted(DefensiveRollChoice Choice, int NewNatural)
+        {
+            if (Choice.SoftensCriticalFailure || (NewNatural == Choice.Natural && Choice.SureNatural == 0))
+            {
+                return false;
+            }
+
+            if (Choice.RollKind == DefensiveRollKinds.Attack)
+            {
+                return FateTwist.Offer(Choice.Source, true).IsDisrupted;
+            }
+
+            PlayerCharacter RollingCreature = Choice.Defender;
+            if (Choice.Trigger.Check != null)
+            {
+                RollingCreature = Choice.Trigger.Check.Creature;
+            }
+
+            return FateTwist.Offer(RollingCreature, false).IsDisrupted;
         }
 
         private void WriteDefensiveRollContext(DefensiveRollChoice Choice)
@@ -1793,7 +1939,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimBattleContext BattleContext = Params.BattleContext;
             BattleContext.Self = Choice.Defender;
             BattleContext.Opponent = Choice.Source;
-            BattleContext.Roll = null;
+            BattleContext.Roll = Choice.FailedStrike;
             BattleContext.Fight = this;
             LifeSimDefensiveRollContext RollContext = Params.DefensiveRollContext;
             RollContext.RollKind = Choice.RollKind;
@@ -1801,6 +1947,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RollContext.UsesFortune = Choice.UsesFortune;
             RollContext.SelectedNatural = Choice.Natural;
             RollContext.CircumstanceBonus = 0;
+            RollContext.SureNatural = 0;
+            RollContext.StatusBonus = 0;
+            RollContext.SoftensCriticalFailure = false;
             if (Choice.Save != null)
             {
                 Params.SaveContext.Save = Choice.Save;
@@ -1886,7 +2035,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The seeker whose check missed creatures it can't detect can answer it (Seek Fails), as one that feels them all the same.
         public void OfferFailedSeek(PlayerCharacter Seeker, List<PlayerCharacter> ListMissedCreature)
         {
-            StartSequence(new EncounterCreatureReactionOffer(this, Seeker, ListMissedCreature), Seeker);
+            StartSequence(new EncounterCreatureReactionOffer(this, EncounterCreatureReactionOffer.CreatureMoments.SeekFails, Seeker, ListMissedCreature), Seeker);
+        }
+
+        // The seeker can answer a Seek that found some creatures, as with a growl at one of them.
+        public void OfferSuccessfulSeek(PlayerCharacter Seeker, List<PlayerCharacter> ListFoundCreature)
+        {
+            StartSequence(new EncounterCreatureReactionOffer(this, EncounterCreatureReactionOffer.CreatureMoments.SeekFinds, Seeker, ListFoundCreature), Seeker);
         }
 
         // The creatures are asked about one that wakes after it was dying (Regains Consciousness), itself first.
@@ -1905,6 +2060,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void OfferGrab(PlayerCharacter GrabbingCreature, PlayerCharacter GrabbedCreature)
         {
             StartSequence(new EncounterCreatureReactionOffer(this, EncounterCreatureReactionOffer.CreatureMoments.Grabs, GrabbingCreature, GrabbedCreature), GrabbedCreature);
+        }
+
+        // The creature that just escaped can answer it (Escapes), as with a step away. Holder: the creature that held it, the creature itself when nothing alive did.
+        public void OfferEscape(PlayerCharacter FreedCreature, PlayerCharacter Holder)
+        {
+            List<PlayerCharacter> ListHolder = new List<PlayerCharacter>();
+            if (Holder != FreedCreature)
+            {
+                ListHolder.Add(Holder);
+            }
+
+            StartSequence(new EncounterCreatureReactionOffer(this, EncounterCreatureReactionOffer.CreatureMoments.Escapes, FreedCreature, ListHolder), FreedCreature);
         }
 
         // A death effect takes the creature, whatever its Hit Points. One that lives by its master's life only goes away.
@@ -1928,6 +2095,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EncounterDeath StartedDeath = new EncounterDeath(this, new CreatureDeath(Creature, Cause));
             StartSequence(StartedDeath, Creature);
             return StartedDeath;
+        }
+
+        // The creature would die of a recovery check it failed. DyingValueBeforeCheck: its dying value before it.
+        public void StartRecoveryDeath(PlayerCharacter Creature, int DyingValueBeforeCheck)
+        {
+            CreatureDeath FailedRecovery = new CreatureDeath(Creature, CreatureDeath.DeathCauses.Dying);
+            FailedRecovery.DyingValueBeforeCheck = DyingValueBeforeCheck;
+            StartSequence(new EncounterDeath(this, FailedRecovery), Creature);
+        }
+
+        // The dying creature can answer its recovery check before it attempts it (Before Recovery Check), as with a last burst of power that wakes it. Returns whether it woke.
+        public bool WakesBeforeRecoveryCheck(PlayerCharacter Creature)
+        {
+            TraitMoment.Play(this, Creature, Creature, LifeSimRequirement.BeforeRecoveryCheckRequirementName);
+            return Creature.CurrentHP > 0;
         }
 
         /// <summary>
@@ -2081,6 +2263,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return (Attacker.Combat.FlanksWithCompanions && Other.Combat.Owner == Attacker) || (Other.Combat.FlanksWithCompanions && Attacker.Combat.Owner == Other);
         }
 
+        // In a real-time fight nobody stands on a space of the ground: a foe is as near as its blows reach.
+        private static bool IsNearEnoughToFlank(PlayerCharacter Flanker, PlayerCharacter Target)
+        {
+            float LongestDistance = PracticeMath.ToUnits(5f);
+            if (Flanker.Combat.CombatEncounter != null && Flanker.Combat.CombatEncounter.RealTime)
+            {
+                LongestDistance = OverworldEncounter.GetReachUnits(Flanker, Target, 5f);
+            }
+
+            return CombatFrame.Distance(Flanker, Target) <= LongestDistance;
+        }
+
         public bool IsFlanked(PlayerCharacter Target, PlayerCharacter Attacker)
         {
             if (Target == null || Attacker == null)
@@ -2099,9 +2293,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            bool IsWithinReach = CombatFrame.Distance(Attacker, Target) <= OverworldEncounter.GetReachUnits(Attacker, Target, MeleeReach.GetFeet(Attacker));
+            if (Attacker.Combat.HasFlag(ConditionRules.FlanksAloneFlag) && IsWithinReach)
+            {
+                return true;
+            }
+
             Vector3 ToAttacker = CombatFrame.PositionSeenBy(Target, Attacker) - Target.Position;
             ToAttacker.Z = 0f;
-            if (ToAttacker.LengthSquared() < 0.01f || CombatFrame.Distance(Attacker, Target) > PracticeMath.ToUnits(5f))
+            if (ToAttacker.LengthSquared() < 0.01f || !IsNearEnoughToFlank(Attacker, Target))
             {
                 return false;
             }
@@ -2120,7 +2320,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                if (CombatFrame.Distance(Other, Target) > PracticeMath.ToUnits(5f))
+                if (!IsNearEnoughToFlank(Other, Target))
                 {
                     continue;
                 }
@@ -2194,7 +2394,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return NearestHostile(From, Position, null);
         }
 
-        // The nearest one other than the creature left out. Null leaves none out.
+        // The nearest one other than the creature left out. Null leaves none out. In real time, those of a player leave out the foes too far from it (ActionTeam.IsWithinCompany).
         public PlayerCharacter NearestHostile(PlayerCharacter From, Vector3 Position, PlayerCharacter LeftOutCreature)
         {
             PlayerCharacter Best = null;
@@ -2203,6 +2403,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 PlayerCharacter Body = Bodies[B];
                 if (Body == null || Body == LeftOutCreature || Body.CurrentHP <= 0 || !Relations.IsHostile(From, Body) || !EncounterAwareness.CanTarget(this, From, Body))
+                {
+                    continue;
+                }
+
+                if (Encounter != null && Encounter.RealTime && !Encounter.Action.Team.IsWithinCompany(From, Body))
                 {
                     continue;
                 }

@@ -168,17 +168,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         private void CreatePreview()
         {
-            Preview3D = Map.CreateTile3D(0, Position, Point.Zero, Map.TileSize, Map.TileSize, 0f);
+            Preview3D = Map.CreateTile3D(0, Map.GetTerrainAtGridPosition((int)Position.X, (int)Position.Y, (int)Position.Z).WorldPosition, Point.Zero, Map.TileSize, Map.TileSize, 0f);
         }
 
         private void SpawnVehicle()
         {
-            MovementAlgorithmTile SpawnTerrain = Map.GetTerrain(Position);
-
-            int X = SpawnTerrain.GridPosition.X;
-            int Y = SpawnTerrain.GridPosition.Y;
-            float Z = SpawnTerrain.WorldPosition.Z * Map.LayerHeight + 0.1f;
-
             Squad NewSquad = new Squad("", UnitToSpawn, null, null, null);
             NewSquad.IsEventSquad = false;
             NewSquad.IsPlayerControlled = true;
@@ -192,7 +186,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             LastUnitSpawned = UnitToSpawn;
 
-            Map.SpawnSquad(_SpawnPlayer, NewSquad, _LeaderUnitId, new Vector2(X, Y), (int)Z);
+            Map.SpawnSquad(_SpawnPlayer, NewSquad, _LeaderUnitId, new Vector2(Position.X, Position.Y), (int)Position.Z);
         }
 
         public override void DoSave(BinaryWriter BW)
@@ -242,8 +236,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            float PosX = (Position.X - Map.Camera2DPosition.X) * Map.TileSize.X;
-            float PosY = (Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y;
+            float PosX = Position.X * Map.TileSize.X - Map.Camera2DPosition.X;
+            float PosY = Position.Y * Map.TileSize.Y - Map.Camera2DPosition.Y;
             g.Draw(GameScreen.sprPixel, new Rectangle((int)PosX, (int)PosY, 32, 32), Color.Red);
         }
 

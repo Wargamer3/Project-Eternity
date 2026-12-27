@@ -24,6 +24,7 @@
     <ProjectReference Include="..\Project Eternity Constants\Project Eternity Constants.csproj" />
     <ProjectReference Include="..\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
     <ProjectReference Include="..\Project Eternity Graphics\Project Eternity Graphics.csproj" />
+    <ProjectReference Include="..\Project Eternity Rendering\Project Eternity Rendering.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -66,6 +67,7 @@
     <Compile Include="Terrain\Restrictions\Unit Size Restriction.cs" />
     <Compile Include="Terrain\Restrictions\Unit Type Restriction.cs" />
     <Compile Include="UnitMap3D.cs" />
+    <Compile Include="UnitModel3D.cs" />
     <Compile Include="Unit\Stats Boosts.cs" />
     <Compile Include="Terrain\Restrictions\Tag Restriction.cs" />
     <Compile Include="Unit\Unit Stats.cs" />

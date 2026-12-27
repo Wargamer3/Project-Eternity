@@ -32,9 +32,10 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         {
             foreach (Vehicle ActiveVehicle in Map.ListVehicle)
             {
-                Vector3 CenterPos = new Vector3(ActiveVehicle.Position.X / Map.TileSize.X, ActiveVehicle.Position.Z / 32, ActiveVehicle.Position.Y / Map.TileSize.Y);
-                Vector3 MinPos = CenterPos - new Vector3(ActiveVehicle.sprVehicle.Width / Map.TileSize.X, ActiveVehicle.sprVehicle.Height / Map.TileSize.Y, 0);
-                Vector3 MaxPos = CenterPos + new Vector3(ActiveVehicle.sprVehicle.Width / Map.TileSize.X, ActiveVehicle.sprVehicle.Height / Map.TileSize.Y, 0);
+                //The height of a vehicle is its Y.
+                Vector3 CenterPos = new Vector3(ActiveVehicle.Position.X, ActiveVehicle.Position.Z, ActiveVehicle.Position.Y);
+                Vector3 MinPos = CenterPos - new Vector3(ActiveVehicle.sprVehicle.Width, ActiveVehicle.sprVehicle.Height, 0);
+                Vector3 MaxPos = CenterPos + new Vector3(ActiveVehicle.sprVehicle.Width, ActiveVehicle.sprVehicle.Height, 0);
 
                 if (Map.CursorTerrain.WorldPosition.X >= MinPos.X && Map.CursorTerrain.WorldPosition.Y >= MinPos.Y && Map.CursorTerrain.WorldPosition.Z >= MinPos.Z
                     && Map.CursorTerrain.WorldPosition.X <= MaxPos.X && Map.CursorTerrain.WorldPosition.Y <= MaxPos.Y && Map.CursorTerrain.WorldPosition.Z <= MaxPos.Z)

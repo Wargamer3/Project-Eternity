@@ -15,11 +15,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // A player whose character fell sees it for a moment before it goes on with another one.
         private const double FallenSeconds = 1.6d;
+        // One that sprints away from the foe it keeps its eyes on flees after this long, and looks where it goes.
+        private const double FleeingSeconds = .35d;
 
         private readonly ActionTargetLock TargetLock;
         private readonly ActionCamera View;
         private readonly ActionShortcutBar Shortcuts;
         private double SecondsSinceFall;
+        private double SecondsAway;
 
         public ActionPanelOverworldEncounterAction(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character)
             : base("OverworldEncounterAction", Owner, MapManager, Panels, Encounter, Character)
@@ -55,6 +58,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            if (Input.TakesStairs && Encounter.HasHostilePair() && Character.CurrentHP > 0 && ActionStairs.IsAtStairs(Character))
+            {
+                Owner.EndKeys(Held);
+                FleeByStairs();
+                return;
+            }
+
             if (Input.OpensShortcuts && Encounter.HasHostilePair())
             {
                 View.ReleaseMouse();
@@ -68,6 +78,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Owner.EndKeys(Held);
+        }
+
+        private void FleeByStairs()
+        {
+            if (ActionStairs.IsHeldByFoe(Encounter, Character))
+            {
+                Encounter.Action.GetFighter(Character).Notify("A foe is too close to turn your back to it.");
+                return;
+            }
+
+            View.ReleaseMouse();
+            ActionStairs.Take(MapManager, Character);
         }
 
         // The character the player goes on with: the one it asks for, or the next one a moment after its own fell. Null to keep its own.
@@ -118,6 +140,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 TargetLock.SwitchTarget(View.GetYaw());
             }
 
+            LookAheadInFlight(Input, Seconds);
             if (Input.PartyOrder != ActionOrders.Orders.None && Encounter.HasHostilePair())
             {
                 ActionOrders.Give(Owner, Encounter, Character, TargetLock.GetFacedFoe(View.GetYaw()), Input.PartyOrder);
@@ -130,6 +153,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             View.Update(TargetLock.GetTarget(), Seconds);
+            View.Shake(Encounter.Action.GetFighter(Character).GetShock(), Seconds);
+        }
+
+        // With a foe locked, backward is away from it.
+        private void LookAheadInFlight(ActionInput Input, double Seconds)
+        {
+            if (!TargetLock.HasTarget() || !Input.Sprints || Input.Move.Y > -.5f)
+            {
+                SecondsAway = 0d;
+                return;
+            }
+
+            SecondsAway += Seconds;
+            if (SecondsAway >= FleeingSeconds)
+            {
+                TargetLock.Release();
+            }
         }
 
         private void DriveBody(ActionInput Input, double Seconds)
@@ -285,7 +325,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            ActionHud.Draw(g, Encounter, View.Camera, TargetLock.GetTarget());
+            ActionHud.Draw(g, Encounter, View.Camera, Character, TargetLock.GetTarget());
             if (ActionParty.GetNextFighter(Owner, Encounter, Character, 1) != null)
             {
                 TextHelper.DrawText(g, "Q, E / D-pad left, right change character", new Vector2(40, 72), Color.LightGray);
@@ -294,6 +334,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ActionOrders.HasCompanion(Owner, Encounter, Character))
             {
                 TextHelper.DrawText(g, "Group: F / Y attack my target | R / X stay close | C / D-pad down fall back | V / D-pad up fight as you like", new Vector2(40, 96), Color.LightGray);
+            }
+
+            if (ActionStairs.IsAtStairs(Character))
+            {
+                TextHelper.DrawTextMiddleAligned(g, ActionStairs.GetPrompt(Character), new Vector2(g.GraphicsDevice.Viewport.Width / 2, 130), Color.LightGreen);
             }
 
             ActionShortcutHud.Draw(g, Encounter, Character, Shortcuts);

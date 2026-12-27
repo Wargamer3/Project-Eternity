@@ -1,7 +1,6 @@
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using ProjectEternity.Core.ControlHelper;
 using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
@@ -103,6 +102,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int NoticeY = 0x156;
 
         private readonly BrightSkyInterface Interface;
+        private readonly PlayerPad Pad;
         private readonly AilmentLabel Label;
         private int[] ArrayPlace;
         private float[] ArraySlotX;
@@ -133,8 +133,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public bool IsViewOnly;
 
-        public AlliesMenu(BrightSkyInterface Interface)
+        public AlliesMenu(BrightSkyInterface Interface, PlayerPad Pad)
         {
+            this.Pad = Pad;
             this.Interface = Interface;
             Label = new AilmentLabel(Interface);
             SetSlotCount(MinimumSlotCount);
@@ -250,19 +251,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private PageResults UpdateSelect()
         {
-            if (InputHelper.InputUpHold() || InputHelper.InputRightHold())
+            if (Pad.InputUpHold() || Pad.InputRightHold())
             {
                 StartTurn(1);
                 return PageResults.None;
             }
 
-            if (InputHelper.InputDownHold() || InputHelper.InputLeftHold())
+            if (Pad.InputDownHold() || Pad.InputLeftHold())
             {
                 StartTurn(-1);
                 return PageResults.None;
             }
 
-            if (InputHelper.InputCancelPressed())
+            if (Pad.InputCancelPressed())
             {
                 Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 State = PageStates.Close;
@@ -270,14 +271,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return PageResults.Back;
             }
 
-            if (InputHelper.InputConfirmPressed())
+            if (Pad.InputConfirmPressed())
             {
                 if (Player.IsOverDrop)
                 {
                     Notice = OverDropNotice;
                     Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 }
-                else if (IsViewOnly || !IsMember(FrontMember) || !ArrayMember[FrontMember].IsAlive)
+                else if (IsViewOnly || !IsMember(FrontMember) || !ArrayMember[FrontMember].CanBeChosen)
                 {
                     Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 }
@@ -489,7 +490,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (IsMember(Slot))
             {
                 int Shade = BrightSkyInterface.FullIntensity;
-                if (!ArrayMember[Slot].IsAlive)
+                if (!ArrayMember[Slot].CanBeChosen)
                 {
                     Shade = FallenShade;
                 }

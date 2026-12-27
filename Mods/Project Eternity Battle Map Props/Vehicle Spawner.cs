@@ -112,22 +112,25 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             }
         }
 
+        private Vector3 GetWorldPosition()
+        {
+            return new Vector3(Position.X * Map.TileSize.X, Position.Y * Map.TileSize.Y, Position.Z * Map.LayerHeight);
+        }
+
         private void CreatePreview()
         {
-            Vector3 FinalPosition = Map.GetFinalPosition(Position);
-            
-            Preview3D = Map.CreateTile3D(0, Position, Point.Zero, new Point(VehicleToSpawn.sprVehicle.Width, VehicleToSpawn.sprVehicle.Height), new Point(VehicleToSpawn.sprVehicle.Width, VehicleToSpawn.sprVehicle.Height), 0);
+            Preview3D = Map.CreateTile3D(0, GetWorldPosition(), Point.Zero, new Point(VehicleToSpawn.sprVehicle.Width, VehicleToSpawn.sprVehicle.Height), new Point(VehicleToSpawn.sprVehicle.Width, VehicleToSpawn.sprVehicle.Height), 0);
         }
 
         private void SpawnVehicle()
         {
-            Tile3D TerrainToSpawnOn = Map.CreateTile3D(0, Position, Point.Zero, new Point(VehicleToSpawn.sprVehicle.Width, VehicleToSpawn.sprVehicle.Height), new Point(VehicleToSpawn.sprVehicle.Width, VehicleToSpawn.sprVehicle.Height), 0);
+            Tile3D TerrainToSpawnOn = Map.CreateTile3D(0, GetWorldPosition(), Point.Zero, new Point(VehicleToSpawn.sprVehicle.Width, VehicleToSpawn.sprVehicle.Height), new Point(VehicleToSpawn.sprVehicle.Width, VehicleToSpawn.sprVehicle.Height), 0);
 
             LastVehicleSpawned = VehicleToSpawn.Copy();
 
-            Vector3 FinalPosition = Map.GetFinalPosition(Position);
+            Vector3 FinalPosition = Map.GetFinalPosition(GetWorldPosition());
 
-            LastVehicleSpawned.Position = FinalPosition;
+            LastVehicleSpawned.Position = new Vector3(FinalPosition.X, FinalPosition.Z, FinalPosition.Y);
 
             LastVehicleSpawned.SetVertex(TerrainToSpawnOn.ArrayVertex, TerrainToSpawnOn.ArrayIndex);
 
@@ -189,8 +192,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            float PosX = (Position.X - Map.Camera2DPosition.X) * Map.TileSize.X;
-            float PosY = (Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y;
+            float PosX = Position.X * Map.TileSize.X - Map.Camera2DPosition.X;
+            float PosY = Position.Y * Map.TileSize.Y - Map.Camera2DPosition.Y;
             g.Draw(GameScreen.sprPixel, new Rectangle((int)PosX, (int)PosY, 32, 32), Color.Red);
         }
 

@@ -37,12 +37,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// The hostile the leader of the combatant told it to strike first, while it still stands in the fight and the combatant can detect it. Null otherwise.
+        /// The hostile the leader of the combatant told it to strike first, or the one it chose, while it still stands in the fight and the combatant can detect it. Null otherwise.
+        /// In real time, one that goes with a player leaves the one it chose when it gets too far (ActionTeam.IsWithinCompany).
         /// </summary>
         public static PlayerCharacter GetFocusTarget(PlayerCharacter Combatant)
         {
-            Skirmish Fight = Combatant.Combat.CombatEncounter.Fight;
+            OverworldEncounter Encounter = Combatant.Combat.CombatEncounter;
+            Skirmish Fight = Encounter.Fight;
             PlayerCharacter FocusTarget = Combatant.Combat.Tactics.GetFocusTarget();
+            if (Encounter.RealTime && FocusTarget != null && !Combatant.Combat.Tactics.HasFocusTarget() && !Encounter.Action.Team.IsWithinCompany(Combatant, FocusTarget))
+            {
+                return null;
+            }
+
             if (FocusTarget != null && FocusTarget.CurrentHP > 0 && Fight.Bodies.Contains(FocusTarget) && Fight.Relations.IsHostile(Combatant, FocusTarget)
                 && EncounterAwareness.CanTarget(Fight, Combatant, FocusTarget))
             {
@@ -71,12 +78,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// Whether the combatant follows a character that still stands where it does.
+        /// Whether the combatant follows a character that still stands where it does: in the same chunk in a fight in turns, anywhere in a real-time one.
         /// </summary>
         public static bool IsFollowing(PlayerCharacter Combatant)
         {
             PlayerCharacter Leader = Combatant.Combat.Tactics.FollowedCharacter;
-            return Leader != null && Leader.CurrentHP > 0 && Leader.SharedMapContex != null && Leader.SharedMapContex.CurrentMapInfo == Combatant.SharedMapContex.CurrentMapInfo;
+            if (Leader == null || Leader.CurrentHP <= 0 || Leader.SharedMapContex == null)
+            {
+                return false;
+            }
+
+            return Combatant.Combat.CombatEncounter.RealTime || Leader.SharedMapContex.CurrentMapInfo == Combatant.SharedMapContex.CurrentMapInfo;
         }
 
         /// <summary>
@@ -109,14 +121,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// Where the combatant goes for its attack to reach the target, within its leash while it holds a position.
+        /// Where the combatant goes for its attack to reach the target, within its leash while it holds a position. In a real-time fight, one that doesn't see its target, as from
+        /// another room, walks up to it until it does: the edge of its range would be behind the walls.
         /// </summary>
         public static Vector3 GetDestination(PlayerCharacter Combatant, PlayerCharacter Target)
         {
-            float Near;
-            float Far;
-            GetStrikeBand(Combatant, out Near, out Far);
-            Vector3 Destination = FightStand.Choose(Combatant, Target, Near, Far);
+            Vector3 Destination;
+            if (Combatant.Combat.CombatEncounter.RealTime && !IsInSight(Combatant, Target))
+            {
+                Destination = FightStand.FreePoint(Combatant, Target, OverworldEncounter.GetAdjacentDistanceUnits(Combatant, Target));
+            }
+            else
+            {
+                float Near;
+                float Far;
+                GetStrikeBand(Combatant, out Near, out Far);
+                Destination = FightStand.Choose(Combatant, Target, Near, Far);
+            }
+
             if (Combatant.Combat.Tactics.Posture == CombatTactics.Postures.HoldPosition)
             {
                 return KeepWithinLeash(Combatant, Destination);
@@ -131,6 +153,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static bool IsAt(PlayerCharacter Combatant, Vector3 Destination)
         {
             return Vector3.Distance(Destination, Combatant.Position) <= 2f * NavMeshLimits.AgentRadius;
+        }
+
+        /// <summary>
+        /// True when no wall stands between the two.
+        /// </summary>
+        public static bool IsInSight(PlayerCharacter Combatant, PlayerCharacter Target)
+        {
+            return !WorldStream.DungeonPlaces.IsHidden(Target, CombatFrame.FrameOf(Combatant), Combatant.Position)
+                && RangedCover.HasClearSight(Combatant, CombatFrame.PointForCreature(Combatant, Target.Position, CombatFrame.FrameOf(Target)));
         }
 
         // The point of the leash around the held place nearest to Destination.

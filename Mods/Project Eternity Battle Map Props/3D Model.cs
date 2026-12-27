@@ -1,9 +1,9 @@
 using System;
 using System.IO;
 using System.ComponentModel;
+using System.Collections.Generic;
 #if !WINDOWS_UAP
 using System.Drawing.Design;
-using System.Collections.Generic;
 using System.Windows.Forms.Design;
 #endif
 using Microsoft.Xna.Framework;
@@ -59,10 +59,15 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private Vector3 _Scale;
         private Vector3 _Rotation;
 
+        private readonly Dictionary<string, int> DicNodeIndexByPartName;
+        private readonly Dictionary<string, Matrix> DicRestTransformByPartName;
+
         public Model3DSpawner(BattleMap Map)
             : base("3D model", PropCategories.Visual, new bool[,] { { true } }, false)
         {
             this.Map = Map;
+            DicNodeIndexByPartName = new Dictionary<string, int>();
+            DicRestTransformByPartName = new Dictionary<string, Matrix>();
 
             _ModelPath = string.Empty;
 
@@ -95,6 +100,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             _Rotation = new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
 
             LoadModel();
+            Map.ListCarrierProp.Add(this);
         }
 
         /// <summary>A path ending in .glb is a file inside the Content folder. Any other path is a compiled model in Assets/Models.</summary>
@@ -107,6 +113,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             ModelToDraw = null;
             GltfModelToDraw = null;
+            DicNodeIndexByPartName.Clear();
+            DicRestTransformByPartName.Clear();
 
             if (string.IsNullOrEmpty(_ModelPath))
             {
@@ -199,8 +207,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            float PosX = (Position.X - Map.Camera2DPosition.X) * Map.TileSize.X;
-            float PosY = (Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y;
+            float PosX = Position.X * Map.TileSize.X - Map.Camera2DPosition.X;
+            float PosY = Position.Y * Map.TileSize.Y - Map.Camera2DPosition.Y;
             g.Draw(GameScreen.sprPixel, new Rectangle((int)PosX, (int)PosY, 32, 32), Color.Red);
         }
 
@@ -262,6 +270,35 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
                 GraphicsDevice.BlendState = BlendState.AlphaBlend;
             }
+        }
+
+        public override bool HasModelPart(string PartName)
+        {
+            if (GltfModelToDraw == null)
+            {
+                return false;
+            }
+
+            if (!DicNodeIndexByPartName.ContainsKey(PartName))
+            {
+                List<int> ListPartNode = GltfModelToDraw.GetAttachedNodes(new List<string>() { PartName });
+                if (ListPartNode.Count == 0)
+                {
+                    return false;
+                }
+
+                DicNodeIndexByPartName.Add(PartName, ListPartNode[0]);
+                DicRestTransformByPartName.Add(PartName, GltfModelToDraw.GetNodeRestTransform(ListPartNode[0]));
+            }
+
+            return true;
+        }
+
+        public override Matrix GetModelPartMovement(string PartName)
+        {
+            Matrix ModelWorld = GetWorld();
+
+            return Matrix.Invert(DicRestTransformByPartName[PartName] * ModelWorld) * GltfModelToDraw.GetNodeModelTransform(DicNodeIndexByPartName[PartName]) * ModelWorld;
         }
 
         /// <summary>

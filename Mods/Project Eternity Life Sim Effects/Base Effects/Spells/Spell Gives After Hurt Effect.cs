@@ -34,7 +34,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.SpellCastContext.Outcome.GivesAfterHurt = Params.SpellCastContext.Trigger.Hurt;
+            // A cast is also prepared without its trigger, to know what its user chooses.
+            if (Params.SpellCastContext.Trigger != null)
+            {
+                Params.SpellCastContext.Outcome.GivesAfterHurt = Params.SpellCastContext.Trigger.Hurt;
+            }
+
             return "Given after the hurt";
         }
 

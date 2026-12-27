@@ -36,6 +36,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return LockedTarget;
         }
 
+        public void Release()
+        {
+            LockedTarget = null;
+        }
+
         // Keeps the foe another character of the group fought, when it is close enough. TargetedFoe: null for none.
         public void Keep(PlayerCharacter TargetedFoe)
         {

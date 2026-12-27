@@ -117,7 +117,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // of a hidden creature instead of the one they need now.
             if (MakesInvisible(SpellCastContext) && !ConditionRules.IsInvisible(AimTarget) && !Encounter.Fight.Relations.IsHostile(SpellUser, AimTarget))
             {
-                Params.AIActionPreview.ExpectedDamageAvoided = GetAIDamageAvoidedUnseen(Encounter, AimTarget);
+                Params.AIActionPreview.ExpectedDamageAvoided = GetAIDamageAvoidedUnseen(Encounter, SpellToCast, AimTarget);
                 Params.AIActionPreview.EndsOnTargetHostileAction = SpellCastContext.LastingSpell.EndsOnHostileAction;
                 return true;
             }
@@ -217,8 +217,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         PreviewHinderedAttacksAI(Params, PreviewSpell, AimTarget);
                     }
 
-                    // What it has an ally do with its reaction, as to Escape, is worth a little, for an action its user has no better use for.
-                    if (!IsAimedAtFoe && AimTarget != SpellUser && SpellCastContext.ListFollowUp.Count > 0 && AimTarget.Combat.ReactionLeft > 0)
+                    // What it has an ally do with its reaction, as to Escape, is worth a little, for an action its user has no better use for. A spell that only its user
+                    // is touched by does nothing for the ally.
+                    bool ReachesOthers = Maneuver.NeedsTarget || CastableSpell.HasArea(SpellCastContext.Area);
+                    if (ReachesOthers && !IsAimedAtFoe && AimTarget != SpellUser && SpellCastContext.ListFollowUp.Count > 0 && AimTarget.Combat.ReactionLeft > 0)
                     {
                         Params.AIActionPreview.ExpectedAddedStrikeDamage = 1;
                     }
@@ -684,8 +686,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // The average damage the creature would not take this round once unseen: two Strikes from each hostile that detects it and reaches it with a Stride,
         // scaled by the flat check it needs now, less the same Strikes scaled by the DC 11 flat check against a hidden creature.
-        // A hostile that sees invisible creatures, or a creature a revealing light outlines, avoids nothing.
-        private static int GetAIDamageAvoidedUnseen(OverworldEncounter Encounter, PlayerCharacter Creature)
+        // A hostile that sees invisible creatures or that the spell names, as the only one it doesn't hide its user from, or a creature a revealing light outlines, avoids nothing.
+        private static int GetAIDamageAvoidedUnseen(OverworldEncounter Encounter, CastableSpell SpellToCast, PlayerCharacter Creature)
         {
             Skirmish Fight = Encounter.Fight;
             int DamageAvoided = 0;
@@ -697,7 +699,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (PlayerCharacter Hostile in Fight.Bodies)
             {
                 int IncomingDamage = SpellSelfHelpAI.GetAIIncomingDamage(Encounter, Hostile, Creature);
-                if (IncomingDamage > 0 && !Hostile.ActiveSpells.SeesInvisible())
+                if (IncomingDamage > 0 && !Hostile.ActiveSpells.SeesInvisible() && !SpellToCast.Naming.ListCreature.Contains(Hostile))
                 {
                     DamageAvoided += FlatCheckAI.ScaleAIEstimate(Fight, Hostile, Creature, IncomingDamage) - IncomingDamage / 2;
                 }

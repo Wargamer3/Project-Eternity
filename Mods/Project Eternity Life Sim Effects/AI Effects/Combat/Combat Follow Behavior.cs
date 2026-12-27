@@ -42,7 +42,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
-            ListSteps.Add(new CombatStrideStep(Owner, Encounter, FightStand.Point(Owner, LeaderPosition, Tactics.GetFollowDistance() * 0.5f)));
+            Vector3 PlaceBeside = FightStand.Point(Owner, LeaderPosition, Tactics.GetFollowDistance() * 0.5f);
+            if (Encounter.RealTime)
+            {
+                // The one it follows may be around a corner: straight toward it, the place would be in the wall.
+                PlaceBeside = FightStand.FreePoint(Owner, Tactics.FollowedCharacter, Tactics.GetFollowDistance() * 0.5f);
+            }
+
+            ListSteps.Add(new CombatStrideStep(Owner, Encounter, PlaceBeside));
             return ListSteps;
         }
     }

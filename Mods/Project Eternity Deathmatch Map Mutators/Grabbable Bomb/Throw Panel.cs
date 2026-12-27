@@ -55,14 +55,10 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             Map.LayerManager.AddDrawablePoints(ListThrowLocation, Color.FromNonPremultiplied(255, 0, 0, 190));
             if (ActiveInputManager.InputConfirmPressed())
             {
-                int TargetSelect = 0;
-                //Verify if the cursor is over one of the possible position.
-                while ((Map.CursorPosition.X != ListThrowLocation[TargetSelect].GridPosition.X || Map.CursorPosition.Y != ListThrowLocation[TargetSelect].GridPosition.Y)
-                    && ++TargetSelect < ListThrowLocation.Count) ;
-
-                //If nothing was found.
-                if (TargetSelect >= ListThrowLocation.Count)
+                if (!ListThrowLocation.Contains(Map.GetTerrain(Map.CursorPosition)))
+                {
                     return;
+                }
 
                 List<PERAttack> ListAttackToUpdate = new List<PERAttack>();
                 Vector3 StartPosition = ActiveSquad.Position;
@@ -77,8 +73,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             {
                 if (Map.CursorControl(gameTime, ActiveInputManager))
                 {
-                    Vector3 StartPosition = ActiveSquad.Position;
-                    Vector3 TargetPosition = Map.CursorPosition;
+                    Vector3 StartPosition = new Vector3(ActiveSquad.Position.X, ActiveSquad.Position.Z, ActiveSquad.Position.Y);
+                    Vector3 TargetPosition = new Vector3(Map.CursorPosition.X, Map.CursorPosition.Z, Map.CursorPosition.Y);
                     ArcBeamEffect.UpdateList(StartPosition, TargetPosition, 13, Gravity);
                 }
             }
@@ -99,7 +95,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            Vector3 BeamOrigin = new Vector3(ActiveSquad.Position.X + 0.5f, ActiveSquad.Position.Z + 0.5f, ActiveSquad.Position.Y + 0.5f) * 32;
+            Vector3 BeamOrigin = new Vector3(ActiveSquad.Position.X, ActiveSquad.Position.Z + Map.LayerHeight / 2, ActiveSquad.Position.Y);
             ArcBeamEffect.DrawLine(g.GraphicsDevice, Map.Camera3D, BeamOrigin);
         }
     }

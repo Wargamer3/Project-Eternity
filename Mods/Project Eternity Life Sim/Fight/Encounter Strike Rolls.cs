@@ -130,7 +130,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     if (Context.Degree < StrikeDegree.Success && !Context.FailsCritically)
                     {
                         CheckEvent FailedAttack = new CheckEvent(Context.Attacker, CheckEvent.CheckKinds.Attack, "", Context.Degree);
-                        OwnReroll = Fight.AskAttackReroll(FailedAttack, Context.Target, Context.Natural, Context.UsesFortune);
+                        OwnReroll = Fight.AskAttackReroll(FailedAttack, Context.Roll, Context.Target, Context.Natural, Context.UsesFortune);
                     }
 
                     Stage = Stages.OfferOwnReroll;

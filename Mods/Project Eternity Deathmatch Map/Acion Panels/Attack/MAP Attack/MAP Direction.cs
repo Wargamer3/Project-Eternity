@@ -79,64 +79,52 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             Map.LayerManager.AddDrawablePoints(ListAttackTerrain, Color.FromNonPremultiplied(255, 0, 0, 190));
         }
 
+        private void AddAttackTerrain(List<Vector3> ListTargetGridPosition)
+        {
+            foreach (Vector3 TargetGridPosition in ListTargetGridPosition)
+            {
+                Terrain TargetTerrain = Map.GetTerrainAtGridPosition((int)TargetGridPosition.X, (int)TargetGridPosition.Y, (int)TargetGridPosition.Z);
+                if (TargetTerrain != null)
+                {
+                    ListAttackTerrain.Add(TargetTerrain);
+                }
+            }
+        }
+
         private void AimUp()
         {
             Map.CursorPosition.X = ActiveSquad.X;
-            Map.CursorPosition.Y = ActiveSquad.Y - 1;
+            Map.CursorPosition.Y = ActiveSquad.Y - Map.TileSize.Y;
 
             ListAttackTerrain.Clear();
-            foreach (Vector3 TargetPosition in CurrentAttack.MAPAttributes.GetTargetsDirectionalUp(ActiveSquad.Position))
-            {
-                if (TargetPosition.X >= 0f && TargetPosition.X < Map.MapSize.X && TargetPosition.Y >= 0f && TargetPosition.Y < Map.MapSize.Y)
-                {
-                    ListAttackTerrain.Add(Map.GetTerrain(TargetPosition));
-                }
-            }
+            AddAttackTerrain(CurrentAttack.MAPAttributes.GetTargetsDirectionalUp(Map.ConvertToGridPosition(ActiveSquad.Position)));
         }
 
         private void AimDown()
         {
             Map.CursorPosition.X = ActiveSquad.X;
-            Map.CursorPosition.Y = ActiveSquad.Y + 1;
+            Map.CursorPosition.Y = ActiveSquad.Y + Map.TileSize.Y;
 
             ListAttackTerrain.Clear();
-            foreach (Vector3 TargetPosition in CurrentAttack.MAPAttributes.GetTargetsDirectionalDown(ActiveSquad.Position))
-            {
-                if (TargetPosition.X >= 0f && TargetPosition.X < Map.MapSize.X && TargetPosition.Y >= 0f && TargetPosition.Y < Map.MapSize.Y)
-                {
-                    ListAttackTerrain.Add(Map.GetTerrain(TargetPosition));
-                }
-            }
+            AddAttackTerrain(CurrentAttack.MAPAttributes.GetTargetsDirectionalDown(Map.ConvertToGridPosition(ActiveSquad.Position)));
         }
 
         private void AimLeft()
         {
-            Map.CursorPosition.X = ActiveSquad.X - 1;
+            Map.CursorPosition.X = ActiveSquad.X - Map.TileSize.X;
             Map.CursorPosition.Y = ActiveSquad.Y;
 
             ListAttackTerrain.Clear();
-            foreach (Vector3 TargetPosition in CurrentAttack.MAPAttributes.GetTargetsDirectionalLeft(ActiveSquad.Position))
-            {
-                if (TargetPosition.X >= 0f && TargetPosition.X < Map.MapSize.X && TargetPosition.Y >= 0f && TargetPosition.Y < Map.MapSize.Y)
-                {
-                    ListAttackTerrain.Add(Map.GetTerrain(TargetPosition));
-                }
-            }
+            AddAttackTerrain(CurrentAttack.MAPAttributes.GetTargetsDirectionalLeft(Map.ConvertToGridPosition(ActiveSquad.Position)));
         }
 
         private void AimRight()
         {
-            Map.CursorPosition.X = ActiveSquad.X + 1;
+            Map.CursorPosition.X = ActiveSquad.X + Map.TileSize.X;
             Map.CursorPosition.Y = ActiveSquad.Y;
 
             ListAttackTerrain.Clear();
-            foreach (Vector3 TargetPosition in CurrentAttack.MAPAttributes.GetTargetsDirectionalRight(ActiveSquad.Position))
-            {
-                if (TargetPosition.X >= 0f && TargetPosition.X < Map.MapSize.X && TargetPosition.Y >= 0f && TargetPosition.Y < Map.MapSize.Y)
-                {
-                    ListAttackTerrain.Add(Map.GetTerrain(TargetPosition));
-                }
-            }
+            AddAttackTerrain(CurrentAttack.MAPAttributes.GetTargetsDirectionalRight(Map.ConvertToGridPosition(ActiveSquad.Position)));
         }
 
         public override void DoRead(ByteReader BR)
@@ -160,7 +148,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             ListAttackTerrain = new List<MovementAlgorithmTile>(AttackChoiceCount);
             for (int A = 0; A < AttackChoiceCount; ++A)
             {
-                ListAttackTerrain.Add(Map.GetTerrain(new Vector3(BR.ReadInt32(), BR.ReadInt32(), BR.ReadInt32())));
+                ListAttackTerrain.Add(Map.GetTerrainAtGridPosition(BR.ReadInt32(), BR.ReadInt32(), BR.ReadInt32()));
             }
 
             CurrentAttack = ActiveSquad.CurrentLeader.CurrentAttack;
@@ -176,9 +164,10 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             for (int A = 0; A < ListAttackTerrain.Count; ++A)
             {
-                BW.AppendInt32((int)ListAttackTerrain[A].GridPosition.X);
-                BW.AppendInt32((int)ListAttackTerrain[A].GridPosition.Y);
-                BW.AppendInt32(ListAttackTerrain[A].LayerIndex);
+                Vector3 AttackGridPosition = Map.GetGridPosition(ListAttackTerrain[A]);
+                BW.AppendInt32((int)AttackGridPosition.X);
+                BW.AppendInt32((int)AttackGridPosition.Y);
+                BW.AppendInt32((int)AttackGridPosition.Z);
             }
         }
 
