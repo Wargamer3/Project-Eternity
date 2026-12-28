@@ -319,13 +319,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BoundingFrustum Sight = new BoundingFrustum(View * Projection);
             Vector3 Eye = Matrix.Invert(View).Translation;
             float Reach = 0f;
+            Vector2 RoofRange = ForestCanopy.GetRoofRange();
             if (WithCanopy)
             {
-                Reach = Math.Min(ForestCanopy.RoofEnd, ForestCanopy.SceneDepth);
+                Reach = Math.Min(RoofRange.Y, ForestCanopy.SceneDepth);
             }
 
             Effect ForestEffect = LifeSimRenderResources.Get(Device).GetForestEffect();
-            ForestEffect.Parameters["CanopyRange"].SetValue(new Vector2(ForestCanopy.RoofStart, ForestCanopy.RoofEnd));
+            ForestEffect.Parameters["CanopyRange"].SetValue(RoofRange);
             BeginPass(ForestEffect, Sight, FramingOf(ForestEffect, Sight, Eye, Reach, View, Projection, Device.Viewport.Height), Device.Viewport.Height, false, Leaves);
             for (int M = 0; M < Maps.Count; M++)
             {
@@ -352,10 +353,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BoundingFrustum Sight = new BoundingFrustum(View * Projection);
             Matrix Camera = Matrix.Invert(View);
             Effect ForestEffect = LifeSimRenderResources.Get(Device).GetForestEffect();
-            ForestEffect.Parameters["CanopyRange"].SetValue(new Vector2(ForestCanopy.RoofStart, ForestCanopy.RoofEnd));
-            CullConstants Framing = FramingOf(ForestEffect, Sight, Camera.Translation, ForestCanopy.RoofEnd, View, Projection, Device.Viewport.Height);
+            Vector2 RoofRange = ForestCanopy.GetRoofRange();
+            ForestEffect.Parameters["CanopyRange"].SetValue(RoofRange);
+            CullConstants Framing = FramingOf(ForestEffect, Sight, Camera.Translation, RoofRange.Y, View, Projection, Device.Viewport.Height);
             BeginPass(ForestEffect, Sight, Framing, Device.Viewport.Height, false, Leaves);
-            ForestCanopy.AddTreeSets(Device, this, Sight, Camera.Translation, ForestCanopy.RoofEnd, Camera.Forward, ForestCanopy.SceneDepth);
+            ForestCanopy.AddTreeSets(Device, this, Sight, Camera.Translation, RoofRange.Y, Camera.Forward, ForestCanopy.SceneDepth);
             CullAndDraw(Device, ForestEffect, View, Projection);
         }
 
@@ -962,7 +964,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                     if (!DicTreeSetByModel.TryGetValue(Spot.Model, out ForestTreeSet Trees) || Trees.Full)
                     {
-                        Trees = new ForestTreeSet(Model, Array.IndexOf(ForestScatter.ArrayDetailedTrees, Spot.Model) >= 0);
+                        Trees = new ForestTreeSet(Model, ForestCanopy.IsSavedModel(Spot.Model));
                         DicTreeSetByModel[Spot.Model] = Trees;
                         Result.Models.Add(Trees);
                     }

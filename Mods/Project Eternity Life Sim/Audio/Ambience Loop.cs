@@ -9,12 +9,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly string SoundPath;
         public readonly FMODSound Sound;
         public float TargetGain;
+        // Not the dice of the rules.
+        static readonly Random StartDice = new Random();
         float Gain;
+        // On which side it is heard, how much the walls muffle it and how much of it they give back. All 0 for a sound that is everywhere.
+        float Pan;
+        float Muffling;
+        float Echo;
 
         public AmbienceLoop(string SoundPath, FMODSound Sound)
         {
             this.SoundPath = SoundPath;
             this.Sound = Sound;
+        }
+
+        // For the loop of something that stands at a place.
+        public void SetPlace(float NewPan, float NewMuffling, float NewEcho)
+        {
+            Pan = NewPan;
+            Muffling = NewMuffling;
+            Echo = NewEcho;
         }
 
         // Eases the gain toward the target, a full swing taking FadeSeconds, and plays the loop at the gain times Level.
@@ -41,11 +55,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Sound.IsPlaying())
             {
                 Sound.SetVolume(Volume);
+                Sound.SetPan(Pan);
             }
-            else
+            else if (!Sound.IsLoading())
             {
-                Sound.Play(Volume);
+                Sound.SetLoop(true);
+                Sound.Play(Volume, Pan, 1f);
+                // Two loops of the same file, as those of two torches, don't say the same thing together.
+                Sound.SetPosition(Convert.ToUInt32(StartDice.NextDouble() * .9d * Sound.GetLengthInMilliseconds()));
             }
+
+            Sound.SetMuffling(Muffling);
+            Sound.SetEcho(Echo);
         }
 
         public bool IsSilent()

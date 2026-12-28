@@ -395,6 +395,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListAddedPrecisionDice = new List<AddedPrecisionDice>();
         }
 
+        // Whether the one that deals the damage rolls its dice twice, and which roll it keeps.
+        public SpellDamageLuck GetDamageLuck()
+        {
+            if (Who == null)
+            {
+                return SpellDamageLuck.None;
+            }
+
+            return Who.ActiveSpells.GetDamageLuck();
+        }
+
         // Every group of precision dice the Strike deals: the best of its sources, and those that add to it.
         public List<AddedPrecisionDice> GetPrecisionDice()
         {

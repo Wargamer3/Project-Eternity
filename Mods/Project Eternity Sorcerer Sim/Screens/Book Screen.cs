@@ -321,7 +321,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             g.Draw(sprPixel, new Rectangle(0, 0, Constants.Width, GetLength(TitleBandHeight)), BandColor);
             g.Draw(sprPixel, new Rectangle(0, Constants.Height - GetLength(HintBandHeight), Constants.Width, GetLength(HintBandHeight)), BandColor);
             g.DrawString(fntTitle, Title, GetPoint(TitleX, TitleY), Color.White);
-            string ShownText = FilterTabs.GetFilterName() + "   " + ListShownCard.Count;
+            string ShownText = "Blank cards: " + BookOwner.BlankCardCount + "      " + FilterTabs.GetFilterName() + "   " + ListShownCard.Count;
             g.DrawStringRightAligned(fntText, ShownText, GetPoint(GridRight, TitleY + 14), Color.LightGray);
             FilterTabs.Draw(g);
             DrawCards(g);

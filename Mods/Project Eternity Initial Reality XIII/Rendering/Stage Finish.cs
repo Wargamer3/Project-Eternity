@@ -153,6 +153,21 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         }
 
         /// <summary>
+        /// Changes the colours of the picture once more, after what was set for it.
+        /// </summary>
+        /// <param name="ColorLoss">How grey the picture gets, from zero to one.</param>
+        /// <param name="Light">Light added to the picture, as a share of it.</param>
+        /// <param name="Contrast">How far the colours are from the middle grey, from zero to one.</param>
+        public void AddFilter(float ColorLoss, float Light, float Contrast)
+        {
+            float Spread = 1 / (1 - Contrast);
+            float Brightness = (1 + Light) * Spread;
+            PictureSettings.Y *= Brightness;
+            PictureSettings.Z = PictureSettings.Z * Brightness - 0.5f * Contrast * Spread;
+            PictureSettings.W = 1 - (1 - PictureSettings.W) * (1 - ColorLoss);
+        }
+
+        /// <summary>
         /// Says that the stage draws with less light than it has, so that a picture that stops at white keeps its brightest colours. The end gives the light back.
         /// </summary>
         public void SetDrawnLight(float DrawnLight)

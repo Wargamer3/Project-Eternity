@@ -21,7 +21,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (!Who.Combat.Dead && Who.Combat.Persistent.Count > 0)
+            if (!Who.Combat.Dead && Who.Combat.Persistent.Count > 0 && !Who.Combat.HasFlag(ConditionRules.OutOfTimeFlag))
             {
                 if (Who.Combat.PersistentDamageRemaining <= 0)
                 {

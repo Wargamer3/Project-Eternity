@@ -10,7 +10,7 @@ using Pages = ProjectEternity.GameScreens.LifeSimScreen.ActionPanelWorldEditor.P
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    internal enum EditorControls { None, Tab, Search, Row, SceneTools, FrameScene, NewSceneLot, EditSceneLot, Undo, Redo, Play, Save, Snap, Floor, Radius, Transform, Scroll, WaterLook, SkyLook, SeaPanel, SeaPreset, SeaLayer, SeaSetting, WaterLevel, RiverMode, RemovePoint, ApplyRiver, Resize, Duplicate, Delete, Lot, Character, AssignedSlot, ScrollAssignments, Weather, Lighting, Bake, MapSize, Generate, InspectPage, InspectUse, InspectScroll, DungeonTheme, Seed, SeedDigit, RegenerateDungeon, DrawDungeon, StartDrawing, OpenDrawing, ForgetDrawing, EntrancePanel, MultiSelect, RotateCopy, GroupPanel, Arrange, SaveGroup, CancelGroup, Hide, Isolate, ShowAll, SelectBlocker, RouteStart, RouteGround, RouteClear, RouteSolids, RunRoute, PlayHere, PlayCharacter, PlayScroll, CancelPlayHere, EditPlaytest, SurfaceDrag, PointSnap, SnapHeading, SnapApply, SnapRestart, SnapCancel, ReplaceProp, FindProps, PropScope, PropInclude, PropIncludeAll, PropView, PropScroll, ReplaceChoice, ReplaceSearch, ReplaceFilter, ReplaceScroll, ReplaceApply, ReplaceCancel, CatalogLinks, CatalogScan, CatalogQueue, CatalogBatch, CatalogTest, CatalogLinkMode, CatalogSource, CatalogInstance, CatalogAdopt, CatalogReview, CatalogApply, CatalogPublish, CatalogDetach, CatalogBack, CatalogScroll, CatalogDetailScroll, CopyTest, CopyBuilding, CopyRow, CopyOption, CopySave, CopyBack, CopyScroll, CopyOptionScroll, Timeline, TimelineBack, PreviousMarker, LatestMarker, PreviousScroll, LatestScroll, RequireMarker, RemoveCheck, PlaytestRoster, PlaytestPerson, RosterScroll, StepCommand, StepRow, RunNearbyPlaytests, RunAllPlaytests, StopPlaytests, RerunPlaytest, SavePlaytest, FollowRoute, StopRoute, JumpOnMap, SaveView, RenameView, DeleteView, ConfirmDeleteView, CancelDeleteView, TreeTool, TreeRadius, TreeSpacing, TreeDensity, TreeSlope, TreeElevation, TreeKeep, TreeZones, TreeGeneratorAction, TreeSettingDown, TreeSettingUp, TreeGraphNode, TreeLeavesInput, TreeLeavesOutput, RoadMaterial, RoadSnap, RoadCurve, RoadPoint, ApplyRoad, DeleteRoad, CrossingKind, NumericTransform, NumericField, NumericMode, NumericSpace, NumericApply, NumericCancel, SelectSupportedProps, PickThrough, PickThroughRow, LockSelection, ToggleShellLock, UnlockAll, BoxSelect, BoxSelectFilter, TopView, FrontView, SideView, SceneBack, SceneForward, RenameBuilding, NumericPivot, ToggleRemoteControl, ClearRemoteLog, History, HistoryRow, TextSize, AssetCategory, AssetPack, AssetShow, AssetUsable, AssetFavorite, AssetThumbnails, CatalogTrace, CatalogOverride, CatalogSelectMembers, CatalogVariant, CatalogVariantChoice, PivotPoint, ClearPivot, MirrorCopy, MirrorAxis, MirrorApply, MirrorCancel, TerrainFalloff, TerrainStrength, TerrainLotMask, TerrainDoorways, TerrainHeightMask, TerrainLevel, TerrainMix, RoadPreset, WaterPreset, GenerationOption, GenerationWeight, NewSeed, RegionTown, RegionReach, RegionProtect, RegionApply, InteriorCheck, InteriorBack, InteriorRoom, InteriorScroll, InteriorEntrance, InteriorSetEntrance, InteriorRole, InteriorTab, InteriorPerson, InteriorPeopleScroll, InteriorJob, InteriorShiftStart, InteriorShiftEnd, PlaytestHour, PlaytestWeather, ValidateMap, ValidationBack, ValidationRescan, ValidationTab, ValidationIssue, ValidationScroll, ValidationTest, ValidationTestScroll, RunStaleTests, BakeScope, EmitterOpen, EmitterBack, EmitterColor, EmitterIntensity, EmitterReach, EmitterSchedule, EmitterSound, EmitterRadius, EmitterVolume, PreviewHour, PreviewPreset, Performance, PerformanceTab, PerformanceGroup, PerformanceScroll, TogglePanel, DungeonTool, DungeonHistory, DungeonGold, DungeonOpened, DungeonHealth, DungeonMove, DungeonDelete, DungeonPartyHere, DungeonPartyFloor, DungeonLook, DungeonCheck, DungeonIssue, DungeonIssueScroll, DungeonVisit, NumericRotation, SelectionOpen, SelectionBack, SelectionType, SelectionFloor, SelectionKeep, SelectionListed, SelectionClearFilter, SelectionSave, SelectionSet, SelectionSetAdd, SelectionSetRemove, SelectionSetRename, SelectionSetDelete, SelectionSetScroll, Measure, MaterialOpen, MaterialBack, MaterialPaint, MaterialVariant, MaterialEffect, MaterialEditEffect, PlaytestPause, PlaytestStep, PlaytestSpeed, PlaytestClock, PlaytestRestart, PlaytestSpawnPerson, PlaytestSpawnPlace, RealTimeEncounters, JumpToUser, SaveCheckpoint, AssetPackage, AssetRenameGroup, AssetPackages, AssetImport, ValidationKind, ValidationFloor, ValidationSearch, MeasureRuler, MeasureUndo, MeasureClear, DiagnosticOverlay, ScreenKey, Shortcuts, ShortcutKey, ShortcutPad, ShortcutSearch, ShortcutScroll, ShortcutReset, LogicView, LogicCommand, LogicProperty, LogicNode, LogicInput, LogicOutput, TagFolder, TagFolderBack }
+    internal enum EditorControls { None, Tab, Search, Row, SceneTools, FrameScene, NewSceneLot, EditSceneLot, Undo, Redo, Play, Save, Snap, Floor, Radius, Transform, Scroll, WaterLook, SkyLook, SeaPanel, SeaPreset, SeaLayer, SeaSetting, MeadowPanel, MeadowCommand, MeadowSetting, WaterLevel, RiverMode, RemovePoint, ApplyRiver, Resize, Duplicate, Delete, Lot, Character, AssignedSlot, ScrollAssignments, Weather, Lighting, Bake, MapSize, Generate, InspectPage, InspectUse, InspectScroll, DungeonStyle, Seed, SeedDigit, RegenerateDungeon, DrawDungeon, StartDrawing, OpenDrawing, ForgetDrawing, EntrancePanel, MultiSelect, RotateCopy, GroupPanel, Arrange, SaveGroup, CancelGroup, Hide, Isolate, ShowAll, SelectBlocker, RouteStart, RouteGround, RouteClear, RouteSolids, RunRoute, PlayHere, PlayCharacter, PlayScroll, CancelPlayHere, EditPlaytest, SurfaceDrag, PointSnap, SnapHeading, SnapApply, SnapRestart, SnapCancel, ReplaceProp, FindProps, PropScope, PropInclude, PropIncludeAll, PropView, PropScroll, ReplaceChoice, ReplaceSearch, ReplaceFilter, ReplaceScroll, ReplaceApply, ReplaceCancel, CatalogLinks, CatalogScan, CatalogQueue, CatalogBatch, CatalogTest, CatalogLinkMode, CatalogSource, CatalogInstance, CatalogAdopt, CatalogReview, CatalogApply, CatalogPublish, CatalogDetach, CatalogBack, CatalogScroll, CatalogDetailScroll, CopyTest, CopyBuilding, CopyRow, CopyOption, CopySave, CopyBack, CopyScroll, CopyOptionScroll, Timeline, TimelineBack, PreviousMarker, LatestMarker, PreviousScroll, LatestScroll, RequireMarker, RemoveCheck, PlaytestRoster, PlaytestPerson, RosterScroll, StepCommand, StepRow, RunNearbyPlaytests, RunAllPlaytests, StopPlaytests, RerunPlaytest, SavePlaytest, FollowRoute, StopRoute, JumpOnMap, SaveView, RenameView, DeleteView, ConfirmDeleteView, CancelDeleteView, TreeTool, TreeRadius, TreeSpacing, TreeDensity, TreeSlope, TreeElevation, TreeKeep, TreeZones, TreeGeneratorAction, TreeSettingDown, TreeSettingUp, TreeGraphNode, TreeLeavesInput, TreeLeavesOutput, RoadMaterial, RoadSnap, RoadCurve, RoadPoint, ApplyRoad, DeleteRoad, CrossingKind, NumericTransform, NumericField, NumericMode, NumericSpace, NumericApply, NumericCancel, SelectSupportedProps, PickThrough, PickThroughRow, LockSelection, ToggleShellLock, UnlockAll, BoxSelect, BoxSelectFilter, TopView, FrontView, SideView, SceneBack, SceneForward, RenameBuilding, NumericPivot, ToggleRemoteControl, ClearRemoteLog, History, HistoryRow, TextSize, AssetCategory, AssetPack, AssetShow, AssetUsable, AssetFavorite, AssetThumbnails, CatalogTrace, CatalogOverride, CatalogSelectMembers, CatalogVariant, CatalogVariantChoice, PivotPoint, ClearPivot, MirrorCopy, MirrorAxis, MirrorApply, MirrorCancel, TerrainFalloff, TerrainStrength, TerrainLotMask, TerrainDoorways, TerrainHeightMask, TerrainLevel, TerrainMix, RoadPreset, WaterPreset, GenerationOption, GenerationWeight, NewSeed, RegionTown, RegionReach, RegionProtect, RegionApply, InteriorCheck, InteriorBack, InteriorRoom, InteriorScroll, InteriorEntrance, InteriorSetEntrance, InteriorRole, InteriorTab, InteriorPerson, InteriorPeopleScroll, InteriorJob, InteriorShiftStart, InteriorShiftEnd, PlaytestHour, PlaytestWeather, ValidateMap, ValidationBack, ValidationRescan, ValidationTab, ValidationIssue, ValidationScroll, ValidationTest, ValidationTestScroll, RunStaleTests, BakeScope, EmitterOpen, EmitterBack, EmitterColor, EmitterIntensity, EmitterReach, EmitterSchedule, EmitterSound, EmitterRadius, EmitterVolume, PreviewHour, PreviewPreset, Performance, PerformanceTab, PerformanceGroup, PerformanceScroll, TogglePanel, NumericRotation, SelectionOpen, SelectionBack, SelectionType, SelectionFloor, SelectionKeep, SelectionListed, SelectionClearFilter, SelectionSave, SelectionSet, SelectionSetAdd, SelectionSetRemove, SelectionSetRename, SelectionSetDelete, SelectionSetScroll, Measure, MaterialOpen, MaterialBack, MaterialPaint, MaterialVariant, MaterialEffect, MaterialEditEffect, PlaytestPause, PlaytestStep, PlaytestSpeed, PlaytestClock, PlaytestRestart, PlaytestSpawnPerson, PlaytestSpawnPlace, RealTimeEncounters, JumpToUser, SaveCheckpoint, AssetPackage, AssetRenameGroup, AssetPackages, AssetImport, ValidationKind, ValidationFloor, ValidationSearch, MeasureRuler, MeasureUndo, MeasureClear, DiagnosticOverlay, ScreenKey, Shortcuts, ShortcutKey, ShortcutPad, ShortcutSearch, ShortcutScroll, ShortcutReset, LogicView, LogicCommand, LogicProperty, LogicNode, LogicInput, LogicOutput, TagFolder, TagFolderBack }
 
     internal sealed class EditorButton
     {
@@ -141,8 +141,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         int FooterHeight;
         DungeonFloor ShownFloor;
         Point HighlightCell;
-        // The dungeon Floor page's tools, whose selection, chests, occupants and issues the floor plan shows, or null.
-        DungeonFloorTools PlanTools;
         Rectangle PlanBounds;
         // The drawn dungeon whose first floor shows on the plan, or null.
         DungeonDrawing ShownDrawing;
@@ -1795,6 +1793,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LayoutSeaPanel(EnvironmentTab.Sea, Left, Top, Span);
                 return;
             }
+            if (EnvironmentTab.Meadows.Open)
+            {
+                LayoutMeadowPanel(EnvironmentTab.Meadows, Left, Top, Span);
+                return;
+            }
             if (!Lighting && Weather.ShowsPeriodPanel)
             {
                 LayoutWeatherPeriodPanel(Weather, Left, Top, Span, Column);
@@ -1802,8 +1805,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Button(8, Footer - 30, Sidebar - 16, 25, EditorControls.Lighting, 0, BakeLabel, Lighting);
-            Button(Left, Top + 10 * Step, Column - 2, Step - 2, EditorControls.SkyLook, 0, "Sky: " + WorldStream.Slot.SkyLook.ToString(), false);
-            Button(Left + Column, Top + 10 * Step, Span - Column, Step - 2, EditorControls.SeaPanel, 1, "Sea colors...", false);
+            int LooksThird = Span / 3;
+            Button(Left, Top + 10 * Step, LooksThird - 2, Step - 2, EditorControls.SkyLook, 0, "Sky: " + WorldStream.Slot.SkyLook.ToString(), false);
+            Button(Left + LooksThird, Top + 10 * Step, LooksThird - 2, Step - 2, EditorControls.SeaPanel, 1, "Sea...", false);
+            Button(Left + LooksThird * 2, Top + 10 * Step, Span - LooksThird * 2, Step - 2, EditorControls.MeadowPanel, 1, "Grass...", false);
             Button(Left, Top + 8 * Step, 24, Step - 2, EditorControls.PreviewHour, -1, "<", false);
             Button(Left + 26, Top + 8 * Step, Span - 52, Step - 2, EditorControls.None, 0, PreviewLabel, false, false);
             Button(Left + Span - 24, Top + 8 * Step, 24, Step - 2, EditorControls.PreviewHour, 1, ">", false);
@@ -1900,6 +1905,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Button(Left + 26, Y, Span - 52, Step - 2, EditorControls.None, 0, Sea.GetSettingLabel(Setting), false, false);
                 Button(Left + Span - 24, Y, 24, Step - 2, EditorControls.SeaSetting, S * 2 + 1, ">", false);
             }
+        }
+
+        // The zones where the grass has its own look: which one is chosen, the tools around the point the camera looks at, and the chosen one's settings.
+        void LayoutMeadowPanel(MeadowEditor Meadows, int Left, int Top, int Span)
+        {
+            Title = "Grass zones";
+            int Step = Math.Clamp((Height - Top - 34) / 14, 18, 28);
+            int Column = Span / 2;
+            Button(Left, Top, Span, Step - 2, EditorControls.MeadowPanel, 0, "< Back to weather", false);
+            MeadowCommandButton(Left, Top + Step, 24, Step - 2, MeadowEditor.Commands.Previous, "<", true);
+            Button(Left + 26, Top + Step, Span - 52, Step - 2, EditorControls.None, 0, Meadows.GetZoneLabel(), false, false);
+            MeadowCommandButton(Left + Span - 24, Top + Step, 24, Step - 2, MeadowEditor.Commands.Next, ">", true);
+            MeadowCommandButton(Left, Top + Step * 2, Span, Step - 2, MeadowEditor.Commands.PickHere, "Choose the zone here", true);
+            MeadowCommandButton(Left, Top + Step * 3, Column - 2, Step - 2, MeadowEditor.Commands.AddCircle, "+ Circle here", true);
+            MeadowCommandButton(Left + Column, Top + Step * 3, Span - Column, Step - 2, MeadowEditor.Commands.AddSquare, "+ Rectangle here", true);
+            bool HasZone = Meadows.GetSelectedZone() != null;
+            MeadowCommandButton(Left, Top + Step * 4, Column - 2, Step - 2, MeadowEditor.Commands.MoveHere, "Move here", HasZone);
+            MeadowCommandButton(Left + Column, Top + Step * 4, Span - Column, Step - 2, MeadowEditor.Commands.Delete, "Delete zone", HasZone);
+            for (int S = 0; S < MeadowEditor.ArraySetting.Length; S++)
+            {
+                int Y = Top + Step * (S + 5) + 4;
+                Button(Left, Y, 24, Step - 2, EditorControls.MeadowSetting, S * 2, "<", false, HasZone);
+                Button(Left + 26, Y, Span - 52, Step - 2, EditorControls.None, 0, Meadows.GetSettingLabel(MeadowEditor.ArraySetting[S]), false, false);
+                Button(Left + Span - 24, Y, 24, Step - 2, EditorControls.MeadowSetting, S * 2 + 1, ">", false, HasZone);
+            }
+        }
+
+        void MeadowCommandButton(int Left, int Top, int ButtonWidth, int ButtonHeight, MeadowEditor.Commands Command, string Label, bool Enabled)
+        {
+            Button(Left, Top, ButtonWidth, ButtonHeight, EditorControls.MeadowCommand, Array.IndexOf(MeadowEditor.ArrayCommand, Command), Label, false, Enabled);
         }
 
         // The Logic page's views and tools, then the selected area's tools in the Areas view or the selected node's settings in the
@@ -2185,7 +2220,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Location = Entrance.Run.Theme.Name + ", seed  " + Entrance.CurrentSeed();
+            Location = Entrance.Run.Style.Name + ", seed  " + Entrance.CurrentSeed();
             int Bottom = SeedButtons(Entrance, Left, 138, Span);
             if (!Entrance.EditingSeed && !Entrance.Confirming)
             {
@@ -2209,9 +2244,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             int Third = Span / 3;
             Button(Left, Top, Third - 2, 26, EditorControls.DrawDungeon, 1, "Cancel", false);
-            Button(Left + Third, Top, Third - 2, 26, EditorControls.StartDrawing, 0, "This one", true);
             Button(Left + Third * 2, Top, Third, 26, EditorControls.StartDrawing, 1, "Empty", true);
-            Hint = "Start from this dungeon, or from an empty floor. Opened chests and beaten creatures start over.";
+            Hint = "Start from an empty floor. Opened chests and beaten creatures start over.";
+            // Only halls can be drawn by hand.
+            if (Entrance.FirstFloor.GetLand() == null)
+            {
+                Button(Left + Third, Top, Third - 2, 26, EditorControls.StartDrawing, 0, "This one", true);
+                Hint = "Start from this dungeon, or from an empty floor. Opened chests and beaten creatures start over.";
+            }
         }
 
         void LayoutDrawnEntrance(DungeonSeedEditor Entrance, int Left, int Span, int Footer)
@@ -3053,215 +3093,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Button(Left + Span - 24, Top + 4 * Step, 24, Step - 2, EditorControls.BakeScope, 1, ">", false);
         }
 
-        internal void LayoutDungeon(int Width, int Height, DungeonAdmin Tools, DungeonFloor Floor, string Lighting, long Funds)
+        // One button for each style there is: the mixed one on a row of its own, and the others two in a row. Returns where the next control goes.
+        int StyleButtons(DungeonSeedEditor Tools, int Left, int Top, int Span)
         {
-            this.Width = Width;
-            this.Height = Height;
-            Sidebar = Math.Clamp(Width / 4, 110, 250);
-            Inspector = Math.Clamp(Width / 3, 125, 345);
-            FooterHeight = 28;
-            View = new Rectangle(Sidebar, 40, Math.Max(1, Width - Sidebar - Inspector), Math.Max(1, Height - 68));
-            ListButtons.Clear();
-            FocusBounds = Rectangle.Empty;
-            ShowingAssetRows = false;
-            ShowingLogicCanvas = false;
-            ListLogicLinks.Clear();
-            TreeGraphBox = Rectangle.Empty;
-            SeaSwatch = Rectangle.Empty;
-            ListTreeGraphLinks.Clear();
-            ListHistoryButtons.Clear();
-            ListPerformanceButtons.Clear();
-            PerformanceBox = Rectangle.Empty;
-            ListTextLines.Clear();
-            InspectorContent = null;
-            AssignmentHeading = Rectangle.Empty;
-            Hint = Tools.Message;
-            SurfacePlan = false;
-            PlanBounds = new Rectangle(8, 80, Sidebar - 16, Math.Max(0, Height - 138));
-            ShownFloor = Floor;
-            HighlightCell = Tools.PlayerCell();
-            PlanTools = null;
-            if (Tools.Page == DungeonAdmin.Pages.Characters)
-            {
-                ShownFloor = null;
-            }
-            Title = "Floor " + (Floor.Index + 1);
-            Details = "Dungeon seed";
-            Location = Tools.Seeds.CurrentSeed();
-            int TabWidth = Math.Clamp((Width - 100) / 3, 55, 95);
-            foreach (DungeonAdmin.Pages Page in Enum.GetValues<DungeonAdmin.Pages>())
-            {
-                int Index = Convert.ToInt32(Page);
-                Button(5 + Index * TabWidth, 6, TabWidth - 2, 28, EditorControls.Tab, Index, Page.ToString(), Page == Tools.Page);
-            }
-            Button(Width - 108, 6, 52, 28, EditorControls.Save, 0, "Save", false);
-            Button(Width - 54, 6, 48, 28, EditorControls.Play, 0, "Play", false);
-            int Left = Width - Inspector + 6;
-            int Span = Inspector - 12;
-            int Top = 142;
-            if (Tools.Page == DungeonAdmin.Pages.Lighting)
-            {
-                Details = "Floor lighting";
-                Location = Lighting;
-                Hint = Lighting;
-                BakeButtons(Left, Top, Span, 30);
-            }
-            else if (Tools.Page == DungeonAdmin.Pages.Characters)
-            {
-                Tools.Roster(Floor);
-                Details = "Select a character";
-                Location = "";
-                VisibleRows = Math.Max(1, (Height - 108) / 25);
-                First = Math.Clamp(First, 0, Math.Max(0, Tools.ListPeople.Count - VisibleRows));
-                for (int P = First; P < Tools.ListPeople.Count && P < First + VisibleRows; P++)
-                {
-                    PlayerCharacter Person = Tools.ListPeople[P];
-                    Button(8, 78 + (P - First) * 25, Sidebar - 16, 24, EditorControls.Row, P, Person.Name, Person == Tools.Selected);
-                }
-                if (Tools.Selected != null)
-                {
-                    Details = Tools.Selected.Name;
-                    InspectorContent = Tools.Inspector;
-                    CharacterSheet(Tools.Selected, Funds, Left, Span);
-                }
-            }
-            else if (Tools.Page == DungeonAdmin.Pages.Floor)
-            {
-                LayoutDungeonFloor(Tools.FloorTools, Floor, Left, Top, Span);
-            }
-            else
-            {
-                Button(Left, Top, Span, 26, EditorControls.DungeonVisit, 0, "Visit floor in the world", false);
-                SeedButtons(Tools.Seeds, Left, Top + 32, Span);
-                if (!Tools.Seeds.EditingSeed)
-                {
-                    Tools.GatherEntranceLines();
-                    if (ListTextLines.Count > 0)
-                    {
-                        ListTextLines.Add(string.Empty);
-                    }
-                    ListTextLines.AddRange(Tools.ListEntranceLines);
-                }
-            }
-        }
-
-        // The tool, undo and redo, what the selected cell holds with its edits, the party test moves and the floor check's issues.
-        void LayoutDungeonFloor(DungeonFloorTools Tools, DungeonFloor Floor, int Left, int Top, int Span)
-        {
-            PlanTools = Tools;
-            Details = "Floor tools";
-            Location = "Tool: " + Tools.Tool;
-            int Half = Span / 2;
-            int Y = Top;
-            StepperRowAt(Left, Y, Span, EditorControls.DungeonTool, "Tool  " + Tools.Tool, true);
-            Y += 28;
-            Button(Left, Y, Half - 1, 24, EditorControls.DungeonHistory, -1, "Undo", false, Tools.History.Position > 0);
-            Button(Left + Half + 1, Y, Span - Half - 1, 24, EditorControls.DungeonHistory, 1, "Redo", false, Tools.History.Position < Tools.History.GetCount());
-            Y += 30;
-            if (Tools.HasSelection)
-            {
-                ListTextLines.AddRange(Tools.ListSelectionLines);
-                TextOrigin = new Point(Left + 4, Y);
-                TextWidth = Span - 8;
-                Y += ListTextLines.Count * 20 + 4;
-                DungeonObject Chest = Tools.GetChest();
-                DungeonSpawn Occupant = Tools.GetOccupant();
-                if (Chest != null)
-                {
-                    StepperRowAt(Left, Y, Span, EditorControls.DungeonGold, "Gold  " + Chest.Gold, true);
-                    Y += 26;
-                    string OpenedLabel = "Empty chest";
-                    if (Chest.Opened)
-                    {
-                        OpenedLabel = "Refill chest";
-                    }
-                    Button(Left, Y, Span, 24, EditorControls.DungeonOpened, 0, OpenedLabel, false);
-                    Y += 26;
-                }
-                else if (Occupant != null && Occupant.Body != null)
-                {
-                    StepperRowAt(Left, Y, Span, EditorControls.DungeonHealth, "Max HP  " + Occupant.Body.MaxHP, true);
-                    Y += 26;
-                }
-                if (Chest != null || Occupant != null)
-                {
-                    Button(Left, Y, Half - 1, 24, EditorControls.DungeonMove, 0, "Move", Tools.Moving);
-                    Button(Left + Half + 1, Y, Span - Half - 1, 24, EditorControls.DungeonDelete, 0, "Delete", false);
-                    Y += 26;
-                }
-                Button(Left, Y, Half - 1, 24, EditorControls.DungeonPartyHere, 0, "Party here", false);
-                Button(Left + Half + 1, Y, Span - Half - 1, 24, EditorControls.DungeonLook, 0, "Look at", false);
-                Y += 30;
-            }
-            Button(Left, Y, Half - 1, 24, EditorControls.DungeonPartyFloor, -1, "Party up", false, Floor.Index > 0);
-            Button(Left + Half + 1, Y, Span - Half - 1, 24, EditorControls.DungeonPartyFloor, 1, "Party down", false);
-            Y += 26;
-            Button(Left, Y, Span, 24, EditorControls.DungeonCheck, 0, "Check floor", false);
-            Y += 28;
-            int IssueCount = Tools.Check.ListIssues.Count;
-            int Rows = Math.Max(1, (Height - FooterHeight - Y - 30) / 25);
-            Tools.FirstIssue = Math.Clamp(Tools.FirstIssue, 0, Math.Max(0, IssueCount - Rows));
-            int Row = 0;
-            for (int I = Tools.FirstIssue; I < IssueCount && I < Tools.FirstIssue + Rows; I++)
-            {
-                Button(Left, Y + Row * 25, Span, 24, EditorControls.DungeonIssue, I, Tools.Check.ListIssues[I].Text, false);
-                Row++;
-            }
-            if (IssueCount > Rows)
-            {
-                int ScrollTop = Y + Rows * 25;
-                Button(Left, ScrollTop, Half - 1, 24, EditorControls.DungeonIssueScroll, -Rows, "Up", false);
-                Button(Left + Half + 1, ScrollTop, Span - Half - 1, 24, EditorControls.DungeonIssueScroll, Rows, "Down", false);
-            }
-            Hint = Tools.Message;
-            if (Hint.Length == 0)
-            {
-                Hint = Tools.GetToolHelp();
-            }
-        }
-
-        // The floor plan cell under a point of the pane, in pixels.
-        internal bool GetPlanCell(Point Pointer, out Point Cell)
-        {
-            Cell = Point.Zero;
-            if (ShownFloor == null)
-            {
-                return false;
-            }
-            int CellSize = Math.Min(PlanBounds.Width / Math.Max(1, ShownFloor.Width), PlanBounds.Height / Math.Max(1, ShownFloor.Height));
-            if (CellSize < 1)
-            {
-                return false;
-            }
-            int Left = PlanBounds.X + (PlanBounds.Width - ShownFloor.Width * CellSize) / 2;
-            Point Units = ToUnits(Pointer);
-            if (Units.X < Left || Units.Y < PlanBounds.Y)
-            {
-                return false;
-            }
-            Cell = new Point((Units.X - Left) / CellSize, (Units.Y - PlanBounds.Y) / CellSize);
-            return Cell.X < ShownFloor.Width && Cell.Y < ShownFloor.Height;
-        }
-
-        // One button for each kind of dungeon there is, two in a row. Returns where the next control goes.
-        int ThemeButtons(DungeonSeedEditor Tools, int Left, int Top, int Span)
-        {
-            const int ThemesPerRow = 2;
+            const int StylesPerRow = 2;
             const int RowHeight = 28;
-            List<DungeonTheme> ListTheme = DungeonTheme.GetThemes();
-            int ButtonWidth = Span / ThemesPerRow;
-            for (int T = 0; T < ListTheme.Count; T++)
+            List<DungeonStyle> ListStyle = DungeonStyle.GetStyles();
+            Button(Left, Top, Span, 26, EditorControls.DungeonStyle, 0, ListStyle[0].Name, ListStyle[0] == Tools.ChosenStyle);
+            int ButtonWidth = Span / StylesPerRow;
+            int NextTop = Top + RowHeight;
+            for (int S = 1; S < ListStyle.Count; S++)
             {
-                bool IsChosen = ListTheme[T] == Tools.ChosenTheme;
-                Button(Left + T % ThemesPerRow * ButtonWidth, Top + T / ThemesPerRow * RowHeight, ButtonWidth - 2, 26, EditorControls.DungeonTheme, T, ListTheme[T].Name, IsChosen);
+                int Column = (S - 1) % StylesPerRow;
+                NextTop = Top + RowHeight * (1 + (S - 1) / StylesPerRow);
+                Button(Left + Column * ButtonWidth, NextTop, ButtonWidth - 2, 26, EditorControls.DungeonStyle, S, ListStyle[S].Name, ListStyle[S] == Tools.ChosenStyle);
             }
 
-            return Top + (ListTheme.Count + ThemesPerRow - 1) / ThemesPerRow * RowHeight + 2;
+            return NextTop + RowHeight + 2;
         }
 
-        int SeedButtons(DungeonSeedEditor Tools, int Left, int ThemeTop, int Span)
+        int SeedButtons(DungeonSeedEditor Tools, int Left, int StyleTop, int Span)
         {
-            int Top = ThemeButtons(Tools, Left, ThemeTop, Span);
+            int Top = StyleButtons(Tools, Left, StyleTop, Span);
             string SeedLabel = "Seed  " + Tools.SeedText;
             if (Tools.EditingSeed)
             {
@@ -4449,10 +4302,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return;
             }
-            if (SurfacePlan)
-            {
-                Label(Batch, "Floor 1", PlanBounds.X, PlanBounds.Y - 24, PlanBounds.Width, Color.White);
-            }
+            Label(Batch, "Floor 1", PlanBounds.X, PlanBounds.Y - 24, PlanBounds.Width, Color.White);
             int Left = PlanBounds.X + (PlanBounds.Width - ShownFloor.Width * Cell) / 2;
             foreach (DungeonCell FloorCell in ShownFloor.Cells)
             {
@@ -4467,66 +4317,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 Fill(Batch, new Rectangle(Left + FloorCell.X * Cell, PlanBounds.Y + FloorCell.Y * Cell, Cell, Cell), Tile);
             }
-            if (PlanTools != null)
-            {
-                DrawPlanContents(Batch, Left, Cell);
-            }
             Fill(Batch, new Rectangle(Left + HighlightCell.X * Cell, PlanBounds.Y + HighlightCell.Y * Cell, Cell, Cell), Color.Aquamarine);
-            if (PlanTools != null && PlanTools.HasSelection)
-            {
-                DrawFrame(Batch, new Rectangle(Left + PlanTools.SelectedCell.X * Cell, PlanBounds.Y + PlanTools.SelectedCell.Y * Cell, Cell, Cell), Color.White);
-            }
             int Bottom = PlanBounds.Y + 4 + ShownFloor.Height * Cell;
-            if (PlanTools != null)
-            {
-                Label(Batch, "Chest", PlanBounds.X, Bottom + 20, 54, new Color(214, 150, 60));
-                Label(Batch, "Foe", PlanBounds.X + 56, Bottom + 20, 40, new Color(230, 80, 70));
-                Label(Batch, "Captive", PlanBounds.X + 98, Bottom + 20, 66, Color.Cyan);
-                Label(Batch, "Issue", PlanBounds.X + 166, Bottom + 20, PlanBounds.Width - 166, Color.Orange);
-            }
-            string Marker = "You";
-            if (SurfacePlan)
-            {
-                Marker = "Entrance";
-            }
-            Label(Batch, Marker, PlanBounds.X, Bottom, 72, Color.Aquamarine);
+            Label(Batch, "Entrance", PlanBounds.X, Bottom, 72, Color.Aquamarine);
             Label(Batch, "Stairs", PlanBounds.X + 76, Bottom, PlanBounds.Width - 76, Color.Gold);
-        }
-
-        // The chests, occupants and check issues of the dungeon Floor page, as marks inside the plan's cells.
-        void DrawPlanContents(CustomSpriteBatch Batch, int Left, int Cell)
-        {
-            int Inset = Math.Max(1, Cell / 4);
-            foreach (DungeonIssue Issue in PlanTools.Check.ListIssues)
-            {
-                Fill(Batch, new Rectangle(Left + Issue.Cell.X * Cell, PlanBounds.Y + Issue.Cell.Y * Cell, Cell, Cell), Color.Orange);
-            }
-            foreach (DungeonObject FloorChest in ShownFloor.Objects)
-            {
-                Color Tint = new Color(214, 150, 60);
-                if (FloorChest.Opened)
-                {
-                    Tint = new Color(110, 80, 40);
-                }
-                Fill(Batch, new Rectangle(Left + FloorChest.X * Cell + Inset, PlanBounds.Y + FloorChest.Y * Cell + Inset, Cell - Inset * 2, Cell - Inset * 2), Tint);
-            }
-            foreach (DungeonSpawn FloorOccupant in ShownFloor.Spawns)
-            {
-                Color Tint = new Color(230, 80, 70);
-                if (FloorOccupant.Kind == DungeonPersonKind.Captive)
-                {
-                    Tint = Color.Cyan;
-                }
-                else if (FloorOccupant.Kind == DungeonPersonKind.Explorer)
-                {
-                    Tint = Color.LightGreen;
-                }
-                if (FloorOccupant.Body != null && FloorOccupant.Body.CurrentHP <= 0)
-                {
-                    Tint = Color.DimGray;
-                }
-                Fill(Batch, new Rectangle(Left + FloorOccupant.X * Cell + Inset, PlanBounds.Y + FloorOccupant.Y * Cell + Inset, Cell - Inset * 2, Cell - Inset * 2), Tint);
-            }
         }
 
         internal static Vector3 WorldPixel(Vector3 Ground, Viewport Pane, Matrix Camera, Matrix Lens)

@@ -15,7 +15,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public enum Stages
         {
-            StartAction, OfferWatcherReactions, OfferReactions, WaitForRelease, MoveBeforeEffects, ApplyCast, WaitForStartedSequences, PlayFollowUps, MoveAfterEffects
+            StartAction, ActInZones, OfferWatcherReactions, OfferReactions, WaitForRelease, MoveBeforeEffects, ApplyCast, WaitForStartedSequences, PlayFollowUps, MoveAfterEffects
         }
 
         private readonly Skirmish Fight;
@@ -46,6 +46,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private EncounterGrantedMoves EarlierMoves;
         private EncounterGrantedMoves LaterMoves;
         private Stages Stage;
+        private EncounterZoneActStart ZoneActStart;
 
         public EncounterSpellCast(Skirmish Fight, CastableSpell SpellToCast, List<PlayerCharacter> ListTarget, int ActionsSpent, int Natural, ReactionTrigger Trigger,
             LifeSimSpellCastContext SpellCastContext)
@@ -124,6 +125,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (CastAction.IsWasted)
                 {
                     LoseSpell(SpellToCast.GetUseWord("The spell is wasted.", "The action is wasted."));
+                    return;
+                }
+
+                Stage = Stages.OfferWatcherReactions;
+                if (!SpellToCast.CastSpell.IsAction())
+                {
+                    ZoneActStart = new EncounterZoneActStart(Fight, SpellToCast.SpellUser, LifeSimRequirement.SpellZoneCastStartRequirementName);
+                    Stage = Stages.ActInZones;
+                }
+            }
+
+            if (Stage == Stages.ActInZones)
+            {
+                ZoneActStart.PlayStages();
+                if (!ZoneActStart.IsComplete)
+                {
+                    return;
+                }
+
+                if (ZoneActStart.StopsAct())
+                {
+                    LoseSpell("The spell is disrupted.");
                     return;
                 }
 
@@ -264,7 +287,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             LaterMoves.EndSpellWithoutNeededMove(SpellCastContext.LastingSpell);
-            if (SpellCastContext.LastingSpell.EndsAfterMoves)
+            ActiveSpell LastingSpell = SpellCastContext.LastingSpell;
+            bool IsOver = LastingSpell.EndsAfterMoves || (LastingSpell.IsFeltByNobody() && SpellToCast.SpellUser.ActiveSpells.IsLasting(LastingSpell));
+            if (IsOver)
             {
                 SpellToCast.SpellUser.ActiveSpells.EndSpell(SpellCastContext.LastingSpell);
             }

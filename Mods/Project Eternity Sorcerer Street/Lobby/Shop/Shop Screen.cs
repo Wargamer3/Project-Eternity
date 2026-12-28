@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class ShopScreen : GameScreen
     {
-        private enum ShopChoices { StarterBooks, AllCards, NeutralCreatures, FireCreatures, WaterCreatures, EarthCreatures, AirCreatures, MultiCreatures, Items, Spells, Characters, Return }
+        private enum ShopChoices { StarterBooks, AllCards, NeutralCreatures, FireCreatures, WaterCreatures, EarthCreatures, AirCreatures, MultiCreatures, Items, Spells, Characters, Parts, Return }
 
         #region Ressources
 
@@ -71,6 +71,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (Stock.ListCharacter.Count > 0)
             {
                 AddChoice(ShopChoices.Characters, "Characters");
+            }
+
+            if (Stock.ListPartPack.Count > 0)
+            {
+                AddChoice(ShopChoices.Parts, "Creature Parts");
             }
 
             AddChoice(ShopChoices.Return, "Return");
@@ -137,6 +142,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     PushScreen(new ShopCharacterScreen(ActivePlayer, Stock, Money));
                     break;
 
+                case ShopChoices.Parts:
+                    PushScreen(new ShopPartScreen(ActivePlayer, Stock, Money));
+                    break;
+
                 default:
                     PushScreen(new ShopCardScreen(ActivePlayer, Stock, Money, CardGrid, GetCardFilter(ShopChoice), ChoiceName));
                     break;
@@ -185,6 +194,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 case ShopChoices.Characters:
                     return "Buy a character";
+
+                case ShopChoices.Parts:
+                    return "Buy parts for the creatures you raise";
 
                 case ShopChoices.Return:
                     return "Return to the lobby";

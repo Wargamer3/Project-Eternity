@@ -265,7 +265,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
             {
                 return;
             }
-            RenderTarget2D Replacement = new RenderTarget2D(Device, Width, Height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+            int SampleCount = Device.PresentationParameters.MultiSampleCount;
+            RenderTarget2D Replacement = new RenderTarget2D(Device, Width, Height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, SampleCount, RenderTargetUsage.DiscardContents);
             if (BackgroundTarget != null)
             {
                 BackgroundTarget.Dispose();

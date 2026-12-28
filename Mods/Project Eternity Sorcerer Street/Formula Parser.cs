@@ -378,6 +378,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     ReturnExpression = ActiveCreature.Creature.CurrentST.ToString();
                     break;
 
+                case "age":
+                    ReturnExpression = "0";
+                    if (ActiveCreature.Creature.RaisedCreature != null)
+                    {
+                        ReturnExpression = ActiveCreature.Creature.RaisedCreature.Age.ToString();
+                    }
+                    break;
+
+                case "sameelementcreatures":
+                    int SameElementCreatureCount = 0;
+                    foreach (CreatureCard.ElementalAffinity CreatureElement in ActiveCreature.Creature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).ArrayElementAffinity)
+                    {
+                        SameElementCreatureCount += CreatureElementCount(CreatureElement);
+                    }
+                    ReturnExpression = SameElementCreatureCount.ToString();
+                    break;
+
                 case "damageneutralized":
                 case "damageneutralizedbyopponent":
                     ReturnExpression = ActiveCreature.DamageNeutralizedByOpponent.ToString();

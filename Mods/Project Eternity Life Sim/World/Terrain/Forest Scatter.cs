@@ -182,10 +182,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WorldSeed = Info.TerrainSlot.Seed;
             }
             List<ScatterSpot> ListPlanted = new List<ScatterSpot>();
-            foreach (int CompletedRow in GrowTrees(Info, WorldSeed, ListPlanted))
+            if (Info.Landscape != null)
             {
-                yield return CompletedRow;
+                ListPlanted = Info.Landscape.GetTrees(Info);
             }
+            else
+            {
+                foreach (int CompletedRow in GrowTrees(Info, WorldSeed, ListPlanted))
+                {
+                    yield return CompletedRow;
+                }
+            }
+
             ApplyTreeEdits(Info, ListPlanted);
             if (Info.Forest != null && Info.Forest.HasTrees && Info.Heights != null)
             {
@@ -387,6 +395,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 yield return Z;
             }
+        }
+
+        // One of the mixed woods, or a pine up high, of its real size give or take. The hash chooses.
+        public static ScatterSpot CreateWildTree(Vector3 LocalPosition, int TreeHash, bool IsHigh)
+        {
+            TreeStands Stand = TreeStands.Mixed;
+            if (IsHigh)
+            {
+                Stand = TreeStands.Pine;
+            }
+
+            ScatterSpot Spot = new ScatterSpot();
+            Spot.Position = LocalPosition;
+            Spot.Model = Pick(TreeHash, 0, 0, 0f, Stand);
+            Spot.Meters = 6f;
+            Spot.Height = GetModelHeight(Spot.Model) * PracticeMath.UnitsPerMeter * (1f + SizeSpread * (Hash(TreeHash, 1, 0) * 2f - 1f));
+            return Spot;
         }
 
         static bool NearLot(Vector2 Site, List<BuildingZone> ListNearbyLots)
@@ -591,7 +616,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return !string.IsNullOrEmpty(Model) && Model.IndexOf("Grass", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        static bool IsLow(string Model)
+        public static bool IsLow(string Model)
         {
             if (string.IsNullOrEmpty(Model))
             {

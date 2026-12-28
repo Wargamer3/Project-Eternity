@@ -1,24 +1,39 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public static class CardCollection
     {
-        private static readonly Dictionary<string, List<Card>> DicListRequiredCardByCollection = new Dictionary<string, List<Card>>();
+        private const string CardFolderEnd = " Cards/";
 
+        private static readonly Dictionary<string, List<string>> DicListCardPathByFolder = new Dictionary<string, List<string>>();
+
+        /// <summary>
+        /// Stops at the first missing card, so an incomplete collection is known without loading all its cards.
+        /// </summary>
         public static bool HasCompletedCollection(string Collection, Player CollectionOwner)
         {
-            List<Card> ListRequiredCard;
-            if (!DicListRequiredCardByCollection.TryGetValue(Collection, out ListRequiredCard))
+            string[] ArrayCollectionPart = Collection.Split(';');
+            bool HasRewardCategory = ArrayCollectionPart.Length > 1;
+            BoardCardReward.RewardCategories RequiredRewardCategory = BoardCardReward.RewardCategories.None;
+            if (HasRewardCategory)
             {
-                ListRequiredCard = GetRequiredCards(Collection);
-                DicListRequiredCardByCollection.Add(Collection, ListRequiredCard);
+                RequiredRewardCategory = Enum.Parse<BoardCardReward.RewardCategories>(ArrayCollectionPart[1].Trim());
             }
 
-            foreach (Card RequiredCard in ListRequiredCard)
+            CardBook OwnedCardBook = CollectionOwner.Inventory.GlobalBook;
+            foreach (string CardPath in GetCardPaths(ArrayCollectionPart[0].Trim()))
             {
-                if (!OwnsCard(CollectionOwner.Inventory.GlobalBook, RequiredCard))
+                if (OwnsCard(OwnedCardBook, CardPath))
+                {
+                    continue;
+                }
+
+                Card MissingCard = Card.LoadCard(CardPath, null, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
+                bool IsRequiredCard = MissingCard.Rarity != Card.CardRarities.Extra && (!HasRewardCategory || MissingCard.GetRewardCategory() == RequiredRewardCategory);
+                if (IsRequiredCard)
                 {
                     return false;
                 }
@@ -27,51 +42,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        private static List<Card> GetRequiredCards(string Collection)
+        private static List<string> GetCardPaths(string CardSetFolder)
         {
-            string[] ArrayCollectionPart = Collection.Split(';');
-            string CardSetFolder = ArrayCollectionPart[0].Trim();
-            bool HasRewardCategory = ArrayCollectionPart.Length > 1;
-            BoardCardReward.RewardCategories RequiredRewardCategory = BoardCardReward.RewardCategories.None;
-            if (HasRewardCategory)
+            List<string> ListCardPath;
+            if (!DicListCardPathByFolder.TryGetValue(CardSetFolder, out ListCardPath))
             {
-                RequiredRewardCategory = Enum.Parse<BoardCardReward.RewardCategories>(ArrayCollectionPart[1].Trim());
+                ListCardPath = CardBook.GetCardPaths(CardSetFolder);
+                DicListCardPathByFolder.Add(CardSetFolder, ListCardPath);
             }
 
-            List<Card> ListRequiredCard = new List<Card>();
-            foreach (CardInfo CatalogCard in CardBook.LoadCardsBook(CardSetFolder).ListCard)
-            {
-                if (CatalogCard.Card.Rarity == Card.CardRarities.Extra)
-                {
-                    continue;
-                }
-
-                if (HasRewardCategory && CatalogCard.Card.GetRewardCategory() != RequiredRewardCategory)
-                {
-                    continue;
-                }
-
-                ListRequiredCard.Add(CatalogCard.Card);
-            }
-
-            return ListRequiredCard;
+            return ListCardPath;
         }
 
-        private static bool OwnsCard(CardBook Collection, Card RequiredCard)
+        private static bool OwnsCard(CardBook OwnedCardBook, string CardPath)
         {
+            int TypeLength = CardPath.IndexOf(CardFolderEnd, StringComparison.Ordinal);
             Dictionary<string, CardInfo> DicOwnedCardByPath;
-            if (!Collection.DicCardsByType.TryGetValue(RequiredCard.CardType, out DicOwnedCardByPath))
+            if (!OwnedCardBook.DicCardsByType.TryGetValue(CardPath.Substring(0, TypeLength), out DicOwnedCardByPath))
             {
                 return false;
             }
 
             CardInfo OwnedCard;
-            if (!DicOwnedCardByPath.TryGetValue(RequiredCard.Path, out OwnedCard))
-            {
-                return false;
-            }
-
-            return OwnedCard.QuantityOwned > 0;
+            return DicOwnedCardByPath.TryGetValue(CardPath.Substring(TypeLength + CardFolderEnd.Length), out OwnedCard) && OwnedCard.QuantityOwned > 0;
         }
     }
 }

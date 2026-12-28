@@ -14,13 +14,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float SightStep = 6f;
 
         public static bool IsEnclosed { get; private set; }
-        // Around a dungeon floor there is no sky either: only the dark.
+        // Around the halls of a dungeon there is no sky either: only the dark.
         public static bool IsInDungeon { get; private set; }
 
         // Eye in the world's frame, as the chunks' offsets use it.
         public static void Update(Vector3 Eye)
         {
-            IsInDungeon = WorldStream.DungeonPlaces.GetPlaceAt(new Vector2(Eye.X, Eye.Z)) != null;
+            IsInDungeon = WorldStream.DungeonPlaces.GetHallsAt(new Vector2(Eye.X, Eye.Z)) != null;
             IsEnclosed = IsInDungeon || (RockCover.IsUnderRockAt(Eye.X, Eye.Z, Eye.Y) && !SeesMouth(Eye));
         }
 

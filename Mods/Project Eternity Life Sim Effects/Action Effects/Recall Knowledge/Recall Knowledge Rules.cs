@@ -128,6 +128,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int AddedItemBonus = Math.Max(0, OfferedItemBonus - Learner.GetProficiencyItemBonus(SkillPath));
             List<string> ListCheckName = new List<string>();
             ListCheckName.Add(RollNames.RecallKnowledge);
+            ListCheckName.Add(RollNames.GetRecallKnowledge(SkillPath));
             int AddedBonus = AddedItemBonus + Learner.ActiveSpells.GetExtraSkillBonus(SkillPath, ListCheckName);
             return new RecallKnowledgeCheck(SkillPath, Learner.Combat.GetSkillCheckModifier(SkillPath) + AddedBonus, Learner.Combat.CircumstancePenalty(SkillPath), DifficultyClass);
         }
@@ -143,6 +144,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (IsTrainedLore && ListTraitName.Contains(KnownProficiency.Key.Substring(0, KnownProficiency.Key.Length - LoreSuffix.Length)))
                 {
                     ListLorePath.Add(KnownProficiency.Key);
+                }
+            }
+
+            foreach (string GivenPath in Learner.ActiveSpells.GetGivenSkillPaths())
+            {
+                bool IsAdded = GivenPath.EndsWith(LoreSuffix) && !ListLorePath.Contains(GivenPath);
+                if (IsAdded && ListTraitName.Contains(GivenPath.Substring(0, GivenPath.Length - LoreSuffix.Length)))
+                {
+                    ListLorePath.Add(GivenPath);
                 }
             }
 

@@ -495,7 +495,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CreatedSpawn.Body = Spellcast.Unlisted(Creature.Name);
             CreatedSpawn.Body.MaxHP = Creature.HitPoints;
             CreatedSpawn.Body.CurrentHP = Creature.HitPoints;
-            CreatedSpawn.Body.Position = new Vector3((Post.X + 0.5f) * DungeonView.Cell, (Post.Y + 0.5f) * DungeonView.Cell, Post.Height * DungeonView.Rise);
             return CreatedSpawn;
         }
     }

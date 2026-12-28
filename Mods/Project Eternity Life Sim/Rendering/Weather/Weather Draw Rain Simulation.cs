@@ -279,7 +279,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int P = 0; P < Info.People.Count && Count < WetPeople.Length; P++)
                 {
                     PlayerCharacter Who = Info.People[P];
-                    if (Who == null || Who.Movement.WasInWater || Who.Movement.DungeonPose || Who.Movement.WetAmount <= 0.08f)
+                    if (Who == null || Who.Movement.WasInWater || Who.Movement.WetAmount <= 0.08f)
                     {
                         continue;
                     }
@@ -757,21 +757,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Effect.Texture = Droplets;
-            Device.BlendState = BlendState.Additive;
-            Device.SamplerStates[0] = SamplerState.LinearWrap;
             Device.DepthStencilState = DepthStencilState.DepthRead;
             Device.RasterizerState = RasterizerState.CullNone;
             VertexPositionColorTexture[] ArraySheet = WallSheets(World, Camera);
             if (ArraySheet != null && ArraySheet.Length >= 3)
             {
-                foreach (EffectPass Pass in Effect.CurrentTechnique.Passes)
-                {
-                    Pass.Apply();
-                    Device.DrawUserPrimitives(PrimitiveType.TriangleList, ArraySheet, 0, ArraySheet.Length / 3);
-                }
+                PrecipitationParticles.DrawWallWater(Device, Camera, CameraRain(World, Camera), ArraySheet);
             }
 
+            Effect.Texture = Droplets;
+            Device.BlendState = BlendState.Additive;
+            Device.SamplerStates[0] = SamplerState.LinearWrap;
             int Count = RunoffQuads(Camera);
             if (Count >= 3)
             {
@@ -844,11 +840,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<VertexPositionColorTexture> ListVertices = new List<VertexPositionColorTexture>();
             // Around what the camera follows, not the camera itself, which stays well back from the player.
             Vector3 Focus = Camera.LookAtTarget;
-            float Scroll = (float)RippleTime * 0.22f;
             int Faces = 0;
             List<Structure> ListNearby = new List<Structure>();
             List<PieceGroup> ListGroups = new List<PieceGroup>();
-            for (int M = 0; M < ListMaps.Count && Faces < 28; M++)
+            for (int M = 0; M < ListMaps.Count && Faces < WallWaterFaces; M++)
             {
                 MapInfo Chunk = ListMaps[M];
                 if (Chunk == null)
@@ -864,7 +859,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Vector3 WorldShift = ChunkOrigin.Shift(Chunk) + new Vector3(ActiveGroup.Shift.X, 0f, ActiveGroup.Shift.Y);
                     foreach (BuildingItem WallPiece in ActiveGroup.Buildings)
                     {
-                        if (Faces >= 28)
+                        if (Faces >= WallWaterFaces)
                         {
                             break;
                         }
@@ -886,11 +881,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Vector3 Along = new Vector3(Cose, 0f, Sine);
                         Vector3 Normal = new Vector3(-Sine, 0f, Cose);
                         Vector3 Mid = new Vector3(WallPiece.Position.X + WorldShift.X, WallPiece.Position.Z + WallPiece.Height * 0.5f, WallPiece.Position.Y + WorldShift.Z);
-                        if (Vector2.DistanceSquared(new Vector2(Mid.X, Mid.Z), new Vector2(Focus.X, Focus.Z)) > 120f * 120f)
+                        float FocusDistance = Vector2.Distance(new Vector2(Mid.X, Mid.Z), new Vector2(Focus.X, Focus.Z));
+                        if (FocusDistance > WallWaterReach)
                         {
                             continue;
                         }
 
+                        float Shown = MathHelper.Clamp((WallWaterReach - FocusDistance) / WallWaterFade, 0f, 1f);
                         // A side is out in the rain when nothing covers it above the wall's middle. The place asked lies past the
                         // overhang of a roof, so the eaves alone do not keep a face dry.
                         float Reach = WallPiece.Length * 0.5f + 40f;
@@ -905,13 +902,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Vector3 Drawn = new Vector3(WallPiece.Position.X + Shift.X, Mid.Y, WallPiece.Position.Y + Shift.Z);
                         if (Plus)
                         {
-                            WallFace(ListVertices, Drawn + Normal * Out, Along, WallPiece.Width, WallPiece.Height, Scroll, WallPiece.Kind == BuildingKind.Window);
+                            WallFace(ListVertices, Drawn + Normal * Out, Along, WallPiece.Width, WallPiece.Height, Shown);
                             Faces++;
                         }
 
-                        if (Minus && Faces < 28)
+                        if (Minus && Faces < WallWaterFaces)
                         {
-                            WallFace(ListVertices, Drawn - Normal * Out, Along, WallPiece.Width, WallPiece.Height, Scroll, WallPiece.Kind == BuildingKind.Window);
+                            WallFace(ListVertices, Drawn - Normal * Out, Along, WallPiece.Width, WallPiece.Height, Shown);
                             Faces++;
                         }
                     }
@@ -928,32 +925,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        static void WallFace(List<VertexPositionColorTexture> Vertices, Vector3 Center, Vector3 Along, float Width, float Height, float Scroll, bool Window)
+        // The texture coordinates go on from a wall to the ones beside it and over it, in units.
+        static void WallFace(List<VertexPositionColorTexture> Vertices, Vector3 Center, Vector3 Along, float Width, float Height, float Shown)
         {
             Vector3 Side = Along * (Width * 0.5f);
             Vector3 Up = Vector3.Up * (Height * 0.5f);
-            float Tile = Math.Max(Width / 36f, 0.35f);
-            float Rise = Height / 48f;
-            int Alpha;
-            if (Window)
-            {
-                Alpha = 170;
-            }
-            else
-            {
-                Alpha = 110;
-            }
-            Color Ink = Color.FromNonPremultiplied(200, 220, 230, Alpha);
+            float Start = Vector3.Dot(WorldAnchor.Absolute(Center), Along) - Width * 0.5f;
+            float End = Start + Width;
+            float Top = -Center.Y - Height * 0.5f;
+            float Bottom = Top + Height;
+            Color Ink = new Color(Vector4.One * Shown);
             Vector3 A = Center - Side + Up;
             Vector3 B = Center + Side + Up;
             Vector3 C = Center + Side - Up;
             Vector3 D = Center - Side - Up;
-            Vertices.Add(new VertexPositionColorTexture(A, Ink, new Vector2(0f, Scroll)));
-            Vertices.Add(new VertexPositionColorTexture(B, Ink, new Vector2(Tile, Scroll)));
-            Vertices.Add(new VertexPositionColorTexture(C, Ink, new Vector2(Tile, Rise + Scroll)));
-            Vertices.Add(new VertexPositionColorTexture(A, Ink, new Vector2(0f, Scroll)));
-            Vertices.Add(new VertexPositionColorTexture(C, Ink, new Vector2(Tile, Rise + Scroll)));
-            Vertices.Add(new VertexPositionColorTexture(D, Ink, new Vector2(0f, Rise + Scroll)));
+            Vertices.Add(new VertexPositionColorTexture(A, Ink, new Vector2(Start, Top)));
+            Vertices.Add(new VertexPositionColorTexture(B, Ink, new Vector2(End, Top)));
+            Vertices.Add(new VertexPositionColorTexture(C, Ink, new Vector2(End, Bottom)));
+            Vertices.Add(new VertexPositionColorTexture(A, Ink, new Vector2(Start, Top)));
+            Vertices.Add(new VertexPositionColorTexture(C, Ink, new Vector2(End, Bottom)));
+            Vertices.Add(new VertexPositionColorTexture(D, Ink, new Vector2(Start, Bottom)));
         }
 
     }

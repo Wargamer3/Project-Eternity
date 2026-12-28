@@ -17,6 +17,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListAttempts = new List<KnowledgeAttempts>();
         }
 
+        // What those of another fight learned there stays with them.
+        public void TakeOver(EncounterKnowledge OtherKnowledge)
+        {
+            ListFact.AddRange(OtherKnowledge.ListFact);
+            ListAttempts.AddRange(OtherKnowledge.ListAttempts);
+        }
+
         // Creatures of the same bestiary entry are of the same kind. Any other character is one of a kind.
         public static bool IsSameKind(PlayerCharacter FirstCreature, PlayerCharacter SecondCreature)
         {

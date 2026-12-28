@@ -90,7 +90,7 @@ namespace ProjectEternity.Editors.SceneEditor
             Color BoxColor = QuestionColor;
             if (Dialogue == null)
             {
-                Title = SceneBoxLayout.GetButtonName(Question.Prompt);
+                Title = SceneBoxLayout.GetPromptName(Question.Prompt);
                 BoxColor = SceneBoxLayout.ButtonColor;
             }
             else if (Dialogue.ListPage.Count > 0)

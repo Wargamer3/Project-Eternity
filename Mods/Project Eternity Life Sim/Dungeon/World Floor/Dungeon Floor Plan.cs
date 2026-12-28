@@ -12,8 +12,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int LargeRoomCells = 64;
 
         public readonly DungeonFloor Floor;
-        // The room each cell is built with, by cell. -1 for rock.
-        readonly int[] ArrayGroup;
+        // The room each cell is built with.
+        readonly DungeonHallShares HallShares;
         // Whether each room has the higher vault.
         readonly bool[] ArrayHighRoom;
         // How many rises each cell stands above the floor.
@@ -25,13 +25,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public DungeonFloorPlan(DungeonFloor Floor)
         {
             this.Floor = Floor;
-            ArrayGroup = new int[Floor.Cells.Length];
+            HallShares = new DungeonHallShares(Floor);
             ArrayHighRoom = new bool[Floor.Rooms.Count];
             ArrayRiseCount = new int[Floor.Cells.Length];
             ArrayStep = new bool[Floor.Cells.Length];
             RaisePlatforms();
             RaiseVaults();
-            ShareHalls();
             Ground = new DungeonGround(this);
         }
 
@@ -42,7 +41,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public int GetGroupIndex(DungeonCell Cell)
         {
-            return ArrayGroup[GetIndex(Cell)];
+            return HallShares.GetRoom(Cell);
         }
 
         // What a room, and the halls that go with it, are built like.
@@ -185,6 +184,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     if (IsOpen(Cell, Side) && IsMouth(GetNeighbor(Cell, Side), RoomCell))
                     {
                         Marks.Mark(Cell, Side, DungeonKit.HallHeight, GetCeiling(RoomCell));
+                    }
+                }
+            }
+
+            return Marks;
+        }
+
+        // The sides where a hall goes from one theme to another, seen from the one that builds a frame there. None where neither does.
+        public DungeonSides GetThresholdSides()
+        {
+            DungeonSides Marks = new DungeonSides(Floor.Width, Floor.Height);
+            foreach (DungeonCell HallCell in Floor.Cells)
+            {
+                foreach (DungeonSides.Sides Side in new DungeonSides.Sides[] { DungeonSides.Sides.East, DungeonSides.Sides.South })
+                {
+                    if (!HallShares.IsThreshold(HallCell, Side) || Floor.HasGate(HallCell) || Floor.HasGate(GetNeighbor(new Point(HallCell.X, HallCell.Y), Side)))
+                    {
+                        continue;
+                    }
+
+                    DungeonCell PastCell = GetNeighbor(new Point(HallCell.X, HallCell.Y), Side);
+                    if (GetTheme(HallCell).Masonry.FramesHalls)
+                    {
+                        Marks.Mark(new Point(HallCell.X, HallCell.Y), Side, DungeonKit.HallHeight, DungeonKit.HallHeight);
+                    }
+                    else if (GetTheme(PastCell).Masonry.FramesHalls)
+                    {
+                        Marks.Mark(new Point(PastCell.X, PastCell.Y), DungeonSides.GetOpposite(Side), DungeonKit.HallHeight, DungeonKit.HallHeight);
                     }
                 }
             }
@@ -463,41 +490,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (RoomCell.RoomId >= 0 && GetLevel(RoomCell) > 0f)
                 {
                     ArrayHighRoom[RoomCell.RoomId] = true;
-                }
-            }
-        }
-
-        // Each hall goes with the room it is the shortest walk from, so a room and the halls that leave it are built, lit and drawn together.
-        void ShareHalls()
-        {
-            Queue<DungeonCell> ListReached = new Queue<DungeonCell>();
-            for (int C = 0; C < Floor.Cells.Length; C++)
-            {
-                ArrayGroup[C] = -1;
-                if (Floor.Cells[C].Walkable() && Floor.Cells[C].RoomId >= 0)
-                {
-                    ArrayGroup[C] = Floor.Cells[C].RoomId;
-                    ListReached.Enqueue(Floor.Cells[C]);
-                }
-            }
-
-            while (ListReached.Count > 0)
-            {
-                DungeonCell Reached = ListReached.Dequeue();
-                Point Cell = new Point(Reached.X, Reached.Y);
-                foreach (DungeonSides.Sides Side in Enum.GetValues<DungeonSides.Sides>())
-                {
-                    if (!IsOpen(Cell, Side))
-                    {
-                        continue;
-                    }
-
-                    DungeonCell Next = GetNeighbor(Cell, Side);
-                    if (GetGroupIndex(Next) < 0)
-                    {
-                        ArrayGroup[GetIndex(Next)] = GetGroupIndex(Reached);
-                        ListReached.Enqueue(Next);
-                    }
                 }
             }
         }

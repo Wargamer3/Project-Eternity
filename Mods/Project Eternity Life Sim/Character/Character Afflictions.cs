@@ -121,6 +121,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private List<ActiveAffliction> Advance(double Hours, Skirmish Fight)
         {
             List<ActiveAffliction> ListDueAffliction = new List<ActiveAffliction>();
+            if (Owner.Combat.HasFlag(ConditionRules.OutOfTimeFlag))
+            {
+                return ListDueAffliction;
+            }
+
             for (int A = ListAffliction.Count - 1; A >= 0; A--)
             {
                 ActiveAffliction HeldAffliction = ListAffliction[A];

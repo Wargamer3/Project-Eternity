@@ -34,10 +34,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            ActiveSpell LastingSpell = Params.SpellCastContext.LastingSpell;
-            if (LastingSpell.ListZone.Count > 0)
+            SpellZone PlacedZone = Params.SpellCastContext.GetChangedZone();
+            if (PlacedZone != null)
             {
-                LastingSpell.ListZone[LastingSpell.ListZone.Count - 1].ActsWhenPlaced = true;
+                PlacedZone.ActsWhenPlaced = true;
             }
 
             return "Acts when placed";

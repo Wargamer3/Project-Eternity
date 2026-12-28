@@ -17,7 +17,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         // Warp: its picture is pushed around by another one. Glass: it shows a picture, or the scene, bent. Streak: a spark. Screen: a colour over the screen.
         // Blur: the screen blurred from a point. Lamp: it only lights the characters. Aura: the outline of the one who carries the effect. Ice: a picture seen through another one.
         // Trail: the ribbon that the one who carries the effect leaves behind. Masked: a picture that another one, that moves its own way, cuts out.
-        public enum Kinds { Plain, Warp, WarpByAlpha, Glass, Streak, Screen, Blur, Lamp, PlaceLamp, Aura, Ice, Trail, Masked }
+        // Filter: it changes the colours of the finished picture.
+        public enum Kinds { Plain, Warp, WarpByAlpha, Glass, Streak, Screen, Blur, Lamp, PlaceLamp, Aura, Ice, Trail, Masked, Filter }
 
         private readonly float Start;
         // 0 when it never ends.
@@ -42,6 +43,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly StageVfxCurve Strength;
         private readonly StageVfxCurve Reach;
         private readonly StageVfxCurve Fade;
+        private readonly StageVfxCurve Filter;
         // The lamps that light the place too: the others only light who is there.
         public readonly bool IsOnPlace;
         // The edge of the beam of a lamp of the place, then one over how soft it is.
@@ -153,6 +155,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             Strength = StageVfxCurve.Read(Settings, "Strength", 1);
             Reach = StageVfxCurve.Read(Settings, "Reach", 1);
             Fade = StageVfxCurve.Read(Settings, "Fade", 1);
+            Filter = StageVfxCurve.Read(Settings, "Filter", 3);
             IsOnPlace = ReadNumber(Settings, "IsOnPlace") > 0;
             BeamEdge = ReadVector(Settings, "Beam");
             StreakWidth = ReadNumber(Settings, "Width");
@@ -813,6 +816,14 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public float GetFade(float LayerTime)
         {
             return Fade.GetValue(LayerTime).X;
+        }
+
+        /// <summary>
+        /// What a filter does to the finished picture: how much of its colours goes away, then the light and the contrast it adds.
+        /// </summary>
+        public Vector3 GetFilter(float LayerTime)
+        {
+            return Filter.GetVector(LayerTime);
         }
 
         /// <summary>

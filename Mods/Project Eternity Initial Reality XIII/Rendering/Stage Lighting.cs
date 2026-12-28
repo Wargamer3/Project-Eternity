@@ -43,7 +43,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             SceneLight ActiveLight = null;
             foreach (SceneLight LightCue in Route.ListLight)
             {
-                if (LightCue.LightingGroup == LightingGroup && LightCue.Frame <= Frame && (ActiveLight == null || LightCue.Frame >= ActiveLight.Frame))
+                if (LightCue.LightingGroup == LightingGroup && LightCue.IsPlaying(Frame) && LightCue.TakesOver(ActiveLight))
                 {
                     ActiveLight = LightCue;
                 }
@@ -109,8 +109,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             ScenePointLight ActivePointLight = null;
             foreach (ScenePointLight PointLightCue in Route.ListPointLight)
             {
-                if (PointLightCue.LightingGroup == LightingGroup && PointLightCue.Slot == Slot && PointLightCue.Frame <= Frame
-                    && (ActivePointLight == null || PointLightCue.Frame >= ActivePointLight.Frame))
+                if (PointLightCue.LightingGroup == LightingGroup && PointLightCue.Slot == Slot && PointLightCue.IsPlaying(Frame) && PointLightCue.TakesOver(ActivePointLight))
                 {
                     ActivePointLight = PointLightCue;
                 }
@@ -152,9 +151,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             SceneLightingTransition ActiveTransition = null;
             foreach (SceneLightingTransition TransitionCue in Route.ListLightingTransition)
             {
-                if (TransitionCue.Frame >= ActiveLight.Frame && TransitionCue.Frame <= Frame
+                if (TransitionCue.Frame >= ActiveLight.Frame && TransitionCue.IsPlaying(Frame)
                     && (string.IsNullOrEmpty(TransitionCue.LightingGroup) || TransitionCue.LightingGroup == LightingGroup)
-                    && (ActiveTransition == null || TransitionCue.Frame >= ActiveTransition.Frame))
+                    && TransitionCue.TakesOver(ActiveTransition))
                 {
                     ActiveTransition = TransitionCue;
                 }

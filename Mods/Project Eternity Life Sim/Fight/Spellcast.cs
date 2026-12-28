@@ -324,7 +324,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CounteractTarget StrongestTarget = ListTarget[0];
             foreach (CounteractTarget ActiveTarget in ListTarget)
             {
-                StrikeDegree Degree = PracticeMath.Degree(Natural, CheckModifier, 0, ActiveTarget.Difficulty);
+                StrikeDegree Degree = GetCounteractDegree(Counteract, Natural, CheckModifier, ActiveTarget);
                 if (ActiveTarget.Rank >= StrongestTarget.Rank)
                 {
                     StrongestTarget = ActiveTarget;
@@ -350,7 +350,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int ExtraEffectsLeft = Counteract.ExtraEffects;
             foreach (CounteractTarget ActiveTarget in ListTarget)
             {
-                StrikeDegree Degree = PracticeMath.Degree(Natural, CheckModifier, 0, ActiveTarget.Difficulty);
+                StrikeDegree Degree = GetCounteractDegree(Counteract, Natural, CheckModifier, ActiveTarget);
                 bool IsExtraEffect = ActiveTarget != CounteractedTarget && (Counteract.CounteractsEveryEffect || ExtraEffectsLeft > 0)
                     && CounteractRules.Counteracts(Degree, CounteractRank, ActiveTarget.Rank);
                 if (IsExtraEffect)
@@ -373,6 +373,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         .AddDegree(Degree).AddText("."));
                 }
             }
+        }
+
+        private static StrikeDegree GetCounteractDegree(SpellCounteract Counteract, int Natural, int CheckModifier, CounteractTarget ActiveTarget)
+        {
+            if (Counteract.EndsLowerRanks)
+            {
+                return StrikeDegree.Failure;
+            }
+
+            return PracticeMath.Degree(Natural, CheckModifier, 0, ActiveTarget.Difficulty);
         }
 
         // The effects on the target the counteract can end. Spell effects: on a foe, the ones cast by its side; on an ally, the ones cast by its foes, including the spells
@@ -498,6 +508,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // on ground that holds who goes there, and seen by the chooser when the choice needs it.
         public bool CanOccupySpace(SpaceChoice Choice, Vector3 Point)
         {
+            if (Choice.PointedAction != null)
+            {
+                return Choice.PointedAction.GetError(Point).Length == 0;
+            }
+
             if (Choice.MovedSpell != null)
             {
                 return MovingZoneRules.CanMoveTo(Choice.MovedSpell, Choice.Origin, Point);
@@ -526,6 +541,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // to the one that goes there. False when there is none.
         public bool FindAISpace(SpaceChoice Choice, out Vector3 ChosenSpace)
         {
+            if (Choice.PointedAction != null)
+            {
+                return Choice.PointedAction.FindAIPoint(Choice.Origin, out ChosenSpace);
+            }
+
             if (Choice.MovedSpell != null)
             {
                 return MovingZoneRules.FindAIDestination(Field, Choice.MovedSpell, out ChosenSpace);
@@ -1058,13 +1078,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellHurt.IgnoredHardness = Roll.SpellOutcome.IgnoredHardness;
             SpellHurt.SourceSpell = Roll.SpellOutcome.SourceSpell;
             Damage = Reactions.Hurt(Field, SpellHurt);
+            Roll.SpellOutcome.SourceSpell.MostDamageDealt = Math.Max(Roll.SpellOutcome.SourceSpell.MostDamageDealt, Damage);
             FightRoll.RememberSpellPersistent(AffectedCreature, Roll, Degree, "CriticalFailure");
             FightRoll.ApplyConditions(AffectedCreature, Roll, Degree, SpellUser);
             ResistedIncapacitation.GiveCondition(SpellUser, AffectedCreature, Roll.SpellOutcome, Degree);
             Roll.SpellOutcome.GrantImmunity(SpellUser, Target, Degree);
             Roll.SpellOutcome.RememberCreature(SpellUser, Target);
             Field.LastDamage = Damage;
-            CombatLogLine SaveLine = new CombatLogLine().AddCombatant(Target).AddText(" rolled ").AddAction(Roll.Save).AddText(": ").AddDegree(Degree);
+            CombatLogLine SaveLine = new CombatLogLine().AddCombatant(Target).AddText(" rolled ").AddAction(Roll.SpellOutcome.GetRolledName(Roll.Save)).AddText(": ").AddDegree(Degree);
             if (AffectedCreature != Target)
             {
                 SaveLine.AddText(", ").AddCombatant(AffectedCreature).AddText(" takes it in its place");
@@ -1081,6 +1102,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ConditionRules.SickenOnDamagingSource(SpellUser, AffectedCreature);
             }
 
+            Roll.SpellOutcome.GiveRest(AffectedCreature, Field);
             Roll.SpellOutcome.Nourish(AffectedCreature);
             Roll.SpellOutcome.IncreaseConditions(SpellUser, AffectedCreature, Degree, Field);
             Roll.SpellOutcome.GrowZones(Degree);

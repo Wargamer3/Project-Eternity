@@ -18,6 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public const string CreatureCardType = "Creature";
         public const float DefaultBoardScale = 0.8f;
+        private const string AbilitySeparator = " / ";
 
         public readonly int OriginalMaxHP;
         public readonly int OriginalST;
@@ -93,7 +94,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
 
         public CreatureCard(string Path)
-            : base(Path, CreatureCardType)
+            : this(Path, GetAssetPath(CreatureCardType, Path))
+        {
+        }
+
+        private CreatureCard(string Path, string AssetPath)
+            : base(Path, CreatureCardType, AssetPath, null)
         {
             GlobalAbilities = new GlobalCreatureAbilities();
             Name = string.Empty;
@@ -109,9 +115,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public CreatureCard(string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
-            : this(Path)
+            : this(Path, GetAssetPath(CreatureCardType, Path), Content, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget)
         {
-            using (BinaryReader BR = new BinaryReader(File.OpenRead(ProjectEternity.Core.ContentPaths.GetReadPath("Content/Sorcerer Street/Creature Cards/" + Path + ".pec")), Encoding.UTF8))
+        }
+
+        public CreatureCard(string Path, string AssetPath, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+            : this(Path, AssetPath)
+        {
+            using (BinaryReader BR = new BinaryReader(File.OpenRead(ProjectEternity.Core.ContentPaths.GetReadPath("Content/" + AssetPath + ".pec")), Encoding.UTF8))
             {
                 Name = BR.ReadString();
                 Description = BR.ReadString();
@@ -169,14 +181,45 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public CreatureCard(CreatureCard Clone, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget = null)
-            : base(Clone.Path, CreatureCardType)
+            : this(Clone, Clone.RaisedCreature, Clone.OriginalMaxHP, Clone.OriginalST, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget)
+        {
+        }
+
+        public CreatureCard(CreatureCard FormCard, RaisedCreature RaisedCreature, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+            : this(FormCard, RaisedCreature, RaisedCreature.HP, RaisedCreature.ST, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget)
+        {
+            Name = RaisedCreature.GetName();
+            MagicCost = RaisedCreature.GetTotalMagicCost();
+            Rarity = FormCard.Rarity;
+
+            foreach (RaisingPart InstalledPart in RaisedCreature.GetInstalledParts())
+            {
+                CreatureCard PartCard = InstalledPart.Card;
+                DiscardCardRequired += PartCard.DiscardCardRequired;
+                TerritoryAbilityCost += PartCard.TerritoryAbilityCost;
+                AddOwnElementRequirement(PartCard);
+                if (InstalledPart.PartType == RaisingPart.PartTypes.Ability)
+                {
+                    AddDescription(PartCard.Description);
+                }
+
+                CopyAbilities(PartCard, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+            }
+
+            ActivateOnCreatedSkills();
+        }
+
+        private CreatureCard(CreatureCard Clone, RaisedCreature RaisedCreature, int OriginalMaxHP, int OriginalST, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
+            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+            : base(Clone.Path, CreatureCardType, Clone.AssetPath, RaisedCreature)
         {
             GlobalAbilities = new GlobalCreatureAbilities();
             Name = Clone.Name;
             Description = Clone.Description;
 
-            OriginalMaxHP = Clone.OriginalMaxHP;
-            OriginalST = Clone.OriginalST;
+            this.OriginalMaxHP = OriginalMaxHP;
+            this.OriginalST = OriginalST;
             MaxHP = OriginalMaxHP;
             CurrentHP = OriginalMaxHP;
             CurrentST = OriginalST;
@@ -190,28 +233,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DefenderDeathAnimationPath = Clone.DefenderDeathAnimationPath;
             DeathSoundPath = Clone.DeathSoundPath;
             ModelPath = Clone.ModelPath;
-            if (Clone.OwnTerritoryAnimationSettings != null)
-            {
-                OwnTerritoryAnimationSettings = Clone.OwnTerritoryAnimationSettings.Copy();
-            }
-
             SkillChainName = Clone.SkillChainName;
-            for (int S = 0; S < Clone.ListSpell.Count; ++S)
-            {
-                ManualSkill OriginalSpell = Clone.ListSpell[S];
-                ManualSkill SpellCopy = new ManualSkill(OriginalSpell);
-                if (DicManualSkillTarget != null)
-                {
-                    SpellCopy.ReloadSkills(DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
-                }
-                ListSpell.Add(SpellCopy);
-                ListSpellName.Add(Clone.ListSpellName[S]);
-                ListSpellActivationAnimationPath.Add(Clone.ListSpellActivationAnimationPath[S]);
-                if (Clone.OwnTerritoryAbility == OriginalSpell)
-                {
-                    OwnTerritoryAbility = SpellCopy;
-                }
-            }
+            CopyAbilities(Clone, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
 
             Abilities = new CardAbilities(Clone.Abilities);
             if (Clone.AbilitiesBeforeOnLoad != null)
@@ -223,22 +246,75 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ArrayItemLimit = (ItemCard.ItemTypes[])Clone.ArrayItemLimit.Clone();
             DicTerrainRequiement = new Dictionary<ElementalAffinity, int>(Clone.DicTerrainRequiement);
 
-            if (!string.IsNullOrWhiteSpace(SkillChainName) && DicRequirement != null)
-            {
-                foreach (BaseAutomaticSkill OriginalSkill in Clone.ListActiveSkill)
-                {
-                    BaseAutomaticSkill SkillCopy = new BaseAutomaticSkill(OriginalSkill);
-                    SkillCopy.ReloadSkills(DicRequirement, DicEffect, DicAutomaticSkillTarget);
-                    ListActiveSkill.Add(SkillCopy);
-                }
-            }
-
             GamePiece = new SorcererStreetUnit();
             sprCard = Clone.sprCard;
             GamePiece.GltfPath = Clone.GamePiece.GltfPath;
             GamePiece.SetCreatureBoardModel(Clone.GamePiece.UnitGltfModel);
 
             ActivateOnCreatedSkills();
+        }
+
+        private void CopyAbilities(CreatureCard Source, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
+            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        {
+            for (int S = 0; S < Source.ListSpell.Count; ++S)
+            {
+                ManualSkill OriginalSpell = Source.ListSpell[S];
+                ManualSkill SpellCopy = new ManualSkill(OriginalSpell);
+                if (DicManualSkillTarget != null)
+                {
+                    SpellCopy.ReloadSkills(DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+                }
+                ListSpell.Add(SpellCopy);
+                ListSpellName.Add(Source.ListSpellName[S]);
+                ListSpellActivationAnimationPath.Add(Source.ListSpellActivationAnimationPath[S]);
+                if (Source.OwnTerritoryAbility == OriginalSpell)
+                {
+                    OwnTerritoryAbility = SpellCopy;
+                }
+            }
+
+            if (Source.OwnTerritoryAnimationSettings != null)
+            {
+                OwnTerritoryAnimationSettings = Source.OwnTerritoryAnimationSettings.Copy();
+            }
+
+            if (DicRequirement == null)
+            {
+                return;
+            }
+
+            foreach (BaseAutomaticSkill OriginalSkill in Source.ListActiveSkill)
+            {
+                BaseAutomaticSkill SkillCopy = new BaseAutomaticSkill(OriginalSkill);
+                SkillCopy.ReloadSkills(DicRequirement, DicEffect, DicAutomaticSkillTarget);
+                ListActiveSkill.Add(SkillCopy);
+            }
+        }
+
+        /// <summary>
+        /// Whatever land a part asks for, it has to be of the element of the creature.
+        /// </summary>
+        private void AddOwnElementRequirement(CreatureCard PartCard)
+        {
+            ElementalAffinity Element = RaisedCreature.GetElement();
+            DicTerrainRequiement.TryGetValue(Element, out int RequiredTerritoryCount);
+            foreach (int PartTerritoryCount in PartCard.DicTerrainRequiement.Values)
+            {
+                RequiredTerritoryCount += PartTerritoryCount;
+            }
+
+            DicTerrainRequiement[Element] = RequiredTerritoryCount;
+        }
+
+        private void AddDescription(string AbilityDescription)
+        {
+            if (Description.Length > 0 && AbilityDescription.Length > 0)
+            {
+                Description += AbilitySeparator;
+            }
+
+            Description += AbilityDescription;
         }
 
         public string GetDeathSoundPath()
@@ -332,7 +408,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override Texture2D LoadIllustration(ContentManager Content)
         {
-            return Content.Load<Texture2D>("Sorcerer Street/Creature Cards/" + Path);
+            return Content.Load<Texture2D>(AssetPath);
         }
 
         public string GetModelFilePath()
@@ -722,6 +798,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DrawInfoValue(g, fntCardInfo, Symbols.sprMenuST, CurrentST, new Vector2(WindowX + 39 * Ratio, StatY));
             DrawInfoValue(g, fntCardInfo, Symbols.sprMenuHP, CurrentHP, new Vector2(WindowX + 129 * Ratio, StatY));
             DrawInfoValue(g, fntCardInfo, Symbols.sprMenuMHP, MaxHP, new Vector2(WindowX + 219 * Ratio, StatY));
+
+            List<Texture2D> ListConditionIcon = new List<Texture2D>();
+            foreach (KeyValuePair<ElementalAffinity, int> TerrainRequirement in DicTerrainRequiement)
+            {
+                for (int T = 0; T < TerrainRequirement.Value; ++T)
+                {
+                    ListConditionIcon.Add(GetElementIcon(Symbols, TerrainRequirement.Key));
+                }
+            }
+
+            for (int C = 0; C < DiscardCardRequired; ++C)
+            {
+                ListConditionIcon.Add(Symbols.sprDiscardedCard);
+            }
+
+            DrawConditionIcons(g, ListConditionIcon, OffsetX, OffsetY);
         }
 
         #region Properties

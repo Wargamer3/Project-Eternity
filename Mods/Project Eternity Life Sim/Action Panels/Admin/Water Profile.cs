@@ -21,6 +21,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListProfiles.Add(new WaterProfile("Canal", 20f, WaterLook.Northern, false));
             ListProfiles.Add(new WaterProfile("Lagoon", 44f, WaterLook.Tropical, true));
             ListProfiles.Add(new WaterProfile("Cave stream", 16f, WaterLook.Cave, true));
+            ListProfiles.Add(new WaterProfile("Clear river", 28f, WaterLook.Clear, true));
         }
 
         WaterProfile(string Name, float Radius, WaterLook Look, bool Curved)

@@ -15,6 +15,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicLengthByKey = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         }
 
+        public void TakeOver(ActionCooldowns OtherCooldowns)
+        {
+            foreach (KeyValuePair<string, double> RunningCooldown in OtherCooldowns.DicRemainingByKey)
+            {
+                DicRemainingByKey[RunningCooldown.Key] = RunningCooldown.Value;
+                DicLengthByKey[RunningCooldown.Key] = OtherCooldowns.DicLengthByKey[RunningCooldown.Key];
+            }
+        }
+
         public void Start(string CapabilityKey, double Seconds)
         {
             DicRemainingByKey[CapabilityKey] = Seconds;

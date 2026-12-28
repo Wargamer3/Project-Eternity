@@ -27,7 +27,7 @@ namespace ProjectEternity.Editors.SceneEditor
             List<SceneWorkbenchTrack> ListSceneTrack = new List<SceneWorkbenchTrack>();
             ListSceneTrack.Add(new SceneWorkbenchTrack("Camera changes", TrackScene.ListCameraCut, typeof(SceneCameraCut), Color.SkyBlue, nameof(SceneCameraCut.DissolveFrames)));
             ListSceneTrack.Add(new SceneWorkbenchTrack("Dialogue", TrackScene.ListDialogue, typeof(SceneDialogue), Color.Goldenrod, nameof(SceneDialogue.Duration)));
-            ListSceneTrack.Add(new SceneWorkbenchTrack("Buttons", TrackScene.ListButtonPrompt, typeof(SceneButtonPrompt), Color.PaleVioletRed, nameof(SceneButtonPrompt.Duration)));
+            ListSceneTrack.Add(new SceneWorkbenchTrack("QTEs", TrackScene.ListButtonPrompt, typeof(SceneButtonPrompt), Color.PaleVioletRed, nameof(SceneButtonPrompt.Duration)));
             ListSceneTrack.Add(new SceneWorkbenchTrack("Audio", TrackScene.ListAudio, typeof(SceneAudio), Color.LightGreen, nameof(SceneAudio.Duration)));
             ListSceneTrack.Add(new SceneWorkbenchTrack("Videos", TrackScene.ListVideo, typeof(SceneVideo), Color.SteelBlue, string.Empty));
             AddStageObjectTracks(ListSceneTrack, Scene, TrackScene, WholeScene);

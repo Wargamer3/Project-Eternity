@@ -13,6 +13,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // Half the angle of a cone: it covers a quarter of the circle around its origin.
         private const float ConeHalfAngleCosine = .7071f;
+        // Half the space of a Medium creature, which an area holds or not by its middle.
+        private const float MediumRadiusFeet = 2.5f;
 
         // The chunk whose frame the points are in. Null outside the world, as in a practice fight.
         public readonly MapInfo Frame;
@@ -249,23 +251,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ChunkOrigin.Rebase(SweptFrom, Frame, OtherFrame));
         }
 
-        // True when the creature stands in the area, whichever chunk it stands in.
+        // True when part of the space of the creature is in the area, whichever chunk it stands in: a larger creature is caught farther from its middle than a Medium one.
         public bool Contains(PlayerCharacter Creature)
         {
-            return Contains(CombatFrame.PositionIn(Creature, Frame));
+            return ContainsSpaceAt(CombatFrame.PositionIn(Creature, Frame), GetLargerSpaceUnits(Creature));
+        }
+
+        // How much farther from its middle than a Medium one the space of the creature reaches.
+        public static float GetLargerSpaceUnits(PlayerCharacter Creature)
+        {
+            return Math.Max(0f, Creature.CreatureSize.GetSpaceRadiusUnits() - PracticeMath.ToUnits(MediumRadiusFeet));
         }
 
         // True when the point, in the area's frame, lies in it.
         public bool Contains(Vector3 Position)
         {
+            return ContainsSpaceAt(Position, 0f);
+        }
+
+        // True when a creature whose middle is on the point, in the area's frame, would be in the area. LargerSpaceUnits: GetLargerSpaceUnits.
+        public bool ContainsSpaceAt(Vector3 Position, float LargerSpaceUnits)
+        {
             if (Shape == Shapes.Several)
             {
-                return GetPieceAt(Position).Contains(Position);
+                foreach (SpellDamageArea PlacedArea in ListPlacedArea)
+                {
+                    if (PlacedArea.ContainsSpaceAt(Position, LargerSpaceUnits))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
             }
 
             if (IsSwept)
             {
-                return ContainsAlongTheWay(Position);
+                return ContainsAlongTheWay(Position, Size + LargerSpaceUnits);
             }
 
             Vector3 Offset = Position - Origin;
@@ -274,22 +296,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 case Shapes.Cone:
                     float ConeDistance = Offset.Length();
-                    return ConeDistance > .001f && ConeDistance <= Size && FlatOffset.LengthSquared() > .000001f
-                        && Vector3.Dot(Vector3.Normalize(FlatOffset), Direction) >= ConeHalfAngleCosine;
+                    if (ConeDistance <= .001f || ConeDistance > Size + LargerSpaceUnits || FlatOffset.LengthSquared() <= .000001f)
+                    {
+                        return false;
+                    }
+
+                    // Past the side of the cone, how far the point is from it.
+                    float Ahead = Vector3.Dot(FlatOffset, Direction);
+                    float Aside = (FlatOffset - Direction * Ahead).Length();
+                    bool IsBetweenSides = Vector3.Dot(Vector3.Normalize(FlatOffset), Direction) >= ConeHalfAngleCosine;
+                    return IsBetweenSides || (Aside - Ahead) * ConeHalfAngleCosine < LargerSpaceUnits;
 
                 case Shapes.Line:
                     float Along = Vector3.Dot(FlatOffset, Direction);
-                    return Along > 0f && Along <= Size && (FlatOffset - Direction * Along).Length() <= HalfWidth;
+                    return Along > 0f && Along <= Size + LargerSpaceUnits && (FlatOffset - Direction * Along).Length() <= HalfWidth + LargerSpaceUnits;
 
                 case Shapes.Cube:
-                    return Math.Abs(Offset.X) <= Size && Math.Abs(Offset.Y) <= Size && Math.Abs(Offset.Z) <= Size;
+                    float ReachUnits = Size + LargerSpaceUnits;
+                    return Math.Abs(Offset.X) <= ReachUnits && Math.Abs(Offset.Y) <= ReachUnits && Math.Abs(Offset.Z) <= ReachUnits;
             }
 
-            return Offset.Length() <= Size;
+            return Offset.Length() <= Size + LargerSpaceUnits;
         }
 
         // True when the area passed over the point: near enough to the line its center followed for a sphere, or in the cube at some moment of its move.
-        private bool ContainsAlongTheWay(Vector3 Position)
+        private bool ContainsAlongTheWay(Vector3 Position, float ReachUnits)
         {
             Vector3 Way = Origin - SweptFrom;
             Vector3 Offset = Position - SweptFrom;
@@ -301,24 +332,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Progress = MathHelper.Clamp(Vector3.Dot(Offset, Way) / Way.LengthSquared(), 0f, 1f);
                 }
 
-                return (Offset - Way * Progress).Length() <= Size;
+                return (Offset - Way * Progress).Length() <= ReachUnits;
             }
 
             float Entry = 0f;
             float Exit = 1f;
-            return ClipToSide(Offset.X, Way.X, ref Entry, ref Exit) && ClipToSide(Offset.Y, Way.Y, ref Entry, ref Exit) && ClipToSide(Offset.Z, Way.Z, ref Entry, ref Exit);
+            return ClipToSide(Offset.X, Way.X, ReachUnits, ref Entry, ref Exit) && ClipToSide(Offset.Y, Way.Y, ReachUnits, ref Entry, ref Exit)
+                && ClipToSide(Offset.Z, Way.Z, ReachUnits, ref Entry, ref Exit);
         }
 
         // Keeps the part of the move, between its entry and its exit, during which the point is between the two sides of the cube along one axis. False when none is left.
-        private bool ClipToSide(float PointOffset, float WayLength, ref float Entry, ref float Exit)
+        private static bool ClipToSide(float PointOffset, float WayLength, float ReachUnits, ref float Entry, ref float Exit)
         {
             if (Math.Abs(WayLength) < .0001f)
             {
-                return Math.Abs(PointOffset) <= Size;
+                return Math.Abs(PointOffset) <= ReachUnits;
             }
 
-            float First = (PointOffset - Size) / WayLength;
-            float Second = (PointOffset + Size) / WayLength;
+            float First = (PointOffset - ReachUnits) / WayLength;
+            float Second = (PointOffset + ReachUnits) / WayLength;
             Entry = Math.Max(Entry, Math.Min(First, Second));
             Exit = Math.Min(Exit, Math.Max(First, Second));
             return Entry <= Exit;

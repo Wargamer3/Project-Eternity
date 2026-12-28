@@ -48,6 +48,20 @@
             return GetEndedCondition(Character, Target) != null;
         }
 
+        // The spell that gave the condition can act on the creature once it is rid of it, as the guilt of one that killed a bird of good fortune.
+        private static void ActAfterwards(Skirmish Fight, PlayerCharacter Target, ActiveSpell GivingSpell)
+        {
+            if (GivingSpell == null || !GivingSpell.SpellUser.ActiveSpells.IsLasting(GivingSpell))
+            {
+                return;
+            }
+
+            if (GivingSpell.SourceCastableSpell.HasSkillsForMoment(LifeSimRequirement.SpellConditionWorkedOffRequirementName))
+            {
+                GivingSpell.SourceCastableSpell.ApplyMoment(Fight, GivingSpell, Target, LifeSimRequirement.SpellConditionWorkedOffRequirementName, true);
+            }
+        }
+
         public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
         {
             ActiveCondition EndedCondition = GetEndedCondition(Character, Target);
@@ -81,6 +95,7 @@
             {
                 Target.Combat.EndCondition(EndedCondition);
                 Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" ends ").AddCondition(EndedCondition.Name).AddText("."));
+                ActAfterwards(Fight, Target, EndedCondition.OriginSpell);
             }
             else
             {

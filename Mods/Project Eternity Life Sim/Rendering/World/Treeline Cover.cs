@@ -38,6 +38,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<ScatterSpot> ListSource;
         private readonly HeightField Ground;
         private readonly int Revision;
+        private readonly int MeadowRevision;
         private const int TrunkReach = 1200;
         // The forest floor grows in cells this wide, as far as this from a trunk. Ferns show to this share of the shrubs' reach.
         private const int FloorSpacing = 204;
@@ -71,6 +72,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListSource = ListPlanted;
             Ground = Chunk.Heights;
             Revision = Ground.SurfaceRevision;
+            MeadowRevision = GetMeadowRevision();
             ListPlacements = new List<Placement>();
             ListTiles = new List<CoverTile>();
         }
@@ -163,7 +165,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool IsCurrent(MapInfo Chunk)
         {
-            return ListSource == Chunk.Scatter && Ground == Chunk.Heights && Revision == Ground.SurfaceRevision;
+            return ListSource == Chunk.Scatter && Ground == Chunk.Heights && Revision == Ground.SurfaceRevision && MeadowRevision == GetMeadowRevision();
+        }
+
+        // A map without a saved world has the common grass everywhere.
+        private static int GetMeadowRevision()
+        {
+            if (WorldStream.Slot == null)
+            {
+                return 0;
+            }
+
+            return WorldStream.Slot.Meadows.Revision;
+        }
+
+        private static bool HasGrass(MapInfo Chunk, Vector2 Site)
+        {
+            if (WorldStream.Slot == null)
+            {
+                return true;
+            }
+
+            return WorldStream.Slot.Meadows.HasGrass(new Vector2(Chunk.ChunkX, Chunk.ChunkZ) * WorldStream.Slot.ChunkSize + Site);
         }
 
         private static Point TrunkCell(Vector2 Position)
@@ -203,6 +226,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool Bush = ForestScatter.Hash(Seed, Index, 67) < 0.58f;
             if (!ForestCanopy.Grows(Chunk.Forest, Height, MathF.Sqrt(SlopeX * SlopeX + SlopeZ * SlopeZ))
                 || ForestScatter.OnWater(Chunk, Site.X, Site.Y) || ForestScatter.NearBuilding(Chunk, Site.X, Site.Y))
+            {
+                return;
+            }
+            if (!HasGrass(Chunk, Site))
             {
                 return;
             }
@@ -299,6 +326,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             float Slope = MathF.Sqrt(SlopeX * SlopeX + SlopeZ * SlopeZ);
             if (!ForestCanopy.Grows(Chunk.Forest, Height, Slope) || ForestScatter.OnWater(Chunk, Site.X, Site.Y) || ForestScatter.NearBuilding(Chunk, Site.X, Site.Y))
+            {
+                return;
+            }
+            if (!HasGrass(Chunk, Site))
             {
                 return;
             }

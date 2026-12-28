@@ -7,8 +7,8 @@ namespace ProjectEternity.Core.Scene
 {
     /// <summary>
     /// Builds the scene that plays from the boxes of a scene and the answers of the player. The boxes follow one another. What an answer shows comes right after
-    /// its dialogue and pushes the rest of the scene later. The scene built plays like any other: it shows the same stage, pages and answers as the one it comes from,
-    /// and only the cues it moves are copies.
+    /// its dialogue and pushes the rest of the scene later, or plays in a layer over the scene, which then stays as it is. The scene built plays like any other:
+    /// it shows the same stage, pages and answers as the one it comes from, and only the cues it moves are copies.
     /// </summary>
     public static class SceneRoute
     {
@@ -170,6 +170,7 @@ namespace ProjectEternity.Core.Scene
         /// <summary>
         /// The scene once that answer is chosen. An answer that shows nothing and goes on with the scene leaves it as it is, unless it is the one an editor has open:
         /// that one takes its whole length, to be filled. A game has none open. The boxes of the scene are already joined; those of the answer are joined here.
+        /// What earlier answers play over the scene stops when this one takes its place.
         /// </summary>
         /// <param name="ChoiceFrame">Frame the answer is given on: that of the choice, or a sooner one. What the timeline of the scene had between the two isn't played then.</param>
         public static CinematicScene CreateAnsweredScene(CinematicScene Scene, SceneChoice AnsweredChoice, int ChoiceFrame, SceneAnswer Answer, SceneAnswer OpenAnswer)
@@ -184,6 +185,11 @@ namespace ProjectEternity.Core.Scene
             if (AnswerLength == 0 && SceneContinues && ChoiceFrame == AnsweredChoice.Frame)
             {
                 return Scene;
+            }
+
+            if (Answer.PlaysWithScene())
+            {
+                return CreateLayeredScene(Scene, AnsweredChoice, ChoiceFrame, Answer, AnswerLength);
             }
 
             // The frame the scene goes on from, and how much later than in the scene itself.
@@ -203,6 +209,11 @@ namespace ProjectEternity.Core.Scene
                 Route.NextScene.ScenePath = Answer.NextScenePath;
             }
 
+            foreach (SceneLayer PlayedLayer in Scene.ListLayer)
+            {
+                Route.ListLayer.Add(PlayedLayer.CreateStoppedLayer(ChoiceFrame + 1));
+            }
+
             AddPlayedCues(Route, Scene, ChoiceFrame, FrameOffset, ResumedFrame, SceneContinues);
             AddPlayedPrompts(Route, Scene, AnsweredChoice, ChoiceFrame);
             AddMovedCues(Route, AnswerScene, 0, ChoiceFrame + 1);
@@ -215,6 +226,117 @@ namespace ProjectEternity.Core.Scene
             HoldMaterialUvs(Route, Scene, ChoiceFrame, ChoiceFrame + AnswerLength);
             AddParts(Route, Scene, AnswerScene, ChoiceFrame, LastLeftFrame, AnswerLength, SceneContinues);
             return Route;
+        }
+
+        /// <summary>
+        /// The scene as it was, with what the answer shows in a layer over it. Nothing of the scene moves, so an answer given sooner than the end of its time leaves nothing out.
+        /// </summary>
+        private static CinematicScene CreateLayeredScene(CinematicScene Scene, SceneChoice AnsweredChoice, int ChoiceFrame, SceneAnswer Answer, int AnswerLength)
+        {
+            CinematicScene AnswerScene = CreateJoinedScene(Answer.Timeline);
+            CinematicScene Route = CreateRoute(Scene);
+            Route.FrameCount = Scene.FrameCount;
+            Route.NextScene = Scene.NextScene;
+            Route.ListRoutePart.AddRange(Scene.GetRouteParts());
+            Route.ListLayer.AddRange(Scene.ListLayer);
+            int StartFrame = ChoiceFrame + 1;
+            int EndFrame = Math.Min(StartFrame + AnswerLength, Scene.FrameCount);
+            Route.ListLayer.Add(new SceneLayer(Answer, AnswerScene, StartFrame, EndFrame, Answer.ReturnFrames));
+            Route.ListModelClip.AddRange(Scene.ListModelClip);
+            Route.ListAnimation.AddRange(Scene.ListAnimation);
+            Route.ListDialogue.AddRange(Scene.ListDialogue);
+            foreach (SceneEvent SceneCue in Scene.GetSimpleCues())
+            {
+                SceneCue.AddToScene(Route);
+            }
+
+            foreach (SceneButtonPrompt ScenePrompt in Scene.ListButtonPrompt)
+            {
+                if (ScenePrompt.ListAnswer == AnsweredChoice.ListAnswer)
+                {
+                    Route.ListButtonPrompt.Add(ScenePrompt.CopyTo(ScenePrompt.Frame, ChoiceFrame - ScenePrompt.Frame + 1));
+                }
+                else
+                {
+                    Route.ListButtonPrompt.Add(ScenePrompt);
+                }
+            }
+
+            CinematicScene LayerScene = CreateRoute(Scene);
+            AddMovedCues(LayerScene, AnswerScene, 0, StartFrame);
+            AddLayerStarts(LayerScene, Scene, ChoiceFrame);
+            AddLayerCues(Route, LayerScene, EndFrame);
+            return Route;
+        }
+
+        /// <summary>
+        /// Starts the fades and the sliding textures of a layer from where the scene has them.
+        /// </summary>
+        private static void AddLayerStarts(CinematicScene LayerScene, CinematicScene Scene, int ChoiceFrame)
+        {
+            HashSet<string> SetFadedObject = new HashSet<string>();
+            foreach (SceneOpacity LayerKey in new List<SceneOpacity>(LayerScene.ListOpacity))
+            {
+                if (SetFadedObject.Add(LayerKey.ObjectName + "\n" + LayerKey.Material))
+                {
+                    float ShownOpacity;
+                    Scene.SampleOpacity(LayerKey.ObjectName, ChoiceFrame, out ShownOpacity, LayerKey.Material, LayerKey.Material);
+                    LayerScene.ListOpacity.Add(CreateHeldOpacity(LayerKey, ShownOpacity, ChoiceFrame));
+                }
+            }
+
+            HashSet<string> SetSlidingMaterial = new HashSet<string>();
+            foreach (SceneMaterialUvKey LayerKey in new List<SceneMaterialUvKey>(LayerScene.ListMaterialUv))
+            {
+                if (SetSlidingMaterial.Add(LayerKey.ModelName + "\n" + LayerKey.Material))
+                {
+                    Vector2 ShownOffset;
+                    Scene.SampleMaterialUv(LayerKey.ModelName, LayerKey.Material, LayerKey.Material, ChoiceFrame, out ShownOffset);
+                    LayerScene.ListMaterialUv.Add(CreateHeldMaterialUv(LayerKey, ShownOffset, ChoiceFrame));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Adds the cues of the last layer of a route, which end with it.
+        /// </summary>
+        private static void AddLayerCues(CinematicScene Route, CinematicScene LayerScene, int EndFrame)
+        {
+            int LayerIndex = Route.ListLayer.Count;
+            foreach (SceneModelClip LayerClip in LayerScene.ListModelClip)
+            {
+                LayerClip.SetLayer(LayerIndex, EndFrame);
+                Route.ListModelClip.Add(LayerClip);
+            }
+
+            foreach (SceneAnimation LayerAnimation in LayerScene.ListAnimation)
+            {
+                if (LayerAnimation.StopFrame < 0 || LayerAnimation.StopFrame > EndFrame)
+                {
+                    LayerAnimation.StopFrame = EndFrame;
+                }
+
+                LayerAnimation.SetLayer(LayerIndex, EndFrame);
+                Route.ListAnimation.Add(LayerAnimation);
+            }
+
+            foreach (SceneDialogue LayerDialogue in LayerScene.ListDialogue)
+            {
+                LayerDialogue.SetLayer(LayerIndex, EndFrame);
+                Route.ListDialogue.Add(LayerDialogue);
+            }
+
+            foreach (SceneButtonPrompt LayerPrompt in LayerScene.ListButtonPrompt)
+            {
+                LayerPrompt.SetLayer(LayerIndex, EndFrame);
+                Route.ListButtonPrompt.Add(LayerPrompt);
+            }
+
+            foreach (SceneEvent LayerCue in LayerScene.GetSimpleCues())
+            {
+                LayerCue.SetLayer(LayerIndex, EndFrame);
+                LayerCue.AddToScene(Route);
+            }
         }
 
         /// <summary>
@@ -246,7 +368,12 @@ namespace ProjectEternity.Core.Scene
                 }
 
                 SceneModelClip KeptClip = PlayedClip;
-                if (PlayedClip.EndFrame > ChoiceFrame)
+                if (PlayedClip.LayerIndex > 0)
+                {
+                    KeptClip = PlayedClip.CopyTo(PlayedClip.Frame, PlayedClip.EndFrame);
+                    KeptClip.SetLayer(PlayedClip.LayerIndex, Math.Min(PlayedClip.LayerEnd, ChoiceFrame + 1));
+                }
+                else if (PlayedClip.EndFrame > ChoiceFrame)
                 {
                     KeptClip = PlayedClip.CopyTo(PlayedClip.Frame, GetEndFrame(PlayedClip.EndFrame, FrameOffset, ResumedFrame, SceneContinues));
                 }
@@ -262,7 +389,12 @@ namespace ProjectEternity.Core.Scene
                 }
 
                 SceneAnimation KeptAnimation = PlayedAnimation;
-                if (PlayedAnimation.StopFrame > ChoiceFrame)
+                if (PlayedAnimation.LayerIndex > 0)
+                {
+                    KeptAnimation = PlayedAnimation.CopyTo(PlayedAnimation.Frame, Math.Min(PlayedAnimation.StopFrame, ChoiceFrame + 1));
+                    KeptAnimation.SetLayer(PlayedAnimation.LayerIndex, Math.Min(PlayedAnimation.LayerEnd, ChoiceFrame + 1));
+                }
+                else if (PlayedAnimation.StopFrame > ChoiceFrame)
                 {
                     KeptAnimation = PlayedAnimation.CopyTo(PlayedAnimation.Frame, GetEndFrame(PlayedAnimation.StopFrame, FrameOffset, ResumedFrame, SceneContinues));
                 }
@@ -280,11 +412,33 @@ namespace ProjectEternity.Core.Scene
 
             foreach (SceneEvent PlayedCue in Scene.GetSimpleCues())
             {
-                if (PlayedCue.Frame <= ChoiceFrame)
+                if (PlayedCue.Frame > ChoiceFrame)
                 {
-                    PlayedCue.AddToScene(Route);
+                    continue;
                 }
+
+                SceneEvent KeptCue = PlayedCue;
+                if (PlayedCue.LayerIndex > 0)
+                {
+                    KeptCue = CopyCue(PlayedCue, PlayedCue.Frame);
+                    KeptCue.SetLayer(PlayedCue.LayerIndex, Math.Min(PlayedCue.LayerEnd, ChoiceFrame + 1));
+                }
+
+                KeptCue.AddToScene(Route);
             }
+        }
+
+        private static SceneEvent CopyCue(SceneEvent WrittenCue, int Frame)
+        {
+            using MemoryStream CueStream = new MemoryStream();
+            using BinaryWriter BW = new BinaryWriter(CueStream);
+            using BinaryReader BR = new BinaryReader(CueStream);
+            WrittenCue.Save(BW);
+            CueStream.Position = 0;
+            SceneEvent CopiedCue = WrittenCue.Copy();
+            CopiedCue.Frame = Frame;
+            CopiedCue.Load(BR);
+            return CopiedCue;
         }
 
         // What would have ended in the part of the scene left out ends when the scene goes on.
@@ -322,13 +476,13 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// Adds copies of the cues a timeline has from that frame on, some frames later.
+        /// Adds copies of the cues a timeline has from that frame on, some frames later. Those of a layer stop with it.
         /// </summary>
         public static void AddMovedCues(CinematicScene Route, CinematicScene Timeline, int FirstFrame, int FrameOffset)
         {
             foreach (SceneModelClip TimelineClip in Timeline.ListModelClip)
             {
-                if (TimelineClip.Frame >= FirstFrame)
+                if (TimelineClip.Frame >= FirstFrame && TimelineClip.LayerIndex == 0)
                 {
                     Route.ListModelClip.Add(TimelineClip.CopyTo(TimelineClip.Frame + FrameOffset, MoveEndFrame(TimelineClip.EndFrame, FrameOffset)));
                 }
@@ -336,7 +490,7 @@ namespace ProjectEternity.Core.Scene
 
             foreach (SceneAnimation TimelineAnimation in Timeline.ListAnimation)
             {
-                if (TimelineAnimation.Frame >= FirstFrame)
+                if (TimelineAnimation.Frame >= FirstFrame && TimelineAnimation.LayerIndex == 0)
                 {
                     Route.ListAnimation.Add(TimelineAnimation.CopyTo(TimelineAnimation.Frame + FrameOffset, MoveEndFrame(TimelineAnimation.StopFrame, FrameOffset)));
                 }
@@ -344,7 +498,7 @@ namespace ProjectEternity.Core.Scene
 
             foreach (SceneDialogue TimelineDialogue in Timeline.ListDialogue)
             {
-                if (TimelineDialogue.Frame >= FirstFrame)
+                if (TimelineDialogue.Frame >= FirstFrame && TimelineDialogue.LayerIndex == 0)
                 {
                     Route.ListDialogue.Add(TimelineDialogue.CopyTo(TimelineDialogue.Frame + FrameOffset));
                 }
@@ -352,26 +506,17 @@ namespace ProjectEternity.Core.Scene
 
             foreach (SceneButtonPrompt TimelinePrompt in Timeline.ListButtonPrompt)
             {
-                if (TimelinePrompt.Frame >= FirstFrame)
+                if (TimelinePrompt.Frame >= FirstFrame && TimelinePrompt.LayerIndex == 0)
                 {
                     Route.ListButtonPrompt.Add(TimelinePrompt.CopyTo(TimelinePrompt.Frame + FrameOffset, TimelinePrompt.Duration));
                 }
             }
 
-            using MemoryStream CueStream = new MemoryStream();
-            using BinaryWriter BW = new BinaryWriter(CueStream);
-            using BinaryReader BR = new BinaryReader(CueStream);
             foreach (SceneEvent TimelineCue in Timeline.GetSimpleCues())
             {
-                if (TimelineCue.Frame >= FirstFrame)
+                if (TimelineCue.Frame >= FirstFrame && TimelineCue.LayerIndex == 0)
                 {
-                    CueStream.Position = 0;
-                    TimelineCue.Save(BW);
-                    CueStream.Position = 0;
-                    SceneEvent MovedCue = TimelineCue.Copy();
-                    MovedCue.Frame = TimelineCue.Frame + FrameOffset;
-                    MovedCue.Load(BR);
-                    MovedCue.AddToScene(Route);
+                    CopyCue(TimelineCue, TimelineCue.Frame + FrameOffset).AddToScene(Route);
                 }
             }
         }
@@ -395,7 +540,7 @@ namespace ProjectEternity.Core.Scene
             HashSet<string> SetHeldObject = new HashSet<string>();
             foreach (SceneOpacity LaterKey in ListRouteKey)
             {
-                if (LaterKey.Frame <= ChoiceFrame || !SetHeldObject.Add(LaterKey.ObjectName + "\n" + LaterKey.Material))
+                if (LaterKey.Frame <= ChoiceFrame || LaterKey.LayerIndex > 0 || !SetHeldObject.Add(LaterKey.ObjectName + "\n" + LaterKey.Material))
                 {
                     continue;
                 }
@@ -405,7 +550,7 @@ namespace ProjectEternity.Core.Scene
                 SceneOpacity LastAnswerKey = null;
                 foreach (SceneOpacity ObjectKey in ListRouteKey)
                 {
-                    if (ObjectKey.ObjectName != LaterKey.ObjectName || ObjectKey.Material != LaterKey.Material)
+                    if (ObjectKey.LayerIndex > 0 || ObjectKey.ObjectName != LaterKey.ObjectName || ObjectKey.Material != LaterKey.Material)
                     {
                         continue;
                     }
@@ -427,14 +572,18 @@ namespace ProjectEternity.Core.Scene
                 if (!HasPlayedKey && ChoiceFrame > 0)
                 {
                     // Frames before the first key follow the line of the first two: the answer must not change them.
-                    Route.ListOpacity.Add(CreateHeldOpacity(Scene, LaterKey, 0, 0));
+                    float FirstOpacity;
+                    Scene.SampleLayerOpacity(0, LaterKey.ObjectName, 0, out FirstOpacity, LaterKey.Material, LaterKey.Material);
+                    Route.ListOpacity.Add(CreateHeldOpacity(LaterKey, FirstOpacity, 0));
                 }
 
-                SceneOpacity HeldKey = CreateHeldOpacity(Scene, LaterKey, ChoiceFrame, ChoiceFrame);
+                float LeftOpacity;
+                Scene.SampleLayerOpacity(0, LaterKey.ObjectName, ChoiceFrame, out LeftOpacity, LaterKey.Material, LaterKey.Material);
+                SceneOpacity HeldKey = CreateHeldOpacity(LaterKey, LeftOpacity, ChoiceFrame);
                 Route.ListOpacity.Add(HeldKey);
                 if (SceneMovesOn)
                 {
-                    SceneOpacity ResumedKey = CreateHeldOpacity(Scene, LaterKey, ChoiceFrame, LastAnswerFrame);
+                    SceneOpacity ResumedKey = CreateHeldOpacity(LaterKey, LeftOpacity, LastAnswerFrame);
                     if (LastAnswerKey != null)
                     {
                         ResumedKey.Percent = LastAnswerKey.Percent;
@@ -445,10 +594,8 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
-        private static SceneOpacity CreateHeldOpacity(CinematicScene Scene, SceneOpacity ObjectKey, int SampledFrame, int Frame)
+        private static SceneOpacity CreateHeldOpacity(SceneOpacity ObjectKey, float Opacity, int Frame)
         {
-            float Opacity;
-            Scene.SampleOpacity(ObjectKey.ObjectName, SampledFrame, out Opacity, ObjectKey.Material, ObjectKey.Material);
             SceneOpacity HeldKey = new SceneOpacity();
             HeldKey.Frame = Frame;
             HeldKey.ObjectName = ObjectKey.ObjectName;
@@ -466,7 +613,7 @@ namespace ProjectEternity.Core.Scene
             HashSet<string> SetHeldMaterial = new HashSet<string>();
             foreach (SceneMaterialUvKey LaterKey in ListRouteKey)
             {
-                if (LaterKey.Frame <= ChoiceFrame || !SetHeldMaterial.Add(LaterKey.ModelName + "\n" + LaterKey.Material))
+                if (LaterKey.Frame <= ChoiceFrame || LaterKey.LayerIndex > 0 || !SetHeldMaterial.Add(LaterKey.ModelName + "\n" + LaterKey.Material))
                 {
                     continue;
                 }
@@ -476,7 +623,7 @@ namespace ProjectEternity.Core.Scene
                 SceneMaterialUvKey LastAnswerKey = null;
                 foreach (SceneMaterialUvKey MaterialKey in ListRouteKey)
                 {
-                    if (MaterialKey.ModelName != LaterKey.ModelName || MaterialKey.Material != LaterKey.Material)
+                    if (MaterialKey.LayerIndex > 0 || MaterialKey.ModelName != LaterKey.ModelName || MaterialKey.Material != LaterKey.Material)
                     {
                         continue;
                     }
@@ -497,13 +644,17 @@ namespace ProjectEternity.Core.Scene
 
                 if (!HasPlayedKey && ChoiceFrame > 0)
                 {
-                    Route.ListMaterialUv.Add(CreateHeldMaterialUv(Scene, LaterKey, 0, 0));
+                    Vector2 FirstOffset;
+                    Scene.SampleLayerMaterialUv(0, LaterKey.ModelName, LaterKey.Material, LaterKey.Material, 0, out FirstOffset);
+                    Route.ListMaterialUv.Add(CreateHeldMaterialUv(LaterKey, FirstOffset, 0));
                 }
 
-                Route.ListMaterialUv.Add(CreateHeldMaterialUv(Scene, LaterKey, ChoiceFrame, ChoiceFrame));
+                Vector2 LeftOffset;
+                Scene.SampleLayerMaterialUv(0, LaterKey.ModelName, LaterKey.Material, LaterKey.Material, ChoiceFrame, out LeftOffset);
+                Route.ListMaterialUv.Add(CreateHeldMaterialUv(LaterKey, LeftOffset, ChoiceFrame));
                 if (SceneMovesOn)
                 {
-                    SceneMaterialUvKey ResumedKey = CreateHeldMaterialUv(Scene, LaterKey, ChoiceFrame, LastAnswerFrame);
+                    SceneMaterialUvKey ResumedKey = CreateHeldMaterialUv(LaterKey, LeftOffset, LastAnswerFrame);
                     if (LastAnswerKey != null)
                     {
                         ResumedKey.UOffset = LastAnswerKey.UOffset;
@@ -515,10 +666,8 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
-        private static SceneMaterialUvKey CreateHeldMaterialUv(CinematicScene Scene, SceneMaterialUvKey MaterialKey, int SampledFrame, int Frame)
+        private static SceneMaterialUvKey CreateHeldMaterialUv(SceneMaterialUvKey MaterialKey, Vector2 Offset, int Frame)
         {
-            Vector2 Offset;
-            Scene.SampleMaterialUv(MaterialKey.ModelName, MaterialKey.Material, MaterialKey.Material, SampledFrame, out Offset);
             SceneMaterialUvKey HeldKey = new SceneMaterialUvKey();
             HeldKey.Frame = Frame;
             HeldKey.ModelName = MaterialKey.ModelName;

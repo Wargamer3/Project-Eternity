@@ -58,7 +58,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 MinimumDepth = 15f;
                 MinimumImmersion = 10f;
             }
-            Active = Water.InWater && Depth >= MinimumDepth && Water.Surface - Water.Position.Z >= MinimumImmersion && !Owner.Movement.DungeonPose && !Owner.Movement.OnBike;
+            Active = Water.InWater && Depth >= MinimumDepth && Water.Surface - Water.Position.Z >= MinimumImmersion && !Owner.Movement.OnBike;
             if (Active && Owner.Movement.CurrentPose == Pose.MidAir)
             {
                 Owner.Movement.CurrentPose = Pose.Stand;

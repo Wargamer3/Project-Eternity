@@ -116,7 +116,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Vector2[] WalkingFootprint()
         {
             // Project the part of the hull a standing character can hit. The rest can overhang a walkable path.
-            float Height = Collider.Bounds.Min.Y + NavMeshLimits.StandingHeight / Scale;
+            // The ground is at the model's origin: its roots go on under it.
+            float Height = Math.Max(Collider.Bounds.Min.Y, 0f) + NavMeshLimits.StandingHeight / Scale;
             List<Vector2> ListPoints = new List<Vector2>();
             foreach (Vector3 Vertex in Collider.ArrayVertices)
             {

@@ -85,7 +85,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public static string GetSoundPath(string SoundList, int Program, int Key)
         {
-            return BrightSkyContent.SoundsPath + ListFolderPrefix + SoundList + "/p" + Program + "k" + Key + BrightSkyContent.SoundExtension;
+            return GetSoundFolder(SoundList) + "p" + Program + "k" + Key + BrightSkyContent.SoundExtension;
+        }
+
+        public static string GetSoundFolder(string SoundList)
+        {
+            return BrightSkyContent.SoundsPath + ListFolderPrefix + SoundList + "/";
         }
 
         public static string GetMusicPath(string SoundList)

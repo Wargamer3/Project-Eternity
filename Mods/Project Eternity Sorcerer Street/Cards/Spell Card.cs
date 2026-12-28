@@ -37,7 +37,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
             : base(Path, SpellCardType)
         {
-            using FileStream FS = new FileStream(ProjectEternity.Core.ContentPaths.GetReadPath("Content/Sorcerer Street/Spell Cards/" + Path + ".pec"), FileMode.Open, FileAccess.Read);
+            using FileStream FS = new FileStream(ProjectEternity.Core.ContentPaths.GetReadPath("Content/" + AssetPath + ".pec"), FileMode.Open, FileAccess.Read);
             using BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
             Name = BR.ReadString();
             Description = BR.ReadString();
@@ -132,7 +132,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override Texture2D LoadIllustration(ContentManager Content)
         {
-            return Content.Load<Texture2D>("Sorcerer Street/Spell Cards/" + Path);
+            return Content.Load<Texture2D>(AssetPath);
         }
 
         public override void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY, SorcererStreetMap Map = null)
@@ -157,6 +157,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     DrawTypeIcon(g, Symbols.sprSpellsMultiple, OffsetX, OffsetY);
                     break;
             }
+
+            List<Texture2D> ListConditionIcon = new List<Texture2D>();
+            for (int C = 0; C < DiscardCost; ++C)
+            {
+                ListConditionIcon.Add(Symbols.sprDiscardedCard);
+            }
+
+            DrawConditionIcons(g, ListConditionIcon, OffsetX, OffsetY);
         }
 
         public bool IsEnchant()

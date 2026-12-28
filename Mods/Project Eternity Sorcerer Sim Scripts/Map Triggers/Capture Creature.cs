@@ -6,8 +6,9 @@ using ProjectEternity.GameScreens.LifeSimScreen;
 namespace ProjectEternity.GameScreens.SorcererSimScreen
 {
     // Gives a creature to the sorcerer who set off the event. The first one of its kind becomes a favorite and continues through Favorite. The next ones are
-    // common cards and continue through Common card. The favorite can walk with the sorcerer when the node tells what it is in the world. Continues through Refused
-    // when no sorcerer of a player set it off or when no creature is set. A test run in the world editor gives nothing and continues the same way.
+    // common cards and continue through Common card, until the sorcerer has as many as they can use: the favorite then earns a point instead, the journal tells it, and
+    // nothing follows. The favorite can walk with the sorcerer when the node tells what it is in the world. Continues through Refused when no sorcerer of a player set it
+    // off or when no creature is set. A test run in the world editor gives nothing and continues the same way.
     public class CaptureCreatureTrigger : WorldTrigger
     {
         private const int FavoriteOutput = 0;
@@ -56,9 +57,11 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             }
 
             int CapturedOutput = FavoriteOutput;
+            bool IsSpare = false;
             if (CapturingSorcerer.HasFavorite(_Creature))
             {
                 CapturedOutput = CommonCardOutput;
+                IsSpare = CapturingSorcerer.HasEnoughCopies(_Creature);
             }
 
             if (!Logic.IsTesting())
@@ -67,7 +70,10 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                 SaveEventCharacter();
             }
 
-            Logic.ExecuteFollowingScripts(this, CapturedOutput);
+            if (!IsSpare)
+            {
+                Logic.ExecuteFollowingScripts(this, CapturedOutput);
+            }
         }
 
         // The creature was just saved, and the body remembers what gave it. A game closed before the next save of the body would give it again.

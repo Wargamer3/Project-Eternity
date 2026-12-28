@@ -86,7 +86,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         float Sine = (float)Math.Sin(Angle);
                         Vector3 TurnedPoint = TargetPosition + new Vector3(Offset.X * Cosine - Offset.Y * Sine, Offset.X * Sine + Offset.Y * Cosine, 0f);
                         if (!Encounter.IsInOtherSpace(Self, TurnedPoint) && !WorldStream.DungeonPlaces.IsFurnished(Frame, TurnedPoint)
-                            && RangedCover.HasClearSight(Target, CombatFrame.PointForCreature(Target, TurnedPoint, Frame)))
+                            && RangedCover.IsWayOpen(Target, CombatFrame.PointForCreature(Target, TurnedPoint, Frame)))
                         {
                             return TurnedPoint;
                         }
@@ -111,7 +111,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return !WorldStream.DungeonPlaces.IsFurnished(Frame, Place) && !WorldStream.DungeonPlaces.IsHidden(Target, Frame, PastPlace)
-                && RangedCover.HasClearSight(Target, CombatFrame.PointForCreature(Target, PastPlace, Frame));
+                && RangedCover.IsWayOpen(Target, CombatFrame.PointForCreature(Target, PastPlace, Frame));
         }
 
         public static Vector3 Point(PlayerCharacter Self, Vector3 Target, float Distance)

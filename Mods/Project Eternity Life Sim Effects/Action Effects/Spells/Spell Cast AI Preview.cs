@@ -8,6 +8,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // The average damage of a cantrip at level 1, about, which grows by 1 for each level.
         private const int LeastReadiedDamage = 4;
+        // The squares a creature walks in a zone before it is out of it, or stops.
+        private const int WalkedSquares = 2;
+        // How near its user a creature must be to use an action a spell shares.
+        private const int SharedActionFeet = 5;
 
         /// <summary>
         /// Tells the AI, for a spell cast with the actions given, the average damage the spell deals to hostile creatures, or the Hit Points it restores to its target, up to the Hit Points the target is missing.
@@ -46,7 +50,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             // The targets first: checking each one prepares the cast again.
             List<PlayerCharacter> ListAITarget = Maneuver.GetAITargets(Encounter.Fight, SpellUser, AimTarget);
-            SpellToCast = SpellNamingAI.CreateNamedAI(Encounter.Fight, SpellToCast, AimTarget, ActionCost);
+            SpellToCast = SpellNamingAI.CreateNamedAI(Encounter.Fight, SpellToCast.CreateDrawnAI(ActionCost), AimTarget, ActionCost);
             LifeSimSpellCastContext SpellCastContext = SpellToCast.Prepare(SpellToCast.GetCastRank(), ActionCost, AimTarget);
             Params.AIActionPreview.DiscountedActions = SpellCastContext.Aftermath.DiscountedActions;
             Params.AIActionPreview.ListDiscountedTraitPath.AddRange(SpellCastContext.Aftermath.ListDiscountedTraitPath);
@@ -80,12 +84,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
+            if (SpellCastContext.Incarnate != null)
+            {
+                PreviewIncarnateAI(Params, Encounter, SpellToCast, SpellCastContext.Incarnate, AimTarget);
+                return true;
+            }
+
             if (SpellMoveAI.PreviewMovesAI(Params, AimTarget, SpellCastContext))
             {
                 return true;
             }
 
             int AverageHealing = CastableSpell.GetAverageHealing(SpellCastContext) + TreatmentAI.GetExpectedHealingAI(SpellCastContext, AimTarget);
+            AverageHealing += SpellCastContext.Outcome.GetRestHitPoints(AimTarget);
             int AverageDamage = CastableSpell.GetAverageDamage(SpellCastContext);
             bool GivesConditions = SpellCastContext.ListCondition.Count > 0;
             ActiveSpell PreviewSpell = SpellCastContext.LastingSpell;
@@ -94,6 +105,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 // A zone hurts the creatures in it as their turns start. The estimate counts one of those turns.
                 Params.SpellCasts.BeginNestedCast();
                 AverageDamage += CastableSpell.GetAverageDamage(SpellToCast.PrepareMoment(PreviewSpell, AimTarget, LifeSimRequirement.SpellZoneTurnStartRequirementName));
+                Params.SpellCasts.EndNestedCast();
+            }
+
+            if (PreviewSpell.ListZone.Count > 0 && SpellToCast.HasSkillsForMoment(LifeSimRequirement.SpellZoneTurnEndRequirementName))
+            {
+                // Others hurt those whose turn ends there, sometimes only once they failed their save.
+                PreviewSpell.RememberSaveDegree(AimTarget, StrikeDegree.Failure);
+                Params.SpellCasts.BeginNestedCast();
+                AverageDamage += CastableSpell.GetAverageDamage(SpellToCast.PrepareMoment(PreviewSpell, AimTarget, LifeSimRequirement.SpellZoneTurnEndRequirementName));
+                Params.SpellCasts.EndNestedCast();
+            }
+
+            if (PreviewSpell.ListZone.Count > 0)
+            {
+                AverageDamage += GetWalkDamageAI(Params, SpellToCast, PreviewSpell, AimTarget);
+            }
+
+            if (SpellToCast.HasSkillsForMoment(LifeSimRequirement.SpellCreatureReachedRequirementName))
+            {
+                Params.SpellCasts.BeginNestedCast();
+                AverageDamage += CastableSpell.GetAverageDamage(SpellToCast.PrepareMoment(PreviewSpell, AimTarget, LifeSimRequirement.SpellCreatureReachedRequirementName));
                 Params.SpellCasts.EndNestedCast();
             }
 
@@ -148,9 +180,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Params.AIActionPreview.ExpectedArmorBonus = GetAIAddedArmor(SpellUser, PreviewSpell);
                 }
 
+                if (Params.AIActionPreview.ExpectedDamageAvoided > 0 && AverageHealing <= 0)
+                {
+                    return true;
+                }
+
                 if (GivesFlagAI(SpellCastContext, TakenCover.Flag))
                 {
                     Params.AIActionPreview.ExpectedArmorBonus = TakenCover.GetAIAddedBonus(Encounter.Fight, SpellUser);
+                    return true;
+                }
+            }
+
+            if (AverageHealing <= 0 && AimTarget != null && !Encounter.Fight.Relations.IsHostile(SpellUser, AimTarget))
+            {
+                int GrantedHealing = GetAIGrantedHealing(Params, PreviewSpell, IsAimed, AimTarget);
+                if (GrantedHealing > 0)
+                {
+                    Params.AIActionPreview.ExpectedHealing = Math.Min(AimTarget.MaxHP - AimTarget.CurrentHP, GrantedHealing);
                     return true;
                 }
             }
@@ -222,7 +269,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     bool ReachesOthers = Maneuver.NeedsTarget || CastableSpell.HasArea(SpellCastContext.Area);
                     if (ReachesOthers && !IsAimedAtFoe && AimTarget != SpellUser && SpellCastContext.ListFollowUp.Count > 0 && AimTarget.Combat.ReactionLeft > 0)
                     {
-                        Params.AIActionPreview.ExpectedAddedStrikeDamage = 1;
+                        Params.AIActionPreview.ExpectedAddedStrikeDamage = GetAIFollowUpHelp(SpellCastContext, AimTarget);
                     }
 
                     return IsAimedAtFoe;
@@ -266,6 +313,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        private static int GetAIFollowUpHelp(LifeSimSpellCastContext SpellCastContext, PlayerCharacter Friend)
+        {
+            int BestHelp = 0;
+            foreach (SpellFollowUp CastFollowUp in SpellCastContext.ListFollowUp)
+            {
+                BestHelp = Math.Max(BestHelp, CastFollowUp.GetAIHelp(Friend));
+            }
+
+            return BestHelp;
+        }
+
+        // A being is worth what it does as it arrives where the target stands, and some of what it does as it departs.
+        private static void PreviewIncarnateAI(LifeSimCharacterParams Params, OverworldEncounter Encounter, CastableSpell SpellToCast, IncarnateRules Rules, PlayerCharacter AimTarget)
+        {
+            int ExpectedDamage = IncarnateAI.GetExpectedDamage(Encounter.Fight, SpellToCast, Rules, CombatFrame.FrameOf(AimTarget), AimTarget.Position);
+            if (ExpectedDamage > 0)
+            {
+                Params.AIActionPreview.ExpectedHostileTargetCount = 1;
+                Params.AIActionPreview.ExpectedDamage = ExpectedDamage;
+            }
+        }
+
         // An action that readies an ability again, as a blow that delivers a spell, is worth about what a cantrip adds to the Strike of the next turn.
         private static bool ReadiesAbilityAI(PlayerCharacter SpellUser, LifeSimSpellCastContext SpellCastContext)
         {
@@ -294,6 +363,57 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return BestBonus - CurrentBonus;
+        }
+
+        // What the first use of the action the spell gives heals the creature, as a draw from a well of light. Nothing while a cast of the spell still gives that action, nor for a
+        // creature that is too far from its user, unless the spell is placed where the creature stands.
+        private static int GetAIGrantedHealing(LifeSimCharacterParams Params, ActiveSpell PreviewSpell, bool IsAimed, PlayerCharacter AimTarget)
+        {
+            PlayerCharacter SpellUser = PreviewSpell.SpellUser;
+            if (IsAimed && !OverworldEncounter.IsWithinRange(SpellUser, AimTarget, SharedActionFeet))
+            {
+                return 0;
+            }
+
+            int BestHealing = 0;
+            foreach (GrantedSpellAction GivenAction in PreviewSpell.ListGrantedAction)
+            {
+                if (SpellUser.ActiveSpells.GetGrantingSpell(GivenAction.SpellPath) != null)
+                {
+                    continue;
+                }
+
+                CastableSpell GrantedSpell = new CastableSpell(SpellUser, new Spell(GivenAction.SpellPath), PreviewSpell);
+                Params.SpellCasts.BeginNestedCast();
+                BestHealing = Math.Max(BestHealing, CastableSpell.GetAverageHealing(GrantedSpell.Prepare(PreviewSpell.CastRank, GrantedSpell.CastSpell.MinActions, AimTarget)));
+                Params.SpellCasts.EndNestedCast();
+            }
+
+            return BestHealing;
+        }
+
+        // What a zone deals a creature that walks in it: a zone that hurts for each square is left after some, and one that only hurts those who come in catches half of its foes.
+        private static int GetWalkDamageAI(LifeSimCharacterParams Params, CastableSpell SpellToCast, ActiveSpell PreviewSpell, PlayerCharacter AimTarget)
+        {
+            int WalkDamage = 0;
+            if (SpellToCast.HasSkillsForMoment(LifeSimRequirement.SpellZoneSquareEnterRequirementName))
+            {
+                Params.SpellCasts.BeginNestedCast();
+                WalkDamage = WalkedSquares
+                    * CastableSpell.GetAverageDamage(SpellToCast.PrepareMoment(PreviewSpell, AimTarget, LifeSimRequirement.SpellZoneSquareEnterRequirementName));
+                Params.SpellCasts.EndNestedCast();
+            }
+
+            bool HurtsAtTurns = SpellToCast.HasSkillsForMoment(LifeSimRequirement.SpellZoneTurnStartRequirementName)
+                || SpellToCast.HasSkillsForMoment(LifeSimRequirement.SpellZoneTurnEndRequirementName);
+            if (!HurtsAtTurns && SpellToCast.HasSkillsForMoment(LifeSimRequirement.SpellZoneEnterRequirementName))
+            {
+                Params.SpellCasts.BeginNestedCast();
+                WalkDamage += CastableSpell.GetAverageDamage(SpellToCast.PrepareMoment(PreviewSpell, AimTarget, LifeSimRequirement.SpellZoneEnterRequirementName)) / 2;
+                Params.SpellCasts.EndNestedCast();
+            }
+
+            return WalkDamage;
         }
 
         // The creatures the spell reaches, without those that ignore it for one of its traits.

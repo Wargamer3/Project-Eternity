@@ -1,0 +1,145 @@
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // The models the walls of an open floor are built with, in their own meters. The walls of a kind go together: any of them may stand next to any other.
+    public sealed class RuinPieces
+    {
+        const string ModelRoot = "Content/Life Sim/Assets/Models/Dungeon Plain/";
+        // How long the walls are before they take the length of their place, and how thick.
+        public const float WallMeters = 4f;
+        public const float ShortWallMeters = 2f;
+        const float WallDepth = 0.7f;
+        const float PostMeters = 1.7f;
+        // The way through an arch, and how high its walls go up on each side of it.
+        const float ArchHalfWay = 0.95f;
+        const float ArchHeight = 6.9f;
+        const float ArchJambHeight = 3.1f;
+
+        // Tall and whole: nobody gets over them.
+        public static readonly RuinPieces Keep = CreateKeep();
+        // What is left of others.
+        public static readonly RuinPieces Broken = CreateBroken();
+        // The logs some creatures put up around their camp.
+        public static readonly RuinPieces Palisade = CreatePalisade();
+
+        public readonly List<DungeonPiece> ListWall;
+        public readonly List<DungeonPiece> ListShortWall;
+        // For the end of a wall. Whoever sees their front sees them fall away to the left.
+        public readonly List<DungeonPiece> ListSlope;
+        // For the end of a wall as well: one side of an arch whose rest is gone, on the left.
+        public readonly List<DungeonPiece> ListBrokenArch;
+        // For the corners.
+        public readonly List<DungeonPiece> ListPost;
+        // Over a way in.
+        public readonly List<DungeonPiece> ListArch;
+        // How wide an arch is next to its way, and how far apart the walls beside it end.
+        public readonly float ArchShare;
+        public readonly float WallShare;
+        // Whether torches hang on the walls.
+        public readonly bool HasTorches;
+        readonly List<DungeonPiece> ListPiece;
+
+        RuinPieces(float ArchShare, float WallShare, bool HasTorches)
+        {
+            this.ArchShare = ArchShare;
+            this.WallShare = WallShare;
+            this.HasTorches = HasTorches;
+            ListWall = new List<DungeonPiece>();
+            ListShortWall = new List<DungeonPiece>();
+            ListSlope = new List<DungeonPiece>();
+            ListBrokenArch = new List<DungeonPiece>();
+            ListPost = new List<DungeonPiece>();
+            ListArch = new List<DungeonPiece>();
+            ListPiece = new List<DungeonPiece>();
+        }
+
+        public static void RegisterSurfaces(Dictionary<string, SurfaceItem> DicFittedModels)
+        {
+            foreach (DungeonPiece Piece in Keep.ListPiece)
+            {
+                Piece.Register(DicFittedModels);
+            }
+
+            foreach (DungeonPiece Piece in Broken.ListPiece)
+            {
+                Piece.Register(DicFittedModels);
+            }
+
+            foreach (DungeonPiece Piece in Palisade.ListPiece)
+            {
+                Piece.Register(DicFittedModels);
+            }
+        }
+
+        static RuinPieces CreateKeep()
+        {
+            // Wide enough for people to go through both cells of the way.
+            RuinPieces NewKeep = new RuinPieces(2f, 2f, true);
+            NewKeep.ListWall.Add(NewKeep.AddPiece("Ruin Tall Wall 1", WallMeters, 5.8f, WallDepth));
+            NewKeep.ListWall.Add(NewKeep.AddPiece("Ruin Tall Wall 2", WallMeters, 6.6f, WallDepth));
+            NewKeep.ListWall.Add(NewKeep.AddPiece("Ruin Tall Wall 3", WallMeters, 7.2f, WallDepth));
+            NewKeep.ListWall.Add(NewKeep.AddPiece("Ruin Tall Wall 4", WallMeters, 6.8f, WallDepth));
+            NewKeep.ListShortWall.Add(NewKeep.AddPiece("Ruin Short Tall Wall", ShortWallMeters, 6.1f, WallDepth));
+            NewKeep.ListPost.Add(NewKeep.AddPiece("Ruin Tall Post 1", PostMeters, 5.5f, PostMeters));
+            NewKeep.ListPost.Add(NewKeep.AddPiece("Ruin Tall Post 2", PostMeters, 5.5f, PostMeters));
+            NewKeep.ListArch.Add(NewKeep.AddPiece("Ruin Arch", WallMeters, ArchHeight, WallDepth));
+            NewKeep.ListArch[0].AddBarrier(new Vector3(WallMeters * -0.5f, 0f, WallDepth * -0.5f), new Vector3(-ArchHalfWay, ArchHeight, WallDepth * 0.5f));
+            NewKeep.ListArch[0].AddBarrier(new Vector3(ArchHalfWay, 0f, WallDepth * -0.5f), new Vector3(WallMeters * 0.5f, ArchHeight, WallDepth * 0.5f));
+            NewKeep.ListArch[0].AddBarrier(new Vector3(-ArchHalfWay, ArchJambHeight, WallDepth * -0.5f), new Vector3(ArchHalfWay, ArchHeight, WallDepth * 0.5f));
+            return NewKeep;
+        }
+
+        static RuinPieces CreateBroken()
+        {
+            RuinPieces NewBroken = new RuinPieces(1f, 1f, false);
+            NewBroken.ListWall.Add(NewBroken.AddPiece("Ruin Low Wall 1", WallMeters, 2.8f, WallDepth));
+            NewBroken.ListWall.Add(NewBroken.AddPiece("Ruin Low Wall 2", WallMeters, 2.3f, WallDepth));
+            NewBroken.ListWall.Add(NewBroken.AddPiece("Ruin Low Wall 3", WallMeters, 2.8f, WallDepth));
+            NewBroken.ListWall.Add(NewBroken.AddPiece("Ruin Low Wall 4", WallMeters, 1.4f, WallDepth));
+            NewBroken.ListWall.Add(NewBroken.AddPiece("Ruin Low Wall 5", WallMeters, 2.1f, WallDepth));
+            NewBroken.ListWall.Add(NewBroken.AddPiece("Ruin Window Wall", WallMeters, 6.9f, WallDepth));
+            NewBroken.ListShortWall.Add(NewBroken.AddPiece("Ruin Short Wall", ShortWallMeters, 2.1f, WallDepth));
+            NewBroken.ListSlope.Add(NewBroken.AddPiece("Ruin Slope 1", WallMeters, 4f, WallDepth));
+            NewBroken.ListSlope.Add(NewBroken.AddPiece("Ruin Slope 2", WallMeters, 6f, WallDepth));
+            for (int B = 1; B <= 2; B++)
+            {
+                DungeonPiece BrokenArch = NewBroken.AddPiece("Ruin Broken Arch " + B, WallMeters, ArchHeight, WallDepth);
+                BrokenArch.AddBarrier(new Vector3(ArchHalfWay, 0f, WallDepth * -0.5f), new Vector3(WallMeters * 0.5f, ArchHeight, WallDepth * 0.5f));
+                NewBroken.ListBrokenArch.Add(BrokenArch);
+            }
+
+            NewBroken.ListPost.Add(NewBroken.AddPiece("Ruin Low Post 1", PostMeters, 2.1f, PostMeters));
+            NewBroken.ListPost.Add(NewBroken.AddPiece("Ruin Low Post 2", PostMeters, 2.1f, PostMeters));
+            return NewBroken;
+        }
+
+        static RuinPieces CreatePalisade()
+        {
+            const float LogDepth = 0.4f;
+            const float LogHeight = 4f;
+            const float PalisadeMeters = 3.42f;
+            const float GatewayMeters = 4.4f;
+            const float GatewayHeight = 4.5f;
+            const float GatewayHalfWay = 1.5f;
+            const float BeamHeight = 3.3f;
+            RuinPieces NewPalisade = new RuinPieces(1.5f, 1.2f, false);
+            NewPalisade.ListWall.Add(NewPalisade.AddPiece("Camp Palisade", PalisadeMeters, LogHeight, LogDepth));
+            NewPalisade.ListShortWall.Add(NewPalisade.AddPiece("Camp Short Palisade", PalisadeMeters * 0.5f, LogHeight, LogDepth));
+            DungeonPiece Gateway = NewPalisade.AddPiece("Camp Gateway", GatewayMeters, GatewayHeight, LogDepth);
+            Gateway.AddBarrier(new Vector3(GatewayMeters * -0.5f, 0f, LogDepth * -0.5f), new Vector3(-GatewayHalfWay, GatewayHeight, LogDepth * 0.5f));
+            Gateway.AddBarrier(new Vector3(GatewayHalfWay, 0f, LogDepth * -0.5f), new Vector3(GatewayMeters * 0.5f, GatewayHeight, LogDepth * 0.5f));
+            Gateway.AddBarrier(new Vector3(-GatewayHalfWay, BeamHeight, LogDepth * -0.5f), new Vector3(GatewayHalfWay, GatewayHeight, LogDepth * 0.5f));
+            NewPalisade.ListArch.Add(Gateway);
+            return NewPalisade;
+        }
+
+        DungeonPiece AddPiece(string Name, float Width, float Height, float Length)
+        {
+            DungeonPiece NewPiece = new DungeonPiece(ModelRoot + Name + ".glb", Width, Height, Length);
+            ListPiece.Add(NewPiece);
+            return NewPiece;
+        }
+    }
+}

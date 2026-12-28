@@ -51,9 +51,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             LifeSimSpellCastContext SpellCastContext = Params.SpellCastContext;
             ActiveSpell LastingSpell = SpellCastContext.LastingSpell;
-            LastingSpell.GrantedSpellPath = _SpellPath;
-            LastingSpell.GrantedCapabilityPath = _CapabilityPath;
-            LastingSpell.EndsWhenGrantedSpellCast = _EndsWhenCast;
+            LastingSpell.GrantAction(_SpellPath, _CapabilityPath, _EndsWhenCast);
             SpellCastContext.Outcome.UsesGrantedSpellAtOnce |= _UsesAtOnce;
 
             return "Grants an action";

@@ -132,7 +132,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // True when what stands between the point and an enemy the mover sees gives cover.
+        // True when what stands between the point and an enemy the mover sees gives the mover cover there.
         private static bool IsBehindCover(Skirmish Fight, GrantedMove Move, Vector3 End)
         {
             foreach (PlayerCharacter Combatant in Fight.Bodies)
@@ -142,7 +142,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                RangedCover Cover = RangedCover.Measure(Move.Mover, Combatant, End, CombatFrame.FrameOf(Move.Mover), Move.Mover, null);
+                RangedCover Cover = RangedCover.MeasureAt(Combatant, Move.Mover, End);
                 if (Cover.Blocked || Cover.ArmorBonus >= StealthRules.StandardCoverBonus)
                 {
                     return true;

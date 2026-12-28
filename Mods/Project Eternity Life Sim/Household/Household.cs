@@ -634,7 +634,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<SkillRecord> Skills;
         public readonly Dictionary<string, int> Pouch;
         public bool RoadOpen;
-        public DungeonRun Dungeon;
         internal DungeonEntrances Entrances;
 
         public HouseholdState()
@@ -659,33 +658,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Workers.Add(Sheet);
             }
-        }
-
-        internal DungeonRun RunFor(PlaySession Session)
-        {
-            if (Session.EnteredDungeon != null)
-            {
-                return Session.EnteredDungeon;
-            }
-            foreach (DungeonRun ActiveRun in Entrances.DicOpen.Values)
-            {
-                if (ActiveRun.FloorOf.ContainsKey(Session.PartyId))
-                {
-                    return ActiveRun;
-                }
-            }
-            return Run();
-        }
-
-        public DungeonRun Run()
-        {
-            if (Dungeon == null)
-            {
-                Dungeon = new DungeonRun();
-                Dungeon.Party = Party;
-            }
-
-            return Dungeon;
         }
 
         public void Tick(double Now)
@@ -794,12 +766,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class LifeSync
     {
         public static HouseholdState Home;
-        public static DungeonRun Dungeon;
 
         public static byte[] Capture()
         {
             ByteWriter Writer = new ByteWriter();
-            Write(Writer, Home, Dungeon);
+            Write(Writer, Home);
             byte[] ArrayData = Writer.GetBytes();
             Writer.ClearWriteBuffer();
             return ArrayData;
@@ -814,13 +785,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ByteReader Reader = new ByteReader(Data);
             HouseholdState HomeState;
-            DungeonRun Run;
-            Read(Reader, out HomeState, out Run);
+            Read(Reader, out HomeState);
             Home = HomeState;
-            Dungeon = Run;
         }
 
-        public static void Write(ByteWriter Writer, HouseholdState Home, DungeonRun Run)
+        public static void Write(ByteWriter Writer, HouseholdState Home)
         {
             if (Writer == null)
             {
@@ -931,33 +900,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             WorkBook.Write(Writer, Home);
-            if (Home.Entrances.Count > 0)
-            {
-                Writer.AppendBoolean(true);
-                Writer.AppendInt32(0);
-                Writer.AppendInt32(0);
-                Writer.AppendInt32(-3);
-                using System.IO.MemoryStream Stream = new System.IO.MemoryStream();
-                using System.IO.BinaryWriter Binary = new System.IO.BinaryWriter(Stream);
-                Home.Entrances.Write(Binary, true);
-                Writer.AppendByteArray(Stream.ToArray());
-            }
-            Writer.AppendBoolean(Run != null);
-            if (Run == null)
-            {
-                return;
-            }
-
-            Writer.AppendInt32(Run.Seed);
-            Writer.AppendInt32(Run.FloorCount);
-            Writer.AppendInt32(-2); // Versioned, length-delimited dungeon snapshot.
-            Writer.AppendByteArray(DungeonSnapshot.Write(Run));
+            using System.IO.MemoryStream Stream = new System.IO.MemoryStream();
+            using System.IO.BinaryWriter Binary = new System.IO.BinaryWriter(Stream);
+            Home.Entrances.Write(Binary);
+            Writer.AppendByteArray(Stream.ToArray());
         }
 
-        public static void Read(ByteReader Reader, out HouseholdState Home, out DungeonRun Run)
+        public static void Read(ByteReader Reader, out HouseholdState Home)
         {
             Home = null;
-            Run = null;
             if (Reader == null || !Reader.ReadBoolean())
             {
                 return;
@@ -1003,69 +954,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
             WorkBook.Read(Reader, Home);
-            if (!Reader.ReadBoolean())
-            {
-                return;
-            }
-        
-        
-            Run = new DungeonRun();
-            Run.Party = Home.Party;
-            Run.Seed = Reader.ReadInt32();
-            Run.FloorCount = Reader.ReadInt32();
-            int Floors = Reader.ReadInt32();
-            if (Floors == -3)
-            {
-                using System.IO.BinaryReader Binary = new System.IO.BinaryReader(new System.IO.MemoryStream(Reader.ReadByteArray(), false));
-                Home.Entrances.Read(Binary, true);
-                Home.Entrances.OpenSaved(Home);
-                if (!Reader.ReadBoolean())
-                {
-                    Run = null;
-                    return;
-                }
-                Run.Seed = Reader.ReadInt32();
-                Run.FloorCount = Reader.ReadInt32();
-                Floors = Reader.ReadInt32();
-            }
-            if (Floors == -2)
-            {
-                DungeonSnapshot.Read(Reader.ReadByteArray(), Run);
-                Home.Dungeon = Run;
-                return;
-            }
-        
-            if (Floors < 0)
-            {
-                throw new System.IO.InvalidDataException("Unsupported dungeon snapshot marker.");
-            }
-        
-            Run.GenerationVersion = 0; // Legacy saves regenerate with their original algorithm.
-            Run.Theme = DungeonTheme.GetFormerTheme(Run.Seed);
-            for (int I = 0; I < Floors; I++)
-            {
-                DungeonFloor Floor = new DungeonFloor();
-                Floor.Index = Reader.ReadInt32();
-                Floor.EntryX = Reader.ReadInt32();
-                Floor.EntryY = Reader.ReadInt32();
-                Floor.DownX = Reader.ReadInt32();
-                Floor.DownY = Reader.ReadInt32();
-                Floor.UpX = Reader.ReadInt32();
-                Floor.UpY = Reader.ReadInt32();
-                Run.Floors[Floor.Index] = Floor;
-            }
-        
-        
-            int Standing = Reader.ReadInt32();
-            for (int I = 0; I < Standing; I++)
-            {
-                string Id = Reader.ReadString();
-                Run.FloorOf[Id] = Reader.ReadInt32();
-            }
-        
-        
-            Run.Wing = Reader.ReadInt32();
-            Home.Dungeon = Run;
+            using System.IO.BinaryReader Binary = new System.IO.BinaryReader(new System.IO.MemoryStream(Reader.ReadByteArray(), false));
+            Home.Entrances.Read(Binary, true);
         }
     }
 

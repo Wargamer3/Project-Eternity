@@ -14,15 +14,19 @@ namespace ProjectEternity.Core.Scene
 
         public enum Conditions { Always, AnswerGiven, AnswerNotGiven }
 
+        public enum Moments { BeforeSceneGoesOn, WhileSceneGoesOn }
+
         private string _Text = "";
         private string _Name = "";
         private Destinations _Destination = Destinations.ContinueScene;
         private string _NextScenePath = "";
+        private Moments _Moment = Moments.BeforeSceneGoesOn;
+        private int _ReturnFrames;
         private Conditions _Condition = Conditions.Always;
         private string _ConditionAnswer = "";
         private string _ConditionScene = "";
         private bool _Automatic;
-        // What plays once the answer is chosen, counted from the frame after the dialogue. Its dialogues can ask something too.
+        // What plays once the answer is chosen, counted from the frame after the question. Its dialogues can ask something too.
         public CinematicScene Timeline;
 
         public SceneAnswer()
@@ -32,7 +36,15 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// The frames the answer adds to the scene; none while it shows nothing.
+        /// Whether the scene goes on under what the answer shows. An answer that leaves the scene has nothing to play over.
+        /// </summary>
+        public bool PlaysWithScene()
+        {
+            return _Moment == Moments.WhileSceneGoesOn && _Destination == Destinations.ContinueScene;
+        }
+
+        /// <summary>
+        /// The frames the answer lasts; none while it shows nothing.
         /// </summary>
         public int GetLength()
         {
@@ -160,6 +172,36 @@ namespace ProjectEternity.Core.Scene
                 {
                     _NextScenePath = value;
                 }
+            }
+        }
+
+        [Category("Answer")]
+        [Description("Whether the scene waits for what the answer shows, or goes on under it. What goes on can't last longer than the scene, and only changes what the boxes of the answer hold.")]
+        [DefaultValue(Moments.BeforeSceneGoesOn)]
+        public Moments Moment
+        {
+            get
+            {
+                return _Moment;
+            }
+            set
+            {
+                _Moment = value;
+            }
+        }
+
+        [Category("Answer")]
+        [Description("Frames taken at the end of what plays while the scene goes on to bring everything back to where the scene has it. At 0 it goes back at once.")]
+        [DefaultValue(0)]
+        public int ReturnFrames
+        {
+            get
+            {
+                return _ReturnFrames;
+            }
+            set
+            {
+                _ReturnFrames = Math.Max(0, value);
             }
         }
 

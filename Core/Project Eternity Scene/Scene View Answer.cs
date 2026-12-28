@@ -35,9 +35,10 @@ namespace ProjectEternity.Core.Scene
         // The dialogue whose page waits for the player and the last answer given, counted as in the request, which finds them again; -1 for none.
         public readonly int DialogueIndex;
         public readonly int ChosenAnswerIndex;
-        // The button the player has to press, counted in the same way, and how many times it was; -1 when there is none.
+        // The QTE the player has to do, counted in the same way, how many times the button was pressed, and the share of it that is done; -1 when there is none.
         public readonly int PromptIndex;
         public readonly int PromptPressCount;
+        public readonly float PromptShare;
         // The nodes of each character of the cast, as its body stands now.
         public readonly List<Matrix[]> ListBodyPose;
 
@@ -88,9 +89,10 @@ namespace ProjectEternity.Core.Scene
 
             ChosenAnswerIndex = AskedScene.GetAllAnswers().IndexOf(Playback.ChosenAnswer);
             PromptIndex = -1;
-            PromptPressCount = Playback.PromptPressCount;
             if (Playback.AskedPrompt != null)
             {
+                PromptPressCount = Playback.PromptProgress.PressCount;
+                PromptShare = Playback.PromptProgress.GetShare();
                 // The played one is on another frame, but has the same answers.
                 List<SceneButtonPrompt> ListPrompt = AskedScene.GetAllButtonPrompts();
                 for (int P = 0; P < ListPrompt.Count; P++)
@@ -135,6 +137,7 @@ namespace ProjectEternity.Core.Scene
             ChosenAnswerIndex = BR.ReadInt32();
             PromptIndex = BR.ReadInt32();
             PromptPressCount = BR.ReadInt32();
+            PromptShare = BR.ReadSingle();
             ListBodyPose = new List<Matrix[]>();
             int BodyCount = BR.ReadInt32();
             for (int B = 0; B < BodyCount; B++)
@@ -169,6 +172,7 @@ namespace ProjectEternity.Core.Scene
             BW.Write(ChosenAnswerIndex);
             BW.Write(PromptIndex);
             BW.Write(PromptPressCount);
+            BW.Write(PromptShare);
             BW.Write(ListBodyPose.Count);
             foreach (Matrix[] ArrayNodeTransform in ListBodyPose)
             {

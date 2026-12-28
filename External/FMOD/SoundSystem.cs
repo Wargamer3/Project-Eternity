@@ -6,6 +6,9 @@ namespace FMOD
 {
     public sealed class SoundSystem : IDisposable
     {
+        // What the walls around the listener give back.
+        public enum EchoRooms { None, Hall, Cave, Vault }
+
         private readonly FMOD.System _system;
         private readonly string SoundRoot;
         private bool Closed;
@@ -61,11 +64,39 @@ namespace FMOD
                 ErrorText = "The FMOD native library must match the 2.03.15 bindings.";
                 return;
             }
-            if (!GetOperationSucceeded(_system.init(256, INITFLAGS.NORMAL, IntPtr.Zero), "Initialize audio"))
+            if (!GetOperationSucceeded(_system.init(256, INITFLAGS.CHANNEL_LOWPASS, IntPtr.Zero), "Initialize audio"))
             {
                 return;
             }
             AudioFound = GetOperationSucceeded(_system.createChannelGroup("Sound effects", out ChannelGroupSFX), "Create sound effects group");
+        }
+
+        // The echo of the place, for the sounds that ask for it (FMODSound.SetEcho).
+        public void SetRoom(EchoRooms Room)
+        {
+            if (AudioFound)
+            {
+                REVERB_PROPERTIES Echo = GetEcho(Room);
+                GetOperationSucceeded(_system.setReverbProperties(0, ref Echo), "Set echo");
+            }
+        }
+
+        private static REVERB_PROPERTIES GetEcho(EchoRooms Room)
+        {
+            switch (Room)
+            {
+                case EchoRooms.Hall:
+                    return PRESET.STONEROOM();
+
+                case EchoRooms.Cave:
+                    return PRESET.CAVE();
+
+                case EchoRooms.Vault:
+                    return PRESET.CONCERTHALL();
+
+                default:
+                    return PRESET.OFF();
+            }
         }
 
         internal bool GetOperationSucceeded(RESULT Result, string Operation)
@@ -225,6 +256,12 @@ namespace FMOD
 
         public void Play(float Volume = 1f)
         {
+            Play(Volume, 0f, 1f);
+        }
+
+        // Pan: from -1, all on the left, to 1, all on the right. Pitch: 1 for the sound as it is, 2 for an octave higher and twice as fast.
+        public void Play(float Volume, float Pan, float Pitch)
+        {
             if (!Ready)
             {
                 return;
@@ -235,7 +272,49 @@ namespace FMOD
                 return;
             }
             SetVolume(Volume);
+            SetPan(Pan);
+            SetPitch(Pitch);
+            // FMOD gives every sound the echo of the place unless it is told otherwise.
+            SetEcho(0f);
             SetPaused(false);
+        }
+
+        public void SetPan(float Pan)
+        {
+            if (ActiveChannel.hasHandle())
+            {
+                OperationResult = ActiveChannel.setPan(Pan);
+                SourceSystem.GetOperationSucceeded(OperationResult, "Set sound pan");
+            }
+        }
+
+        // Share: from 0 for a sound in the open to 1 for one that is behind a thick wall. Its high notes go first.
+        public void SetMuffling(float Share)
+        {
+            if (ActiveChannel.hasHandle())
+            {
+                OperationResult = ActiveChannel.setLowPassGain(1f - Share);
+                SourceSystem.GetOperationSucceeded(OperationResult, "Muffle sound");
+            }
+        }
+
+        // Share: how much of it the walls of the place give back (SoundSystem.SetRoom), 0 for a sound that isn't in the place, as music.
+        public void SetEcho(float Share)
+        {
+            if (ActiveChannel.hasHandle())
+            {
+                OperationResult = ActiveChannel.setReverbProperties(0, Share);
+                SourceSystem.GetOperationSucceeded(OperationResult, "Set sound echo");
+            }
+        }
+
+        public void SetPitch(float Pitch)
+        {
+            if (ActiveChannel.hasHandle())
+            {
+                OperationResult = ActiveChannel.setPitch(Pitch);
+                SourceSystem.GetOperationSucceeded(OperationResult, "Set sound pitch");
+            }
         }
 
         public void PlayAsBGM()
@@ -257,6 +336,7 @@ namespace FMOD
             OperationResult = SourceSystem.System.playSound(NativeSound, MasterGroup, false, out SourceSystem.ChannelBGM);
             SourceSystem.GetOperationSucceeded(OperationResult, "Play music");
             ActiveChannel = SourceSystem.ChannelBGM;
+            SetEcho(0f);
             SourceSystem.sndActiveBGM = this;
         }
 
@@ -273,6 +353,7 @@ namespace FMOD
             OperationResult = SourceSystem.System.playSound(NativeSound, SourceSystem.ChannelGroupSFX, false, out SourceSystem.ChannelBackgroundSFX);
             SourceSystem.GetOperationSucceeded(OperationResult, "Play background sound");
             ActiveChannel = SourceSystem.ChannelBackgroundSFX;
+            SetEcho(0f);
         }
 
         public void SetVolume(float Volume)

@@ -1021,6 +1021,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Effect.Parameters["CanopyShade"].SetValue(CanopyShade);
             }
             Effect.Parameters["CanopyShadeFrame"].SetValue(CanopyShadeFrame);
+            // The same for the zones where the grass has its own color.
+            Vector4 MeadowLookFrame;
+            Texture2D MeadowLook = MeadowGround.GetTexture(Device, out MeadowLookFrame);
+            if (MeadowLook != null)
+            {
+                Effect.Parameters["MeadowLook"].SetValue(MeadowLook);
+            }
+
+            Effect.Parameters["MeadowLookFrame"].SetValue(MeadowLookFrame);
             Matrix Inverse = Matrix.Invert(View);
             EffectParameter Eye = Effect.Parameters["Eye"];
             if (Eye != null)

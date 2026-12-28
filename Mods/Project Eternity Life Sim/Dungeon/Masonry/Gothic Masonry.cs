@@ -22,6 +22,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly DungeonPiece Column;
 
         public GothicMasonry()
+            : base(false)
         {
             PlainWall = AddPiece(new DungeonPiece(ModelRoot + "Dungeon Wall 2.glb", 0.874512f, 0.999512f, 0.23877f));
             NicheWall = AddPiece(new DungeonPiece(ModelRoot + "Dungeon Wall 1.glb", 0.925292f, 0.999512f, 0.194824f));

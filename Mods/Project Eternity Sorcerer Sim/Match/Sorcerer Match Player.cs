@@ -19,14 +19,19 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         {
             this.MatchSorcerer = MatchSorcerer;
             this.Board = Board;
+            SorcererStreetBattleParams Params = Board.SorcererStreetParams;
+            Inventory.Character = new PlayerCharacterInfo(new PlayerCharacter(MatchSorcerer.PiecePath, Board.Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget));
+            TakeBelongings();
+            TakeBook();
+        }
+
+        // The match gives them back when it ends, with what it added.
+        public void TakeBelongings()
+        {
             Level = MatchSorcerer.Level;
             EXP = MatchSorcerer.EXP;
             Records.CurrentMoney = MatchSorcerer.Money;
-
-            SorcererStreetBattleParams Params = Board.SorcererStreetParams;
-            Inventory.Character = new PlayerCharacterInfo(new PlayerCharacter(MatchSorcerer.PiecePath, Board.Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget));
             Inventory.GlobalBook = MatchSorcerer.Collection.CreateMatchBook("Collection", Board.Content);
-            TakeBook();
         }
 
         // Shuffles the book of the sorcerer. A hand that was already dealt is dealt again from it.

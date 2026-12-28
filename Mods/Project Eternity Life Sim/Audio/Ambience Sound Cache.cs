@@ -33,7 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return IsPresent;
         }
 
-        // An idle looping sound of the file. Another copy is loaded when every loaded sound of the file is playing.
+        // An idle sound of the file. Another copy is loaded in the background when every loaded sound of the file is playing.
         public FMODSound TakeSound(string SoundPath)
         {
             List<FMODSound> ListIdleSound;
@@ -44,8 +44,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return IdleSound;
             }
 
-            FMODSound LoadedSound = new FMODSound(GameScreen.FMODSystem, SoundPath);
-            LoadedSound.SetLoop(true);
+            FMODSound LoadedSound = new FMODSound(GameScreen.FMODSystem, SoundPath, FMODSound.LoadingModes.Background);
             ListLoadedSound.Add(LoadedSound);
             return LoadedSound;
         }

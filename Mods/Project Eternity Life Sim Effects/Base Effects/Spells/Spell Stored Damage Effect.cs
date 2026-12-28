@@ -39,10 +39,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             LifeSimSpellCastContext SpellCastContext = Params.SpellCastContext;
-            if (SpellCastContext.GrantingSpell != null)
+            ActiveSpell GivingSpell = SpellCastContext.GetGivingSpell();
+            if (GivingSpell != null)
             {
                 DamagePacket StoredDamage = new DamagePacket();
-                StoredDamage.Flat = SpellCastContext.GrantingSpell.StoredDamage;
+                StoredDamage.Flat = GivingSpell.StoredDamage;
                 StoredDamage.Type = _DamageType;
                 SpellCastContext.ListDamage.Add(StoredDamage);
             }

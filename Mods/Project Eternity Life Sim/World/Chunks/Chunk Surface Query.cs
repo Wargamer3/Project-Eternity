@@ -119,11 +119,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (ActiveChunk.Kind == GroundKind.Grid && ActiveChunk.MapMapContainer != null && ActiveChunk.MapMapContainer.ActiveMap != null)
                 {
-                    NavSourceGeometry Floors = GridNavGeometry.Build(ActiveChunk.MapMapContainer.ActiveMap);
-                    foreach (NavTriangle ActiveTriangle in Floors.Triangles)
-                    {
-                        TestRayTriangle(ActiveChunk, Local, Render(ActiveTriangle.A), Render(ActiveTriangle.B), Render(ActiveTriangle.C), ref Best, ref Found, ref Hit);
-                    }
+                    GridFloorMesh Floors = GridFloorMesh.GetMesh(ActiveChunk.MapMapContainer.ActiveMap);
+                    TestMesh(ActiveChunk, Local, Floors.ArrayVertex, Floors.ArrayIndex, ref Best, ref Found, ref Hit);
                 }
             }
 
@@ -423,19 +420,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Chunk.Kind == GroundKind.Grid && Chunk.MapMapContainer != null && Chunk.MapMapContainer.ActiveMap != null)
             {
                 // Reuse authored floor/slope rules; do not invent a floor for an unloaded grid.
-                NavSourceGeometry Floors = GridNavGeometry.Build(Chunk.MapMapContainer.ActiveMap);
-                foreach (NavTriangle ActiveTriangle in Floors.Triangles)
-                {
-                    TestRayTriangle(Chunk, new Ray(Local, Vector3.Down), Render(ActiveTriangle.A), Render(ActiveTriangle.B), Render(ActiveTriangle.C), ref Best, ref Found, ref Hit);
-                }
+                GridFloorMesh Floors = GridFloorMesh.GetMesh(Chunk.MapMapContainer.ActiveMap);
+                TestMesh(Chunk, new Ray(Local, Vector3.Down), Floors.ArrayVertex, Floors.ArrayIndex, ref Best, ref Found, ref Hit);
             }
 
             return Found;
-        }
-
-        static Vector3 Render(Vector3 Simulation)
-        {
-            return new Vector3(Simulation.X, Simulation.Z, Simulation.Y);
         }
 
         static bool Finite(float Value)

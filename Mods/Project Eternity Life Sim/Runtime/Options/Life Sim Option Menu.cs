@@ -10,9 +10,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // Life Sim's own options: the window, then its picture settings in groups, with what the selected one does written under them.
     public sealed class LifeSimOptionMenu : GameScreen
     {
-        enum Settings { Fullscreen, Msaa, Shadows, SoftShade, LightShafts, TreeShadows, Grass, TreeDetail, TreeLodDistance, TreeTriangles, Lamps, LampLight, ViewDistance, FastTime, VoxelGi }
+        enum Settings { Fullscreen, Msaa, Shadows, SoftShade, LightShafts, TreeShadows, Grass, TreeDetail, TreeLodDistance, TreeTriangles, Lamps, LampLight, ViewDistance, FastTime, VoxelGi,
+            EffectVolume, FootstepVolume, AmbienceVolume }
 
-        const int SettingCount = 15;
+        const int SettingCount = 18;
         const int RowHeight = 22;
         const int HeaderHeight = 28;
 
@@ -141,6 +142,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case Settings.VoxelGi:
                     PictureOptions.Voxel = !PictureOptions.Voxel;
                     break;
+
+                case Settings.EffectVolume:
+                    SoundOptions.CycleEffects(Direction);
+                    break;
+
+                case Settings.FootstepVolume:
+                    SoundOptions.CycleFootsteps(Direction);
+                    break;
+
+                case Settings.AmbienceVolume:
+                    SoundOptions.CycleAmbience(Direction);
+                    break;
             }
         }
 
@@ -170,6 +183,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Y = DrawRow(g, Settings.ViewDistance, "View distance", PictureOptions.DistanceLabel, Y, true);
             Y = DrawRow(g, Settings.FastTime, "Fast time", GetEnabledText(PictureOptions.FastTime), Y, true);
             Y = DrawRow(g, Settings.VoxelGi, "Voxel GI", GetEnabledText(PictureOptions.Voxel), Y, true);
+            Y = DrawHeader(g, "Sound", Y);
+            Y = DrawRow(g, Settings.EffectVolume, "Blows and magic", SoundOptions.EffectLabel, Y, true);
+            Y = DrawRow(g, Settings.FootstepVolume, "Footsteps", SoundOptions.FootstepLabel, Y, true);
+            Y = DrawRow(g, Settings.AmbienceVolume, "Places", SoundOptions.AmbienceLabel, Y, true);
 
             Y += 12;
             g.DrawString(fntArial12, GetSettingHelp(Setting), new Vector2(10, Y), Color.LightGray);
@@ -260,6 +277,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case Settings.FastTime:
                     return "Runs the day faster.";
+
+                case Settings.EffectVolume:
+                    return "How loud the blows and the spells are.";
+
+                case Settings.FootstepVolume:
+                    return "How loud the steps are, against the rest.";
+
+                case Settings.AmbienceVolume:
+                    return "How loud the rain, the fires, the fountains and the halls of the dungeons are.";
 
                 default:
                     return "Lights the scene with light bounced between surfaces.";

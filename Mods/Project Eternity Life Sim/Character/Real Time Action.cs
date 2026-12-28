@@ -11,8 +11,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Used when the character has no strike animation.
         public const double FallbackWindupSeconds = 0.15d;
         public const double MinimumRecoverySeconds = 0.2d;
-        // How long one action lasts at least when nothing longer, such as its animation or its movement, times it.
-        public const double FallbackActionSeconds = 0.45d;
 
         private readonly PlayerCharacter Character;
         public double RecoveryRemaining;
@@ -38,16 +36,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsWindingUp()
         {
             return WindingUp;
-        }
-
-        public PlayerCharacter GetPendingTarget()
-        {
-            return PendingTarget;
-        }
-
-        public double GetRecoverySeconds()
-        {
-            return RecoverySeconds;
         }
 
         // Starts the strike animation and times the impact and the recovery on its clip, or on TotalSeconds without one.

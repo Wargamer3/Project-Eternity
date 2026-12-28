@@ -153,6 +153,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Item(CatalogPage.Miscellaneous, "Combat Dummy", 80, "A practice target. A character can strike it.", 0, 0, 0, 0, 0, new Vector3(0.72f, 0.2f, 0.18f), null, 0f, 0.5f, 0.5f, 0.9f),
                 Item(CatalogPage.Miscellaneous, "Dungeon Gate", 0, "A doorway between two fires, over the steps down into the dungeon.", 0, 0, 0, 0, 1, new Vector3(0.42f, 0.4f, 0.37f),
                     "Content/Life Sim/Assets/Models/Dungeon Entrance/Dungeon Entrance.glb", 4.65f, 3.72f, 4.34f, 4.65f),
+                Item(CatalogPage.Miscellaneous, DungeonStairs.ExitDoorwayName, 0, "A doorway between two fires, over the steps out of the dungeon.", 0, 0, 0, 0, 1, new Vector3(0.42f, 0.4f, 0.37f),
+                    "Content/Life Sim/Assets/Models/Dungeon Entrance/Dungeon Entrance.glb", 4.65f, 3.72f, 4.34f, 4.65f),
+                Item(CatalogPage.Miscellaneous, DungeonStairs.UpDoorwayName, 0, "A doorway between two fires, over the steps to the floor above.", 0, 0, 0, 0, 1, new Vector3(0.42f, 0.4f, 0.37f),
+                    "Content/Life Sim/Assets/Models/Dungeon Entrance/Dungeon Entrance.glb", 4.65f, 3.72f, 4.34f, 4.65f),
+                Item(CatalogPage.Miscellaneous, DungeonStairs.DownDoorwayName, 0, "A doorway between two fires, over the steps to the floor below.", 0, 0, 0, 0, 1, new Vector3(0.42f, 0.4f, 0.37f),
+                    "Content/Life Sim/Assets/Models/Dungeon Entrance/Dungeon Entrance.glb", 4.65f, 3.72f, 4.34f, 4.65f),
                 Item(CatalogPage.Miscellaneous, DungeonStairs.ExitName, 0, "The stair out of the dungeon.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.42f, 0.28f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Stairs 1.glb", 1f, 1.6f, 2.08f, 3.29f),
                 Item(CatalogPage.Miscellaneous, DungeonStairs.UpName, 0, "The stairs to the floor above.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.42f, 0.28f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Stairs 1.glb", 1f, 1.6f, 2.08f, 3.29f),
                 Item(CatalogPage.Miscellaneous, DungeonStairs.DownName, 0, "The stairs to the floor below, seen from the top.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.42f, 0.28f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Stairs Down 1.glb", .6f, 1.5f, 1.5f, .9f,
@@ -223,6 +229,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DungeonItem("Fortress Anvil", "Dungeon Fortress/Fortress Anvil", 220, "An anvil on a log, and its hammer.", 0.828f, 0.612f, 0.831f, PlaceRule.Floor),
                 DungeonItem("Fortress Shelves", "Dungeon Fortress/Fortress Shelves", 160, "Jugs, bowls and a sack on four shelves.", 1.84f, 0.4f, 2.003f, PlaceRule.Floor),
                 DungeonItem("Fortress Arms", "Dungeon Fortress/Fortress Arms", 300, "Shields, swords and spears on two rails.", 2.4f, 0.3f, 2.121f, PlaceRule.Wall),
+                DungeonItem("Camp Tent", "Dungeon Plain/Camp Tent", 220, "A tent of thick canvas, open in front.", 3.395f, 4.352f, 2.599f, PlaceRule.Floor),
+                DungeonItem("Camp Pavilion", "Dungeon Plain/Camp Pavilion", 260, "A round roof of canvas on eight poles.", 3.863f, 3.504f, 3.245f, PlaceRule.Floor),
+                DungeonItem("Camp Canopy", "Dungeon Plain/Camp Canopy", 120, "A sheet of canvas tied to two poles.", 3.917f, 3.568f, 2.696f, PlaceRule.Floor),
+                DungeonItem("Camp Barricade", "Dungeon Plain/Camp Barricade", 60, "Sharpened stakes on a log.", 2.562f, 1.527f, 1.55f, PlaceRule.Floor),
+                DungeonItem("Camp Arms", "Dungeon Plain/Camp Arms", 180, "Spears on a wooden rack.", 1.897f, 1.215f, 1.904f, PlaceRule.Floor),
+                DungeonItem("Camp Crates", "Dungeon Plain/Camp Crates", 90, "Wooden chests, one of them open.", 2.205f, 1.396f, 1.62f, PlaceRule.Floor),
+                DungeonItem("Camp Torch", "Dungeon Plain/Camp Torch", 40, "A torch on a pole stuck in the ground.", 0.248f, 0.252f, 1.763f, PlaceRule.Floor),
+                DungeonItem("Camp Banner", "Dungeon Plain/Camp Banner", 90, "A red banner on a tall pole.", 0.623f, 0.095f, 3.642f, PlaceRule.Floor),
+                DungeonItem("Camp Standard", "Dungeon Plain/Camp Standard", 110, "A red standard as tall as a tent.", 1.465f, 0.243f, 3.324f, PlaceRule.Floor),
+                DungeonItem("Camp Dummy", "Dungeon Plain/Camp Dummy", 80, "Armor on a pole, for practice.", 0.761f, 0.654f, 2.067f, PlaceRule.Floor),
+                DungeonItem("Camp Palisade", "Dungeon Plain/Camp Palisade", 140, "A wall of logs.", 3.427f, 0.401f, 4.049f, PlaceRule.Floor),
+                DungeonItem("Camp Gateway", "Dungeon Plain/Camp Gateway", 120, "Two logs that carry two others.", 4.468f, 0.622f, 4.517f, PlaceRule.Floor),
+                DungeonItem("Ruin Rubble", "Dungeon Plain/Ruin Rubble", 10, "Stones that fell from a wall.", 1.464f, 1.362f, 0.729f, PlaceRule.Floor),
+                DungeonItem("Ruin Great Rubble", "Dungeon Plain/Ruin Great Rubble", 20, "A whole wall, fallen down.", 3.787f, 4.09f, 1.343f, PlaceRule.Floor),
+                DungeonItem("Ruin Column", "Dungeon Plain/Ruin Column", 160, "A column that carries nothing any more.", 1.402f, 1.402f, 4.033f, PlaceRule.Floor),
+                DungeonItem("Ruin Fallen Column", "Dungeon Plain/Ruin Fallen Column", 90, "A column on the ground, beside its foot.", 4.103f, 1.425f, 1.299f, PlaceRule.Floor),
+                DungeonItem("Ruin Column Stub", "Dungeon Plain/Ruin Column Stub", 60, "The foot of a broken column.", 0.952f, 0.952f, 1.683f, PlaceRule.Floor),
+                DungeonItem("Ruin Statue", "Dungeon Plain/Ruin Statue", 420, "A statue of a robed god without its head.", 1.157f, 1.683f, 3.492f, PlaceRule.Floor),
                 Item(CatalogPage.Miscellaneous, "Tent", 120, "A camp bed. Sleep here and the rest still counts.", 4, 0, 0, 0, 0, new Vector3(0.45f, 0.42f, 0.28f)),
                 Item(CatalogPage.Hobby, "Garden Plot", 60, "A patch of soil for herbs and vegetables.", 0, 2, 0, 0, 1, new Vector3(0.35f, 0.45f, 0.22f)),
                 Item(CatalogPage.Hobby, "Fishing Spot", 80, "A place to sit and fish.", 0, 2, 1, 0, 0, new Vector3(0.3f, 0.45f, 0.62f)),
@@ -922,6 +946,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Use("Chess Table", ApproachSide.Any, 1, 0, false);
             Use("Combat Dummy", ApproachSide.Any, 1, 0, false);
             Use("Dungeon Gate", ApproachSide.Front, 1, 0, false);
+            Use(DungeonStairs.ExitDoorwayName, ApproachSide.Front, 1, 0, false);
+            Use(DungeonStairs.UpDoorwayName, ApproachSide.Front, 1, 0, false);
+            Use(DungeonStairs.DownDoorwayName, ApproachSide.Front, 1, 0, false);
             Use(DungeonStairs.ExitName, ApproachSide.Front, 1, 0, false);
             Use(DungeonStairs.UpName, ApproachSide.Front, 1, 0, false);
             Use(DungeonStairs.DownName, ApproachSide.Back, 1, 0, false);
@@ -1008,8 +1035,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AnimatedLight("Hearthvale Campfire", "Hearthvale Campfire Fire");
             AnimatedLight("Temple Fire Bowl", "Hearthvale Brazier Fire");
             AnimatedLight("Dungeon Gate", "Hearthvale Brazier Fire");
+            AnimatedLight(DungeonStairs.ExitDoorwayName, "Hearthvale Brazier Fire");
+            AnimatedLight(DungeonStairs.UpDoorwayName, "Hearthvale Brazier Fire");
+            AnimatedLight(DungeonStairs.DownDoorwayName, "Hearthvale Brazier Fire");
             AnimatedLight("Cavern Camp Fire", "Hearthvale Campfire Fire");
             AnimatedLight("Fortress Torch", "Hearthvale Brazier Fire");
+            AnimatedLight("Camp Torch", "Hearthvale Torch Flame");
             AnimatedLight("Fortress Brazier", "Hearthvale Brazier Fire");
             AnimatedLight("Fortress Hearth", "Hearthvale Campfire Fire");
             AnimatedLight("Fortress Forge", "Hearthvale Brazier Fire");
@@ -1191,6 +1222,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Tag("Materials, Sets/Hearthvale", "Hearthvale Damaged Brick A", "Hearthvale Damaged Brick B", "Hearthvale Damaged Brick C", "Hearthvale Tied Plank A");
             Tag("Materials, Sets/Hearthvale", "Hearthvale Plank Sample Wall Trim", "Hearthvale Plank Sample Angled Trim", "Hearthvale Plank A 3m Bar Trim", "Hearthvale Plank A 1.2m Angled Trim");
             Tag("Outdoor/Backdrop, Sets/Medieval Tavern", "Tavern Mountain Backdrop", "Tavern Fog", "Tavern Fog Bank");
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", DungeonStairs.ExitDoorwayName, DungeonStairs.UpDoorwayName, DungeonStairs.DownDoorwayName);
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Dungeon Gate", DungeonStairs.ExitName, DungeonStairs.UpName, DungeonStairs.DownName, DungeonKit.ChestName);
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Iron Gate", "Wide Iron Gate", "Great Iron Gate");
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Crypt Fountain", "Cavern Fountain", "Temple Fountain", "Fortress Fountain");
@@ -1202,6 +1234,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Temple Treasure Heap", "Temple Relic", "Temple Altar", "Temple Idol", "Temple Pew", "Temple Torture Rack", "Temple Iron Maiden", "Temple Stocks");
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Fortress Table", "Fortress Bunk", "Fortress Barrels", "Fortress Stores", "Fortress Throne", "Fortress Hearth", "Fortress Forge", "Fortress Anvil");
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Fortress Shelves", "Fortress Arms", "Fortress Flag", "Fortress Brazier");
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Camp Tent", "Camp Pavilion", "Camp Canopy", "Camp Barricade", "Camp Arms", "Camp Crates", "Camp Torch", "Camp Banner", "Camp Standard", "Camp Dummy");
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Camp Palisade", "Camp Gateway", "Ruin Rubble", "Ruin Great Rubble", "Ruin Column", "Ruin Fallen Column", "Ruin Column Stub", "Ruin Statue");
             Tag("Lighting/Wall, Sets/Dungeon", "Cavern Teal Crystals", "Cavern Violet Crystals", "Temple Fire Bowl", "Fortress Torch");
             Tag("Outdoor/Camp and dungeon, Sets/Modern", "Tent");
             Tag("Outdoor/Ground, Sets/Medieval Tavern", "Tavern Stone Path", "Tavern Ground Debris 1", "Tavern Ground Debris 2", "Tavern Ground Debris 3", "Tavern Ground Debris 4");

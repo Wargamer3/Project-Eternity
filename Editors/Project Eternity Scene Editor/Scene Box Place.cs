@@ -12,6 +12,8 @@ namespace ProjectEternity.Editors.SceneEditor
         // The timeline of the scene or of the answer it is part of, and where a box put there would go among its boxes.
         public readonly CinematicScene Holder;
         public readonly int BoxIndex;
+        // The frame of that timeline a box starts on.
+        public int StartFrame;
         // The box; null for any other place.
         public readonly SceneBox Box;
         // The dialogue or the signal that has the box for itself.
@@ -21,6 +23,8 @@ namespace ProjectEternity.Editors.SceneEditor
         // The other scene an answer leads to; empty for any other place.
         public string ScenePath;
         public Color Color;
+        // The bottom of a box, that shows its frames under the mouse.
+        public Color StripColor;
         public string Title;
         public string Detail;
         public string Duration;

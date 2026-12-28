@@ -37,6 +37,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly DungeonPiece Steps;
 
         public TempleMasonry()
+            : base(true)
         {
             PlainWall = AddPiece(new DungeonPiece(ModelRoot + "Temple Wall 1.glb", CellMeters, HallMeters, WallMeters));
             CarvedWall = AddPiece(new DungeonPiece(ModelRoot + "Temple Wall 2.glb", CellMeters, HallMeters, WallMeters));

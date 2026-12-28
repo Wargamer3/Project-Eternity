@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
             :base(Path, ItemCardType)
         {
-            FileStream FS = new FileStream(ProjectEternity.Core.ContentPaths.GetReadPath("Content/Sorcerer Street/Item Cards/" + Path + ".pec"), FileMode.Open, FileAccess.Read);
+            FileStream FS = new FileStream(ProjectEternity.Core.ContentPaths.GetReadPath("Content/" + AssetPath + ".pec"), FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
 
             Name = BR.ReadString();
@@ -140,7 +140,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override Texture2D LoadIllustration(ContentManager Content)
         {
-            return Content.Load<Texture2D>("Sorcerer Street/Item Cards/" + Path);
+            return Content.Load<Texture2D>(AssetPath);
         }
 
         public override bool IsItemOfType(ItemTypes ItemType)

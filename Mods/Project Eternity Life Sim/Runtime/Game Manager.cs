@@ -361,7 +361,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
                 Rectangle Pane = ArrayPanes[PaneIndex++];
-                if (LocalPlayer.Camera == null || LocalPlayer.Session.InDungeon)
+                if (LocalPlayer.Camera == null)
                 {
                     continue;
                 }
@@ -449,7 +449,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TerrainDigging.Update();
             PlaceFrames();
             Pace.BeginFrame(gameTime);
-            bool PausedForOrders = Encounters.Current != null && Encounters.Current.IsPausedForOrders();
+            bool PausedForOrders = Encounters.IsPausedForOrders();
             if (!PausedForOrders)
             {
                 for (int R = 0; R < Pace.RunCount; R++)
@@ -508,27 +508,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Clock.Advance(gameTime.ElapsedGameTime.TotalSeconds, LastDay);
             Home.Tick(Clock.HoursPassed);
             LifeSync.Home = Home;
-            LifeSync.Dungeon = Home.Dungeon;
             OreField.Tend(this);
-            if (Home.Dungeon != null)
-            {
-                DungeonPay.Sweep(Home.Dungeon, Home);
-            }
-
-            if (Home.Dungeon != null)
-            {
-                Home.Dungeon.UpdateCharacters(gameTime);
-            }
-
-            foreach (DungeonRun ActiveRun in Home.Entrances.DicOpen.Values)
-            {
-                if (ActiveRun.FloorOf.Count > 0)
-                {
-                    DungeonPay.Sweep(ActiveRun, Home);
-                    ActiveRun.UpdateCharacters(gameTime);
-                }
-            }
-
             SkyFade.Advance(this, gameTime.ElapsedGameTime.TotalSeconds);
             Climate.Advance(this, (float)gameTime.ElapsedGameTime.TotalSeconds);
             WeatherDraw.Simulate(this, ListLocalPlayer, gameTime.ElapsedGameTime.TotalSeconds);
@@ -732,13 +712,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
             Physics.SyncStructures(Structures, SimChunks);
-            List<SpellBarrier> ListBarrier = new List<SpellBarrier>();
-            if (Encounters.Current != null)
-            {
-                ListBarrier = Encounters.Current.Fight.GetSpellBarriers();
-            }
-
-            Physics.SyncBarriers(ListBarrier);
+            Physics.SyncBarriers(Encounters.GetSpellBarriers());
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -826,7 +800,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public MapInfo ViewChunk(PlayerOverseer Player)
         {
-            if (Player == null || Player.Session == null || Player.Session.InDungeon)
+            if (Player == null || Player.Session == null)
             {
                 return null;
             }

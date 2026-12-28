@@ -87,7 +87,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static string GetOrderError(Skirmish Fight, ActiveSpell SustainedSpell, SustainOrder Order)
         {
             SpellSustainRules Rules = SustainedSpell.SustainRules;
-            if (Rules.ListChoice.Count > 0 && !Rules.ListChoice.Contains(Order.Choice))
+            if (Rules.ListChoice.Count > 0 && !SustainedSpell.GetSustainChoices().Contains(Order.Choice))
             {
                 return "choose what the spell does.";
             }

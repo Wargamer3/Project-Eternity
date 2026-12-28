@@ -89,6 +89,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             DamageContext.Source = Source;
             DamageContext.Kind = Kind;
+            DamageContext.EffectName = EffectName;
             DamageContext.DicDamageByType = DicDamageByType;
             DamageContext.DicDamageTakenByType = DicDamageTakenByType;
             DamageContext.DamageTaken = DamageTaken;

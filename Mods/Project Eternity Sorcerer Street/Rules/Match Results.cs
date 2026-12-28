@@ -16,6 +16,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CardRewardPool RewardPool = new CardRewardPool(Owner.CardSeries);
 
             List<ActionPanelCardPrizePhase> ListCardPrizePanel = new List<ActionPanelCardPrizePhase>();
+            List<ActionPanelRaisedCreatureGrowthPhase> ListCreatureGrowthPanel = new List<ActionPanelRaisedCreatureGrowthPhase>();
             foreach (Player RewardedPlayer in Owner.ListAllPlayer)
             {
                 if (RewardedPlayer.TeamIndex < 0 || RewardedPlayer.TeamIndex >= 10)
@@ -53,11 +54,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 if (RewardedPlayer.IsPlayerControlled)
                 {
+                    RewardedPlayer.Records.AddMatchResult(Owner.BattleMapPath, RewardedPlayer.TeamIndex == Winner.TeamIndex);
                     CardBook PlayedBook = RewardedPlayer.Inventory.ActiveBook;
                     PlayedBook.GamesPlayed = Math.Min(PlayedBook.GamesPlayed + 1, HighestRecordedMatchCount);
                     if (RewardedPlayer.TeamIndex == Winner.TeamIndex)
                     {
                         PlayedBook.Wins = Math.Min(PlayedBook.Wins + 1, HighestRecordedMatchCount);
+                    }
+
+                    List<RaisedCreature> ListOlderCreature = GrowRaisedCreatures(RewardedPlayer.Inventory);
+                    if (ListOlderCreature.Count > 0)
+                    {
+                        ListCreatureGrowthPanel.Add(new ActionPanelRaisedCreatureGrowthPhase(Owner, RewardedPlayer, ListOlderCreature));
                     }
 
                     MatchCardReward PlayerCardReward = new MatchCardReward(RewardedPlayer.Inventory, Owner.CardReward, RewardPool, Owner.DicTeam[RewardedPlayer.TeamIndex].Rank);
@@ -79,6 +87,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Owner.ListActionMenuChoice.Add(new ActionPanelMatchEndPhase(Owner, Winner));
+            for (int P = ListCreatureGrowthPanel.Count - 1; P >= 0; --P)
+            {
+                Owner.ListActionMenuChoice.Add(ListCreatureGrowthPanel[P]);
+            }
+
             for (int C = ListAcquiredBookCover.Count - 1; C >= 0; --C)
             {
                 Owner.ListActionMenuChoice.Add(new ActionPanelBookCoverAcquisitionPhase(Owner, ListAcquiredBookCover[C]));
@@ -90,6 +103,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Owner.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelMatchAnalysisPhase(Owner, Winner, MatchEndTime));
+        }
+
+        /// <summary>
+        /// The raised creatures of the book that was played become one year older, up to the highest age.
+        /// </summary>
+        private static List<RaisedCreature> GrowRaisedCreatures(SorcererStreetInventory RewardedInventory)
+        {
+            List<RaisedCreature> ListOlderCreature = new List<RaisedCreature>();
+            foreach (CardInfo PlayedCard in RewardedInventory.ActiveBook.ListCard)
+            {
+                RaisedCreature PlayedCreature = PlayedCard.Card.RaisedCreature;
+                if (PlayedCreature != null && PlayedCreature.CanGrowOlder())
+                {
+                    PlayedCreature.GrowOlder();
+                    ListOlderCreature.Add(PlayedCreature);
+                }
+            }
+
+            return ListOlderCreature;
         }
 
         public static void EndResults(SorcererStreetMap Owner, Player Winner)

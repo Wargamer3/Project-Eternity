@@ -76,22 +76,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Path.Combine(Slot.LightingFolder, "Structure " + House.Id + " Charts.dds");
         }
 
-        // A dungeon floor is named by its own layout, which its seed rebuilds the same every time.
-        public static string DungeonPath(WorldSlot Slot, ulong Fingerprint)
-        {
-            return Path.Combine(Slot.LightingFolder, "Dungeon " + Fingerprint.ToString("x16") + ".dds");
-        }
-
-        public static string DungeonLightmapPath(WorldSlot Slot, ulong Fingerprint)
-        {
-            return Path.Combine(Slot.LightingFolder, "Dungeon " + Fingerprint.ToString("x16") + " Lightmap.dds");
-        }
-
-        public static string DungeonChartsPath(WorldSlot Slot, ulong Fingerprint)
-        {
-            return Path.Combine(Slot.LightingFolder, "Dungeon " + Fingerprint.ToString("x16") + " Charts.dds");
-        }
-
         public static string GroundPath(WorldSlot Slot, MapInfo Chunk)
         {
             return Path.Combine(Slot.LightingFolder, "Ground " + Chunk.ChunkX + " " + Chunk.ChunkZ + ".dds");
@@ -172,43 +156,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Hash = Mix(Hash, ActiveGroup.Shift.X);
                 Hash = Mix(Hash, ActiveGroup.Shift.Y);
                 Hash = Mix(Hash, ActiveGroup.Buildings, ActiveGroup.Furniture);
-            }
-
-            return Hash;
-        }
-
-        public static ulong Fingerprint(DungeonFloor Floor)
-        {
-            ulong Hash = 14695981039346656037UL;
-            if (Floor.EntranceId != Guid.Empty)
-            {
-                Hash = Mix(Hash, Floor.EntranceId.ToString("N"));
-            }
-            Hash = Mix(Hash, Floor.Width);
-            Hash = Mix(Hash, Floor.Height);
-            Hash = Mix(Hash, Floor.Index);
-            Hash = Mix(Hash, Floor.VisualSeed);
-            foreach (DungeonCell ActiveCell in Floor.Cells)
-            {
-                if (ActiveCell == null)
-                {
-                    Hash = Mix(Hash, -1);
-                    continue;
-                }
-
-                Hash = Mix(Hash, Convert.ToInt32(ActiveCell.Role));
-                Hash = Mix(Hash, ActiveCell.Height);
-                Hash = Mix(Hash, ActiveCell.ModuleId);
-                Hash = Mix(Hash, ActiveCell.Rotation);
-                Hash = Mix(Hash, ActiveCell.Model);
-            }
-
-            // The chests and the props the generation version places get lightmaps too.
-            Hash = Mix(Hash, Floor.GenerationVersion);
-            foreach (DungeonObject FloorObject in Floor.Objects)
-            {
-                Hash = Mix(Hash, FloorObject.X);
-                Hash = Mix(Hash, FloorObject.Y);
             }
 
             return Hash;

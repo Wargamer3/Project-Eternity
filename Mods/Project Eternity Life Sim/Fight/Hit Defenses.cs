@@ -18,6 +18,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<string> ListHitTrait;
         private readonly List<DefendedDamage> ListDamage;
         private readonly List<DamageResistance> ListResistance;
+        // How much of each resistance the whole hit ignores.
+        public int IgnoredResistance;
         // The weaknesses the hit triggers whatever its damage is, with what each adds (StrikeRoll.DicWeaknessDamageByName).
         private readonly Dictionary<string, int> DicTriggeredDamageByWeakness;
         // The defenses that counted, by name, with what each weakness added and each resistance prevented.
@@ -286,7 +288,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void ApplyResistances()
         {
-            int ResistancePenalty = Target.ActiveSpells.GetPenalty("Untyped", CharacterActiveSpells.ResistancesRoll);
+            int ResistancePenalty = Target.ActiveSpells.GetPenalty("Untyped", CharacterActiveSpells.ResistancesRoll) + IgnoredResistance;
             int PrecisionResistance = Target.Combat.Resistance(DamageTypeGroups.Precision);
             foreach (DefendedDamage HurtingDamage in ListDamage)
             {

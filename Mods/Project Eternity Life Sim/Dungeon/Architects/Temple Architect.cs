@@ -59,13 +59,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Hall.Width = TempleHallRoute.HallCells;
             List<Point> ListHallCell = new TempleHallRoute(Floor, Hall.A, Hall.B).GetCells();
+            DigHallCells(Floor, ListHallCell);
+            OpenWayIn(Floor, Hall.A, ListHallCell);
+            OpenWayIn(Floor, Hall.B, ListHallCell);
+        }
+
+        public override void DigWayOut(DungeonFloor Floor, int RoomId, Point End, Point Outward, Random Dice)
+        {
+            List<Point> ListHallCell = new TempleHallRoute(Floor, RoomId, End, Outward).GetCells();
+            DigHallCells(Floor, ListHallCell);
+            OpenWayIn(Floor, RoomId, ListHallCell);
+        }
+
+        static void DigHallCells(DungeonFloor Floor, List<Point> ListHallCell)
+        {
             foreach (Point HallCell in ListHallCell)
             {
                 DigHallCell(Floor, HallCell.X, HallCell.Y);
             }
-
-            OpenWayIn(Floor, Hall.A, ListHallCell);
-            OpenWayIn(Floor, Hall.B, ListHallCell);
         }
 
         // A group arrives in the first room.

@@ -61,12 +61,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Context.Reactions.ListUsedReaction.Add(CreateGuard(Target, AverageDamage));
             }
 
+            Defender.NoteStriker(Striker);
             int HitPointsBefore = Target.CurrentHP;
             EncounterStrike Strike = Encounter.Fight.Strikes.PlayActionBlow(Context);
             bool IsGlancing = !Strike.IsLost() && Context.Degree == StrikeDegree.Failure && Target.CurrentHP > 0;
             if (IsGlancing && !IsGuarded)
             {
                 int GlancingDamage = Encounter.Fight.Hurt(Target, Math.Max(1, Convert.ToInt32(AverageDamage * GlancingShare)), Context.Nonlethal, Striker);
+                BlowEffects.ShowGlance(Target);
                 Encounter.Fight.Report(new CombatLogLine().AddText("The blow still deals ").AddNumber(GlancingDamage).AddText(" damage to ").AddCombatant(Target).AddText("."));
             }
 
@@ -131,7 +133,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (IsCritical || DamageTaken >= Target.MaxHP * StaggeringShare)
             {
-                Defender.Stagger(StaggerSeconds);
+                Defender.TakeHeavyBlow(StaggerSeconds);
             }
             else if (!IsLarger && !ActionCombat.IsPlayed(Target))
             {

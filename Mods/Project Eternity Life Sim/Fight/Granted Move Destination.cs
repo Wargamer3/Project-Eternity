@@ -24,6 +24,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case GrantedMoveRules.Destinations.TowardSpellUser:
                 case GrantedMoveRules.Destinations.AwayFromSpellUser:
                 case GrantedMoveRules.Destinations.OutOfTheWay:
+                case GrantedMoveRules.Destinations.TowardOtherTarget:
+                case GrantedMoveRules.Destinations.TowardSpellPlace:
                     return true;
 
                 default:
@@ -46,10 +48,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return GetRandomPoint(Encounter, Move, Kind, out Destination);
 
                 case GrantedMoveRules.Destinations.TowardSpellUser:
-                    return GetPointFromSpellUser(Encounter, Move, Kind, true, out Destination);
+                    return GetPointFrom(Encounter, Move, Kind, Move.SourceSpell.SpellUser, true, out Destination);
 
                 case GrantedMoveRules.Destinations.AwayFromSpellUser:
-                    return GetPointFromSpellUser(Encounter, Move, Kind, false, out Destination);
+                    return GetPointFrom(Encounter, Move, Kind, Move.SourceSpell.SpellUser, false, out Destination);
+
+                case GrantedMoveRules.Destinations.TowardOtherTarget:
+                    return GetPointTowardOtherTarget(Encounter, Move, Kind, out Destination);
+
+                case GrantedMoveRules.Destinations.TowardSpellPlace:
+                    Destination = Move.Mover.Position;
+                    Vector3 SpellPlace;
+                    return GetSpellPlace(Move, out SpellPlace) && GetPointFrom(Encounter, Move, Kind, SpellPlace, true, out Destination);
 
                 case GrantedMoveRules.Destinations.OutOfTheWay:
                     PlayerCharacter LeftCreature = Move.Rules.LeftCreature;
@@ -97,21 +107,51 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
-        // The place the mover can reach that is the nearest to the user of the spell, or the farthest from it.
-        private static bool GetPointFromSpellUser(OverworldEncounter Encounter, GrantedMove Move, GrantedMoveRules.Moves Kind, bool GoesCloser, out Vector3 Destination)
+        private static bool GetPointTowardOtherTarget(OverworldEncounter Encounter, GrantedMove Move, GrantedMoveRules.Moves Kind, out Vector3 Destination)
+        {
+            Destination = Move.Mover.Position;
+            PlayerCharacter OtherTarget = Move.SourceSpell.SourceCastableSpell.FollowedSpell.GetOtherCastTarget(Move.Mover);
+            return OtherTarget != null && GetPointFrom(Encounter, Move, Kind, OtherTarget, true, out Destination);
+        }
+
+        // The place the mover can reach that is the nearest to the creature, or the farthest from it.
+        private static bool GetPointFrom(OverworldEncounter Encounter, GrantedMove Move, GrantedMoveRules.Moves Kind, PlayerCharacter Goal, bool GoesCloser, out Vector3 Destination)
+        {
+            return GetPointFrom(Encounter, Move, Kind, CombatFrame.PositionSeenBy(Move.Mover, Goal), GoesCloser, out Destination);
+        }
+
+        // Where the spell of the move is, in the frame of the mover's chunk, or the one it lasts as long as. False for a spell that is nowhere.
+        private static bool GetSpellPlace(GrantedMove Move, out Vector3 SpellPlace)
+        {
+            if (SpellPlaces.GetPlace(Move.SourceSpell, Move.Mover, out SpellPlace))
+            {
+                return true;
+            }
+
+            foreach (ActiveSpell OtherSpell in Move.SourceSpell.SpellUser.ActiveSpells.GetCastSpells())
+            {
+                if (OtherSpell.CastSpell.RelativePath == Move.SourceSpell.EndsWithSpellPath && SpellPlaces.GetPlace(OtherSpell, Move.Mover, out SpellPlace))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool GetPointFrom(OverworldEncounter Encounter, GrantedMove Move, GrantedMoveRules.Moves Kind, Vector3 GoalPosition, bool GoesCloser, out Vector3 Destination)
         {
             PlayerCharacter Mover = Move.Mover;
-            Vector3 SpellUserPosition = CombatFrame.PositionSeenBy(Mover, Move.SourceSpell.SpellUser);
-            float BestDistance = Vector3.Distance(Mover.Position, SpellUserPosition);
+            float BestDistance = Vector3.Distance(Mover.Position, GoalPosition);
             bool HasDestination = false;
             Destination = Mover.Position;
             for (float D = Move.GetDistanceUnits(Kind); D > 0f; D -= PracticeMath.ToUnits(LandingStepFeet))
             {
                 foreach (Vector3 Arrival in LandingSpace.GetArrivalsAround(Encounter.Fight, Mover, D))
                 {
-                    float Distance = Vector3.Distance(Arrival, SpellUserPosition);
+                    float Distance = Vector3.Distance(Arrival, GoalPosition);
                     bool IsBetter = (GoesCloser && Distance < BestDistance) || (!GoesCloser && Distance > BestDistance);
-                    if (IsBetter && RangedCover.HasClearSight(Mover, Arrival))
+                    if (IsBetter && RangedCover.IsWayOpen(Mover, Arrival))
                     {
                         BestDistance = Distance;
                         Destination = Arrival;
@@ -130,7 +170,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (float D = Move.Area.Size; D > 0f; D -= PracticeMath.ToUnits(LandingStepFeet))
             {
                 Vector3 Point = CombatFrame.PointForCreature(Mover, Move.Area.Origin + Move.Area.Direction * D, Move.Area.Frame);
-                if (LandingSpace.GetArrival(Encounter.Fight, Mover, Point, out Destination) && RangedCover.HasClearSight(Mover, Destination))
+                if (LandingSpace.GetArrival(Encounter.Fight, Mover, Point, out Destination) && RangedCover.IsWayOpen(Mover, Destination))
                 {
                     return true;
                 }

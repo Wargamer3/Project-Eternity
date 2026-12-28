@@ -16,7 +16,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly bool CanBeFollowed;
 
         public ForcedPush(PlayerCharacter Mover, PlayerCharacter MovedCreature, int Steps, Vector3 Direction, CombatPushRule PushRule, bool CanBeFollowed)
-            : base(Mover, MovedCreature, Steps * StepFeet)
+            : base(Mover, MovedCreature, Steps * StepFeet, CanBeFollowed)
         {
             this.Steps = Steps;
             this.Direction = Direction;

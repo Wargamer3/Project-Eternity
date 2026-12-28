@@ -8,12 +8,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // its other unarmed attacks.
     public sealed class SpellUnarmedAttack
     {
+        private const int MaximumRangeIncrements = 6;
+
         public readonly string Name;
         public readonly string DamageDice;
         public string DamageType;
         public readonly Weapon.WeaponGroups WeaponGroup;
         public readonly List<string> ListTraitPath;
         public readonly int ReachFeet;
+        // A ranged attack: how far it reaches, whether that is a range increment, and the bonus of its damage in a battle form. A range of 0 for a melee one.
+        public int RangeFeet;
+        public bool HasRangeIncrements;
+        public int RangedDamageBonus;
         // The attack takes the place of the creature's fist, as one turned to wood.
         public bool ReplacesFist;
         // Its creature needs a free hand to Strike with it, as with claws that still hold things.
@@ -54,6 +60,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AttackWeapon.WeaponType = Weapon.WeaponTypes.Melee;
             AttackWeapon.FarRange = Math.Max(5, ReachFeet) * PracticeMath.FeetToMeters;
             AttackWeapon.NearRange = AttackWeapon.FarRange;
+            if (RangeFeet > 0)
+            {
+                AttackWeapon.WeaponType = Weapon.WeaponTypes.Range;
+                AttackWeapon.FarRange = RangeFeet * PracticeMath.FeetToMeters;
+                AttackWeapon.NearRange = AttackWeapon.FarRange;
+                if (HasRangeIncrements)
+                {
+                    AttackWeapon.FarRange *= MaximumRangeIncrements;
+                }
+            }
+
             AttackWeapon.ListTraits = new List<Trait>();
             AttackWeapon.ListTraitsRelativePath.AddRange(ListTraitPath);
             return AttackWeapon;

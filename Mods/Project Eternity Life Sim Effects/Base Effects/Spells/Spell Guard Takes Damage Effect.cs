@@ -47,6 +47,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Params.BattleContext.Fight.ReportOutcome(new CombatLogLine().AddAction(LastingSpell.CastSpell.Name).AddText(" takes ").AddNumber(AbsorbedDamage).AddText(" damage for ").AddCombatant(ProtectedCreature).AddText("."));
             if (LastingSpell.Guard.HitPoints <= 0)
             {
+                PlayerCharacter Destroyer = Params.DamageContext.Source;
+                if (Destroyer != null && LastingSpell.SourceCastableSpell.HasSkillsForMoment(LifeSimRequirement.SpellGuardDestroyedRequirementName))
+                {
+                    Skirmish Fight = Params.BattleContext.Fight;
+                    LastingSpell.SourceCastableSpell.ApplyMoment(Fight, LastingSpell, Destroyer, LifeSimRequirement.SpellGuardDestroyedRequirementName, true);
+                }
+
                 LastingSpell.SpellUser.ActiveSpells.EndSpell(LastingSpell);
             }
 

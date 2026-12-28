@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -109,6 +110,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ApplyStruckMoment(Fight, Attacker, StruckBarrier);
+            IllusionExamination.Examine(Fight, Attacker, StruckBarrier.SourceSpell, RandomHelper.Next(20) + 1);
         }
 
         // The spell of the barrier acts on the creature that struck it, as a wall of mirrors that makes it feel the pain of its own blow.

@@ -60,6 +60,7 @@
     <Compile Include="$(RuntimeSource)Acion Panels\Dialog Phase Page.cs"><Link>Shared\Acion Panels\Dialog Phase Page.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Book Cover Acquisition Phase.cs"><Link>Shared\Acion Panels\Book Cover Acquisition Phase.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Card Prize Phase.cs"><Link>Shared\Acion Panels\Card Prize Phase.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Acion Panels\Raised Creature Growth Phase.cs"><Link>Shared\Acion Panels\Raised Creature Growth Phase.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Match Analysis Phase.cs"><Link>Shared\Acion Panels\Match Analysis Phase.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Match End Phase.cs"><Link>Shared\Acion Panels\Match End Phase.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Match Over Phase.cs"><Link>Shared\Acion Panels\Match Over Phase.cs</Link></Compile>
@@ -297,6 +298,8 @@
     <Compile Include="$(RuntimeSource)Lobby\Options\Memory Options.cs"><Link>Shared\Lobby\Options\Memory Options.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Options\Options File.cs"><Link>Shared\Lobby\Options\Options File.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Options\Screen Size.cs"><Link>Shared\Lobby\Options\Screen Size.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\Shop\Raising Part Pack.cs"><Link>Shared\Lobby\Shop\Raising Part Pack.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\Shop\Shop Part Screen.cs"><Link>Shared\Lobby\Shop\Shop Part Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Shop\Shop Screen.cs"><Link>Shared\Lobby\Shop\Shop Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Shop\Shop Money.cs"><Link>Shared\Lobby\Shop\Shop Money.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Shop\Shop Stock.cs"><Link>Shared\Lobby\Shop\Shop Stock.cs</Link></Compile>
@@ -346,6 +349,7 @@
     <Compile Include="$(RuntimeSource)Lobby\Unlocks\Card Collection.cs"><Link>Shared\Lobby\Unlocks\Card Collection.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Unlocks\Item Unlock Conditions.cs"><Link>Shared\Lobby\Unlocks\Item Unlock Conditions.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Unlocks\Pending Unlock Screen.cs"><Link>Shared\Lobby\Unlocks\Pending Unlock Screen.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\Unlocks\Raised Creature Unlocks.cs"><Link>Shared\Lobby\Unlocks\Raised Creature Unlocks.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Unlocks\Unlockable Character.cs"><Link>Shared\Lobby\Unlocks\Unlockable Character.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Unlocks\Unlockable Item.cs"><Link>Shared\Lobby\Unlocks\Unlockable Item.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Unlocks\Unlockable Mission.cs"><Link>Shared\Lobby\Unlocks\Unlockable Mission.cs</Link></Compile>
@@ -368,6 +372,10 @@
     <Compile Include="$(RuntimeSource)Menu Helper.cs"><Link>Shared\Menu Helper.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Camera 3D.cs"><Link>Shared\Camera 3D.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cards\Card.cs"><Link>Shared\Cards\Card.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cards\Raised Creature.cs"><Link>Shared\Cards\Raised Creature.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cards\Raised Creature Species.cs"><Link>Shared\Cards\Raised Creature Species.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cards\Raising Part.cs"><Link>Shared\Cards\Raising Part.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cards\Raising Slot.cs"><Link>Shared\Cards\Raising Slot.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cards\Damage Neutralization.cs"><Link>Shared\Cards\Damage Neutralization.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cards\Damage Reflection.cs"><Link>Shared\Cards\Damage Reflection.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cards\Creature Card.cs"><Link>Shared\Cards\Creature Card.cs</Link></Compile>
@@ -388,6 +396,12 @@
     <Compile Include="$(RuntimeSource)Lobby\Lobby Keyboard.cs"><Link>Shared\Lobby\Lobby Keyboard.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Lobby Name Prompt.cs"><Link>Shared\Lobby\Lobby Name Prompt.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Create Book Screen.cs"><Link>Shared\Lobby\Create Book Screen.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\Raising\Choose Raised Creature Screen.cs"><Link>Shared\Lobby\Raising\Choose Raised Creature Screen.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\Raising\Choose Raising Part Screen.cs"><Link>Shared\Lobby\Raising\Choose Raising Part Screen.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\Raising\Raise Creature Screen.cs"><Link>Shared\Lobby\Raising\Raise Creature Screen.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\Raising\Raised Creature View.cs"><Link>Shared\Lobby\Raising\Raised Creature View.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\Raising\Raising Refusal Text.cs"><Link>Shared\Lobby\Raising\Raising Refusal Text.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\Raising\Rename Raised Creature Screen.cs"><Link>Shared\Lobby\Raising\Rename Raised Creature Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Rename Book Screen.cs"><Link>Shared\Lobby\Rename Book Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Edit Book Profile Screen.cs"><Link>Shared\Lobby\Edit Book Profile Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Copy Book Screen.cs"><Link>Shared\Lobby\Copy Book Screen.cs</Link></Compile>

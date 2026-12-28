@@ -13,6 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Near its two ends a way may start or stop closer to them than that.
         const float LooseEnd = Clearance * 1.5f;
         const float SightStep = 4f;
+        const int PointsInTurn = 14;
 
         readonly DungeonFloorPlan Plan;
         readonly DungeonFurnishing Furnishing;
@@ -245,17 +246,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListKept.Add(ListPoint[0]);
             while (Kept < Last)
             {
-                int Next = Kept + 1;
-                while (Next < Last && IsClear(ListPoint[Kept], ListPoint[Next + 1]))
-                {
-                    Next++;
-                }
-
-                ListKept.Add(ListPoint[Next]);
-                Kept = Next;
+                Kept = GetFarPoint(ListPoint, Kept);
+                ListKept.Add(ListPoint[Kept]);
             }
 
             return ListKept;
+        }
+
+        // A point far along the way that people reach straight from this one. The first ones are looked at in turn. On open ground, doing so to the end of a long way takes far too long:
+        // the next one is looked for twice as far each time, then between the last one found and the first that something hides.
+        int GetFarPoint(List<Vector3> ListPoint, int From)
+        {
+            int Reached = From + 1;
+            while (Reached + 1 < ListPoint.Count && Reached - From < PointsInTurn)
+            {
+                if (!IsClear(ListPoint[From], ListPoint[Reached + 1]))
+                {
+                    return Reached;
+                }
+
+                Reached++;
+            }
+
+            int Hidden = ListPoint.Count;
+            int Stride = 1;
+            while (Reached + 1 < Hidden)
+            {
+                int Middle = (Reached + Hidden) / 2;
+                if (Hidden == ListPoint.Count)
+                {
+                    Middle = Math.Min(Reached + Stride, Hidden - 1);
+                    Stride *= 2;
+                }
+
+                if (IsClear(ListPoint[From], ListPoint[Middle]))
+                {
+                    Reached = Middle;
+                }
+                else
+                {
+                    Hidden = Middle;
+                }
+            }
+
+            return Reached;
         }
 
         bool IsClear(Vector3 From, Vector3 To)

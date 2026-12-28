@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
@@ -36,6 +37,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly FMOD.System SoundSystem;
         private readonly bool HasSoundSystem;
         private readonly Dictionary<string, FMOD.Sound> DicSoundByPath;
+
+        /// <summary>
+        /// The sounds of the lists used, read in the background and not played yet.
+        /// </summary>
+        private readonly Dictionary<string, FMOD.Sound> DicPreparedSoundByPath;
         private readonly Dictionary<string, FMOD.Channel> DicChannelByName;
         private readonly Dictionary<string, float> DicVolumeByName;
         private readonly LoopingStream Music;
@@ -60,6 +66,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             DicSoundByPath = new Dictionary<string, FMOD.Sound>();
+            DicPreparedSoundByPath = new Dictionary<string, FMOD.Sound>();
             DicChannelByName = new Dictionary<string, FMOD.Channel>();
             DicVolumeByName = new Dictionary<string, float>();
             Music = CreateStream();
@@ -78,6 +85,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             SoundList = NewSoundList;
             ResetPorts();
+            PrepareSounds();
         }
 
         /// <summary>
@@ -301,6 +309,78 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             DicSoundByPath.Clear();
+            foreach (FMOD.Sound PreparedSound in DicPreparedSoundByPath.Values)
+            {
+                PreparedSound.release();
+            }
+
+            DicPreparedSoundByPath.Clear();
+        }
+
+        /// <summary>
+        /// The game holds a list's sounds in memory from the start of its scene. Read from the disk only as they are heard, they held the picture.
+        /// </summary>
+        private void PrepareSounds()
+        {
+            string SoundFolder = OpeningContent.GetSoundFolder(SoundList);
+            if (!HasSoundSystem || !Directory.Exists(SoundFolder))
+            {
+                return;
+            }
+
+            foreach (string SoundFile in Directory.GetFiles(SoundFolder, "*" + BrightSkyContent.SoundExtension))
+            {
+                string SoundPath = SoundFolder + Path.GetFileName(SoundFile);
+                if (DicSoundByPath.ContainsKey(SoundPath) || DicPreparedSoundByPath.ContainsKey(SoundPath))
+                {
+                    continue;
+                }
+
+                FMOD.Sound PreparedSound;
+                if (SoundSystem.createSound(SoundPath, FMOD.MODE._2D | FMOD.MODE.CREATESAMPLE | FMOD.MODE.LOOP_OFF | FMOD.MODE.NONBLOCKING, out PreparedSound)
+                    == FMOD.RESULT.OK)
+                {
+                    DicPreparedSoundByPath.Add(SoundPath, PreparedSound);
+                }
+            }
+        }
+
+        /// <summary>
+        /// A sound read in the background, waited for when it still is; without a handle when it was not or could not be.
+        /// </summary>
+        private FMOD.Sound TakePreparedSound(string SoundPath)
+        {
+            FMOD.Sound PreparedSound;
+            if (!DicPreparedSoundByPath.TryGetValue(SoundPath, out PreparedSound))
+            {
+                return new FMOD.Sound();
+            }
+
+            DicPreparedSoundByPath.Remove(SoundPath);
+            FMOD.OPENSTATE State = FMOD.OPENSTATE.LOADING;
+            uint BufferedPercent;
+            bool IsStarving;
+            bool IsDiskBusy;
+            while (State == FMOD.OPENSTATE.LOADING)
+            {
+                if (PreparedSound.getOpenState(out State, out BufferedPercent, out IsStarving, out IsDiskBusy) != FMOD.RESULT.OK)
+                {
+                    State = FMOD.OPENSTATE.ERROR;
+                }
+
+                if (State == FMOD.OPENSTATE.LOADING)
+                {
+                    Thread.Sleep(1);
+                }
+            }
+
+            if (State == FMOD.OPENSTATE.ERROR)
+            {
+                PreparedSound.release();
+                return new FMOD.Sound();
+            }
+
+            return PreparedSound;
         }
 
         private static LoopingStream CreateStream()
@@ -421,12 +501,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return ActiveSound;
             }
 
-            ActiveSound = new FMOD.Sound();
-            if (!File.Exists(SoundPath))
+            ActiveSound = TakePreparedSound(SoundPath);
+            bool IsPrepared = ActiveSound.hasHandle();
+            if (!IsPrepared && !File.Exists(SoundPath))
             {
                 ListMissingSound.Add(SoundPath);
             }
-            else if (HasSoundSystem && SoundSystem.createSound(SoundPath, FMOD.MODE._2D | CreateMode | LoopMode, out ActiveSound) != FMOD.RESULT.OK)
+            else if (!IsPrepared && HasSoundSystem && SoundSystem.createSound(SoundPath, FMOD.MODE._2D | CreateMode | LoopMode, out ActiveSound) != FMOD.RESULT.OK)
             {
                 ListMissingSound.Add(SoundPath);
                 ActiveSound = new FMOD.Sound();

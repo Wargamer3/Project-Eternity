@@ -259,6 +259,14 @@ namespace ProjectEternity.Editors.SceneEditor
                 }
             }
 
+            foreach (SceneGroupBracket Bracket in BoxLayout.ListBracket)
+            {
+                if (Bracket.Bounds.IntersectsWith(e.ClipRectangle))
+                {
+                    DrawBracket(e.Graphics, Bracket);
+                }
+            }
+
             foreach (SceneBoxPlace Place in BoxLayout.ListPlace)
             {
                 if (Place.Bounds.IntersectsWith(e.ClipRectangle))
@@ -327,6 +335,25 @@ namespace ProjectEternity.Editors.SceneEditor
             }
         }
 
+        /// <summary>
+        /// Draws the line that gathers the QTEs judged together, with the name of their group in its middle.
+        /// </summary>
+        private void DrawBracket(Graphics Canvas, SceneGroupBracket Bracket)
+        {
+            const int NameMargin = 6;
+            const TextFormatFlags TextFormat = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.HorizontalCenter;
+            Rectangle Bounds = Bracket.Bounds;
+            Color BracketColor = GetShownColor(Bracket.LeftOut, ConditionColor);
+            int LineY = Bounds.Y + Bounds.Height / 2;
+            int NameWidth = Math.Min(Bounds.Width - NameMargin * 2, TextRenderer.MeasureText(Bracket.GroupName, Font).Width + NameMargin * 2);
+            int NameX = Bounds.X + (Bounds.Width - NameWidth) / 2;
+            Pen BracketPen = new Pen(BracketColor, 2);
+            Canvas.DrawLines(BracketPen, new Point[] { new Point(Bounds.X + 1, Bounds.Bottom - 2), new Point(Bounds.X + 1, LineY), new Point(NameX, LineY) });
+            Canvas.DrawLines(BracketPen, new Point[] { new Point(NameX + NameWidth, LineY), new Point(Bounds.Right - 1, LineY), new Point(Bounds.Right - 1, Bounds.Bottom - 2) });
+            BracketPen.Dispose();
+            TextRenderer.DrawText(Canvas, Bracket.GroupName, Font, new Rectangle(NameX, Bounds.Y, NameWidth, Bounds.Height), BracketColor, TextFormat);
+        }
+
         private void DrawPlace(Graphics Canvas, SceneBoxPlace Place)
         {
             const TextFormatFlags TextFormat = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
@@ -359,11 +386,11 @@ namespace ProjectEternity.Editors.SceneEditor
             }
             else if (Place.ButtonCount == 1)
             {
-                Note = "1 button";
+                Note = "1 QTE";
             }
             else if (Place.ButtonCount > 1)
             {
-                Note = Place.ButtonCount + " buttons";
+                Note = Place.ButtonCount + " QTEs";
             }
             else if (Place.ListRunningCue.Count > 0)
             {
@@ -373,7 +400,7 @@ namespace ProjectEternity.Editors.SceneEditor
             TextRenderer.DrawText(Canvas, Note, Font, LastLine, NoteColor, TextFormat | TextFormatFlags.Right);
             if (Place.Box != null && Place.Stop == null)
             {
-                FillRectangle(Canvas, GetShownColor(Place.LeftOut, Color.FromArgb(38, 44, 124)), GetStrip(Place));
+                FillRectangle(Canvas, GetShownColor(Place.LeftOut, Place.StripColor), GetStrip(Place));
             }
 
             if (Place.Box != null && Place.Box == ShownBox)

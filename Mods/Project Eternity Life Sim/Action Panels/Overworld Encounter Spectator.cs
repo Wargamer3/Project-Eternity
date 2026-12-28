@@ -35,7 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Owner.CancelPressed())
             {
-                MapManager.Encounters.ListSpectator.Remove(Owner);
+                Encounter.ListSpectator.Remove(Owner);
                 RemoveFromPanelList(this);
                 Owner.EndKeys();
                 return;

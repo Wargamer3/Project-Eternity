@@ -4,8 +4,8 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Finds the way of a temple's hall between two rooms: straight or slanted, from the middle of a side to the middle of another, turning by half angles only, clear of the
-    // other rooms where it can. A hall is a row of cell pairs, standing across its way, and each step moves the pair to one of the eight cells around.
+    // Finds the way of a temple's hall between two rooms, or out of one: straight or slanted, from the middle of a side to the middle of another, turning by half angles only, clear
+    // of the other rooms where it can. A hall is a row of cell pairs, standing across its way, and each step moves the pair to one of the eight cells around.
     public sealed class TempleHallRoute
     {
         public const int HallCells = 2;
@@ -25,23 +25,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         readonly DungeonFloor Floor;
         readonly int StartRoomId;
-        readonly int EndRoomId;
         // What it costs to dig each cell. Negative where a hall can't go.
         readonly float[] ArrayCellCost;
         // By place and heading: the cheapest way found there, and the state it comes from.
         readonly float[] ArrayCost;
         readonly int[] ArrayPrevious;
         readonly PriorityQueue<int, float> ListReached;
+        // The states a way may end in.
+        readonly HashSet<int> SetEnd;
 
         public TempleHallRoute(DungeonFloor Floor, int StartRoomId, int EndRoomId)
+            : this(Floor, StartRoomId)
+        {
+            for (int H = 0; H < HeadingCount; H += 2)
+            {
+                // It enters the room against the way that side faces.
+                foreach (Point EndDoor in GetDoors(EndRoomId, H))
+                {
+                    SetEnd.Add(GetState(EndDoor, (H + HeadingCount / 2) % HeadingCount));
+                }
+            }
+        }
+
+        // To a cell where it heads outward, along a row or a column.
+        public TempleHallRoute(DungeonFloor Floor, int StartRoomId, Point End, Point Outward)
+            : this(Floor, StartRoomId)
+        {
+            SetEnd.Add(GetState(End, Array.IndexOf(ArrayStep, Outward)));
+        }
+
+        TempleHallRoute(DungeonFloor Floor, int StartRoomId)
         {
             this.Floor = Floor;
             this.StartRoomId = StartRoomId;
-            this.EndRoomId = EndRoomId;
             ArrayCellCost = new float[Floor.Cells.Length];
             ArrayCost = new float[Floor.Cells.Length * HeadingCount];
             ArrayPrevious = new int[ArrayCost.Length];
             ListReached = new PriorityQueue<int, float>();
+            SetEnd = new HashSet<int>();
             Array.Fill(ArrayCost, float.MaxValue);
             Array.Fill(ArrayPrevious, -1);
             foreach (DungeonCell FloorCell in Floor.Cells)
@@ -50,23 +71,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The cells to dig. Empty when no way leads from one room to the other.
+        // The cells to dig. Empty when no way leads there.
         public List<Point> GetCells()
         {
-            HashSet<int> SetEnd = new HashSet<int>();
             for (int H = 0; H < HeadingCount; H += 2)
             {
-                // It leaves the first room the way it faces, and enters the other one against it.
+                // It leaves the room the way that side faces.
                 foreach (Point StartDoor in GetDoors(StartRoomId, H))
                 {
                     int StartState = GetState(StartDoor, H);
                     ArrayCost[StartState] = 0f;
                     ListReached.Enqueue(StartState, 0f);
-                }
-
-                foreach (Point EndDoor in GetDoors(EndRoomId, H))
-                {
-                    SetEnd.Add(GetState(EndDoor, (H + HeadingCount / 2) % HeadingCount));
                 }
             }
 

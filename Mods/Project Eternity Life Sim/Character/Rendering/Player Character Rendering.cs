@@ -10,11 +10,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private readonly PlayerCharacter Character;
         private readonly List<Weapon> ListShownWeapon;
+        // How much of the body is still there, for one that fades away: 1 for all of it.
+        public float Opacity;
 
         internal CharacterRendering(PlayerCharacter Character)
         {
             this.Character = Character;
             ListShownWeapon = new List<Weapon>();
+            Opacity = 1f;
         }
 
         public void Draw2DOnMap(CustomSpriteBatch g, Vector3 Position, int SizeX, int SizeY, Color UnitColor)
@@ -34,13 +37,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DrawnScale = 1f;
             }
             Character.ScaleMatrix = Matrix.CreateScale(DrawnScale);
+            Matrix Facing = Character.ScaleMatrix * Character.RotationMatrix;
+            if (Character.Movement.GroundMoves.Climb.IsOnWall())
+            {
+                return Facing * Matrix.CreateTranslation(ChunkOrigin.ModelWorld(Character.Movement.GroundMoves.Climb.GetDrawnPlace(), ChunkShift));
+            }
+
             Vector3 Place = ChunkOrigin.ModelWorld(Character.Position, ChunkShift);
             // Physics keeps the cylinder StandClearance above the mesh so it does not snag.
             // The skeleton is already at full length, so the feet cannot reach down across that gap.
             Place.Y -= GetGroundClearance();
-            Matrix Facing = Character.ScaleMatrix * Character.RotationMatrix;
             Place += Vector3.TransformNormal(Character.Animation.LadderRootOffset(), Facing);
             Place += Character.Animation.GetSlideOffset();
+            Place += Character.Movement.StepFollow.GetOffset();
             return Facing * Matrix.CreateTranslation(Place);
         }
 
@@ -48,7 +57,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Matrix GetDrawnWorld(Vector3 ChunkShift)
         {
             Matrix DrawnWorld = GetBodyWorld(ChunkShift);
-            if (Character.Movement.OnBike && !Character.Movement.DungeonPose)
+            if (Character.Movement.OnBike)
             {
                 DrawnWorld.Translation += new Vector3(0f, RideBike.Seat - 13, 0f);
             }
@@ -58,7 +67,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // How far the posed body is being held above the ground it is standing on.
         // A jump stays airborne: only the standing skin is removed, and never more than that skin.
-        float GetGroundClearance()
+        public float GetGroundClearance()
         {
             // A scene places the feet themselves.
             if (Character.SceneHold != null || Character.Movement.WasInWater)
@@ -92,7 +101,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Draw3DOnMap(GraphicsDevice, View, Projection, ChunkShift, DrawsBody, 1f);
         }
 
-        // BodyOpacity draws a share of the body in a screen pattern, as an invisible ally seen through: 1 draws all of it.
+        // BodyOpacity draws a share of the body in a screen pattern, as an invisible ally seen through: 1 draws all of it. The Opacity of the body itself counts too.
         public void Draw3DOnMap(GraphicsDevice GraphicsDevice, Matrix View, Matrix Projection, Vector3 ChunkShift, bool DrawsBody, float BodyOpacity)
         {
             if (Character.Life.Away.Busy)
@@ -105,16 +114,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            BodyOpacity *= Opacity;
             if (Character.SceneHold != null)
             {
                 BodyOpacity *= Character.SceneHold.Opacity;
-                if (BodyOpacity <= 0f)
-                {
-                    return;
-                }
             }
 
-            if (Character.Movement.OnBike && !Character.Movement.DungeonPose)
+            if (BodyOpacity <= 0f)
+            {
+                return;
+            }
+
+            if (Character.Movement.OnBike)
             {
                 RideBike.Draw(GraphicsDevice, Character, View, Projection, ChunkShift);
             }
@@ -145,6 +156,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (DrawsBody)
                 {
                     Character.Animation.BodyModel.Draw(View, Projection, Character.WorldMatrix);
+                    if (Character.Animation.Troop != null)
+                    {
+                        foreach (Matrix MemberWorld in Character.Animation.Troop.GetWorlds(Character, Character.WorldMatrix))
+                        {
+                            Character.Animation.BodyModel.Draw(View, Projection, MemberWorld);
+                        }
+                    }
                 }
 
                 DrinkBottle.Draw(GraphicsDevice, Character, View, Projection, Character.WorldMatrix);

@@ -18,6 +18,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private StrikeDegree WorstDegree;
         // The last DC it was compared to.
         private int LastDifficultyClass;
+        private int LastBonus;
+        private int LastPenalty;
+        // The status bonus a reaction gave the check, for every DC.
+        private int AddedStatusBonus;
         // The number that stands for the roll, with the proficiency bonus alone (DefensiveRollChoice). 0 for a rolled check.
         private int SureNatural;
 
@@ -51,7 +55,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The degree of the check against one DC. The first one decides whether the check is rolled.
         public StrikeDegree GetDegree(int Bonus, int Penalty, int DC)
         {
+            Bonus += AddedStatusBonus;
             LastDifficultyClass = DC;
+            LastBonus = Bonus;
+            LastPenalty = Penalty;
             AssuredChecks SureChecks = Creature.Combat.AssuredChecks;
             if (!IsRolled && Kind == CheckEvent.CheckKinds.Skill && SureChecks.IsUsedFor(SkillName, Bonus, Penalty, DC))
             {
@@ -83,6 +90,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             CheckEvent FailedCheck = new CheckEvent(Creature, Kind, SkillName, Degree, ActionName);
             FailedCheck.DifficultyClass = LastDifficultyClass;
+            FailedCheck.Natural = Natural;
+            FailedCheck.Bonus = LastBonus;
+            FailedCheck.Penalty = LastPenalty;
             DefensiveRollChoice OwnReroll = FightRoll.RerollFailedCheck(FailedCheck, Natural);
             if (OwnReroll == null)
             {
@@ -91,6 +101,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Natural = OwnReroll.SelectedNatural;
             SureNatural = OwnReroll.SureNatural;
+            AddedStatusBonus += OwnReroll.GetAddedStatusBonus(Creature, CheckEvent.GetRollName(Kind, SkillName));
             return true;
         }
 

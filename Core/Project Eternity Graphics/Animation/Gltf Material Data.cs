@@ -6,6 +6,8 @@ namespace ProjectEternity.Core.Graphics
 {
     public sealed class GltfMaterialData
     {
+        private const int HighestAnisotropy = 16;
+
         public readonly int Index = -1;
         // Empty for a material without a name.
         public readonly string Name = string.Empty;
@@ -68,7 +70,11 @@ namespace ProjectEternity.Core.Graphics
         {
             if (Texture == null || Texture.Sampler == null)
             {
-                return SamplerState.LinearWrap;
+                return new SamplerState
+                {
+                    Filter = TextureFilter.Anisotropic,
+                    MaxAnisotropy = HighestAnisotropy,
+                };
             }
 
             TextureSampler Sampler = Texture.Sampler;
@@ -83,6 +89,7 @@ namespace ProjectEternity.Core.Graphics
                 AddressU = GetTextureAddressMode(Sampler.WrapS),
                 AddressV = GetTextureAddressMode(Sampler.WrapT),
                 Filter = GetTextureFilter(PointMinification, PointMagnification, PointMipFilter),
+                MaxAnisotropy = HighestAnisotropy,
             };
         }
 
@@ -132,7 +139,9 @@ namespace ProjectEternity.Core.Graphics
             {
                 return TextureFilter.LinearMipPoint;
             }
-            return TextureFilter.Linear;
+
+            // The ground and the walls seen from the side stay sharp.
+            return TextureFilter.Anisotropic;
         }
     }
 }

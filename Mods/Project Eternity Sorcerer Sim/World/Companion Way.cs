@@ -23,11 +23,11 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private const int TrailLength = 24;
         // From further than this, it takes the trail of its sorcerer.
         private const float StraightDistance = 9f * PracticeMath.UnitsPerMeter;
-        // The ground can rise or fall by a step of a stair over this length.
-        private const float GroundStep = 0.5f * PracticeMath.UnitsPerMeter;
         private const float StillSpeed = 4f;
         // It never reaches the end of its way while its sorcerer walks, so it doesn't stop and go.
         private const float LeadSeconds = 1.5f;
+        // In units per second.
+        private const float FastestSpeed = 4.2f * PracticeMath.UnitsPerMeter;
         // How much faster it goes for each unit it is late.
         private const float CatchUpRate = 0.9f;
 
@@ -36,10 +36,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private readonly PlayerCharacter Leader;
         // All the points are in the world.
         private readonly List<Vector3> ListTrailPoint;
-        // What it still has to walk. Empty while it stays where it is.
-        public readonly List<Vector3> ListPoint;
-        // In units per second.
-        public float Speed;
+        public readonly WalkedWay Walked;
 
         public CompanionWay(NavMapGameManager MapManager, PlayerCharacter Body, PlayerCharacter Leader)
         {
@@ -47,13 +44,13 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             this.Body = Body;
             this.Leader = Leader;
             ListTrailPoint = new List<Vector3>();
-            ListPoint = new List<Vector3>();
+            Walked = new WalkedWay();
         }
 
         public void ForgetTrail()
         {
             ListTrailPoint.Clear();
-            ListPoint.Clear();
+            Walked.ListPoint.Clear();
         }
 
         public float GetLeaderDistance()
@@ -81,7 +78,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             Vector3 LeaderPoint = ArenaGround.GetWorldPosition(Leader);
             foreach (Vector3 Offset in ListOffset)
             {
-                List<Vector3> ListGroundPoint = GetOpenGround(LeaderPoint, LeaderPoint + Offset);
+                List<Vector3> ListGroundPoint = OpenGround.GetPoints(Leader, LeaderPoint, LeaderPoint + Offset);
                 if (ListGroundPoint.Count > 0)
                 {
                     return ListGroundPoint[ListGroundPoint.Count - 1];
@@ -95,13 +92,13 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         {
             Vector3 LeaderPoint = ArenaGround.GetWorldPosition(Leader);
             RememberTrail(LeaderPoint);
-            ListPoint.Clear();
+            Walked.ListPoint.Clear();
             float LeaderSpeed = MapManager.Physics.HorizontalSpeed(Leader);
             float LeaderDistance = GetLeaderDistance();
             Vector3 BodyPoint = ArenaGround.GetWorldPosition(Body);
             Vector3 Facing = GetFacing();
             // On them or right behind them, it stands between them and the camera.
-            bool IsInTheWay = LeaderDistance < TrailDistance * 0.9f && Vector3.Dot(Facing, BodyPoint - LeaderPoint) < GroundStep;
+            bool IsInTheWay = LeaderDistance < TrailDistance * 0.9f && Vector3.Dot(Facing, BodyPoint - LeaderPoint) < OpenGround.StepLength;
             if (LeaderSpeed < StillSpeed && LeaderDistance < RestDistance && !IsInTheWay)
             {
                 return;
@@ -116,18 +113,18 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             if (LeaderDistance < StraightDistance)
             {
                 WalkAhead(LeaderPoint, BodyPoint, Facing, NearSide * SideDistance, LeaderSpeed);
-                if (ListPoint.Count == 0)
+                if (Walked.ListPoint.Count == 0)
                 {
                     WalkAhead(LeaderPoint, BodyPoint, Facing, -NearSide * SideDistance, LeaderSpeed);
                 }
 
-                if (ListPoint.Count == 0)
+                if (Walked.ListPoint.Count == 0)
                 {
                     WalkAhead(LeaderPoint, BodyPoint, Facing, NearSide * NarrowSideDistance, LeaderSpeed);
                 }
             }
 
-            if (ListPoint.Count == 0)
+            if (Walked.ListPoint.Count == 0)
             {
                 WalkOnTrail(LeaderPoint, BodyPoint, LeaderSpeed);
             }
@@ -135,7 +132,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
 
         private void WalkAhead(Vector3 LeaderPoint, Vector3 BodyPoint, Vector3 Facing, Vector3 SideOffset, float LeaderSpeed)
         {
-            List<Vector3> ListPlacePoint = GetOpenGround(LeaderPoint, LeaderPoint + Facing * AheadDistance + SideOffset);
+            List<Vector3> ListPlacePoint = OpenGround.GetPoints(Leader, LeaderPoint, LeaderPoint + Facing * AheadDistance + SideOffset);
             if (ListPlacePoint.Count == 0)
             {
                 return;
@@ -144,7 +141,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             Vector3 Place = ListPlacePoint[ListPlacePoint.Count - 1];
             // The place leaves with its sorcerer: one that is a little too far ahead already waits for them.
             float Lead = LeaderSpeed * LeadSeconds;
-            List<Vector3> ListEndPoint = GetOpenGround(Place, Place + Facing * Lead);
+            List<Vector3> ListEndPoint = OpenGround.GetPoints(Leader, Place, Place + Facing * Lead);
             if (ListEndPoint.Count > 0)
             {
                 Place = ListEndPoint[ListEndPoint.Count - 1];
@@ -154,8 +151,8 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                 Lead = 0f;
             }
 
-            ListPoint.AddRange(GetOpenGround(BodyPoint, Place));
-            Speed = LeaderSpeed + (Vector3.Distance(BodyPoint, Place) - Lead) * CatchUpRate;
+            Walked.ListPoint.AddRange(OpenGround.GetPoints(Leader, BodyPoint, Place));
+            Walked.Speed = Math.Min(FastestSpeed, LeaderSpeed + (Vector3.Distance(BodyPoint, Place) - Lead) * CatchUpRate);
         }
 
         private void WalkOnTrail(Vector3 LeaderPoint, Vector3 BodyPoint, float LeaderSpeed)
@@ -176,11 +173,11 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             {
                 for (int P = NearestPointIndex; P < ListTrailPoint.Count && Vector3.Distance(ListTrailPoint[P], LeaderPoint) > TrailDistance; P++)
                 {
-                    ListPoint.Add(ListTrailPoint[P]);
+                    Walked.ListPoint.Add(ListTrailPoint[P]);
                 }
             }
 
-            Speed = LeaderSpeed + (Vector3.Distance(BodyPoint, LeaderPoint) - TrailDistance) * CatchUpRate;
+            Walked.Speed = Math.Min(FastestSpeed, LeaderSpeed + (Vector3.Distance(BodyPoint, LeaderPoint) - TrailDistance) * CatchUpRate);
         }
 
         private void RememberTrail(Vector3 LeaderPoint)
@@ -193,36 +190,6 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                     ListTrailPoint.RemoveAt(0);
                 }
             }
-        }
-
-        // The ground under a straight walk between the points, step by step. Empty when a wall, a hole or a high step is in the way.
-        private List<Vector3> GetOpenGround(Vector3 From, Vector3 To)
-        {
-            List<Vector3> ListGroundPoint = new List<Vector3>();
-            if (!MapManager.Physics.Drives(Leader))
-            {
-                return ListGroundPoint;
-            }
-
-            Vector3 Walk = To - From;
-            Walk.Z = 0f;
-            int StepCount = Math.Max(1, Convert.ToInt32(MathF.Ceiling(Walk.Length() / GroundStep)));
-            Vector3 GroundPoint = From;
-            for (int S = 0; S < StepCount; S++)
-            {
-                GroundPoint += Walk / StepCount;
-                Vector3 RestingPoint;
-                if (!MapManager.Physics.GetRestingPoint(Leader, ArenaGround.GetLocalPosition(Leader, GroundPoint), out RestingPoint))
-                {
-                    ListGroundPoint.Clear();
-                    return ListGroundPoint;
-                }
-
-                GroundPoint = ArenaGround.GetWorldPosition(Leader.SharedMapContex.CurrentMapInfo, RestingPoint);
-                ListGroundPoint.Add(GroundPoint);
-            }
-
-            return ListGroundPoint;
         }
 
         private Vector3 GetFacing()

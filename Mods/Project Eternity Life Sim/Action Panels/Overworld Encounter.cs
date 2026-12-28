@@ -314,7 +314,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A line to Sustain the spell, or one for each of its options.
         private void AddSustainChoices(ActiveSpell SustainableSpell)
         {
-            List<string> ListSustainChoice = new List<string>(SustainableSpell.SustainRules.ListChoice);
+            List<string> ListSustainChoice = SustainableSpell.GetSustainChoices();
             if (ListSustainChoice.Count == 0)
             {
                 ListSustainChoice.Add(string.Empty);

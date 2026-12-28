@@ -42,6 +42,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Params.BattleContext.TriggeringAction = LikelyStrike;
             Params.BattleContext.ThreatenedCreature = ProtectedCreature;
             Params.DamageContext.Kind = LifeSimDamageContext.DamageKinds.Strike;
+            Params.DamageContext.DicDamageTakenByType = new Dictionary<string, int>();
+            Params.DamageContext.DicDamageTakenByType.Add(StrikeWeapon.DamageType, WeaponStrikeEstimate.GetAverageHitDamage(LikelyAttacker, StrikeWeapon, 0));
             int Damage = 0;
             if (AnswersAttack)
             {

@@ -42,8 +42,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             // The fight panels write their own lines where the Life hints go.
             bool Fighting = Owner.IsInActionFight() || (Owner.Session != null && (Owner.Session.Practice != null || Owner.Session.Fighting));
-            bool InDungeon = (Owner.Session != null && Owner.Session.InDungeon == true);
-            if (Active && !HasWorld && !InDungeon)
+            if (Active && !HasWorld)
             {
                 SeedWorld();
                 SettleWorld();
@@ -51,7 +50,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             MapInfo Here = CurrentInfo();
             LifeSimMap HereMap = CurrentMap();
-            if (Active && HereMap != null && !InDungeon)
+            if (Active && HereMap != null)
             {
                 MapCursor.ShowTile(HereMap, Aim, MapCursor.TileOf(HereMap));
             }
@@ -68,21 +67,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     && object.ReferenceEquals(Here.MapMapContainer.ActiveMap, Map)));
             }, Owner.ZoneDraft, Owner.Session);
 
-            if (Owner.Camera != null && AimedPerson != null && !PointerMiss && (Owner.Session == null || !Owner.Session.InDungeon))
+            if (Owner.Camera != null && AimedPerson != null && !PointerMiss)
             {
                 g.End();
                 PlacedBoxDraw.HighlightPerson(g.GraphicsDevice, AimedPerson, Owner.Camera.View, Owner.Camera.Projection, ChunkOrigin.Near(Here));
                 g.Begin();
             }
 
-            if (Owner.Camera != null && !PointerMiss && Marked.Count > 0 && (Owner.Session == null || !Owner.Session.InDungeon))
+            if (Owner.Camera != null && !PointerMiss && Marked.Count > 0)
             {
                 g.End();
                 PlacedBoxDraw.Highlight(g.GraphicsDevice, Marked, Owner.Camera.View, Owner.Camera.Projection, ChunkOrigin.Near(Here));
                 g.Begin();
             }
 
-            if (Owner.Camera != null && !PointerMiss && Aimed != null && (Owner.Session == null || !Owner.Session.InDungeon))
+            if (Owner.Camera != null && !PointerMiss && Aimed != null)
             {
                 g.End();
                 PlacedBoxDraw.Ghost(g.GraphicsDevice, Aimed, Owner.Session != null && Owner.Session.LifeSelection != null, Owner.Camera.View, Owner.Camera.Projection, ChunkOrigin.Near(Here));
@@ -99,60 +98,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Who = "Nobody";
             }
-            if (Owner.Session != null && Owner.Session.InDungeon && MapManager.Home != null)
-            {
-                int Depth = 0;
-                MapManager.Home.RunFor(Owner.Session).FloorOf.TryGetValue(Owner.Session.PartyId, out Depth);
-                TextHelper.DrawText(g, "Player " + Owner.SeatIndex + "   " + Who + "   Dungeon " + (Depth + 1), new Vector2(40, 20), Color.White);
-                TextHelper.DrawText(g, "C / pad Y spells    F attacks    X / Enter / click / pad A orders target    V view    L log", new Vector2(40, 48), Color.LightGray);
-                PlayerCharacter Character;
-
-                PartyMember SelectedPartyMember = MapManager.Home.RunFor(Owner.Session).Party.Find(Owner.Session.PartyId);
-
-                if (SelectedPartyMember != null)
-                {
-                    Character = SelectedPartyMember.Body;
-                }
-                else
-                {
-                    Character = null;
-                }
-                PlayerCharacter Character2 = Character;
-
-                string RecoveryStatus2 = null;
-
-                if (Character2 != null)
-                {
-                    DungeonCharacterMind DungeonMind2 = Character2.DungeonMind;
-                    string RecoveryStatus3 = null;
-                    if (DungeonMind2 != null)
-                    {
-                        RecoveryStatus3 = DungeonMind2.RecoveryStatus;
-                    }
-                
-                    RecoveryStatus2 = RecoveryStatus3;
-                }
-
-                string RecoveryStatus4 = RecoveryStatus2;
-
-                string RecoveryStatusOrDefault;
-
-                if (RecoveryStatus4 != null)
-                {
-                    RecoveryStatusOrDefault = RecoveryStatus4;
-                }
-                else
-                {
-                    RecoveryStatusOrDefault = "";
-                }
-
-                TextHelper.DrawText(g, RecoveryStatusOrDefault, new Vector2(40, 72), Color.Gold);
-                TextHelper.DrawText(g, DungeonView.HealthText(Character), new Vector2(40, 96), Color.White);
-                TextHelper.DrawText(g, "Arrows / WASD / mouse aim    Right-drag camera    Hold Tab / D-pad Up needs", new Vector2(40, 120), Color.LightGray);
-                TextHelper.DrawText(g, Owner.Session.PracticeNote, new Vector2(40, 144), Color.Gold);
-                return;
-            }
-
             string GridLabel;
             if (Grid)
             {

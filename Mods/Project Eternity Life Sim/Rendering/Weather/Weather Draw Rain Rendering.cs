@@ -47,9 +47,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             try
             {
                 Device.Viewport = Pane;
-                DrawRainCurtains(Device, Camera, World);
+                DrawRain(Device, Camera, World);
                 DrawVolumes(Device, Camera, World);
                 SnowDraw.Draw(Device, Camera, World);
+                DrawLensDrops(Device, Camera, World);
                 DrawBolt(Device, Camera, Pane);
             }
             finally
@@ -59,8 +60,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // Rain past the simulated drops, drawn on the GPU so it keeps falling into the distance.
-        static void DrawRainCurtains(GraphicsDevice Device, Camera3D Camera, NavMapGameManager World)
+        // The falling rain. The simulated drops only tell where it splashes.
+        static void DrawRain(GraphicsDevice Device, Camera3D Camera, NavMapGameManager World)
         {
             float Rain = CameraRain(World, Camera);
             if (Rain <= 0.05f)
@@ -68,8 +69,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Vector2 Drift = DriftOf(CurtainSpeed);
-            PrecipitationParticles.Draw(Device, Camera, "Rain", Rain, new Vector3(Drift.X, -CurtainSpeed, Drift.Y));
+            Vector2 Drift = DriftOf(RainSpeed);
+            PrecipitationParticles.DrawRain(Device, Camera, Rain, new Vector3(Drift.X, -RainSpeed, Drift.Y));
+        }
+
+        // Only where rain reaches the camera.
+        static void DrawLensDrops(GraphicsDevice Device, Camera3D Camera, NavMapGameManager World)
+        {
+            Vector3 Eye = Camera.CameraPosition3D;
+            float Rain = Climate.RainOf(Forecast.Look(World, Eye.X, Eye.Z));
+            if (Rain <= LensRain || CoveredAbove(Eye.X, Eye.Z, Eye.Y))
+            {
+                return;
+            }
+
+            PrecipitationParticles.DrawLensDrops(Device, Camera, (Rain - LensRain) / (1f - LensRain));
         }
 
         static void DrawVolumes(GraphicsDevice Device, Camera3D Camera, NavMapGameManager World)
@@ -135,9 +149,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0;
             }
 
-            if (StreakVerts == null || StreakVerts.Length < (DropCap + DripCap) * 6)
+            if (StreakVerts == null || StreakVerts.Length < DripCap * 6)
             {
-                StreakVerts = new VertexPositionColorTexture[(DropCap + DripCap) * 6];
+                StreakVerts = new VertexPositionColorTexture[DripCap * 6];
             }
 
             Vector3 Eye = Camera.CameraPosition3D;
@@ -145,11 +159,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float WideRatio = RainLine.Height / (float)Math.Max(RainLine.Width, 1);
             // The streaks take the light of the sky, and the sun's where they lie toward it.
             Vector3 SkyLight = (SkyDraw.SkyAmbient * 1.6f * Bright + SkyDraw.KeyColor * 0.3f) * MathHelper.Lerp(0.3f, 1f, SkyDraw.Daylight);
-            for (int D = 0; D < Drops.Count; D++)
-            {
-                Count = WriteStreak(Drops[D], Eye, Count, WideRatio, SkyLight);
-            }
-
             for (int D = 0; D < Drips.Count; D++)
             {
                 Count = WriteStreak(Drips[D], Eye, Count, WideRatio, SkyLight);
@@ -168,39 +177,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 Center = WorldAnchor.Render(Drop.Position);
             Eye = WorldAnchor.Render(Eye);
             float Dist = (Center - Eye).Length();
-            float HalfLong;
-            float Thin;
-            int Alpha;
-            if (Drop.Drip)
-            {
-                HalfLong = MathHelper.Lerp(1.4f, 3.1f, MathHelper.Clamp((Dist - 8f) / 40f, 0f, 1f));
-                Thin = 0.55f;
-                Alpha = 128;
-            }
-            else
-            {
-                HalfLong = MathHelper.Lerp(0.7f, 2.4f, MathHelper.Clamp((Dist - 6f) / 36f, 0f, 1f));
-                if (Dist < 28f)
-                {
-                    Thin = 0.4f;
-                }
-                else
-                {
-                    Thin = 1f;
-                }
-                if (Dist < 18f)
-                {
-                    Alpha = 50;
-                }
-                else
-                {
-                    Alpha = 86;
-                }
-                if (Show > 0.05d)
-                {
-                    Alpha += 28;
-                }
-            }
+            float HalfLong = MathHelper.Lerp(1.4f, 3.1f, MathHelper.Clamp((Dist - 8f) / 40f, 0f, 1f));
+            const float Thin = 0.55f;
+            const int Alpha = 128;
 
             Vector3 TowardDrop = Center - Eye;
             float Glint = 0f;

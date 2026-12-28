@@ -44,7 +44,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private static List<SustainOrder> GetPossibleOrders(Skirmish Fight, ActiveSpell SustainedSpell)
         {
-            List<string> ListChoice = new List<string>(SustainedSpell.SustainRules.ListChoice);
+            List<string> ListChoice = SustainedSpell.GetSustainChoices();
             if (ListChoice.Count == 0)
             {
                 ListChoice.Add(string.Empty);
@@ -107,7 +107,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ListReached.Add(Order.Target);
             }
-            else if (HasArea && SustainedSpell.ListZone.Count > 0 && SustainedSpell.SustainRules.ZoneMoveFeet == 0)
+            else if (HasArea && SustainedSpell.ListZone.Count > 0 && !SustainedSpell.SustainRules.MovesZone(Order.Choice))
             {
                 ListReached = SourceSpell.GetCreaturesIn(Fight, SustainedSpell.ListZone[0].GetArea(CombatFrame.FrameOf(SustainedSpell.SpellUser)));
             }

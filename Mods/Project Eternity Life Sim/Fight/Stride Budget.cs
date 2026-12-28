@@ -24,6 +24,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly int IgnoredMoveCost;
         // Those the ground of the world alone doesn't cost it, in the terrain it favors.
         private readonly int IgnoredGroundCost;
+        // How much farther than a Medium creature the mover reaches into a zone (SpellDamageArea.GetLargerSpaceUnits).
+        private readonly float LargerSpaceUnits;
         private readonly bool RequiresClearTerrain;
         // The creatures whose space is difficult terrain for the move, as it tumbles through one of them.
         private readonly List<PlayerCharacter> ListHinderingCreature;
@@ -60,6 +62,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Remaining = Distance;
             IgnoredMoveCost = IgnoredTerrain.GetMoveCost(Mover);
             IgnoredGroundCost = Mover.Combat.WildSkills.GetIgnoredMoveCost();
+            LargerSpaceUnits = SpellDamageArea.GetLargerSpaceUnits(Mover);
             this.RequiresClearTerrain = RequiresClearTerrain;
             this.Start = Start;
             ListHinderingCreature = SpaceCrossing.GetHinderingCreatures(Mover);
@@ -72,7 +75,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (ActiveZone.Bars(Mover))
                 {
                     ListBarringZone.Add(ActiveZone);
-                    if (ActiveZone.ContainsPoint(Start, Area))
+                    if (ActiveZone.ContainsSpaceAt(Start, Area, LargerSpaceUnits))
                     {
                         ListLeavableZone.Add(ActiveZone);
                     }
@@ -303,7 +306,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (SpellZone BarringZone in ListBarringZone)
             {
-                if (!BarringZone.ContainsPoint(Point, Frame))
+                if (!BarringZone.ContainsSpaceAt(Point, Frame, LargerSpaceUnits))
                 {
                     ListLeavableZone.Remove(BarringZone);
                 }

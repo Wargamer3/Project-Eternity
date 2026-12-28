@@ -214,7 +214,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static void ConsiderPerson(PlayerCharacter Who, MapInfo Info, Vector3 Shift, Vector3 Eye)
         {
-            if (Who == null || Who.Movement.DungeonPose || Who.Animation.BodyModel == null)
+            if (Who == null || Who.Animation.BodyModel == null)
             {
                 return;
             }

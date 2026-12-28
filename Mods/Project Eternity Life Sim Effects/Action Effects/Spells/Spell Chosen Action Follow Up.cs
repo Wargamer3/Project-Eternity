@@ -18,10 +18,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.WithinSpellRange = WithinSpellRange;
         }
 
+        // The action hurts the creature its user chooses, as the bolt of a storm.
+        public override int GetAIDamage(PlayerCharacter SpellUser, PlayerCharacter Creature, StrikeDegree Degree)
+        {
+            if (!HarmsTarget)
+            {
+                return 0;
+            }
+
+            return GetAIActionDamage(SpellUser, ActionPath, Creature);
+        }
+
         public override EncounterSequence Create(Skirmish Fight, LifeSimSpellCastContext SpellCastContext, List<PlayerCharacter> ListReachedCreature)
         {
             PlayerCharacter SpellUser = SpellCastContext.LastingSpell.SpellUser;
             CastableSpell ChosenAction = new CastableSpell(SpellUser, new Spell(ActionPath), string.Empty, null, SpellCastContext.CastRank, false);
+            ChosenAction.FollowedSpell = SpellCastContext.LastingSpell;
             int RangeFeet = -1;
             if (WithinSpellRange)
             {

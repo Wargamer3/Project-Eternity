@@ -69,14 +69,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PointerPerson = null;
             PointerFurniture = null;
             ClearPointerAim();
-            if ((Owner.Session != null && Owner.Session.InDungeon == true))
-            {
-                DungeonCursorFloor = -1;
-                EnsureCamera();
-                DungeonView.Frame(Owner.Camera, MapManager.Home.RunFor(Owner.Session), Owner.Session.PartyId);
-                Owner.Session.DungeonCursorPosition = Owner.Camera.LookAtTarget;
-                return;
-            }
             PlayerCharacter Who;
             if (Owner.Session == null)
             {
@@ -129,14 +121,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Owner.EndKeys();
                 return;
             }
-
-            if (Owner.Session != null && Owner.Session.InDungeon)
-            {
-                DungeonMove(gameTime);
-                Owner.EndKeys();
-                return;
-            }
-            DungeonCursorFloor = -1;
 
             if (Owner.KeyPressed(Keys.B))
             {
@@ -291,14 +275,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SettleWorld();
         }
 
+        void InviteHome(PlayerCharacter Who)
+        {
+            PartyMember Asker = MapManager.Home.Party.Find(Owner.Session.PartyId);
+            if (Asker == null || Asker.Body == null || Who == null || Who == Asker.Body)
+            {
+                return;
+            }
+
+            int Residents = 0;
+            for (int R = 0; R < MapManager.Home.Party.Roster.Count; R++)
+            {
+                PartyMember Member = MapManager.Home.Party.Roster[R];
+                if (Member.Resident || Member.InParty)
+                {
+                    Residents++;
+                }
+            }
+
+            CharacterRelationship Bond = Asker.Body.RelationshipWith(Who);
+            if (!Social.CanInvite(Bond.Status, MapManager.Home.Stations.Beds, Residents))
+            {
+                return;
+            }
+
+            string SelectedId;
+
+            if (Who.PartyId.Length > 0)
+            {
+                SelectedId = Who.PartyId;
+            }
+            else
+            {
+                SelectedId = Who.Name;
+            }
+
+            MapManager.Home.Party.InviteHome(SelectedId, Who.Name);
+        }
+
         protected override bool PickPointerTarget(Ray Ray, float Distance, int? ConstructionFloor, bool Solids, out ChunkSurfaceHit Hit)
         {
             PointerPerson = null;
             PointerFurniture = null;
-            if ((Owner.Session != null && Owner.Session.InDungeon == true))
-            {
-                return PickDungeonPointer(Ray, Distance, out Hit);
-            }
             bool Found = base.PickPointerTarget(Ray, Distance, ConstructionFloor, Solids, out Hit);
             float Limit;
             if (Found)

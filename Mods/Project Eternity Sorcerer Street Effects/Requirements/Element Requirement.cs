@@ -180,7 +180,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private static string GetTerrainType(ElementalAffinity Affinity)
+        public static string GetTerrainType(ElementalAffinity Affinity)
         {
             switch (Affinity)
             {

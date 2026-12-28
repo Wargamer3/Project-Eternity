@@ -77,15 +77,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Position = new Vector2(PanePoint.X, PanePoint.Y);
         }
 
-        internal void Draw(CustomSpriteBatch Batch, Rectangle View, Point Pointer, bool DungeonHelp)
+        internal void Draw(CustomSpriteBatch Batch, Point Pointer)
         {
-            if (DungeonHelp)
-            {
-                Rectangle Help = new Rectangle(View.X, View.Bottom - 44, View.Width, 44);
-                WorldEditorUI.Fill(Batch, Help, new Color(18, 23, 29, 222));
-                WorldEditorUI.Label(Batch, "LS cursor   A select   B back", Help.X + 5, Help.Y, Help.Width - 10, Color.White);
-                WorldEditorUI.Label(Batch, "LB/RB tabs   D-pad scroll", Help.X + 5, Help.Y + 20, Help.Width - 10, Color.White);
-            }
             WorldEditorUI.Fill(Batch, new Rectangle(Pointer.X - 8, Pointer.Y - 2, 17, 5), Color.Black);
             WorldEditorUI.Fill(Batch, new Rectangle(Pointer.X - 2, Pointer.Y - 8, 5, 17), Color.Black);
             WorldEditorUI.Fill(Batch, new Rectangle(Pointer.X - 7, Pointer.Y, 15, 1), Color.White);

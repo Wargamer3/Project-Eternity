@@ -38,7 +38,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void Update(PlayerCharacter Owner, float Seconds)
         {
-            if (Owner.Animation.BodyModel == null || Owner.SharedMapContex == null || Owner.SharedMapContex.CurrentMapInfo == null || Owner.Movement.DungeonPose)
+            if (Owner.Animation.BodyModel == null || Owner.SharedMapContex == null || Owner.SharedMapContex.CurrentMapInfo == null)
             {
                 return;
             }

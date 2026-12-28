@@ -304,12 +304,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                if (!ActiveCharacter.Movement.DungeonPose)
-                {
-                    ActiveCharacter.Animation.PlayClipForBodyState(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
-                }
-
-                if (ActiveCharacter.Animation.BodyModel != null && !ActiveCharacter.Movement.DungeonPose)
+                ActiveCharacter.Animation.PlayClipForBodyState(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                if (ActiveCharacter.Animation.BodyModel != null)
                 {
                     if (ActiveCharacter.Animation.BodySprings != null)
                     {

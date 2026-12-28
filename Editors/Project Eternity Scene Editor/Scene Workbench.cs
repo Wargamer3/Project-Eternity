@@ -67,6 +67,9 @@ namespace ProjectEternity.Editors.SceneEditor
         // Undo steps of the open scene. Typing waits for a pause so one step holds more than a letter.
         private SceneHistory History;
         private bool TypingRecorded;
+        private readonly SceneStartCamera StartCamera;
+        // What the scene still needs to show something, told under the preview; empty for a scene that has it all.
+        private string NextStep;
         // Whether the inspector leaves out what decides when an answer is offered: the success and the failure of a button have none of it.
         private bool InspectorHidesConditions;
         private readonly Dictionary<string, SceneEvent> DicSceneEventByType;
@@ -98,6 +101,8 @@ namespace ProjectEternity.Editors.SceneEditor
             DicSceneEventByType = CinematicScene.LoadAllSceneEvents();
             History = new SceneHistory(Place.Scene, DicSceneEventByType);
             TypingRecorded = true;
+            StartCamera = new SceneStartCamera();
+            NextStep = string.Empty;
             Text = "Scene Workbench";
             ClientSize = new Size(1390, 850);
             MinimumSize = new Size(980, 680);
@@ -283,7 +288,7 @@ namespace ProjectEternity.Editors.SceneEditor
             this.FilePath = FilePath;
             if (!File.Exists(FilePath))
             {
-                Place.Scene.ListBox[0].Timeline.ListCameraCut.Add(new SceneCameraCut());
+                SceneStartCamera.AddTo(Place.Scene.ListBox[0].Timeline);
                 SaveItem(FilePath, FilePath);
             }
 
@@ -477,6 +482,7 @@ namespace ProjectEternity.Editors.SceneEditor
             {
                 ListShownTrack = Place.GetEditedTracks();
                 SelectedTimeline.ReplaceTracks(ListShownTrack);
+                SelectedTimeline.ShowUnder(Place.GetTracksUnder());
             }
 
             return ListShownTrack;
@@ -487,6 +493,7 @@ namespace ProjectEternity.Editors.SceneEditor
         /// </summary>
         private void ShowBoxes()
         {
+            NextStep = SceneNextStep.Describe(Place.ShownPath);
             BoxTab.ShowScene();
             foreach (KeyValuePair<object, TabPage> ClipTab in DicTabByClip)
             {
@@ -614,7 +621,7 @@ namespace ProjectEternity.Editors.SceneEditor
             }
             else if (BoxTab.IsButtonAnswerSelected)
             {
-                PlaybackStatus.Text = "A button always has a success and a failure. Delete the button itself to remove them.";
+                PlaybackStatus.Text = "A QTE always has a success and a failure. Delete the QTE itself to remove them.";
             }
             else
             {
@@ -686,7 +693,7 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// Asks the player for a button from the shown frame of the selected animation on. Its success and its failure come under the box, ready to be filled.
+        /// Asks the player for something to do in time, a QTE, from the shown frame of the selected animation on. Its success and its failure come under the box, ready to be filled.
         /// </summary>
         private void AddButtonPrompt(object sender, EventArgs e)
         {
@@ -894,13 +901,33 @@ namespace ProjectEternity.Editors.SceneEditor
                 return;
             }
 
-            if (!DialoguePanel.SelectedDialogue.WaitForConfirm)
+            if (!CanHavePageTimeline(DialoguePanel.SelectedDialogue))
             {
-                PlaybackStatus.Text = "Only a dialogue that waits for Continue can have a page timeline.";
                 return;
             }
 
             OpenPageTab(DialoguePanel.SelectedDialogue, DialoguePanel.SelectedPage);
+        }
+
+        /// <summary>
+        /// Whether the pages of a dialogue can move something. If they can't, the status says why.
+        /// </summary>
+        private bool CanHavePageTimeline(SceneDialogue Dialogue)
+        {
+            if (!Dialogue.WaitForConfirm)
+            {
+                PlaybackStatus.Text = "Only a dialogue that waits for Continue can have a page timeline.";
+                return false;
+            }
+
+            SceneAnswer HoldingAnswer = Place.ShownPath.GetAnswer(Place.ShownPath.GetTimeline(Dialogue));
+            if (HoldingAnswer != null && HoldingAnswer.PlaysWithScene())
+            {
+                PlaybackStatus.Text = "“" + HoldingAnswer.Text + "” plays while the scene goes on: put the movement in its box instead of a page timeline.";
+                return false;
+            }
+
+            return true;
         }
 
         private void OpenPageTab(SceneDialogue Dialogue, SceneDialoguePage Page)
@@ -933,9 +960,8 @@ namespace ProjectEternity.Editors.SceneEditor
                 return;
             }
 
-            if (!DialoguePanel.SelectedDialogue.WaitForConfirm)
+            if (!CanHavePageTimeline(DialoguePanel.SelectedDialogue))
             {
-                PlaybackStatus.Text = "Only a dialogue that waits for Continue can have a page timeline.";
                 return;
             }
 
@@ -1091,6 +1117,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 if (Place.OpenClip != null)
                 {
                     ShownTimeline.ReplaceTracks(Place.GetEditedTracks());
+                    ShownTimeline.ShowUnder(Place.GetTracksUnder());
                 }
 
                 ShowFrame();
@@ -1124,7 +1151,7 @@ namespace ProjectEternity.Editors.SceneEditor
 
             CinematicScene ClipScene = Place.GetClipScene(Place.OpenClip);
             int ShownFrame = 0;
-            if (Place.ShownPath.Route.GetRoutePart(Place.CurrentFrame).Timeline == ClipScene)
+            if (Place.ShownPath.GetEditedPart(Place.ShownPath.Route, Place.CurrentFrame).Timeline == ClipScene)
             {
                 ShownFrame = Place.ShownPath.GetNearestFrame(ClipScene, Place.CurrentFrame);
             }
@@ -1221,7 +1248,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 string QuestionName = "Answer to the dialogue";
                 if (BoxTab.IsButtonAnswerSelected)
                 {
-                    QuestionName = "“" + Answer.Text + "” of the button";
+                    QuestionName = "“" + Answer.Text + "” of the QTE";
                 }
 
                 ShowSelection(Answer, QuestionName + " at frame " + Place.ShownPath.GetAskedFrame(Answer));
@@ -2167,8 +2194,22 @@ namespace ProjectEternity.Editors.SceneEditor
             ShowSelection(StageModel, Caption);
         }
 
+        /// <summary>
+        /// Backs the camera of a new scene off to show everyone on the stage, unless it was moved by hand.
+        /// </summary>
+        private void PlaceStartCamera()
+        {
+            if (StartCamera.IsUntouched(Place.Scene))
+            {
+                PreviewNeedsReload = true;
+                ReloadPreview();
+                StartCamera.Place(Place.Scene, Preview.GetStagePose());
+            }
+        }
+
         private void MarkStageEdited(object sender, EventArgs e)
         {
+            PlaceStartCamera();
             MainTimeline.ReplaceTracks(Place.GetSceneTracks());
             MarkEdited();
         }
@@ -2379,6 +2420,11 @@ namespace ProjectEternity.Editors.SceneEditor
             {
                 MainTimeline.ReplaceTracks(Place.GetSceneTracks());
                 StageTab.RefreshList();
+            }
+
+            if (SelectedTimeline == null && StageModelSelected)
+            {
+                PlaceStartCamera();
             }
 
             if (sender == Inspector && SelectedTimeline != null && SelectedTimeline.SelectedTrack != null)
@@ -2883,7 +2929,7 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             List<int> ListSelectedPlace = Place.ShownPath.GetPlace(BoxTab.SelectedAnswer);
-            SceneRoutePart FramePart = Place.ShownPath.Route.GetRoutePart(Place.CurrentFrame);
+            SceneRoutePart FramePart = Place.ShownPath.GetEditedPart(Place.ShownPath.Route, Place.CurrentFrame);
             int BoxFrame = FramePart.GetTimelineFrame(Place.CurrentFrame);
             SceneBox FrameBox = Place.ShownPath.GetSameBox(Place.ShownPath.GetBox(FramePart.Timeline), RestoredScene, ref BoxFrame);
             SceneWorkbenchTrack SelectedTrack = null;
@@ -3214,6 +3260,10 @@ namespace ProjectEternity.Editors.SceneEditor
             else if (Place.OpenClip != null)
             {
                 PlaybackStatus.Text += "   Box frame " + Place.GetEditedFrame();
+                if (SelectedTimeline.ShowsUnder)
+                {
+                    PlaybackStatus.Text += "   In gray: what the scene plays meanwhile";
+                }
             }
 
             if (Preview.ChoosingAnswer)
@@ -3226,7 +3276,12 @@ namespace ProjectEternity.Editors.SceneEditor
             }
             else if (Playing && Preview.AskedPrompt != null)
             {
-                PlaybackStatus.Text += "   Click the preview to press " + Preview.AskedPrompt.Button + " (" + Preview.PromptPressCount + " of " + Preview.AskedPrompt.PressCount + ")";
+                int DonePercent = Convert.ToInt32(Preview.PromptShare * 100);
+                PlaybackStatus.Text += "   Click the preview to do it: " + SceneBoxLayout.GetPromptName(Preview.AskedPrompt) + " (" + DonePercent + "% done)";
+            }
+            else if (!Playing && NextStep.Length > 0)
+            {
+                PlaybackStatus.Text += "   " + NextStep;
             }
 
             MainTimeline.ShowFrame(Place.CurrentFrame, Place.ShownPath.Route.FrameCount);
@@ -3235,7 +3290,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 SelectedTimeline.ShowFrame(Place.GetEditedFrame(), Place.GetClipScene(Place.OpenClip).FrameCount);
             }
 
-            SceneRoutePart FramePart = Place.ShownPath.Route.GetRoutePart(Place.CurrentFrame);
+            SceneRoutePart FramePart = Place.ShownPath.GetEditedPart(Place.ShownPath.Route, Place.CurrentFrame);
             BoxTab.ShowFrame(Place.ShownPath.GetBox(FramePart.Timeline), FramePart.GetTimelineFrame(Place.CurrentFrame));
         }
 

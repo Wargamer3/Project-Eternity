@@ -184,11 +184,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Start;
         }
 
+        // Straight toward the destination, as far as the distance goes, over whoever is there. Null when a wall, a hole or a high step is in the way.
+        private static EncounterGroundMovement PlanStraightWay(OverworldEncounter Encounter, PlayerCharacter Mover, Vector3 Destination, float Distance)
+        {
+            Vector3 Way = Destination - Mover.Position;
+            Way.Z = 0f;
+            float Length = Way.Length();
+            if (Length > Distance)
+            {
+                Way *= Distance / Length;
+                Length = Distance;
+            }
+
+            Vector3 Start = ArenaGround.GetWorldPosition(Mover);
+            List<Vector3> ListGroundPoint = OpenGround.GetPoints(Mover, Start, Start + Way);
+            if (ListGroundPoint.Count == 0)
+            {
+                return null;
+            }
+
+            PathSegment StraightSegment = new PathSegment();
+            StraightSegment.Polyline.Add(Mover.Position);
+            foreach (Vector3 GroundPoint in ListGroundPoint)
+            {
+                StraightSegment.Polyline.Add(ArenaGround.GetLocalPosition(Mover, GroundPoint));
+            }
+
+            List<PathSegment> ListSegment = new List<PathSegment>();
+            ListSegment.Add(StraightSegment);
+            SpaceCrossing Crossing = SpaceCrossing.GetCrossingToward(Encounter.Fight, Mover, Destination);
+            EncounterGroundMovement Movement = new EncounterGroundMovement(Encounter.Fight, Mover, ListSegment, CombatFrame.FrameOf(Mover), 0f, Crossing);
+            Movement.SpentUnits = Length;
+            return Movement;
+        }
+
         // A Stride or a Travel, as far as its distance goes on the way to the destination.
         private static EncounterSequence BeginGroundMove(OverworldEncounter Encounter, GrantedMove Move, GrantedMoveRules.Moves Kind, Vector3 Destination)
         {
             PlayerCharacter Mover = Move.Mover;
-            EncounterGroundMovement Movement = Encounter.PlanGroundMove(Mover, Destination, Move.GetDistanceUnits(Kind), Move.FollowsSpeed());
+            EncounterGroundMovement Movement = null;
+            if (Move.Rules.PrefersStraightWay)
+            {
+                Movement = PlanStraightWay(Encounter, Mover, Destination, Move.GetDistanceUnits(Kind));
+            }
+
+            if (Movement == null)
+            {
+                Movement = Encounter.PlanGroundMove(Mover, Destination, Move.GetDistanceUnits(Kind), Move.FollowsSpeed());
+            }
+
             if (Movement == null || !GrantedMoveEnding.CheckEnd(Encounter, Move, Movement.GetEnd()))
             {
                 return null;
@@ -203,6 +247,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Move.GroundMovement = Movement;
             Move.Crossing = Movement.Crossing;
             Move.SpentUnits = Movement.SpentUnits;
+            Movement.Pace = Move.Rules.Pace;
             if (Move.Rules.IsSneak)
             {
                 Report(Encounter, Mover, "Sneak");

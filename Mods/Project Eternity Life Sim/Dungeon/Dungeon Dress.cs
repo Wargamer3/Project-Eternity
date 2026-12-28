@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
-using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -9,6 +8,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // How many times the gold of another chest the one of a lair holds.
         const int LairGold = 3;
+        // However large the floor is.
+        const int MostCaptives = 4;
+        const int MostExplorers = 4;
 
         public static void Fill(DungeonFloor Floor, int Seed)
         {
@@ -22,51 +24,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (Floor.GenerationVersion != 0)
-            {
-                FillCurrent(Floor, Seed, Wing); Floor.Populated = true; return;
-            }
-            Random Rng = new Random(Seed);
-            int[] ArrayDistance = EntryDistances(Floor);
-            List<DungeonCell> ListOpen = new List<DungeonCell>();
-            for (int C = 0; C < Floor.Cells.Length; C++)
-            {
-                DungeonCell Cell = Floor.Cells[C];
-                if (Cell.Role == DungeonRole.Floor && ArrayDistance[C] >= 3 && (Floor.DownX < 0 || Math.Abs(Cell.X - Floor.DownX) + Math.Abs(Cell.Y - Floor.DownY) >= 3))
-                {
-                    ListOpen.Add(Cell);
-                }
-            }
-
-            List<DungeonCell> ListEncounter = new List<DungeonCell>();
-            foreach (Rectangle ActiveRoom in Floor.Rooms)
-            {
-                if (ActiveRoom.Contains(Floor.EntryX, Floor.EntryY))
-                {
-                    continue;
-                }
-
-                List<DungeonCell> ListCandidates = ListOpen.FindAll(ActiveCell => ArrayDistance[ActiveCell.Y * Floor.Width + ActiveCell.X] >= 6 && ActiveCell.X > ActiveRoom.Left
-                    && ActiveCell.X < ActiveRoom.Right - 1 && ActiveCell.Y > ActiveRoom.Top && ActiveCell.Y < ActiveRoom.Bottom - 1);
-                if (ListCandidates.Count > ListEncounter.Count)
-                {
-                    ListEncounter = ListCandidates;
-                }
-            }
-
-            if (Floor.Rooms.Count == 0)
-            {
-                ListEncounter = ListOpen.FindAll(ActiveCell => ArrayDistance[ActiveCell.Y * Floor.Width + ActiveCell.X] >= 6);
-            }
-
-            Place(Floor, ListEncounter, Rng, DungeonPersonKind.Monster, "Goblin", 3, Wing);
-            ListOpen.RemoveAll(ActiveCell => Floor.Spawns.Exists(ActiveSpawn => Math.Abs(ActiveCell.X - ActiveSpawn.X) + Math.Abs(ActiveCell.Y - ActiveSpawn.Y) < 2));
-            Place(Floor, ListOpen, Rng, DungeonPersonKind.Explorer, "Wanderer", 1, Wing);
-            Place(Floor, ListOpen, Rng, DungeonPersonKind.Captive, "Captive", 1, Wing);
-        }
-
-        static void FillCurrent(DungeonFloor Floor, int Seed, int Wing)
-        {
+            Floor.Populated = true;
             Random Random = new Random(Seed);
             int[] ArrayDistance = EntryDistances(Floor);
             List<DungeonCell> ListOpen = new List<DungeonCell>();
@@ -78,6 +36,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
         
+            // Nobody waits in the middle of nowhere.
+            if (Floor.GetLand() != null)
+            {
+                ListOpen.RemoveAll(Cell => Cell.RoomId < 0);
+            }
+
             FillDrawnRooms(Floor, Wing, Random);
             // Nobody else goes where the drawing says who waits.
             ListOpen.RemoveAll(Cell => Cell.RoomId >= 0 && HoldsSomeone(Floor.RoomDetails[Cell.RoomId]));
@@ -92,11 +56,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Place(Floor, ListCandidates, Random, DungeonPersonKind.Monster, "Guard " + R, Math.Clamp(Room.Bounds.Width * Room.Bounds.Height / 36 + Floor.Index / 3, 1, 4), Wing);
                 }
-                else if (Room.Purpose == DungeonPurpose.Rescue)
+                else if (Room.Purpose == DungeonPurpose.Rescue && CountPeople(Floor, DungeonPersonKind.Captive) < MostCaptives)
                 {
                     Place(Floor, ListCandidates, Random, DungeonPersonKind.Captive, "Captive " + R, 1, Wing);
                 }
-                else if (Room.Purpose == DungeonPurpose.Rest || Room.Purpose == DungeonPurpose.Shrine)
+                else if ((Room.Purpose == DungeonPurpose.Rest || Room.Purpose == DungeonPurpose.Shrine) && CountPeople(Floor, DungeonPersonKind.Explorer) < MostExplorers)
                 {
                     Place(Floor, ListCandidates, Random, DungeonPersonKind.Explorer, "Wanderer " + R, 1, Wing);
                 }
@@ -139,6 +103,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Place(Floor, ListOpen, Random, DungeonPersonKind.Explorer, "Wanderer", 1, Wing);
             }
+        }
+
+        static int CountPeople(DungeonFloor Floor, DungeonPersonKind Kind)
+        {
+            int PeopleCount = 0;
+            foreach (DungeonSpawn WaitingSpawn in Floor.Spawns)
+            {
+                if (WaitingSpawn.Kind == Kind)
+                {
+                    PeopleCount++;
+                }
+            }
+
+            return PeopleCount;
         }
 
         // Puts those and what is drawn in the rooms drawn by hand where they are drawn.
@@ -205,12 +183,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Spawn.Body = Spellcast.Unlisted(Spawn.Name);
             if (Kind == DungeonPersonKind.Monster)
             {
-                Spawn.Model = "Goth Coco.glb";
-                if (Order % 2 == 0)
-                {
-                    Spawn.Model = "Jester.glb";
-                }
-
                 Spawn.Purse = 8 + Floor.Index;
                 if ((Floor.Index + Order) % 4 == 0)
                 {
@@ -230,7 +202,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Spawn.HP = Spawn.Body.CurrentHP;
-            Spawn.Body.Position = new Vector3((Cell.X + 0.5f) * DungeonView.Cell, (Cell.Y + 0.5f) * DungeonView.Cell, Cell.Height * DungeonView.Rise);
             return Spawn;
         }
 

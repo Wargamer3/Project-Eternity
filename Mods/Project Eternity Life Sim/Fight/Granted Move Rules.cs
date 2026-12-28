@@ -41,8 +41,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // an enemy the mover sees.
         public enum Endings { Anywhere, NextToEnemy, NextToTarget, EnemyInReach, OnGround, Safe, InFollowedDirection, Downhill, AcrossTarget, AwayFromEnemies, BehindCover }
 
-        // Who makes a move that is part of a spell: its user, or each creature it affects.
-        public enum Movers { SpellUser, AffectedCreatures }
+        // Who makes a move that is part of a spell: its user, each creature it affects, or the images it keeps in the fight.
+        public enum Movers { SpellUser, AffectedCreatures, Images }
 
         // How the destination is decided. Drawn: the mover picks several, one of which is drawn at random. KeptForLater: the ones it picks are kept with the spell, and it
         // doesn't move yet. KeptSpace: the next of those, then the space it left with the first. OutOfTheWay: the nearest space out of that of the creature it leaves. The
@@ -60,7 +60,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AwayFromSpellUser,
             // Only for the allies that make room (MakingRoom).
             [Browsable(false)]
-            OutOfTheWay
+            OutOfTheWay,
+            // Another creature the spell this action goes on with was cast at.
+            TowardOtherTarget,
+            // The image the spell keeps in the fight, or the middle of its zone, as a treasure or a tree that draws the creature.
+            TowardSpellPlace
         }
 
         // The creatures whose space the mover can pass through, without ending its move there (SpaceCrossing). EnemiesByAthletics: the enemies on the way whose Fortitude
@@ -79,6 +83,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How many times the distance goes for one move, as several Strides made as one, and whether the way must be a straight line.
         public int MoveCount;
         public bool IsStraight;
+        // How many times faster than its walk the body goes along the ground. 0 for its own pace.
+        public float Pace;
+        // The Stride goes straight over open ground, and only looks for a way around when something stands in it.
+        public bool PrefersStraightWay;
         // The Stride is a Sneak: a Stealth check comes as it ends.
         public bool IsSneak;
         // The move along the ground is a Crawl: its mover makes it prone, and stays prone.

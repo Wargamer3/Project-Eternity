@@ -101,13 +101,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             OrderCues(Playback.PlayingRoute);
             foreach (SceneCameraFocus FocusCue in ListCue)
             {
-                if (FocusCue.Frame > Playback.Frame)
-                {
-                    return;
-                }
-
                 // A scene played after this one is not read by the stage: the engine blurs it.
-                if (FocusCue.CameraName == CameraCut.CameraName && FocusCue.Blur <= 0)
+                if (FocusCue.IsPlaying(Playback.Frame) && FocusCue.CameraName == CameraCut.CameraName && FocusCue.Blur <= 0)
                 {
                     ApplyCue(Playback, FocusCue, View, ArrayGameCue);
                 }
@@ -126,7 +121,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             foreach (SceneCameraFocus FocusCue in Route.ListCameraFocus)
             {
                 int CueIndex = ListCue.Count;
-                while (CueIndex > 0 && ListCue[CueIndex - 1].Frame > FocusCue.Frame)
+                while (CueIndex > 0 && !FocusCue.TakesOver(ListCue[CueIndex - 1]))
                 {
                     CueIndex--;
                 }

@@ -48,14 +48,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Existing;
             }
             DungeonRun Run = new DungeonRun();
-            bool AdoptSavedRun = Count == 0 && Home.Dungeon != null && Home.Dungeon.Floors.Count > 0;
-            if (AdoptSavedRun)
-            {
-                Run = Home.Dungeon;
-                Home.Dungeon = null;
-            }
             Run.Party = Home.Party;
-            Run.EntranceId = Id;
             if (DicSaved.TryGetValue(Id, out byte[] Snapshot))
             {
                 using BinaryReader Reader = new BinaryReader(new MemoryStream(Snapshot, false));
@@ -71,7 +64,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DungeonSnapshot.Read(Reader.ReadBytes(Snapshot.Length - DrawingPosition - sizeof(int) - DrawingLength), Run);
                 DicSaved.Remove(Id);
             }
-            else if (!AdoptSavedRun)
+            else
             {
                 Run.ChooseLayout(BitConverter.ToInt32(Id.ToByteArray(), 0) & int.MaxValue);
                 Run.Wing = Biomes.Wing(Area, Home);
@@ -80,7 +73,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Run;
         }
 
-        internal void Write(BinaryWriter Writer, bool IncludeOccupants)
+        internal void Write(BinaryWriter Writer)
         {
             Writer.Write(Count);
             foreach (KeyValuePair<Guid, byte[]> SavedEntrance in DicSaved)
@@ -91,7 +84,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             foreach (KeyValuePair<Guid, DungeonRun> OpenEntrance in DicOpen)
             {
-                byte[] Snapshot = DungeonSnapshot.Write(OpenEntrance.Value, IncludeOccupants);
+                byte[] Snapshot = DungeonSnapshot.Write(OpenEntrance.Value);
                 byte[] ArrayDrawing = GetDrawingBytes(OpenEntrance.Value);
                 Writer.Write(OpenEntrance.Key.ToByteArray());
                 Writer.Write(DrawingPosition + sizeof(int) + ArrayDrawing.Length + Snapshot.Length);
@@ -125,15 +118,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Array.Copy(Snapshot, ArrayWithDrawing, DrawingPosition);
             Array.Copy(Snapshot, DrawingPosition, ArrayWithDrawing, DrawingPosition + sizeof(int), Snapshot.Length - DrawingPosition);
             return ArrayWithDrawing;
-        }
-
-        internal void OpenSaved(HouseholdState Home)
-        {
-            List<Guid> ListEntranceId = new List<Guid>(DicSaved.Keys);
-            foreach (Guid Id in ListEntranceId)
-            {
-                OpenRun(Id, Home, null);
-            }
         }
 
         internal void Read(BinaryReader Reader, bool HasDrawings)

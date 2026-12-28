@@ -12,11 +12,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int SecondTargetFeet;
         // Every other enemy this close to the user is caught too. 0 for none.
         public int UserFeet;
+        // The spell jumps from each creature to another enemy this far from it, as a lightning bolt. 0 for one that doesn't.
+        public int JumpFeet;
 
         public void Clear()
         {
             SecondTargetFeet = 0;
             UserFeet = 0;
+            JumpFeet = 0;
         }
 
         public void Extend(int SecondTargetFeet, int UserFeet)
@@ -29,6 +32,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             return SecondTargetFeet > 0 && Creature != MainTarget && IsFoe(Fight, SpellUser, Creature)
                 && CombatFrame.Distance(MainTarget, Creature) <= OverworldEncounter.GetReachUnits(MainTarget, Creature, SecondTargetFeet);
+        }
+
+        // True when the spell can jump from the last of the creatures to this one, which it hasn't struck yet.
+        public bool IsNextJump(Skirmish Fight, PlayerCharacter SpellUser, List<PlayerCharacter> ListStruckCreature, PlayerCharacter Creature)
+        {
+            PlayerCharacter LastCreature = ListStruckCreature[ListStruckCreature.Count - 1];
+            return !ListStruckCreature.Contains(Creature) && IsFoe(Fight, SpellUser, Creature)
+                && CombatFrame.Distance(LastCreature, Creature) <= OverworldEncounter.GetReachUnits(LastCreature, Creature, JumpFeet) && Fight.HasLineOfEffect(LastCreature, Creature);
         }
 
         // The chosen creatures, then every other enemy near the user.

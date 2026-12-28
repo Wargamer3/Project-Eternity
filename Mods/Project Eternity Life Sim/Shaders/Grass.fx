@@ -55,13 +55,15 @@ struct VSOut
     float3 World : TEXCOORD4;
     // The share of the sky the blade's root sees, read once per corner.
     float Sky : TEXCOORD5;
-    float3 GroundColor : COLOR0;
+    // How much of its own color the leaf keeps, in a.
+    float4 GroundColor : COLOR0;
 };
 
-float3 GrassAlbedo(float3 leaf, float3 ground, float height)
+// Where the meadow has a color of its own, the leaf takes more of it from the ground: ground.a is the share of its own it may keep.
+float3 GrassAlbedo(float3 leaf, float4 ground, float height)
 {
     float value = dot(leaf, float3(0.27, 0.62, 0.11));
-    return lerp(leaf, ground * (0.35 + 1.45 * value), lerp(0.88, 0.36, saturate(height)));
+    return lerp(leaf, ground.rgb * (0.35 + 1.45 * value), max(lerp(0.88, 0.36, saturate(height)), 1.0 - ground.a));
 }
 
 void ApplyFootsteps(inout float3 Place, float3 Root, float Above)
@@ -124,7 +126,7 @@ VSOut VS(VSIn input)
     output.Normal = input.Normal;
     output.Uv = input.Uv;
     output.Bend = input.Bend.x;
-    output.GroundColor = input.GroundColor.rgb;
+    output.GroundColor = input.GroundColor;
     output.World = Place;
     output.Sky = SkyOpen(Place);
     float FarBent = distance(Place.xz, Eye.xz);
@@ -201,7 +203,7 @@ MeadowOut MeadowVS(MeadowIn input)
     }
     float3 TurfNormal = normalize(float3(-input.BasisSlope.z, 1, -input.BasisSlope.w));
     float Sunlight = 0.60 + 0.40 * saturate(dot(TurfNormal, SunDir));
-    float3 Albedo = GrassAlbedo(input.Color.rgb, input.GroundColor.rgb, input.Bend.x) * (0.89 + 0.11 * sin(Wave * 1.3) + Gust * Above * 0.05);
+    float3 Albedo = GrassAlbedo(input.Color.rgb, input.GroundColor, input.Bend.x) * (0.89 + 0.11 * sin(Wave * 1.3) + Gust * Above * 0.05);
     output.Tint = Albedo * Ambient * SkyOpen(Place);
     output.SunTint = Albedo * SunColor * Sunlight;
     output.World = Place;

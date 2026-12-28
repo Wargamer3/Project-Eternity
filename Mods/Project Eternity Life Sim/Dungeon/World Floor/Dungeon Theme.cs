@@ -1,13 +1,16 @@
 using System.Collections.Generic;
+using FMOD;
 using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // What the rooms of a dungeon are like: how they are dug, what they are built of, what lights and fills them, and which creatures live there. A generated dungeon has one
-    // from its first floor to its last, and each room of a drawn one has its own.
+    // What the rooms of a dungeon are like: how they are dug, what they are built of, what lights and fills them, and which creatures live there. The style of a generated dungeon
+    // says which ones its floors have, and each room of a drawn one has its own.
     public sealed class DungeonTheme
     {
         static readonly DungeonTheme[] ArrayTheme = new DungeonTheme[] { CreateCrypt(), CreateCavern(), CreateTemple(), CreateFortress() };
+        // Those under the open sky.
+        static readonly DungeonTheme[] ArrayOpenTheme = new DungeonTheme[] { CreatePlain() };
         // The dungeons saved without their theme have one of the first.
         const int FormerThemeCount = 3;
 
@@ -21,7 +24,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // What its rooms are on a drawn floor.
         public readonly Color SheetColor;
         public readonly DungeonArchitect Architect;
+        // Null under the open sky, where the land takes its place.
         public readonly DungeonMasonry Masonry;
+        // Null for the themes closed by rock.
+        public readonly LandShape Land;
+        // What its walls do to the sounds.
+        public readonly SoundSystem.EchoRooms Echo;
         // The model of the stairs to the floor above.
         public readonly string StairsUpModel;
         // The furniture people drink healing water from.
@@ -34,12 +42,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<DungeonRoomKind> ListRoomKind;
         readonly string[] ArrayCreatureTrait;
 
-        DungeonTheme(string Name, Color SheetColor, DungeonArchitect Architect, DungeonMasonry Masonry, string StairsUpModel, string[] ArrayCreatureTrait)
+        DungeonTheme(string Name, Color SheetColor, DungeonArchitect Architect, DungeonMasonry Masonry, LandShape Land, SoundSystem.EchoRooms Echo, string StairsUpModel, string[] ArrayCreatureTrait)
         {
             this.Name = Name;
             this.SheetColor = SheetColor;
             this.Architect = Architect;
             this.Masonry = Masonry;
+            this.Land = Land;
+            this.Echo = Echo;
             this.StairsUpModel = StairsUpModel;
             this.ArrayCreatureTrait = ArrayCreatureTrait;
             FountainName = Name + " Fountain";
@@ -51,7 +61,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Straight rooms and narrow halls of old stone, by candlelight, where the dead are laid.
         static DungeonTheme CreateCrypt()
         {
-            DungeonTheme Crypt = new DungeonTheme("Crypt", new Color(98, 112, 142), new CryptArchitect(), new GothicMasonry(), ModelRoot + "Dungeon HD/Dungeon Stairs 1.glb", new string[]
+            DungeonTheme Crypt = new DungeonTheme("Crypt", new Color(98, 112, 142), new CryptArchitect(), new GothicMasonry(), null, SoundSystem.EchoRooms.Hall, ModelRoot + "Dungeon HD/Dungeon Stairs 1.glb", new string[]
             {
                 "Undead", "Spirit",
             });
@@ -62,7 +72,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Rock with no straight line in it, lit by what grows there.
         static DungeonTheme CreateCavern()
         {
-            DungeonTheme Cavern = new DungeonTheme("Cavern", new Color(124, 94, 72), new CavernArchitect(), new CavernMasonry(), ModelRoot + "Dungeon Cavern/Cavern Stairs Up.glb", new string[]
+            DungeonTheme Cavern = new DungeonTheme("Cavern", new Color(124, 94, 72), new CavernArchitect(), new CavernMasonry(), null, SoundSystem.EchoRooms.Cave, ModelRoot + "Dungeon Cavern/Cavern Stairs Up.glb", new string[]
             {
                 "Aberration", "Beast", "Boggard", "Caligni", "Dero", "Elemental", "Fungus", "Goblin", "Kobold", "Ooze", "Orc", "Troll", "Xulgath",
             });
@@ -74,7 +84,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Round halls, slanted ways and columns of carved sandstone, by the light of great fires.
         static DungeonTheme CreateTemple()
         {
-            DungeonTheme Temple = new DungeonTheme("Temple", new Color(168, 144, 92), new TempleArchitect(), new TempleMasonry(), ModelRoot + "Dungeon Temple/Temple Stairs Up.glb", new string[]
+            DungeonTheme Temple = new DungeonTheme("Temple", new Color(168, 144, 92), new TempleArchitect(), new TempleMasonry(), null, SoundSystem.EchoRooms.Vault, ModelRoot + "Dungeon Temple/Temple Stairs Up.glb", new string[]
             {
                 "Celestial", "Construct", "Dragon", "Fiend", "Kholo", "Monitor", "Serpentfolk",
             });
@@ -85,7 +95,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Great halls of rubble and oak, by torchlight, where a garrison eats, sleeps and forges.
         static DungeonTheme CreateFortress()
         {
-            DungeonTheme Fortress = new DungeonTheme("Fortress", new Color(150, 106, 82), new FortressArchitect(), new FortressMasonry(), ModelRoot + "Dungeon Fortress/Fortress Stairs Up.glb", new string[]
+            DungeonTheme Fortress = new DungeonTheme("Fortress", new Color(150, 106, 82), new FortressArchitect(), new FortressMasonry(), null, SoundSystem.EchoRooms.Hall, ModelRoot + "Dungeon Fortress/Fortress Stairs Up.glb", new string[]
             {
                 "Construct", "Giant", "Goblin", "Hobgoblin", "Kobold", "Orc", "Troll",
             });
@@ -93,10 +103,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Fortress;
         }
 
-        // What a new dungeon with this seed is like, for whoever doesn't choose.
-        public static DungeonTheme GetTheme(int Seed)
+        // A meadow between banks of rock, with woods and mountains behind them.
+        static DungeonTheme CreatePlain()
         {
-            return ArrayTheme[(Seed & int.MaxValue) % ArrayTheme.Length];
+            LandShape Meadow = new LandShape(4f, 1.9f, 4.2f, 10f, 150f, 0.6f, 0.035f);
+            return new DungeonTheme("Plain", new Color(112, 138, 84), new PlainArchitect(), null, Meadow, SoundSystem.EchoRooms.None, ModelRoot + "Dungeon Entrance/Dungeon Entrance.glb", new string[]
+            {
+                "Beast", "Fey", "Giant", "Goblin", "Hobgoblin", "Orc", "Plant", "Troll",
+            });
         }
 
         // What a dungeon that was saved without its theme is like.
@@ -105,7 +119,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ArrayTheme[(Seed & int.MaxValue) % FormerThemeCount];
         }
 
-        // The one a dungeon or a drawn room was saved with.
+        // The one a kind of room is for: the path of the kind starts with it.
+        public static DungeonTheme GetThemeOf(string RoomKindPath)
+        {
+            return GetNamedTheme(RoomKindPath.Split('/')[0]);
+        }
+
+        // The one a drawn room was saved with.
         public static DungeonTheme GetNamedTheme(string Name)
         {
             foreach (DungeonTheme Theme in ArrayTheme)
@@ -116,12 +136,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            foreach (DungeonTheme OpenTheme in ArrayOpenTheme)
+            {
+                if (OpenTheme.Name == Name)
+                {
+                    return OpenTheme;
+                }
+            }
+
             return null;
         }
 
+        // Those closed by rock, which go together on a floor.
         public static List<DungeonTheme> GetThemes()
         {
             return new List<DungeonTheme>(ArrayTheme);
+        }
+
+        public static List<DungeonTheme> GetOpenThemes()
+        {
+            return new List<DungeonTheme>(ArrayOpenTheme);
         }
 
         // Whether the furniture is a lamp of some dungeon.

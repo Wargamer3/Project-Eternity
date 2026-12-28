@@ -160,6 +160,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListClearedSquare.Add(Square);
         }
 
+        // Clears the squares of each piece of the area the square is in.
+        public void ClearAreaAt(SpellDamageArea Area, Point Square)
+        {
+            foreach (SpellDamageArea AreaPiece in Area.GetPieces())
+            {
+                if (AreaPiece.Contains(Vector3.Lerp(GetCenter(Square), AreaPiece.Origin, .01f)))
+                {
+                    List<Point> ListPieceSquare = new List<Point>();
+                    AddPieceSquares(ListPieceSquare, AreaPiece);
+                    ListClearedSquare.AddRange(ListPieceSquare);
+                }
+            }
+        }
+
         public bool HasCreature(PlayerCharacter Creature)
         {
             return DicSquareByCreature.ContainsKey(Creature);

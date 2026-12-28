@@ -67,7 +67,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             // The world moves bodies only once one of them is there, as that of a player's character.
             bool HasBody = Mover.Movement.PhysicsDriven || Partner.Movement.PhysicsDriven;
-            return HasBody && !Mover.Movement.IgnoreTownSolids && !Partner.Movement.IgnoreTownSolids && Mover.Movement.Physics == Partner.Movement.Physics
+            return HasBody && Mover.Movement.Physics == Partner.Movement.Physics
                 && Mover.Movement.Physics.IsTraversalStepClear(Mover, Mover.Position, Mover.Position + MoverOffset, Partner)
                 && Partner.Movement.Physics.IsTraversalStepClear(Partner, Partner.Position, Partner.Position + PartnerOffset, Mover);
         }

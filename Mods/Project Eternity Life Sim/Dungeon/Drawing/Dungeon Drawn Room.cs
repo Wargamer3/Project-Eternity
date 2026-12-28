@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The one that was saved with this name: a theme, or the path of a kind of room, which starts with its theme. A kind whose file is gone leaves the theme.
         public static DungeonDrawnRoom GetNamedRoom(string Name)
         {
-            DungeonTheme NamedTheme = DungeonTheme.GetNamedTheme(Name.Split(FolderSeparator)[0]);
+            DungeonTheme NamedTheme = DungeonTheme.GetThemeOf(Name);
             return new DungeonDrawnRoom(NamedTheme, NamedTheme.GetNamedRoomKind(Name));
         }
 

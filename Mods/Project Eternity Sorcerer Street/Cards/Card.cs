@@ -302,6 +302,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Texture2D sprEnchantMultiple;
 
         public Texture2D sprCreature;
+        public Texture2D sprDiscardedCard;
 
         public readonly Dictionary<string, Texture2D> DicIconByName;
 
@@ -310,6 +311,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public CardSymbols()
         {
             DicIconByName = new Dictionary<string, Texture2D>();
+        }
+
+        public Texture2D GetRarityIcon(Card.CardRarities Rarity)
+        {
+            switch (Rarity)
+            {
+                case Card.CardRarities.Normal:
+                    return sprRarityN;
+
+                case Card.CardRarities.Strange:
+                    return sprRarityS;
+
+                case Card.CardRarities.Rare:
+                    return sprRarityR;
+
+                default:
+                    return sprRarityE;
+            }
         }
 
         public static void Load(ContentManager Content)
@@ -329,7 +348,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Symbols.sprMenuHP = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Icons/Text/HP");
             Symbols.sprMenuMHP = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Icons/Text/MHP");
 
-            Symbols.sprRarityE = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Icons/Rarity/Rare");
+            Symbols.sprRarityE = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Icons/Rarity/Extra");
             Symbols.sprRarityN = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Icons/Rarity/Normal");
             Symbols.sprRarityR = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Icons/Rarity/Rare");
             Symbols.sprRarityS = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Icons/Rarity/Strange");
@@ -341,6 +360,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Symbols.sprSpellsSingle = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Icons/Spell single");
             Symbols.sprSpellsMultiple = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Icons/Spell Multiple");
+
+            Symbols.sprDiscardedCard = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Icons/Card Icon");
 
             Symbols.sprEnchantSingle = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Icons/Enchant Single");
             Symbols.sprEnchantMultiple = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Icons/Enchant Multiple");
@@ -538,7 +559,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Texture2D sprCard;
 
         public readonly string Path;
+        public readonly string AssetPath;//Its file, its picture and its voice in the Content folder, without extension
         public readonly string CardType;
+        public readonly RaisedCreature RaisedCreature;//null for a card that its owner did not raise.
         public readonly string Category = string.Empty;//The series of the card, the first folder of its path
         public string Name;
         public string Description;
@@ -567,6 +590,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const int InfoDescriptionY = 168;
         public const int InfoTypeIconY = 59;
         public const int InfoIconX = 402;
+        private const int InfoConditionX = 129;
+        private const int InfoConditionY = 131;
+        private const int InfoConditionWidth = 36;
 
         public Card()
             : this("None", "None")
@@ -574,9 +600,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         protected Card(string Path, string CardType)
+            : this(Path, CardType, GetAssetPath(CardType, Path), null)
+        {
+        }
+
+        protected Card(string Path, string CardType, string AssetPath, RaisedCreature RaisedCreature)
         {
             this.Path = Path;
             this.CardType = CardType;
+            this.AssetPath = AssetPath;
+            this.RaisedCreature = RaisedCreature;
             string[] ArrayPathSection = Path.Split('/');
             if (ArrayPathSection.Length > 1)
             {
@@ -596,11 +629,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public static string GetAssetPath(string CardType, string Path)
+        {
+            return "Sorcerer Street/" + CardType + " Cards/" + Path;
+        }
+
         public static void Init()
         {
             DicCardsByType.TryAdd(CreatureCard.CreatureCardType, new Dictionary<string, Card>());
             DicCardsByType.TryAdd(ItemCard.ItemCardType, new Dictionary<string, Card>());
             DicCardsByType.TryAdd(SpellCard.SpellCardType, new Dictionary<string, Card>());
+        }
+
+        /// <summary>
+        /// A raised creature has no card file. Its path gives this card from now on, in place of the one it gave before the creature changed.
+        /// </summary>
+        public static void SetRaisedCreatureCard(CreatureCard RaisedCreatureCard)
+        {
+            DicCardsByType[CreatureCard.CreatureCardType][RaisedCreatureCard.Path] = RaisedCreatureCard;
         }
 
         public static Card LoadCard(string Path)
@@ -783,11 +829,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawString(fntCardInfo, Name, new Vector2(WindowX + 40 * Ratio, WindowY + 24 * Ratio), SorcererStreetMap.TextColor);
             g.DrawString(fntCardInfo, AddSeries(CardType), new Vector2(WindowX + 40 * Ratio, WindowY + 60 * Ratio), SorcererStreetMap.TextColor);
 
-            Texture2D sprRarity = GetRarityIcon(Symbols);
-            if (sprRarity != null)
-            {
-                MenuHelper.DrawIcon(g, sprRarity, new Vector2(WindowX + InfoIconX * Ratio, WindowY + 23 * Ratio));
-            }
+            MenuHelper.DrawIcon(g, Symbols.GetRarityIcon(Rarity), new Vector2(WindowX + InfoIconX * Ratio, WindowY + 23 * Ratio));
 
             DrawInfoValue(g, fntCardInfo, Symbols.sprMenuG, ActivePlayer.GetFinalCardCost(this, Map), new Vector2(WindowX + 39 * Ratio, WindowY + 131 * Ratio));
 
@@ -814,31 +856,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return CardText + " (" + Category + ")";
         }
 
-        private Texture2D GetRarityIcon(CardSymbols Symbols)
-        {
-            switch (Rarity)
-            {
-                case CardRarities.Normal:
-                    return Symbols.sprRarityN;
-
-                case CardRarities.Strange:
-                    return Symbols.sprRarityS;
-
-                case CardRarities.Rare:
-                    return Symbols.sprRarityR;
-
-                case CardRarities.Extra:
-                    return Symbols.sprRarityE;
-            }
-
-            return null;
-        }
-
         protected static void DrawInfoValue(CustomSpriteBatch g, SpriteFont fntCardInfo, Texture2D sprIcon, int Value, Vector2 Position)
         {
             float Ratio = Constants.Height / 720f;
             MenuHelper.DrawIcon(g, sprIcon, Position);
             g.DrawStringVerticallyAligned(fntCardInfo, Value.ToString(), Position + new Vector2(21, 18) * Ratio, SorcererStreetMap.TextColor);
+        }
+
+        /// <summary>
+        /// What using the card needs besides its cost, drawn after it.
+        /// </summary>
+        protected static void DrawConditionIcons(CustomSpriteBatch g, List<Texture2D> ListConditionIcon, float OffsetX, float OffsetY)
+        {
+            float Ratio = Constants.Height / 720f;
+            for (int I = 0; I < ListConditionIcon.Count; ++I)
+            {
+                MenuHelper.DrawIcon(g, ListConditionIcon[I], new Vector2((InfoWindowX + InfoConditionX + InfoConditionWidth * I) * Ratio + OffsetX, (InfoWindowY + InfoConditionY) * Ratio + OffsetY));
+            }
         }
 
         protected static void DrawTypeIcon(CustomSpriteBatch g, Texture2D sprIcon, float OffsetX, float OffsetY)

@@ -840,7 +840,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            IsKeyFramed = Area == Areas.Keyboard && HandRestY >= 230f;
+            IsKeyFramed = Area == Areas.Keyboard && HandRestY >= 234f;
             if (State == States.FadeIn || State == States.FadeOut)
             {
                 return;

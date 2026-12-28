@@ -22,6 +22,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            if (Move.Mover.Combat.IsIncarnate)
+            {
+                return IncarnateAI.ChooseDepartureMove(Encounter, Move);
+            }
+
             List<GrantedMoveRules.Moves> ListPossibleMove = GrantedMoveStart.GetPossibleMoves(Encounter, Move);
             if (ListPossibleMove.Contains(GrantedMoveRules.Moves.Stand))
             {

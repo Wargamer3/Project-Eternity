@@ -327,7 +327,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             g.Begin();
             Layout();
             UI.Draw(g, Table, Input.Pointer);
-            Input.DrawPadPointer(g, UI.View, false);
+            Input.DrawPadPointer(g);
             g.End();
             g.Scale = PaneScale;
             g.Begin();

@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly PlayerCharacter PassThrough;
 
         public ForcedDisplacement(PlayerCharacter Mover, PlayerCharacter MovedCreature, float DistanceFeet, Vector3 Landing, PlayerCharacter PassThrough)
-            : base(Mover, MovedCreature, DistanceFeet)
+            : base(Mover, MovedCreature, DistanceFeet, false)
         {
             this.Landing = Landing;
             this.PassThrough = PassThrough;

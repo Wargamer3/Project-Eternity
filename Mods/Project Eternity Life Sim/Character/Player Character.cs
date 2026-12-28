@@ -198,7 +198,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Dictionary<PlayerCharacter, CharacterRelationship> DicRelationshipByCharacter;
 
         public readonly CharacterRendering Rendering;
-        public DungeonCharacterMind DungeonMind { get; internal set; }
         // Set while a scene plays the character.
         public SceneHold SceneHold { get; internal set; }
         public readonly CharacterHealthRecovery HealthRecovery;
@@ -2368,7 +2367,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Animation.AdvanceBodyLoad();
             TimedActivity.Update();
             ActiveSpells.AdvanceWorldTime();
-            if (DungeonMind != null || SceneHold != null)
+            if (SceneHold != null)
             {
                 return;
             }
@@ -2380,6 +2379,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Movement.BedRest.Advance(this, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 Movement.Pickup.Advance(this, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                Movement.GroundMoves.Update(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 if (Movement.HandingItem)
                 {
                     Movement.Handover.Advance(this, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));

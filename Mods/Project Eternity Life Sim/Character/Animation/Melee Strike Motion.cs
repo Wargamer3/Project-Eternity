@@ -27,13 +27,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private static readonly MeleeStrikeMotion ProneOneHanded = new MeleeStrikeMotion("Prone Strike One Handed", .42f);
         private static readonly MeleeStrikeMotion ProneTwoHanded = new MeleeStrikeMotion("Prone Strike Two Handed", .42f);
 
+        // These are in create_reaching_strikes.py: on a foe farther than an arm and its weapon reach, a step as long as the leg goes;
+        private static readonly MeleeStrikeMotion LungingUnarmed = new MeleeStrikeMotion("Lunge Unarmed", .44f);
+        private static readonly MeleeStrikeMotion LungingOneHanded = new MeleeStrikeMotion("Lunge One Handed", .46f);
+        private static readonly MeleeStrikeMotion LungingTwoHanded = new MeleeStrikeMotion("Lunge Two Handed", .52f);
+        // on one that looks away and doesn't know the attacker is there, a hand over its mouth or a shaft against its throat;
+        private static readonly MeleeStrikeMotion AmbushUnarmed = new MeleeStrikeMotion("Ambush Unarmed", .60f);
+        private static readonly MeleeStrikeMotion AmbushOneHanded = new MeleeStrikeMotion("Ambush One Handed", .60f);
+        private static readonly MeleeStrikeMotion AmbushTwoHanded = new MeleeStrikeMotion("Ambush Two Handed", .66f);
+        // and at the end of a leap, the weapon raised on the way. The body is already in the middle of these clips (LeapMotion.RaisedSeconds).
+        private static readonly MeleeStrikeMotion LeapingOneHanded = new MeleeStrikeMotion("Leaping Strike One Handed", .14f, LeapMotion.RaisedSeconds);
+        private static readonly MeleeStrikeMotion LeapingTwoHanded = new MeleeStrikeMotion("Leaping Strike Two Handed", .14f, LeapMotion.RaisedSeconds);
+
         public readonly string ClipName;
+        // From where the clip starts to the blow.
         public readonly float ContactSeconds;
+        // Where the clip starts.
+        public readonly float StartSeconds;
 
         private MeleeStrikeMotion(string ClipName, float ContactSeconds)
+            : this(ClipName, ContactSeconds, 0f)
+        {
+        }
+
+        private MeleeStrikeMotion(string ClipName, float ContactSeconds, float StartSeconds)
         {
             this.ClipName = ClipName;
             this.ContactSeconds = ContactSeconds;
+            this.StartSeconds = StartSeconds;
+        }
+
+        // The creature struck was held from behind: its body shows it.
+        public bool CatchesFromBehind()
+        {
+            return this == AmbushUnarmed || this == AmbushOneHanded || this == AmbushTwoHanded;
         }
 
         // The body strikes the way its attack is made, and with the weapon in one or two hands the way its group and its damage type are used.
@@ -45,7 +72,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             // The arm that wears its weapon punches with it.
-            if (StrikeWeapon.GetShownVisual() != null && StrikeWeapon.GetShownVisual().IsWorn())
+            if (IsWorn(StrikeWeapon))
             {
                 return UnarmedStrike;
             }
@@ -128,6 +155,76 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return GetMotion(StrikeWeapon);
+        }
+
+        // A weapon in hand comes down from above at the end of a leap made to Strike.
+        public static bool IsRaisedInLeap(Weapon HeldWeapon)
+        {
+            return HeldWeapon != null && HeldWeapon.WeaponType == Weapon.WeaponTypes.Melee && !IsBodyAttack(HeldWeapon) && !IsWorn(HeldWeapon);
+        }
+
+        public static MeleeStrikeMotion GetRaisedMotion(Weapon StrikeWeapon)
+        {
+            if (!IsRaisedInLeap(StrikeWeapon))
+            {
+                return Kick;
+            }
+
+            if (StrikeWeapon.HandType == Weapon.HandTypes.TwoHands)
+            {
+                return LeapingTwoHanded;
+            }
+            return LeapingOneHanded;
+        }
+
+        // A foe a step too far for the usual blow. A creature keeps the way its body attacks.
+        public static MeleeStrikeMotion GetLungingMotion(Weapon StrikeWeapon)
+        {
+            if (IsBodyAttack(StrikeWeapon) || IsWorn(StrikeWeapon))
+            {
+                if (IsStrikeOfHands(StrikeWeapon))
+                {
+                    return LungingUnarmed;
+                }
+                return GetMotion(StrikeWeapon);
+            }
+
+            if (StrikeWeapon.HandType == Weapon.HandTypes.TwoHands)
+            {
+                return LungingTwoHanded;
+            }
+            return LungingOneHanded;
+        }
+
+        // A foe that looks away and doesn't know the attacker is there. A creature keeps the way its body attacks.
+        public static MeleeStrikeMotion GetAmbushMotion(Weapon StrikeWeapon)
+        {
+            if (IsBodyAttack(StrikeWeapon) || IsWorn(StrikeWeapon))
+            {
+                if (IsStrikeOfHands(StrikeWeapon))
+                {
+                    return AmbushUnarmed;
+                }
+                return GetMotion(StrikeWeapon);
+            }
+
+            if (StrikeWeapon.HandType == Weapon.HandTypes.TwoHands)
+            {
+                return AmbushTwoHanded;
+            }
+            return AmbushOneHanded;
+        }
+
+        // A punch or a kick, which the hands can do as well.
+        private static bool IsStrikeOfHands(Weapon StrikeWeapon)
+        {
+            MeleeStrikeMotion UsualMotion = GetMotion(StrikeWeapon);
+            return UsualMotion == UnarmedStrike || UsualMotion == Kick;
+        }
+
+        private static bool IsWorn(Weapon StrikeWeapon)
+        {
+            return StrikeWeapon.GetShownVisual() != null && StrikeWeapon.GetShownVisual().IsWorn();
         }
 
         // A creature that lies on the ground is struck there.

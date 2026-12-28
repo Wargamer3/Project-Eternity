@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int SleepHitPointsPerLevel;
         private const double NightHours = 8d;
 
-        private bool CanRecoverHealth => !Character.LivesByMaster() && !Character.Combat.Incapacitated && Character.MaxHP > 0 && Character.DungeonMind == null && !Character.Movement.DungeonPose && !Character.Combat.IsInCombat;
+        private bool CanRecoverHealth => !Character.LivesByMaster() && !Character.Combat.Incapacitated && Character.MaxHP > 0 && !Character.Combat.IsInCombat;
 
         internal CharacterHealthRecovery(PlayerCharacter Character)
         {
@@ -61,7 +61,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Out of a fight, an unconscious creature that is neither dying nor dead wakes up with 1 HP once the time has passed.
         internal void AdvanceWaking(double GameHours)
         {
-            if (Character.LivesByMaster() || Character.CurrentHP > 0 || Character.MaxHP <= 0 || Character.Combat.Dead || Character.Combat.Dying || Character.Combat.IsInCombat || Character.DungeonMind != null)
+            if (Character.LivesByMaster() || Character.CurrentHP > 0 || Character.MaxHP <= 0 || Character.Combat.Dead || Character.Combat.Dying || Character.Combat.IsInCombat)
             {
                 UnconsciousHours = 0d;
                 return;

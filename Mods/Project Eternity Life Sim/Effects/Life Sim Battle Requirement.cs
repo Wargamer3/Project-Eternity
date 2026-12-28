@@ -93,10 +93,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string SpellSpaceCrossedRequirementName = "Life Sim Spell Space Crossed";
         public const string SpellUserPassesCreatureRequirementName = "Life Sim Spell User Passes Creature";
         public const string SpellZoneMoveStartRequirementName = "Life Sim Spell Zone Move Start";
+        public const string SpellZoneStrikeStartRequirementName = "Life Sim Spell Zone Strike Start";
+        public const string SpellZoneCastStartRequirementName = "Life Sim Spell Zone Cast Start";
         public const string SpellZoneMovedRequirementName = "Life Sim Spell Zone Moved";
         public const string SpellUserTurnEndRequirementName = "Life Sim Spell User Turn End";
         public const string SpellUserTurnStartRequirementName = "Life Sim Spell User Turn Start";
         public const string SpellEndRequirementName = "Life Sim Spell End";
+        public const string SpellGuardDestroyedRequirementName = "Life Sim Spell Guard Destroyed";
+        public const string SpellStopsAttackRequirementName = "Life Sim Spell Stops Attack";
+        public const string SpellConditionWorkedOffRequirementName = "Life Sim Spell Condition Worked Off";
         public const string SpellDismissRequirementName = "Life Sim Spell Dismiss";
         public const string SpellZoneTurnStartRequirementName = "Life Sim Spell Zone Turn Start";
         public const string SpellZoneTurnEndRequirementName = "Life Sim Spell Zone Turn End";

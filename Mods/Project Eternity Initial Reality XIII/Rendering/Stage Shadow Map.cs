@@ -160,7 +160,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             SceneShadow ActiveShadow = null;
             foreach (SceneShadow ShadowCue in Route.ListShadow)
             {
-                if (ShadowCue.ModelName == ModelName && ShadowCue.Frame <= Frame && (ActiveShadow == null || ShadowCue.Frame >= ActiveShadow.Frame))
+                if (ShadowCue.ModelName == ModelName && ShadowCue.IsPlaying(Frame) && ShadowCue.TakesOver(ActiveShadow))
                 {
                     ActiveShadow = ShadowCue;
                 }

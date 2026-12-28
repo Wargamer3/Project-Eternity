@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Encounter.Action.GetBrain(Companion).HastenDecision();
             }
 
-            Fighter.Notify(GetCall(Encounter, FacedFoe, Order));
+            Fighter.Notify(GetCall(Encounter, ListCompanion, FacedFoe, Order));
         }
 
         // The player goes on with another character: those that stayed close to the one it leaves stay close to the new one, and the one it leaves follows the order the new one had.
@@ -95,11 +95,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The characters of its group on their feet that no player drives.
+        // Those of its group on their feet that no player drives.
         private static List<PlayerCharacter> GetCompanions(PlayerOverseer Player, OverworldEncounter Encounter, PlayerCharacter DrivenCharacter)
         {
             List<PlayerCharacter> ListCompanion = new List<PlayerCharacter>();
-            foreach (PlayerCharacter Member in Player.Session.Assigned)
+            foreach (PlayerCharacter Member in Player.Session.GetOrderedGroup())
             {
                 if (Member != DrivenCharacter && Member.CurrentHP > 0 && !ActionCombat.HasPlayer(Member) && Encounter.Fight.Bodies.Contains(Member))
                 {
@@ -129,8 +129,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        private static string GetCall(OverworldEncounter Encounter, PlayerCharacter FacedFoe, Orders Order)
+        // A lone companion is called by its name.
+        private static string GetCall(OverworldEncounter Encounter, List<PlayerCharacter> ListCompanion, PlayerCharacter FacedFoe, Orders Order)
         {
+            if (ListCompanion.Count == 1)
+            {
+                return GetNamedCall(Encounter, ListCompanion[0].Name, FacedFoe, Order);
+            }
+
             switch (Order)
             {
                 case Orders.AttackTarget:
@@ -144,6 +150,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 default:
                     return "Fight as you like!";
+            }
+        }
+
+        private static string GetNamedCall(OverworldEncounter Encounter, string CompanionName, PlayerCharacter FacedFoe, Orders Order)
+        {
+            switch (Order)
+            {
+                case Orders.AttackTarget:
+                    return CompanionName + ", on " + Encounter.GetTurnName(FacedFoe) + "!";
+
+                case Orders.StayClose:
+                    return CompanionName + ", stay close to me!";
+
+                case Orders.FallBack:
+                    return CompanionName + ", fall back!";
+
+                default:
+                    return CompanionName + ", fight as you like!";
             }
         }
     }

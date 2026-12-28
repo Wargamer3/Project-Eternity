@@ -112,16 +112,25 @@ namespace ProjectEternity.Core.Scene
             int BoxRouteFrame = BoxRoute.GetRouteFrame(SplitBox.Timeline, 0);
             // The movements are followed on a copy, since the keys of the box change.
             CinematicScene FollowedTimeline = CreateCopy(SplitBox.Timeline, DicSceneEventByType);
-            for (int P = 0; P < BoxRoute.ListRoutePart.Count; P++)
+            ReplaceTimeline(BoxRoute.ListRoutePart, SplitBox.Timeline, FollowedTimeline);
+            foreach (SceneLayer PlayedLayer in BoxRoute.ListLayer)
             {
-                SceneRoutePart BoxPart = BoxRoute.ListRoutePart[P];
-                if (BoxPart.Timeline == SplitBox.Timeline)
-                {
-                    BoxRoute.ListRoutePart[P] = new SceneRoutePart(FollowedTimeline, BoxPart.TimelineFrame, BoxPart.StartFrame, BoxPart.Frame);
-                }
+                ReplaceTimeline(PlayedLayer.Timeline.ListRoutePart, SplitBox.Timeline, FollowedTimeline);
             }
 
             return new SceneBoxSplitter(FollowedTimeline, BoxRoute, BoxRouteFrame, DicSceneEventByType);
+        }
+
+        private static void ReplaceTimeline(List<SceneRoutePart> ListRoutePart, CinematicScene Timeline, CinematicScene NewTimeline)
+        {
+            for (int P = 0; P < ListRoutePart.Count; P++)
+            {
+                SceneRoutePart PlayedPart = ListRoutePart[P];
+                if (PlayedPart.Timeline == Timeline)
+                {
+                    ListRoutePart[P] = new SceneRoutePart(NewTimeline, PlayedPart.TimelineFrame, PlayedPart.StartFrame, PlayedPart.Frame);
+                }
+            }
         }
 
         private void AddWaits()
@@ -144,7 +153,7 @@ namespace ProjectEternity.Core.Scene
 
                 foreach (SceneAnswer DialogueAnswer in Dialogue.ListAnswer)
                 {
-                    if (DialogueAnswer.Destination == SceneAnswer.Destinations.ContinueScene)
+                    if (DialogueAnswer.Destination == SceneAnswer.Destinations.ContinueScene && !DialogueAnswer.PlaysWithScene())
                     {
                         AddMovedTracks(DicAnswerTrackByFrame, Dialogue.Frame, DialogueAnswer.Timeline);
                     }
@@ -191,7 +200,7 @@ namespace ProjectEternity.Core.Scene
 
                 foreach (SceneAnswer DialogueAnswer in Dialogue.ListAnswer)
                 {
-                    if (DialogueAnswer.Destination == SceneAnswer.Destinations.ContinueScene)
+                    if (DialogueAnswer.Destination == SceneAnswer.Destinations.ContinueScene && !DialogueAnswer.PlaysWithScene())
                     {
                         AddMovedTracks(DicAnswerTrackByFrame, FrameBeforeTimeline, DialogueAnswer.Timeline);
                     }
@@ -213,7 +222,7 @@ namespace ProjectEternity.Core.Scene
 
                 foreach (SceneAnswer PromptAnswer in PromptChoice.ListAnswer)
                 {
-                    if (PromptAnswer.Destination == SceneAnswer.Destinations.ContinueScene)
+                    if (PromptAnswer.Destination == SceneAnswer.Destinations.ContinueScene && !PromptAnswer.PlaysWithScene())
                     {
                         AddMovedTracks(DicAnswerTrackByFrame, LeftFrame, PromptAnswer.Timeline);
                     }
@@ -227,6 +236,14 @@ namespace ProjectEternity.Core.Scene
             foreach (SceneRoutePart PlayedPart in Route.GetRouteParts())
             {
                 SetPlayedTimeline.Add(PlayedPart.Timeline);
+            }
+
+            foreach (SceneLayer PlayedLayer in Route.ListLayer)
+            {
+                foreach (SceneRoutePart LayerPart in PlayedLayer.Timeline.GetRouteParts())
+                {
+                    SetPlayedTimeline.Add(LayerPart.Timeline);
+                }
             }
 
             return SetPlayedTimeline;

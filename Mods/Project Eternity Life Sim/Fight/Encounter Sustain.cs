@@ -39,7 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Encounter.Fight.Report(new CombatLogLine().AddCombatant(SustainedSpell.SpellUser).AddText(" " + SustainedSpell.Sustain()));
-                if (SustainedSpell.SustainRules.ZoneMoveFeet > 0 && SustainedSpell.ListZone.Count > 0)
+                if (SustainedSpell.SustainRules.MovesZone(Order.Choice) && SustainedSpell.ListZone.Count > 0)
                 {
                     ZoneMove = new EncounterZoneMove(Encounter.Fight, SustainedSpell);
                 }
@@ -111,6 +111,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Moves.EndFlights();
             Encounter.FinishSustain(SustainedSpell, Order);
             Moves.EndSpellWithoutNeededMove(SustainedSpell);
+            if (SustainedSpell.EndsAfterMoves)
+            {
+                SustainedSpell.SpellUser.ActiveSpells.EndSpell(SustainedSpell);
+            }
+
             IsComplete = true;
         }
     }

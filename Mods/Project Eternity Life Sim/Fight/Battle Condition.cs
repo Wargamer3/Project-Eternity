@@ -307,7 +307,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int C = Combat.Conditions.Count - 1; C >= 0; C--)
             {
                 ActiveCondition Condition = Combat.Conditions[C];
-                if (Condition.Clock != "Start" || Condition.Rounds <= 0)
+                if (Condition.Clock != "Start" || Condition.Rounds <= 0 || !ConditionRules.IsTimePassing(Combat, Condition))
                 {
                     continue;
                 }

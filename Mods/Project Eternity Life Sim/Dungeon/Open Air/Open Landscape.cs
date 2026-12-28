@@ -1,0 +1,263 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Microsoft.Xna.Framework;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // The land an open dungeon floor stands on, past the edge of the map: a square one kilometer wide with the floor in its middle. The chunks around people take their ground and their
+    // trees from it, and all of it shows in the distance.
+    public sealed class OpenLandscape
+    {
+        // A whole number of forest tiles.
+        public const float Size = 1024f * PracticeMath.UnitsPerMeter;
+        const int FarSamples = 1025;
+        const float FarSpacing = Size / (FarSamples - 1);
+        // How far apart the samples of a chunk's ground are, at least, and how many of them a side has at most.
+        const float FinestSpacing = 16f;
+        const int MostSamples = 257;
+        // Trees grow in staggered rows this far apart.
+        const float TreeSpacing = 124f;
+        const float SteepestTreeSlope = 0.75f;
+        // How large the woods and their glades are, in meters, and where on the waves of both they begin.
+        const float WoodLength = 105f;
+        const float GladeLength = 27f;
+        const float WoodStart = 0.06f;
+        const float WoodFringe = 0.16f;
+        // No tree stands this near to the banks, in meters: the far ground draws them too coarsely, and roots would show out of the rock.
+        const float BareEdge = 4.5f;
+        // From the ground up, in meters: where the shore trees end, where the pines begin and where nothing grows any more.
+        const float LowestTree = 1.6f;
+        const float PineStart = 24f;
+        const float TreeLine = 56f;
+        // No tree stands this many cells from a trail or from the walls of a place, nor closer.
+        const int TreeGap = 2;
+
+        public readonly OpenLand Ground;
+        public readonly FarGround FarGround;
+        public readonly LandLook Look;
+        // Its first corner in the world, and the first corner of the floor.
+        readonly Vector2 Corner;
+        readonly Vector2 FloorOrigin;
+        readonly float ChunkSize;
+        readonly DungeonFloor Floor;
+        readonly LandShape Shape;
+        // The trees of each chunk, in the coordinates of the chunk.
+        readonly Dictionary<Point, List<ScatterSpot>> DicTreeByChunk;
+
+        public OpenLandscape(DungeonFloor Floor, LandShape Shape, Vector2 Corner, float ChunkSize)
+        {
+            this.Floor = Floor;
+            this.Shape = Shape;
+            this.Corner = Corner;
+            this.ChunkSize = ChunkSize;
+            FloorOrigin = GetFloorOrigin(Floor, Corner);
+            Ground = new OpenLand(Floor, Shape, Corner - FloorOrigin, Corner + new Vector2(Size) - FloorOrigin);
+            FarGround = new FarGround();
+            Look = new LandLook(Floor, Ground, FloorOrigin);
+            DicTreeByChunk = new Dictionary<Point, List<ScatterSpot>>();
+            float[] ArrayHeight = CreateFarGround();
+            PlantTrees(ArrayHeight);
+        }
+
+        // The floor in the middle of the land.
+        public static Vector2 GetFloorOrigin(DungeonFloor Floor, Vector2 Corner)
+        {
+            return Corner + (new Vector2(Size) - new Vector2(Floor.Width, Floor.Height) * DungeonKit.CellSize) * 0.5f;
+        }
+
+        public bool IsNear(Vector2 WorldMin, Vector2 WorldMax)
+        {
+            return WorldMax.X >= Corner.X && WorldMax.Y >= Corner.Y && WorldMin.X <= Corner.X + Size && WorldMin.Y <= Corner.Y + Size;
+        }
+
+        // The chunk's own share of the land.
+        public void LayGround(MapInfo Info)
+        {
+            float Spacing = MathF.Max(FinestSpacing, ChunkSize / (MostSamples - 1));
+            HeightField Field = new HeightField();
+            Field.SamplesX = Convert.ToInt32(ChunkSize / Spacing) + 1;
+            Field.SamplesZ = Field.SamplesX;
+            Field.Spacing = Spacing;
+            Field.Heights = new float[Field.SamplesX * Field.SamplesZ];
+            Field.Blends = new Vector4[Field.Heights.Length];
+            Vector2 ChunkCorner = new Vector2(Info.ChunkX, Info.ChunkZ) * ChunkSize - FloorOrigin;
+            // One more sample on each side, for the slopes of the chunk's edges.
+            int Around = Field.SamplesX + 2;
+            float[] ArrayHeight = new float[Around * Around];
+            Parallel.For(0, Around, delegate (int Row)
+            {
+                for (int C = 0; C < Around; C++)
+                {
+                    ArrayHeight[Row * Around + C] = Ground.GetHeight(ChunkCorner.X + (C - 1) * Spacing, ChunkCorner.Y + (Row - 1) * Spacing);
+                }
+            });
+            Parallel.For(0, Field.SamplesZ, delegate (int Row)
+            {
+                for (int C = 0; C < Field.SamplesX; C++)
+                {
+                    int Middle = (Row + 1) * Around + C + 1;
+                    int Sample = Field.Index(C, Row);
+                    float Slope = new Vector2(ArrayHeight[Middle + 1] - ArrayHeight[Middle - 1], ArrayHeight[Middle + Around] - ArrayHeight[Middle - Around]).Length() / (Spacing * 2f);
+                    Field.Heights[Sample] = ArrayHeight[Middle];
+                    Field.Blends[Sample] = Ground.GetPaint(ChunkCorner.X + C * Spacing, ChunkCorner.Y + Row * Spacing, ArrayHeight[Middle], Slope);
+                }
+            });
+
+            Field.Rebuild();
+            Info.Heights = Field;
+            Info.Landscape = this;
+            Info.Forest = new ForestRecipe();
+            Info.Forest.SetName = "CommonTree";
+            Info.Forest.Density = 1f;
+            Info.Forest.MaxSlope = SteepestTreeSlope;
+        }
+
+        public List<ScatterSpot> GetTrees(MapInfo Info)
+        {
+            if (DicTreeByChunk.TryGetValue(new Point(Info.ChunkX, Info.ChunkZ), out List<ScatterSpot> ListTree))
+            {
+                return new List<ScatterSpot>(ListTree);
+            }
+
+            return new List<ScatterSpot>();
+        }
+
+        // The horizon draws its trees from the forest canopy, like those of the map.
+        public void Show()
+        {
+            foreach (KeyValuePair<Point, List<ScatterSpot>> ChunkTrees in DicTreeByChunk)
+            {
+                ForestCanopy.AddTrees(new Vector2(ChunkTrees.Key.X, ChunkTrees.Key.Y) * ChunkSize, ChunkTrees.Value);
+            }
+        }
+
+        public void Release()
+        {
+            FarGround.Release();
+            Look.Release();
+            ForestCanopy.RemoveTiles(Corner, Corner + new Vector2(Size));
+        }
+
+        float[] CreateFarGround()
+        {
+            float[] ArrayHeight = new float[FarSamples * FarSamples];
+            Color[] ArrayPaint = new Color[ArrayHeight.Length];
+            float[] ArrayWater = new float[ArrayHeight.Length];
+            Vector2 FirstPoint = Corner - FloorOrigin;
+            Parallel.For(0, FarSamples, delegate (int Row)
+            {
+                for (int C = 0; C < FarSamples; C++)
+                {
+                    int Sample = Row * FarSamples + C;
+                    ArrayHeight[Sample] = Ground.GetHeight(FirstPoint.X + C * FarSpacing, FirstPoint.Y + Row * FarSpacing);
+                    ArrayWater[Sample] = ArrayHeight[Sample] - HorizonSheet.DryDepth;
+                }
+            });
+            Parallel.For(0, FarSamples, delegate (int Row)
+            {
+                for (int C = 0; C < FarSamples; C++)
+                {
+                    int Sample = Row * FarSamples + C;
+                    ArrayPaint[Sample] = new Color(Ground.GetPaint(FirstPoint.X + C * FarSpacing, FirstPoint.Y + Row * FarSpacing, ArrayHeight[Sample], GetFarSlope(ArrayHeight, C, Row)));
+                }
+            });
+            FarGround.Hold(FarSamples, FarSamples, Corner.X, Corner.Y, FarSpacing, FarSpacing, ArrayHeight, ArrayPaint, ArrayWater);
+            return ArrayHeight;
+        }
+
+        static float GetFarSlope(float[] ArrayHeight, int Column, int Row)
+        {
+            int Left = Math.Max(0, Column - 1);
+            int Right = Math.Min(FarSamples - 1, Column + 1);
+            int Up = Math.Max(0, Row - 1);
+            int Down = Math.Min(FarSamples - 1, Row + 1);
+            float Across = (ArrayHeight[Row * FarSamples + Right] - ArrayHeight[Row * FarSamples + Left]) / (Right - Left);
+            float Along = (ArrayHeight[Down * FarSamples + Column] - ArrayHeight[Up * FarSamples + Column]) / (Down - Up);
+            return MathF.Sqrt(Across * Across + Along * Along) / FarSpacing;
+        }
+
+        void PlantTrees(float[] ArrayHeight)
+        {
+            const int Rolls = 1000;
+            int SiteCount = Convert.ToInt32(Size / TreeSpacing) - 1;
+            for (int R = 0; R < SiteCount; R++)
+            {
+                for (int S = 0; S < SiteCount; S++)
+                {
+                    int Hash = Floor.VisualHash(S + SiteCount, R);
+                    Vector2 Site = new Vector2(S + (R % 2) * 0.5f + 0.1f + Hash % 80 * 0.01f, R + 0.1f + Hash / 80 % 80 * 0.01f) * TreeSpacing;
+                    // Whole units: the same sums in the chunk and in the canopy give the same place.
+                    Site = new Vector2(MathF.Floor(Site.X), MathF.Floor(Site.Y));
+                    int Column = Convert.ToInt32(Site.X / FarSpacing);
+                    int Row = Convert.ToInt32(Site.Y / FarSpacing);
+                    float Elevation = ArrayHeight[Row * FarSamples + Column] / PracticeMath.UnitsPerMeter;
+                    if (Elevation < LowestTree || Elevation > TreeLine || GetFarSlope(ArrayHeight, Column, Row) > SteepestTreeSlope)
+                    {
+                        continue;
+                    }
+
+                    Vector2 FloorPoint = Site + Corner - FloorOrigin;
+                    if (Hash / 6400 % Rolls < GetTreeShare(FloorPoint) * Rolls)
+                    {
+                        PlantTree(Site + Corner, FloorPoint, Hash, Elevation > PineStart + Hash % 9);
+                    }
+                }
+            }
+        }
+
+        void PlantTree(Vector2 WorldPoint, Vector2 FloorPoint, int Hash, bool IsHigh)
+        {
+            // Its roots are a little under the ground, which the far view draws less finely.
+            const float RootDepth = 3f;
+            Point ChunkPlace = new Point(Convert.ToInt32(MathF.Floor(WorldPoint.X / ChunkSize)), Convert.ToInt32(MathF.Floor(WorldPoint.Y / ChunkSize)));
+            if (!DicTreeByChunk.TryGetValue(ChunkPlace, out List<ScatterSpot> ListTree))
+            {
+                ListTree = new List<ScatterSpot>();
+                DicTreeByChunk.Add(ChunkPlace, ListTree);
+            }
+
+            Vector2 LocalPoint = WorldPoint - ChunkPlace.ToVector2() * ChunkSize;
+            ListTree.Add(ForestScatter.CreateWildTree(new Vector3(LocalPoint, Ground.GetHeight(FloorPoint.X, FloorPoint.Y) - RootDepth), Hash, IsHigh));
+        }
+
+        // Woods past the banks, with wide openings between them that show the mountains, and a few trees by themselves elsewhere.
+        float GetTreeShare(Vector2 FloorPoint)
+        {
+            float Edge = Ground.GetEdge(FloorPoint.X, FloorPoint.Y);
+            Vector2 Place = FloorPoint / PracticeMath.UnitsPerMeter;
+            float Woods = LandNoise.Get(Place.X / WoodLength + 11f, Place.Y / WoodLength) * 0.8f + LandNoise.Get(Place.X / GladeLength, Place.Y / GladeLength) * 0.3f;
+            Woods = MathHelper.Clamp((Woods - WoodStart) / WoodFringe, 0f, 1f);
+            if (Edge > 0f)
+            {
+                return MathHelper.Clamp((Edge - BareEdge) / 6f, 0f, 1f) * MathHelper.Lerp(Shape.LoneTreeShare, Shape.WoodShare, Woods);
+            }
+
+            // The ground in the middle of a cell next to the edge is still open.
+            Point TreeCell = new Point(Convert.ToInt32(MathF.Floor(FloorPoint.X / DungeonKit.CellSize)), Convert.ToInt32(MathF.Floor(FloorPoint.Y / DungeonKit.CellSize)));
+            if (IsNearPeople(TreeCell))
+            {
+                return 0f;
+            }
+
+            return Shape.LoneTreeShare * (0.4f + Woods);
+        }
+
+        bool IsNearPeople(Point TreeCell)
+        {
+            for (int Y = TreeCell.Y - TreeGap; Y <= TreeCell.Y + TreeGap; Y++)
+            {
+                for (int X = TreeCell.X - TreeGap; X <= TreeCell.X + TreeGap; X++)
+                {
+                    DungeonCell NearCell = Floor.At(X, Y);
+                    if (NearCell != null && (NearCell.RoomId >= 0 || NearCell.Reserved))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+    }
+}

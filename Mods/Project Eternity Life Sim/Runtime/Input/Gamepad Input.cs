@@ -127,6 +127,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Pad != null && Pad.IsButtonDown(Buttons.A);
         }
 
+        public bool RunHeld()
+        {
+            return Pad != null && Pad.IsButtonDown(Buttons.LeftStick);
+        }
+
+        public bool CrouchHeld()
+        {
+            return Pad != null && Pad.IsButtonDown(Buttons.RightStick);
+        }
+
+        public bool RollPressed()
+        {
+            return Pad != null && Pad.IsButtonPressed(Buttons.B);
+        }
+
+        public bool TakeCoverPressed()
+        {
+            return Pad != null && Pad.IsButtonPressed(Buttons.LeftShoulder);
+        }
+
         // The first arena ability on B, the second on the right stick.
         public bool AbilityPressed(int Slot)
         {

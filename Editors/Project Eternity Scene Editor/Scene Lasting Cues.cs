@@ -164,7 +164,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 }
                 else if (Prompt != null)
                 {
-                    LastButton = new SceneLastingCue(Prompt, Box, SceneBoxLayout.GetButtonName(Prompt), SceneBoxLayout.ButtonColor, StoryFrame, StoryFrame + Math.Max(1, Prompt.Duration));
+                    LastButton = new SceneLastingCue(Prompt, Box, SceneBoxLayout.GetPromptName(Prompt), SceneBoxLayout.ButtonColor, StoryFrame, StoryFrame + Math.Max(1, Prompt.Duration));
                     ListCue.Add(LastButton);
                 }
                 else

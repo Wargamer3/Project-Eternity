@@ -8,7 +8,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public static RangedCoverRule Active;
 
-        public abstract int GetObjectArmorBonus(int OpenEdges);
+        // OpenPoints: how many points of the target's body nothing hides, out of SightBody.PointCount.
+        public abstract int GetObjectArmorBonus(int OpenPoints);
         public abstract int GetCreatureArmorBonus(int SizeDifference);
     }
 
@@ -22,6 +23,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A barrier on the line stops the ammunition of physical ranged attacks, and gives a thrown weapon this circumstance penalty, as a wall of wind.
         internal readonly bool StopsAmmunition;
         internal readonly int ThrownWeaponPenalty;
+        // The circumstance penalty of every ranged attack along the line, and the one of those made with a weapon, as in a storm.
+        public readonly int ShotPenalty;
+        public readonly int WeaponShotPenalty;
 
         // The bonus of a cover some degrees lower: greater cover (4) counts as standard cover (2), which counts as lesser cover (1), which counts for nothing.
         public static int GetLoweredBonus(int CoverBonus, int Degrees)
@@ -40,7 +44,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public RangedCover(bool Blocked, int ArmorBonus, int FixedArmorBonus, bool StopsAmmunition, int ThrownWeaponPenalty)
+            : this(Blocked, ArmorBonus, FixedArmorBonus, StopsAmmunition, ThrownWeaponPenalty, 0, 0)
         {
+        }
+
+        public RangedCover(bool Blocked, int ArmorBonus, int FixedArmorBonus, bool StopsAmmunition, int ThrownWeaponPenalty, int ShotPenalty, int WeaponShotPenalty)
+        {
+            this.ShotPenalty = ShotPenalty;
+            this.WeaponShotPenalty = WeaponShotPenalty;
             this.FixedArmorBonus = FixedArmorBonus;
             this.Blocked = Blocked;
             this.ArmorBonus = ArmorBonus;
@@ -65,25 +76,151 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            if (Viewer.Combat.CombatEncounter != null)
+            if (IsSightBarred(Viewer, Point))
             {
-                CreatureVision.Visions Vision = CreatureVision.GetVision(Viewer);
-                foreach (SpellBarrier StandingBarrier in Viewer.Combat.CombatEncounter.Fight.GetSpellBarriers())
+                return false;
+            }
+
+            Vector3 Shift = ChunkOrigin.Shift(Area);
+            Vector3 Eyes = GetEyes(Viewer, ChunkOrigin.ModelWorld(Viewer.Position, Shift), Area);
+            Vector3 Center = ChunkOrigin.ModelWorld(Point, Shift) + Vector3.Up * (PhysicsManager.CharacterLength * .5f);
+            return !IsObstructed(GetChunksAlong(Area, ChunkCross.At(Center.X, Center.Z), Eyes, Center), Eyes, Center);
+        }
+
+        // True when a barrier of the viewer's fight it can't see through stands on its way to the point, in the frame of its chunk.
+        private static bool IsSightBarred(PlayerCharacter Viewer, Vector3 Point)
+        {
+            if (Viewer.Combat.CombatEncounter == null)
+            {
+                return false;
+            }
+
+            MapInfo Area = Viewer.SharedMapContex.CurrentMapInfo;
+            CreatureVision.Visions Vision = CreatureVision.GetVision(Viewer);
+            foreach (SpellBarrier StandingBarrier in Viewer.Combat.CombatEncounter.Fight.GetSpellBarriers())
+            {
+                if (IllusionExamination.IsDisbelieved(StandingBarrier.SourceSpell, Viewer))
                 {
-                    Vector3 From = StandingBarrier.ToBarrierFrame(Viewer.Position, Area) + SpellBarrier.LineRise;
-                    Vector3 To = StandingBarrier.ToBarrierFrame(Point, Area) + SpellBarrier.LineRise;
-                    if (StandingBarrier.GetSightAcross(Vision, From, To) == SpellBarrierForm.Sights.Opaque)
+                    continue;
+                }
+
+                Vector3 From = StandingBarrier.ToBarrierFrame(Viewer.Position, Area) + SpellBarrier.LineRise;
+                Vector3 To = StandingBarrier.ToBarrierFrame(Point, Area) + SpellBarrier.LineRise;
+                if (StandingBarrier.GetSightAcross(Vision, From, To) == SpellBarrierForm.Sights.Opaque)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when the viewer sees some of the creature's body, as a head above a wall. Like HasClearSight for a point.
+        public static bool HasSightOf(PlayerCharacter Viewer, PlayerCharacter Creature)
+        {
+            MapInfo Area = Viewer.SharedMapContex.CurrentMapInfo;
+            if (Area == null || RangedCoverRule.Active == null)
+            {
+                return true;
+            }
+
+            Vector3 Place = CombatFrame.PositionSeenBy(Viewer, Creature);
+            if (!IsSightBarred(Viewer, Place))
+            {
+                Vector3 Shift = ChunkOrigin.Shift(Area);
+                Vector3 Eyes = GetEyes(Viewer, ChunkOrigin.ModelWorld(Viewer.Position, Shift), Area);
+                if (IsBodyInSight(GetSeenBody(Creature, ChunkOrigin.ModelWorld(Place, Shift), Area), Area, Eyes))
+                {
+                    return true;
+                }
+            }
+
+            return SeesThroughBarrierEyes(Viewer, Place);
+        }
+
+        // True when something of the creature's body can be reached from the point, as by a blast, in the frame of the chunk given: neither the solids of the world nor a
+        // barrier of its fight, as a wall of force, hide it completely.
+        public static bool IsReachedFrom(Vector3 Point, MapInfo Frame, PlayerCharacter Creature)
+        {
+            if (Frame == null || RangedCoverRule.Active == null)
+            {
+                return true;
+            }
+
+            if (Creature.Combat.CombatEncounter != null)
+            {
+                foreach (SpellBarrier StandingBarrier in Creature.Combat.CombatEncounter.Fight.GetSpellBarriers())
+                {
+                    Vector3 From = StandingBarrier.ToBarrierFrame(Point, Frame) + SpellBarrier.LineRise;
+                    Vector3 To = StandingBarrier.ToBarrierFrame(Creature.Position, CombatFrame.FrameOf(Creature)) + SpellBarrier.LineRise;
+                    if (StandingBarrier.Form.BlocksEffect && StandingBarrier.GetCrossedSection(From, To) != null)
                     {
                         return false;
                     }
                 }
             }
 
-            Vector3 Shift = ChunkOrigin.Shift(Area);
-            float CenterHeight = PhysicsManager.CharacterLength * .5f;
-            Vector3 Origin = ChunkOrigin.ModelWorld(Viewer.Position, Shift) + Vector3.Up * CenterHeight;
-            Vector3 Center = ChunkOrigin.ModelWorld(Point, Shift) + Vector3.Up * CenterHeight;
-            return !IsObstructed(GetChunksAlong(Area, ChunkCross.At(Center.X, Center.Z), Origin, Center), Origin, Center);
+            Vector3 Shift = ChunkOrigin.Shift(Frame);
+            Vector3 Origin = ChunkOrigin.ModelWorld(Point, Shift) + Vector3.Up * (PhysicsManager.CharacterLength * .5f);
+            return IsBodyInSight(GetSeenBody(Creature, ChunkOrigin.ModelWorld(CombatFrame.PositionIn(Creature, Frame), Shift), Frame), Frame, Origin);
+        }
+
+        private static bool IsBodyInSight(SightBody Body, MapInfo Area, Vector3 SeenFrom)
+        {
+            foreach (Vector3 BodyPoint in Body.GetPoints(SeenFrom))
+            {
+                if (!IsObstructed(GetChunksAlong(Area, ChunkCross.At(BodyPoint.X, BodyPoint.Z), SeenFrom, BodyPoint), SeenFrom, BodyPoint))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when nothing stands between the middle of the creature and that of a body at the point, for one that would walk or fight there: a low wall is in the way.
+        public static bool IsWayOpen(PlayerCharacter Creature, Vector3 Point)
+        {
+            MapInfo Area = Creature.SharedMapContex.CurrentMapInfo;
+            if (Area == null || RangedCoverRule.Active == null)
+            {
+                return true;
+            }
+
+            return !IsSightBarred(Creature, Point) && !IsLineObstructed(Area, Creature.Position + SpellBarrier.LineRise, Point + SpellBarrier.LineRise);
+        }
+
+        // The eyes of a creature that looks or attacks from there, in the frame of the chunk given.
+        private static Vector3 GetEyes(PlayerCharacter Viewer, Vector3 Feet, MapInfo Frame)
+        {
+            return GetBodyInRoom(SightBody.CreateLooking(Viewer, Feet), Frame).GetEyes();
+        }
+
+        private static SightBody GetSeenBody(PlayerCharacter Creature, Vector3 Feet, MapInfo Frame)
+        {
+            return GetBodyInRoom(SightBody.CreateSeen(Creature, Feet), Frame);
+        }
+
+        // A creature taller than a person stoops under a low ceiling, instead of having its head in the stones.
+        private static SightBody GetBodyInRoom(SightBody Body, MapInfo Frame)
+        {
+            if (Body.GetTop() <= PhysicsManager.CharacterLength)
+            {
+                return Body;
+            }
+
+            float MiddleHeight = PhysicsManager.CharacterLength * .5f;
+            Vector3 Middle = Body.GetFeet() + Vector3.Up * MiddleHeight;
+            List<MapInfo> ListChunk = GetChunksAlong(Frame, null, Middle, Middle);
+            Ray Upward = new Ray(Middle, Vector3.Up);
+            float Reach = Body.GetTop() - MiddleHeight;
+            bool HasCeiling = ChunkSolidQuery.TryRay(ListChunk, Upward, Reach, int.MaxValue, out ChunkSurfaceHit Ceiling) || ChunkSurfaceQuery.TryRay(ListChunk, Upward, Reach, out Ceiling);
+            if (!HasCeiling)
+            {
+                return Body;
+            }
+
+            return Body.CreateStooping(MiddleHeight + Ceiling.Distance);
         }
 
         // True when a standing section of a barrier the viewer raised that it sees through, as a wall of flesh with eyes, sees the point: from just off the section on
@@ -152,13 +289,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Measure(Attacker, Target, Attacker.Position, CombatFrame.FrameOf(Attacker), Attacker, null);
         }
 
-        // The origin is a point in the frame of the chunk given, as where a thrown weapon struck before. The attacker and the target may stand in different chunks:
+        // The origin is a point in the frame of the chunk given, as where a thrown weapon struck before, and the origin creature the one whose eyes the attack comes from there,
+        // null for a blast. The attacker and the target may stand in different chunks:
         // the line between them is checked against the solids and the creatures of both, then against the barriers of the attacker's fight, which can stop the line,
         // as a wall of force, or give cover across them, as a wall of thorns. The ignored barrier, as a bulwark whose limbs attack, counts for nothing; null for none.
         internal static RangedCover Measure(PlayerCharacter Attacker, PlayerCharacter Target, Vector3 OriginPosition, MapInfo OriginFrame, PlayerCharacter OriginCreature,
             SpellBarrier IgnoredBarrier)
         {
-            RangedCover WorldCover = MeasureWorld(Target, OriginPosition, OriginFrame, OriginCreature);
+            return Measure(Attacker, Target, Target.Position, OriginPosition, OriginFrame, OriginCreature, IgnoredBarrier);
+        }
+
+        // The cover the creature would have from the observer at the place, in the frame of the creature's chunk, once it went there.
+        public static RangedCover MeasureAt(PlayerCharacter Observer, PlayerCharacter Creature, Vector3 Place)
+        {
+            return Measure(Observer, Creature, Place, Observer.Position, CombatFrame.FrameOf(Observer), Observer, null);
+        }
+
+        private static RangedCover Measure(PlayerCharacter Attacker, PlayerCharacter Target, Vector3 TargetPosition, Vector3 OriginPosition, MapInfo OriginFrame,
+            PlayerCharacter OriginCreature, SpellBarrier IgnoredBarrier)
+        {
+            RangedCover WorldCover = MeasureWorld(Target, TargetPosition, OriginPosition, OriginFrame, OriginCreature);
             if (WorldCover.Blocked || Attacker.Combat.CombatEncounter == null)
             {
                 return WorldCover;
@@ -176,7 +326,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Vector3 From = StandingBarrier.ToBarrierFrame(OriginPosition, OriginFrame) + SpellBarrier.LineRise;
-                Vector3 To = StandingBarrier.ToBarrierFrame(Target.Position, TargetFrame) + SpellBarrier.LineRise;
+                Vector3 To = StandingBarrier.ToBarrierFrame(TargetPosition, TargetFrame) + SpellBarrier.LineRise;
                 if (StandingBarrier == IgnoredBarrier || StandingBarrier.GetCrossedSection(From, To) == null)
                 {
                     continue;
@@ -192,22 +342,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ThrownWeaponPenalty = Math.Max(ThrownWeaponPenalty, StandingBarrier.Form.ThrownWeaponPenalty);
             }
 
+            int ShotPenalty = 0;
+            int WeaponShotPenalty = 0;
+            Vector3 SeenTargetPosition = CombatFrame.PointFromCreature(Target, TargetPosition, OriginFrame);
             foreach (SpellZone ActiveZone in Attacker.Combat.CombatEncounter.Fight.GetSpellZones())
             {
+                if (ActiveZone.Shots != null && ActiveZone.IsCrossed(OriginPosition, SeenTargetPosition, OriginFrame))
+                {
+                    WeaponShotPenalty = Math.Max(WeaponShotPenalty, ActiveZone.Shots.AttackPenalty);
+                    if (!ActiveZone.Shots.HindersOnlyWeapons)
+                    {
+                        ShotPenalty = Math.Max(ShotPenalty, ActiveZone.Shots.AttackPenalty);
+                    }
+                }
+
                 // One that stands in a trench has cover from those outside it, and they from it.
-                if (ActiveZone.Edge != null && ActiveZone.ContainsPoint(OriginPosition, OriginFrame) != ActiveZone.ContainsPoint(Target.Position, TargetFrame))
+                if (ActiveZone.Edge != null && ActiveZone.ContainsPoint(OriginPosition, OriginFrame) != ActiveZone.ContainsPoint(TargetPosition, TargetFrame))
                 {
                     FixedArmorBonus = Math.Max(FixedArmorBonus, ActiveZone.Edge.CoverBonus);
                 }
             }
 
+            if (Target.Combat.HasFlag(ConditionRules.NoBonusesFlag))
+            {
+                return new RangedCover(false, 0, 0, StopsAmmunition, ThrownWeaponPenalty, ShotPenalty, WeaponShotPenalty);
+            }
+
+            // It leaves the cover it took by moving.
+            if (TargetPosition != Target.Position)
+            {
+                return new RangedCover(false, Math.Max(WorldCover.ArmorBonus, FixedArmorBonus), FixedArmorBonus, StopsAmmunition, ThrownWeaponPenalty, ShotPenalty, WeaponShotPenalty);
+            }
+
             Skirmish Fight = Attacker.Combat.CombatEncounter.Fight;
             int ArmorBonus = TakenCover.GetRaisedBonus(Fight, Target, Math.Max(WorldCover.ArmorBonus, FixedArmorBonus));
-            return new RangedCover(false, ArmorBonus, TakenCover.GetRaisedBonus(Fight, Target, FixedArmorBonus), StopsAmmunition, ThrownWeaponPenalty);
+            return new RangedCover(false, ArmorBonus, TakenCover.GetRaisedBonus(Fight, Target, FixedArmorBonus), StopsAmmunition, ThrownWeaponPenalty, ShotPenalty, WeaponShotPenalty);
         }
 
-        // The line between the origin and the target against the solids and the creatures of the world.
-        private static RangedCover MeasureWorld(PlayerCharacter Target, Vector3 OriginPosition, MapInfo OriginFrame, PlayerCharacter OriginCreature)
+        // What hides the target's body from the eyes of the one that attacks from the origin, against the solids of the world, and the creatures on the way.
+        // OriginCreature: null for what comes from a point, as a blast.
+        private static RangedCover MeasureWorld(PlayerCharacter Target, Vector3 TargetPosition, Vector3 OriginPosition, MapInfo OriginFrame, PlayerCharacter OriginCreature)
         {
             MapInfo TargetFrame = CombatFrame.FrameOf(Target);
             RangedCoverRule Rule = RangedCoverRule.Active;
@@ -216,36 +390,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return new RangedCover();
             }
 
-            float CenterHeight = PhysicsManager.CharacterLength * .5f;
-            Vector3 Origin = ChunkOrigin.ModelWorld(OriginPosition, ChunkOrigin.Shift(OriginFrame)) + Vector3.Up * CenterHeight;
-            Vector3 Center = ChunkOrigin.ModelWorld(Target.Position, ChunkOrigin.Shift(TargetFrame)) + Vector3.Up * CenterHeight;
-            List<MapInfo> ListChunk = GetChunksAlong(OriginFrame, TargetFrame, Origin, Center);
-            if (!IsObstructed(ListChunk, Origin, Center))
+            Vector3 Origin = ChunkOrigin.ModelWorld(OriginPosition, ChunkOrigin.Shift(OriginFrame));
+            Vector3 Eyes = Origin + Vector3.Up * (PhysicsManager.CharacterLength * .5f);
+            if (OriginCreature != null)
             {
-                return new RangedCover(false, GetCreatureCover(ListChunk, OriginCreature, Target, Origin, Center, Rule), 0, false, 0);
+                Eyes = GetEyes(OriginCreature, Origin, OriginFrame);
             }
 
-            Vector3 Side = Vector3.Cross(Vector3.Up, Center - Origin);
-            if (Side.LengthSquared() < .001f)
+            Vector3 TargetFeet = ChunkOrigin.ModelWorld(TargetPosition, ChunkOrigin.Shift(TargetFrame));
+            SightBody TargetBody = GetSeenBody(Target, TargetFeet, TargetFrame);
+            List<MapInfo> ListChunk = GetChunksAlong(OriginFrame, TargetFrame, Origin, TargetFeet);
+            int OpenPoints = 0;
+            foreach (Vector3 BodyPoint in TargetBody.GetPoints(Eyes))
             {
-                Side = Vector3.UnitX;
-            }
-            Side = Vector3.Normalize(Side) * (PhysicsManager.CharacterRadius * .85f);
-            Vector3 Height = Vector3.Up * (CenterHeight * .8f);
-            Vector3[] ArrayEdge = new Vector3[] { Center + Side, Center - Side, Center + Height, Center - Height };
-            int OpenEdges = 0;
-            foreach (Vector3 TargetEdge in ArrayEdge)
-            {
-                if (!IsObstructed(ListChunk, Origin, TargetEdge))
+                if (!IsObstructed(ListChunk, Eyes, BodyPoint))
                 {
-                    OpenEdges++;
+                    OpenPoints++;
                 }
             }
-            if (OpenEdges == 0)
+
+            if (OpenPoints == 0)
             {
                 return new RangedCover(true, 0);
             }
-            return new RangedCover(false, Rule.GetObjectArmorBonus(OpenEdges));
+
+            int ObjectBonus = Rule.GetObjectArmorBonus(OpenPoints);
+            Vector3 Rise = Vector3.Up * (PhysicsManager.CharacterLength * .5f);
+            int CreatureBonus = GetCreatureCover(ListChunk, OriginCreature, Target, Origin + Rise, TargetFeet + Rise, Rule);
+            return new RangedCover(false, Math.Max(ObjectBonus, CreatureBonus), ObjectBonus, false, 0);
         }
 
         // True when something solid of the world stands on the segment between the two points, in the frame of the chunk given, as a building. Like a measure of
@@ -337,20 +509,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return DicBonusByCreature;
             }
             Ray Path = new Ray(Origin, Direction / Length);
-            Vector3 LowerCorner = new Vector3(-PhysicsManager.CharacterRadius, 0f, -PhysicsManager.CharacterRadius);
-            Vector3 UpperCorner = new Vector3(PhysicsManager.CharacterRadius, PhysicsManager.CharacterLength, PhysicsManager.CharacterRadius);
-            int LargestEndpoint = Math.Max(Convert.ToInt32(OriginCreature.CreatureSize.GetSize()), Convert.ToInt32(Target.CreatureSize.GetSize()));
+            int LargestEndpoint = Convert.ToInt32(Target.CreatureSize.GetSize());
+            if (OriginCreature != null)
+            {
+                LargestEndpoint = Math.Max(LargestEndpoint, Convert.ToInt32(OriginCreature.CreatureSize.GetSize()));
+            }
+
             foreach (MapInfo Chunk in ListChunk)
             {
                 Vector3 Shift = ChunkOrigin.Shift(Chunk);
                 foreach (PlayerCharacter InterveningCreature in Chunk.People)
                 {
-                    if (InterveningCreature == OriginCreature || InterveningCreature == Target || InterveningCreature.Combat.Dead || InterveningCreature.Combat.Prone)
+                    if (InterveningCreature == OriginCreature || InterveningCreature == Target || InterveningCreature.Combat.Dead || InterveningCreature.Combat.Prone
+                        || InterveningCreature.Combat.IsIncarnate)
                     {
                         continue;
                     }
                     Vector3 Feet = ChunkOrigin.ModelWorld(InterveningCreature.Position, Shift);
-                    float? Entry = Path.Intersects(new BoundingBox(Feet + LowerCorner, Feet + UpperCorner));
+                    float? Entry = Path.Intersects(SightBody.CreateSeen(InterveningCreature, Feet).GetBox());
                     if (Entry.HasValue && Entry.Value > .1f && Entry.Value < Length - .1f)
                     {
                         int SizeDifference = Convert.ToInt32(InterveningCreature.CreatureSize.GetSize()) - LargestEndpoint;

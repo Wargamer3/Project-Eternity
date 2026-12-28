@@ -192,6 +192,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (SegmentIndex >= Segments.Count)
             {
                 Active = null;
+                Owner.Movement.IsSliding = false;
                 GiveOwnPaceBack();
                 return false;
             }
@@ -211,6 +212,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Owner.Movement.CurrentPose = Pose.Stand;
             }
             Active = null;
+            Owner.Movement.IsSliding = false;
             GiveOwnPaceBack();
         }
 
@@ -237,7 +239,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
-        // The ladder and rope clips of the climbs on the path.
+        // The clips of the climbs on the path, and of what goes under something low.
         internal override void PrepareClips()
         {
             foreach (PathSegment PlannedSegment in Segments)
@@ -245,6 +247,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (PlannedSegment != null)
                 {
                     Owner.Animation.BodyModel.PrepareAnimation(TraversalController.ClipName(PlannedSegment.Kind));
+                    if (PlannedSegment.Kind == Traversal.Crawl)
+                    {
+                        Owner.Animation.Crawl.PrepareClips(Owner.Animation.GetHandsName());
+                    }
+                    else if (PlannedSegment.Kind == Traversal.Slide)
+                    {
+                        Owner.Animation.Slide.PrepareClips(Owner.Animation.GetHandsName());
+                    }
                 }
             }
         }
@@ -383,9 +393,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Left;
         }
 
+        private static bool IsOnFoot(PathSegment PlannedSegment)
+        {
+            return PlannedSegment.Kind == Traversal.Walk || PlannedSegment.Kind == Traversal.Run;
+        }
+
         private void BeginSegment()
         {
-            Active = TraversalControllers.Create(Owner, Segments[SegmentIndex], StopsAtEnd && SegmentIndex == Segments.Count - 1);
+            bool IsLast = SegmentIndex == Segments.Count - 1;
+            bool RunsOn = !IsLast && Pace > KeepOwnPace && IsOnFoot(Segments[SegmentIndex]) && IsOnFoot(Segments[SegmentIndex + 1]);
+            Active = TraversalControllers.Create(Owner, Segments[SegmentIndex], StopsAtEnd && IsLast, RunsOn);
         }
     }
 }

@@ -101,7 +101,8 @@ namespace ProjectEternity.Core.Graphics
                 }
             }
 
-            Assembly.Normalize(TargetHeight);
+            // The ground is at the origin of the trunk's tree, and the shape measures from its lowest root.
+            Assembly.Normalize(TargetHeight, -TrunkSource.FootY * Trunk.Height);
             return Assembly;
         }
 
@@ -144,7 +145,7 @@ namespace ProjectEternity.Core.Graphics
                 }
             }
 
-            Assembly.Normalize(Source.Height);
+            Assembly.Normalize(Source.Height, -Source.FootY);
             return Assembly;
         }
 

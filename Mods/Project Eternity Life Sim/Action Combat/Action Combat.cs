@@ -78,7 +78,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The same, while no condition takes the character from the hands of its player, as confusion does.
         public static bool IsPlayed(PlayerCharacter Character)
         {
-            return HasPlayer(Character) && ConditionRules.GetForcedBehaviorName(Character).Length == 0;
+            return HasPlayer(Character) && ConditionRules.GetForcedBehaviorName(Character).Length == 0 && ControlledCreature.GetController(Character) == null;
         }
 
         // True for a character a player drives, and for its allies.
@@ -123,6 +123,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool IsTurnFree = !IsDecisionTurnTaken;
             IsDecisionTurnTaken = true;
             return IsTurnFree;
+        }
+
+        // It is the turn of another fight: nobody decides here in this frame.
+        public void SkipDecisionTurn()
+        {
+            IsDecisionTurnTaken = true;
         }
 
         // The area about to go off that the combatant stands in and that would touch it. Null when it is safe.

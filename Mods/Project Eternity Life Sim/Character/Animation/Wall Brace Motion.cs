@@ -100,7 +100,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             if (Owner.Movement.CurrentPose != Pose.Stand || Owner.Movement.Jumping.Phase != JumpPhases.Grounded || Owner.Movement.Sneak.Active || Owner.Movement.Swimming.Active
                 || Owner.Movement.Seating.Active || Owner.Movement.BedRest.Active
-                || Owner.Movement.Pickup.Active || Owner.Movement.HandingItem || Owner.Combat.Incapacitated || Owner.Movement.OnBike && !Owner.Movement.DungeonPose || Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive)
+                || Owner.Movement.Pickup.Active || Owner.Movement.HandingItem || Owner.Combat.Incapacitated || Owner.Movement.OnBike || Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive)
             {
                 return false;
             }
@@ -196,105 +196,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             Advance(Owner, Velocity, Wish, Found, Point, Normal, Seconds);
-        }
-
-        internal void ObserveDungeon(DungeonFloor Floor, PlayerCharacter Owner, Vector3 Velocity, Vector3 Wish, float Seconds)
-        {
-            if (!Allowed(Owner))
-            {
-                Reset();
-                return;
-            }
-        
-            Vector3 Direction = Wish;
-            bool Found = false;
-            Vector3 Point = Vector3.Zero;
-            Vector3 Normal = Vector3.Zero;
-            float RenderHeight = Owner.Rendering.GetBodyWorld(Xna.Vector3.Zero).Translation.Y;
-            Vector3 Origin = new Vector3(Owner.Position.X, RenderHeight + ShoulderHeight, Owner.Position.Y);
-            if ((Active || Velocity.Length() >= Owner.Movement.BaseMoveSpeed * 1.4f) && Direction.LengthSquared() > .01f)
-            {
-                Direction = Vector3.Normalize(Direction);
-                Found = GridContact(Floor, Origin, Direction, out Point, out Normal);
-                if (Found)
-                {
-                    bool Left = UseLeft(Owner, Normal);
-                    if (Active)
-                    {
-                        Left = LeftHand;
-                    }
-        
-                    float Side = -ShoulderSide;
-                    if (Left)
-                    {
-                        Side = ShoulderSide;
-                    }
-        
-                    Xna.Vector3 Across = Xna.Vector3.TransformNormal(Xna.Vector3.UnitX, Owner.RotationMatrix);
-                    Origin += new Vector3(Across.X, Across.Y, Across.Z) * Side;
-                    Found = GridContact(Floor, Origin, Direction, out Point, out Normal);
-                }
-            }
-        
-            Advance(Owner, Velocity, Wish, Found, Point, Normal, Seconds);
-        }
-
-        internal static bool GridContact(DungeonFloor Floor, Vector3 Origin, Vector3 Direction, out Vector3 Point, out Vector3 Normal)
-        {
-            Point = Vector3.Zero;
-            Normal = Vector3.Zero;
-            for (int S = 1; S <= 28; S++)
-            {
-                Vector3 Sample = Origin + Direction * (S * .5f);
-                int X = Convert.ToInt32(MathF.Floor(Sample.X / DungeonView.Cell));
-                int Y = Convert.ToInt32(MathF.Floor(Sample.Z / DungeonView.Cell));
-                DungeonCell Cell = Floor.At(X, Y);
-                if (Cell == null || Cell.Walkable())
-                {
-                    continue;
-                }
-        
-                float EntryX = float.NegativeInfinity;
-                float EntryY = float.NegativeInfinity;
-                float FaceX = X * DungeonView.Cell;
-                float FaceY = Y * DungeonView.Cell;
-                if (Direction.X < 0f)
-                {
-                    FaceX += DungeonView.Cell;
-                }
-        
-                if (Direction.Z < 0f)
-                {
-                    FaceY += DungeonView.Cell;
-                }
-        
-                if (MathF.Abs(Direction.X) > .0001f)
-                {
-                    EntryX = (FaceX - Origin.X) / Direction.X;
-                }
-        
-                if (MathF.Abs(Direction.Z) > .0001f)
-                {
-                    EntryY = (FaceY - Origin.Z) / Direction.Z;
-                }
-        
-                float Entry = MathF.Max(EntryX, EntryY);
-                if (Entry < 0f)
-                {
-                    return false;
-                }
-        
-                Normal = new Vector3(0f, 0f, -MathF.Sign(Direction.Z));
-                if (EntryX > EntryY)
-                {
-                    Normal = new Vector3(-MathF.Sign(Direction.X), 0f, 0f);
-                }
-        
-                Point = Origin + Direction * Entry;
-                return true;
-            }
-        
-            return false;
         }
 
         public void Advance(PlayerCharacter Owner, Vector3 Velocity, Vector3 Wish, bool Found, Vector3 Point, Vector3 Normal, float Seconds)

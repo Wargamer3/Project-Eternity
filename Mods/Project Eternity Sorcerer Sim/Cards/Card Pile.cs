@@ -56,6 +56,22 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             ListStack.Add(new CardStack(CardType, CardPath, AddedCount));
         }
 
+        // The pile has at least one.
+        public void RemoveCopy(string CardType, string CardPath)
+        {
+            for (int S = ListStack.Count - 1; S >= 0; S--)
+            {
+                if (ListStack[S].CardType == CardType && ListStack[S].CardPath == CardPath)
+                {
+                    ListStack[S].CopyCount--;
+                    if (ListStack[S].CopyCount == 0)
+                    {
+                        ListStack.RemoveAt(S);
+                    }
+                }
+            }
+        }
+
         // CardPath: the folder of its card type, then its path in that folder, without its extension.
         public void AddCard(string CardPath, int CopyCount)
         {

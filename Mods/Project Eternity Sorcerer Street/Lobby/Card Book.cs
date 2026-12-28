@@ -40,6 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public const int PlayableCardCount = 50;
         public const byte MaximumCopyCount = 99;
+        public const int MaximumRaisedCreatureCount = 2;
 
         public string BookName;
         public string BookModel;
@@ -90,6 +91,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public int TotalEnchantSingle;
         public int TotalEnchantMultiple;
+
+        public int TotalRaisedCreatures;
 
         public int TotalCards;
 
@@ -194,9 +197,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static CardBook LoadCardsBook(string SeriesFolder)
         {
             CardBook AllCardsBook = new CardBook("Global Book");
-
-            string CardRoot = ProjectEternity.Core.ContentPaths.GetReadPath("Content/Sorcerer Street/");
             SorcererStreetBattleParams Params = SorcererStreetBattleParams.DicParams[string.Empty];
+            foreach (string CardPath in GetCardPaths(SeriesFolder))
+            {
+                Card LoadedCard = Card.LoadCard(CardPath, null, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+                AllCardsBook.AddCard(new CardInfo(LoadedCard, 1));
+            }
+
+            return AllCardsBook;
+        }
+
+        /// <summary>
+        /// The paths of the cards of a series, or of all the cards for an empty folder.
+        /// </summary>
+        public static List<string> GetCardPaths(string SeriesFolder)
+        {
+            List<string> ListCardPath = new List<string>();
+            string CardRoot = ProjectEternity.Core.ContentPaths.GetReadPath("Content/Sorcerer Street/");
             foreach (string CardFolder in Directory.EnumerateDirectories(CardRoot, "* Cards"))
             {
                 string LoadedFolder = Path.Combine(CardFolder, SeriesFolder);
@@ -207,13 +224,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 foreach (string CardFile in Directory.EnumerateFiles(LoadedFolder, "*.pec", SearchOption.AllDirectories))
                 {
-                    string CardPath = CardFile.Substring(CardRoot.Length, CardFile.Length - CardRoot.Length - 4).Replace('\\', '/');
-                    Card LoadedCard = Card.LoadCard(CardPath, null, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
-                    AllCardsBook.AddCard(new CardInfo(LoadedCard, 1));
+                    ListCardPath.Add(CardFile.Substring(CardRoot.Length, CardFile.Length - CardRoot.Length - 4).Replace('\\', '/'));
                 }
             }
 
-            return AllCardsBook;
+            return ListCardPath;
         }
 
         public void SaveGlobalBook(BinaryWriter BW)
@@ -285,6 +300,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             RecountCards();
         }
 
+        /// <summary>
+        /// Puts the new card of a raised creature in place of its old one, if the book has it.
+        /// </summary>
+        public void UpdateRaisedCreatureCard(Card NewCard)
+        {
+            CardInfo BookCard = GetCard(NewCard);
+            if (BookCard == null)
+            {
+                return;
+            }
+
+            BookCard.Card = NewCard;
+            if (BookCard.SelectedSkinIndex < 0)
+            {
+                BookCard.CardSkin = NewCard;
+            }
+
+            RecountCards();
+        }
+
         public void SetCardQuantity(CardInfo BookCard, byte Quantity)
         {
             BookCard.QuantityOwned = Quantity;
@@ -315,6 +350,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int GetSpellCardCount()
         {
             return TotalSpellsSingle + TotalSpellsMultiple + TotalEnchantSingle + TotalEnchantMultiple;
+        }
+
+        public bool HasRoomForCard(Card NewCard)
+        {
+            return NewCard.RaisedCreature == null || TotalRaisedCreatures < MaximumRaisedCreatureCount;
         }
 
         public CardInfo GetCard(Card SearchedCard)
@@ -359,6 +399,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TotalSpellsMultiple = 0;
             TotalEnchantSingle = 0;
             TotalEnchantMultiple = 0;
+            TotalRaisedCreatures = 0;
             TotalCards = 0;
 
             foreach (CardInfo CountedCard in ListCard)
@@ -375,6 +416,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             TotalCards += CardToAdd.QuantityOwned;
+            if (CardToAdd.Card.RaisedCreature != null)
+            {
+                TotalRaisedCreatures += CardToAdd.QuantityOwned;
+            }
+
             CreatureCard CreatureCardToAdd = CardToAdd.Card as CreatureCard;
             ItemCard ItemCardToAdd = CardToAdd.Card as ItemCard;
             SpellCard SpellCardToAdd = CardToAdd.Card as SpellCard;

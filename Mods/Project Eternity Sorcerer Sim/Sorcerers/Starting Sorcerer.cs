@@ -14,7 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private const string FolderPath = "Content/Sorcerer Sim/Starting Sorcerers";
         private const string FileExtension = ".ini";
         // Life Sim looks for a character from the folder of its own characters. The bodies of this game stay in its own content.
-        private const string BodiesPathFromCharacters = "../../Sorcerer Sim/Characters/";
+        public const string BodiesPathFromCharacters = "../../Sorcerer Sim/Characters/";
         private const string SorcererHeader = "Sorcerer";
         private const string CardsHeader = "Cards";
 

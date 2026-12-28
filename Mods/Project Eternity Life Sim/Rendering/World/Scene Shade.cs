@@ -72,8 +72,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, new Color(SkyDraw.FogColor), 1f, 0);
         }
 
-        public static void Present(GraphicsDevice Device, Camera3D Camera, NavMapGameManager World, System.Collections.Generic.IList<MapInfo> Terrain, Matrix? SceneProjection = null,
-            bool Indoor = false)
+        public static void Present(GraphicsDevice Device, Camera3D Camera, NavMapGameManager World, System.Collections.Generic.IList<MapInfo> Terrain)
         {
             if (Device == null || Scene == null)
             {
@@ -103,25 +102,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Aspect = 1.6f;
             }
-            Matrix Projection;
-
-            if (SceneProjection != null)
-            {
-                Projection = SceneProjection.Value;
-            }
-            else
-            {
-                Projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, Aspect, 1f, 10000f);
-            }
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, Aspect, 1f, 10000f);
             float NearClip = Projection.M43 / Projection.M33;
             float FarClip = Projection.M43 / (Projection.M33 + 1f);
             if (!PictureOptions.Shade || Failed || Effect == null)
             {
-                if (!Indoor)
-                {
-                    VoxelGi.Apply(Device, World, Terrain, View, Projection, null, null);
-                }
-        
+                VoxelGi.Apply(Device, World, Terrain, View, Projection, null, null);
                 Device.SetRenderTargets(Output);
                 Device.Viewport = Full;
                 Copy.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone);
@@ -133,22 +119,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // Composite indirect light into the preserved scene, before the final
             // pane is presented. No target switches may erase an earlier pane.
             Device.SetRenderTarget(Scene);
-            if (!Indoor)
-            {
-                VoxelGi.Apply(Device, World, Terrain, View, Projection, null, Scene);
-            }
+            VoxelGi.Apply(Device, World, Terrain, View, Projection, null, Scene);
         
         
             // Everything the scene drew is in this depth, people and trees included.
             Texture2D WorldDepth = CopySurfaceDepth(Device);
-            Vector2 Fog = Vector2.Zero;
-            float ShadeLight = 0f;
-            if (!Indoor)
-            {
-                Fog = new Vector2(SkyDraw.FogStart, 1f / SkyDraw.FogSpan);
-                // The red of the sun is full under a clear sky and falls with the clouds.
-                ShadeLight = OpenShadeLight * SkyDraw.Daylight * SkyDraw.SunTint.X;
-            }
+            Vector2 Fog = new Vector2(SkyDraw.FogStart, 1f / SkyDraw.FogSpan);
+            // The red of the sun is full under a clear sky and falls with the clouds.
+            float ShadeLight = OpenShadeLight * SkyDraw.Daylight * SkyDraw.SunTint.X;
 
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.None;
@@ -187,7 +165,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             Vector2 SunUv = new Vector2(0.5f, 0.3f);
             float Shaft = 0f;
-            if (!Indoor && Camera != null)
+            if (Camera != null)
             {
                 Vector3 Eye = Matrix.Invert(View).Translation;
                 Vector3 Far = Eye + SkyDraw.SunDirection * 4000f;

@@ -10,6 +10,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly bool ClearedOnceEntered;
         // Only a creature moving on the ground moves into the squares, as a layer of flames.
         public readonly bool OnGroundOnly;
+        // A creature that moves into one of the squares clears all those of the area it is in, as a pod that bursts.
+        public bool ClearsWholeArea;
         // The AC of a square against an attack that deals clearing damage.
         public readonly int ArmorClass;
         // The least damage of each type that clears a square.

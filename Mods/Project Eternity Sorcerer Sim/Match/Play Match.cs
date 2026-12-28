@@ -17,23 +17,27 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
     {
         private const string PanelName = "PlayMatch";
         private const string SceneryPropName = "3D model";
+        // A finished match gives this many blank cards, and a won one these too.
+        private const int BlankCardsForMatch = 1;
+        private const int BlankCardsForVictory = 2;
 
         private readonly Sorcerer MatchSorcerer;
-        private readonly string BoardPath;
+        private readonly MatchSetup Setup;
         private readonly MatchRun Run;
         // Null for a board that doesn't stand anywhere in this world: its match has its own scenery.
         private BoardPlace Place;
+        // Null until a board that stands in the world is on screen.
+        private ClearedBoard Cleared;
         // Null until the board is on screen.
         private ReadyMatch PlayedMatch;
         private bool IsNoticeShown;
         private bool IsMatchCounted;
 
-        // BoardPath: relative to the folder of the boards, without its extension.
-        public ActionPanelPlayMatch(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, Sorcerer MatchSorcerer, string BoardPath, MatchRun Run)
+        public ActionPanelPlayMatch(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, Sorcerer MatchSorcerer, MatchSetup Setup, MatchRun Run)
             : base(PanelName, Owner, MapManager, ListActionMenuChoice, false)
         {
             this.MatchSorcerer = MatchSorcerer;
-            this.BoardPath = BoardPath;
+            this.Setup = Setup;
             this.Run = Run;
         }
 
@@ -41,9 +45,9 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         {
             IsNoticeShown = false;
             IniFile IniPlaces = BoardPlace.ReadPlaces(WorldStream.Slot.Folder);
-            if (IniPlaces.ReadAllKeys().Contains(BoardPath))
+            if (IniPlaces.ReadAllKeys().Contains(Setup.BoardPath))
             {
-                Place = new BoardPlace(IniPlaces, BoardPath);
+                Place = new BoardPlace(IniPlaces, Setup.BoardPath);
             }
         }
 
@@ -52,13 +56,17 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             // The world only updates again once the board is gone, then once the player saw what their favorite creatures got.
             if (IsMatchCounted)
             {
-                EndRun();
+                // The key that closed the last screen would interact with something in the world in the same frame.
+                if (!ActiveInputManager.InputConfirmPressed())
+                {
+                    EndRun();
+                }
             }
             else if (PlayedMatch != null)
             {
                 CountMatch();
             }
-            else if (MatchSorcerer.HasReadyMatch(BoardPath) || IsNoticeShown)
+            else if (MatchSorcerer.HasReadyMatch(Setup) || IsNoticeShown)
             {
                 OpenBoard();
             }
@@ -66,7 +74,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
 
         private void OpenBoard()
         {
-            PlayedMatch = MatchSorcerer.TakeReadyMatch(BoardPath);
+            PlayedMatch = MatchSorcerer.TakeReadyMatch(Setup);
             MapManager.Ambience.Stop();
             MapManager.RequireDrawFocus = true;
             if (Place != null)
@@ -86,7 +94,14 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             }
 
             Board.ListBackground.Clear();
+            // The leaves or the snow of the place the board was made for would fall in another season.
+            foreach (TimePeriod BoardPeriod in Board.MapEnvironment.GetFullZone().ListTimePeriod)
+            {
+                BoardPeriod.SetWeather(TimePeriod.WeatherTypes.Regular, BoardPeriod.VisibilityType);
+            }
+
             Board.ListBackground.Add(new WorldBackdrop(MapManager, Owner, Board, Place));
+            Cleared = new ClearedBoard(MapManager, Place, Board.MapSize);
         }
 
         private static void RemoveScenery(List<InteractiveProp> ListProp)
@@ -105,16 +120,30 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         {
             IsMatchCounted = true;
             MapManager.RequireDrawFocus = false;
+            if (Cleared != null)
+            {
+                Cleared.ShowEveryone();
+            }
+
             if (!PlayedMatch.Board.IsMatchOver())
             {
-                EndRun();
                 return;
             }
 
+            MatchSorcerer.BlankCardCount += BlankCardsForMatch;
+            bool IsDuel = Setup.OpponentPath.Length > 0;
             if (IsWon())
             {
-                MatchSorcerer.RememberWonBoard(BoardPath);
+                MatchSorcerer.BlankCardCount += BlankCardsForVictory;
+                if (!IsDuel && !MatchSorcerer.ListWonBoardPath.Contains(Setup.BoardPath))
+                {
+                    MatchSorcerer.GainRankPoints(CepterRank.ChampionPoints);
+                }
+
+                MatchSorcerer.RememberWonBoard(Setup.BoardPath);
             }
+
+            MatchSorcerer.GainExperience(Experience.GetMatchEXP(IsDuel, IsWon()));
 
             List<FavoriteGain> ListGain = PlayedMatch.Favorites.GetGains(PlayedMatch.Board, PlayedMatch.MatchPlayer);
             foreach (FavoriteGain GivenGain in ListGain)
@@ -127,10 +156,6 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             if (ListGain.Count > 0)
             {
                 MapManager.PushScreen(new FavoriteGainScreen(ListGain, Owner));
-            }
-            else
-            {
-                EndRun();
             }
         }
 
@@ -166,7 +191,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelPlayMatch(Owner, MapManager, ListActionMenuChoice, MatchSorcerer, BoardPath, Run);
+            return new ActionPanelPlayMatch(Owner, MapManager, ListActionMenuChoice, MatchSorcerer, Setup, Run);
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -177,7 +202,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                 g.Draw(GameScreen.sprPixel, new Rectangle(0, 0, Owner.Pane.Width, Owner.Pane.Height), Color.Black);
             }
 
-            if (PlayedMatch == null && !MatchSorcerer.HasReadyMatch(BoardPath))
+            if (PlayedMatch == null && !MatchSorcerer.HasReadyMatch(Setup))
             {
                 // Preparing a match takes a few seconds.
                 TextHelper.DrawText(g, "Preparing the match...", new Vector2(40, 40), Color.White);

@@ -24,11 +24,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void Grant(PlayerCharacter Reactor, ActiveSpell GrantingSpell, Spell CopiedSpell, string CapabilityFolder, int GrantedRank, bool SpendsSlot)
         {
             string SpellName = CopiedSpell.RelativePath.Substring(CopiedSpell.RelativePath.LastIndexOf('/') + 1);
-            GrantingSpell.GrantedSpellPath = CopiedSpell.RelativePath;
-            GrantingSpell.GrantedCapabilityPath = CapabilityFolder + "/" + SpellName;
+            GrantingSpell.GrantAction(CopiedSpell.RelativePath, CapabilityFolder + "/" + SpellName, true);
             GrantingSpell.GrantedSpellRank = GrantedRank;
             GrantingSpell.GrantedSpellSpendsSlot = SpendsSlot;
-            GrantingSpell.EndsWhenGrantedSpellCast = true;
             // Until the end of the reactor's next turn: a round goes at the start of its turn, and the spell ends at the end of that turn.
             GrantingSpell.RoundsLeft = 2;
             GrantingSpell.EndsAtTurnEnd = true;

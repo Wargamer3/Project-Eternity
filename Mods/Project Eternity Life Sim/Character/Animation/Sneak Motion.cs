@@ -85,6 +85,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Body.PrepareAnimation(ExitClip);
         }
 
+        // The body is already down, as after a slide: it goes on crouched without going down first.
+        public void StartCrouched()
+        {
+            Blend = 1f;
+        }
+
         // A creature crouches to go unseen, and stays down behind the cover it took.
         public static bool IsCrouched(PlayerCharacter Owner)
         {
@@ -126,7 +132,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             if (Rig != Armature || ListFeet.Count == 0)
             {
+                // A body that is already down stays there.
+                float StartingBlend = Blend;
                 Prepare(Owner, Armature, ListNodes, World, Shift, Ground);
+                Blend = StartingBlend;
             }
             foreach (Foot FootToInitialize in ListFeet)
             {

@@ -286,7 +286,8 @@ namespace ProjectEternity.BrightSky.Xbox
             float WidthScale = GraphicsDevice.PresentationParameters.BackBufferWidth / (float)Constants.Width;
             float HeightScale = GraphicsDevice.PresentationParameters.BackBufferHeight / (float)Constants.Height;
             ScreenBatch.Scale = Matrix.CreateScale(WidthScale, HeightScale, 1f);
-            ScreenBatch.DefaultSampler = SamplerState.LinearClamp;
+            // The game's pictures touch each other in their sheets: smoothed, each takes a line of those beside it.
+            ScreenBatch.DefaultSampler = SamplerState.PointClamp;
             int LowestVisibleScreenIndex = GameScreen.GetLowestVisibleScreenIndex(ListGameScreen);
             for (int S = LowestVisibleScreenIndex; S >= 0; --S)
             {

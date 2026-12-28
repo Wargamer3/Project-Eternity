@@ -101,15 +101,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (Params.Owner.AI.TurnBased)
                 {
-                    OverworldEncounter Encounter;
-                    if (Params.RootMapContainer == null)
-                    {
-                        Encounter = null;
-                    }
-                    else
-                    {
-                        Encounter = Params.RootMapContainer.Encounters.Current;
-                    }
+                    OverworldEncounter Encounter = Params.Owner.Combat.CombatEncounter;
                     if (Encounter == null)
                     {
                         Params.Owner.Logs.AddLog("Cannot Strike outside the active encounter.");

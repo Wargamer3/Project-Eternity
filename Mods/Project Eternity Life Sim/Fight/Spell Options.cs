@@ -43,6 +43,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Every way to take one option of each list, in their order.
+        public static List<string> GetPairs(List<string> ListFirstOption, string[] ArraySecondOption)
+        {
+            List<string> ListPair = new List<string>();
+            foreach (string FirstOption in ListFirstOption)
+            {
+                foreach (string SecondOption in ArraySecondOption)
+                {
+                    ListPair.Add(FirstOption + Separator + SecondOption);
+                }
+            }
+
+            return ListPair;
+        }
+
         // True when the two choices have all their options in common but one.
         public static bool DiffersByOne(string Choice, string OtherChoice)
         {

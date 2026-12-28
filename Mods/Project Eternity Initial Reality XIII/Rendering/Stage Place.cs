@@ -271,11 +271,6 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
         private void ApplyPicture(int Frame, StageFinish Finish)
         {
-            if (ArrayPictureChange.Length == 0)
-            {
-                return;
-            }
-
             float Exposure = 1;
             float Light = 0;
             float Contrast = 0;

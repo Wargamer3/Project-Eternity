@@ -465,7 +465,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PlaySession Session = ActivePlayer.Session;
                 if (Session != null)
                 {
-                    Report.AppendLine("  Session: admin " + Session.AdminOpen + ", build " + Session.BuildOpen + ", view " + Session.View + ", in dungeon " + Session.InDungeon);
+                    Report.AppendLine("  Session: admin " + Session.AdminOpen + ", build " + Session.BuildOpen + ", view " + Session.View);
                     Report.AppendLine("  Fight: fighting " + Session.Fighting + ", practice " + (Session.Practice != null));
                     if (Session.Controlled != null)
                     {

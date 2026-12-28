@@ -65,6 +65,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MenuList = new LobbyMenuList(sprFrameTop, fntOxanimumRegular);
             MenuList.ListRow.Add("Book Edit");
             MenuList.ListRow.Add("Change Book");
+            MenuList.ListRow.Add("Raise Creature");
             MenuList.ListRow.Add("AI Edit");
             MenuList.ListRow.Add("Character Selection");
             MenuList.ListRow.Add("Maintenance");
@@ -99,29 +100,33 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         break;
 
                     case 2:
-                        PushScreen(new ChooseAIScreen(Symbols, Icons, ActivePlayer));
+                        PushScreen(new ChooseRaisedCreatureScreen(Symbols, ActivePlayer));
                         break;
 
                     case 3:
-                        PushScreen(new CharacterSelectionScreen(Symbols, ActivePlayer, true));
+                        PushScreen(new ChooseAIScreen(Symbols, Icons, ActivePlayer));
                         break;
 
                     case 4:
+                        PushScreen(new CharacterSelectionScreen(Symbols, ActivePlayer, true));
                         break;
 
                     case 5:
-                        PushScreen(new BattleTesterScreen(ActivePlayer));
                         break;
 
                     case 6:
-                        ActivePlayer.SaveLocally();
+                        PushScreen(new BattleTesterScreen(ActivePlayer));
                         break;
 
                     case 7:
-                        PushScreen(new SorcererStreetCinematics(ActivePlayer));
+                        ActivePlayer.SaveLocally();
                         break;
 
                     case 8:
+                        PushScreen(new SorcererStreetCinematics(ActivePlayer));
+                        break;
+
+                    case 9:
                         RemoveScreen(this);
                         break;
                 }
@@ -165,21 +170,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return "Choose the book to play with";
 
                 case 2:
-                    return "Create or edit an AI character";
+                    return "Make your own creatures stronger";
 
                 case 3:
-                    return "Choose the character to play with";
+                    return "Create or edit an AI character";
 
                 case 4:
-                    return "Open the maintenance menu";
+                    return "Choose the character to play with";
 
                 case 5:
-                    return "Simulate a battle between two creatures";
+                    return "Open the maintenance menu";
 
                 case 6:
-                    return "Save this player";
+                    return "Simulate a battle between two creatures";
 
                 case 7:
+                    return "Save this player";
+
+                case 8:
                     return "Watch the cutscenes";
 
                 default:

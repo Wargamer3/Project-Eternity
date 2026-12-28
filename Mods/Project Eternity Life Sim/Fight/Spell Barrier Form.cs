@@ -49,6 +49,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool FitsOpenSpace;
         // The creatures standing where the barrier rises are pushed out of it, once what the spell does to them is rolled, as by a rising stalagmite.
         public bool PushesOutCreatures;
+        // One barrier rises in the middle of each area the cast places, as two trees, instead of where its user would place it.
+        public bool StandsInAreas;
+        // Only its user and the allies of its user walk on the barrier, as a bridge of moonlight.
+        public bool CarriesOnlyAllies;
         // The barrier is alive, as a wall of flesh: healing mends its sections.
         public bool IsLiving;
         // The spell user sees through the barrier as from each of its standing sections, as through the eyes of a wall of flesh.
@@ -130,6 +134,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NeedsOpenSpace = false;
             FitsOpenSpace = false;
             PushesOutCreatures = false;
+            StandsInAreas = false;
+            CarriesOnlyAllies = false;
             IsLiving = false;
             SeesForSpellUser = false;
             PassesNearSpellUserFeet = 0;
@@ -165,7 +171,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The spell user places the barrier, before casting the spell; a cage, or what clings to a creature, rises on the creature the save or the attack puts in it.
         public bool IsPlacedByUser()
         {
-            return Shape != Shapes.None && !IsRaisedOnCreature(Shape);
+            return Shape != Shapes.None && !IsRaisedOnCreature(Shape) && !StandsInAreas;
         }
 
         public static bool IsRaisedOnCreature(Shapes Shape)
@@ -219,6 +225,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewForm.NeedsOpenSpace = NeedsOpenSpace;
             NewForm.FitsOpenSpace = FitsOpenSpace;
             NewForm.PushesOutCreatures = PushesOutCreatures;
+            NewForm.StandsInAreas = StandsInAreas;
+            NewForm.CarriesOnlyAllies = CarriesOnlyAllies;
             NewForm.IsLiving = IsLiving;
             NewForm.SeesForSpellUser = SeesForSpellUser;
             NewForm.PassesNearSpellUserFeet = PassesNearSpellUserFeet;

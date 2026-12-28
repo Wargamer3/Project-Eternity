@@ -22,6 +22,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.DoubledAgainstNonmagical = DoubledAgainstNonmagical;
         }
 
+        // Takes the greatest resistance out of the list.
+        public static void RemoveGreatest(List<DamageResistance> ListResistance)
+        {
+            DamageResistance GreatestResistance = null;
+            foreach (DamageResistance OwnResistance in ListResistance)
+            {
+                if (GreatestResistance == null || OwnResistance.Amount > GreatestResistance.Amount)
+                {
+                    GreatestResistance = OwnResistance;
+                }
+            }
+
+            ListResistance.Remove(GreatestResistance);
+        }
+
         // The resistance against damage of the type that is also what the traits name, or 0 when it doesn't count against it.
         public int GetAmount(string ReceivedType, List<string> ListDamageTrait)
         {

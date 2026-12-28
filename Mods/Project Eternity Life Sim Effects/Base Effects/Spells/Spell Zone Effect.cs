@@ -87,14 +87,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ZoneRadiusFeet = SpellCastContext.AreaFeet;
                 }
 
-                LastingSpell.ListZone.Add(new SpellZone(LastingSpell, ZoneRadiusFeet, _SustainedRadiusFeet, _RadiusIncreasePerSustainFeet, _MaxRadiusFeet, Rules));
+                AddZone(new SpellZone(LastingSpell, ZoneRadiusFeet, _SustainedRadiusFeet, _RadiusIncreasePerSustainFeet, _MaxRadiusFeet, Rules));
                 return "Emanation " + ZoneRadiusFeet + " feet";
             }
 
             SpellAim ZoneAim = LastingSpell.SourceCastableSpell.Aim;
             if (ZoneAim != null && ZoneAim.Lines != null)
             {
-                LastingSpell.ListZone.Add(new SpellZone(LastingSpell, new SpellAnchorLines(ZoneAim.Lines), Rules));
+                AddZone(new SpellZone(LastingSpell, new SpellAnchorLines(ZoneAim.Lines), Rules));
                 return "Zone of lines";
             }
 
@@ -119,17 +119,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PlacedArea = new SpellDamageArea(CombatFrame.FrameOf(ZoneTarget), ZoneTarget.Position, ZoneTarget.CreatureSize.GetSpaceRadiusUnits() + PracticeMath.ToUnits(_AroundTargetFeet));
             }
 
-            SpellZone PlacedZone = new SpellZone(LastingSpell, PlacedArea, SpellCastContext.AreaFeet, _RadiusIncreasePerSustainFeet, _MaxRadiusFeet, Rules);
+            AddZone(new SpellZone(LastingSpell, PlacedArea, SpellCastContext.AreaFeet, _RadiusIncreasePerSustainFeet, _MaxRadiusFeet, Rules));
+            return "Zone";
+        }
+
+        // The zone lasts from the cast, or waits for the result of the attack or the save against the target, such as acid that splashes only on a hit.
+        private void AddZone(SpellZone MadeZone)
+        {
+            LifeSimSpellCastContext SpellCastContext = Params.SpellCastContext;
+            SpellCastContext.LatestZone = MadeZone;
             if (_When.Length > 0)
             {
-                // The zone waits for the result of the attack or the save against the target, such as acid that splashes only on a hit.
-                LastingSpell.PlacesZonesOnResult = true;
-                SpellCastContext.Outcome.ListZonePlacement.Add(new SpellZonePlacement(_When, PlacedZone));
-                return "Zone on " + _When;
+                SpellCastContext.LastingSpell.PlacesZonesOnResult = true;
+                SpellCastContext.Outcome.ListZonePlacement.Add(new SpellZonePlacement(_When, MadeZone));
             }
-
-            LastingSpell.ListZone.Add(PlacedZone);
-            return "Zone";
+            else
+            {
+                SpellCastContext.LastingSpell.ListZone.Add(MadeZone);
+            }
         }
 
         protected override BaseEffect DoCopy()

@@ -43,8 +43,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case Weapon.WeaponGroups.Crossbow:
                 case Weapon.WeaponGroups.Firearm:
                 case Weapon.WeaponGroups.Sling:
-                    // A bola is of the group of the slings, but it is thrown.
-                    if (NamedWeapon.ThrownRangeFeet > 0f)
+                    // A bola is of the group of the slings, but it is thrown, and an attack of the body, as a spark, isn't held.
+                    if (NamedWeapon.ThrownRangeFeet > 0f || NamedWeapon.GetShownVisual() == null)
                     {
                         return null;
                     }

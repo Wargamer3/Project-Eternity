@@ -376,11 +376,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Body.Combat.Initiative = Roll + Body.Combat.GetInitiativeModifier() + Body.ActiveSpells.GetBonus("Status", RollNames.Initiative) + Body.Combat.InitiativeCircumstanceBonus;
+                Body.Combat.InitiativeNatural = Roll;
                 Body.Combat.Initiative -= Body.Combat.InitiativeCircumstancePenalty;
                 Body.ActiveSpells.EndSpellsForRoll(RollNames.Initiative);
                 Order.Add(Body);
             }
 
+            SortInitiative();
+            Turn = -1;
+            if (Order.Count == 0 || !HasLivingHostilePair())
+            {
+                Complete();
+            }
+        }
+
+        // The creatures use the best d20 one of them rolled for initiative, each with its own modifier, before the first turn.
+        public void ShareInitiativeRoll(List<PlayerCharacter> ListSharingCreature)
+        {
+            int BestNatural = 0;
+            foreach (PlayerCharacter SharingCreature in ListSharingCreature)
+            {
+                BestNatural = Math.Max(BestNatural, SharingCreature.Combat.InitiativeNatural);
+            }
+
+            foreach (PlayerCharacter SharingCreature in ListSharingCreature)
+            {
+                SharingCreature.Combat.Initiative += BestNatural - SharingCreature.Combat.InitiativeNatural;
+                SharingCreature.Combat.InitiativeNatural = BestNatural;
+            }
+
+            SortInitiative();
+        }
+
+        private void SortInitiative()
+        {
             Dictionary<PlayerCharacter, int> DicInitiativeOrder = new Dictionary<PlayerCharacter, int>();
             for (int B = 0; B < Bodies.Count; B++)
             {
@@ -403,12 +432,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return DicInitiativeOrder[First].CompareTo(DicInitiativeOrder[Second]);
                 }
             });
-
-            Turn = -1;
-            if (Order.Count == 0 || !HasLivingHostilePair())
-            {
-                Complete();
-            }
         }
 
         internal void StartFirstTurn(PlayerCharacter OpeningPlayer)
@@ -645,6 +668,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The count of the rounds jumps ahead. Its dead have been dead for as many rounds as before.
+        public void MoveToRound(int NextRound)
+        {
+            foreach (PlayerCharacter Body in Bodies)
+            {
+                Body.Combat.DeathRound += NextRound - Round;
+            }
+
+            Round = NextRound;
+        }
+
+        // The combatant goes on in another fight, that this one met.
+        public void HandOver(PlayerCharacter Combatant)
+        {
+            Remove(Combatant);
+            EncounterAct FormerAct;
+            if (DicActByCombatant.TryGetValue(Combatant, out FormerAct))
+            {
+                DicActByCombatant.Remove(Combatant);
+                ListAct.Remove(FormerAct);
+            }
+        }
+
+        // It comes from another fight, in the middle of its turn. HasTurns: false for a minion, which acts on those of its master.
+        public void TakeOver(PlayerCharacter Combatant, bool HasTurns)
+        {
+            Bodies.Add(Combatant);
+            if (HasTurns)
+            {
+                Order.Add(Combatant);
+                EncounterAct NewAct = new EncounterAct(Encounter);
+                DicActByCombatant.Add(Combatant, NewAct);
+                ListAct.Add(NewAct);
+            }
+        }
+
         // What is under way for the creature: the shared act in a fight in turns. A minion acts within the act of its master.
         public EncounterAct GetAct(PlayerCharacter Creature)
         {
@@ -697,6 +756,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             StartSequence(new EncounterFreedWeaponTurns(Combatant), Combatant);
+            StartSequence(new EncounterIncarnateDeparture(this, Combatant), Combatant);
             ConditionRules.AttemptRecoverySaves(Combatant, this);
             Combatant.Afflictions.AdvanceRound(this);
             string FlightResult = ApplyTurnEndEffects(Combatant);
@@ -755,11 +815,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void Complete()
         {
+            LoseStatues();
             ClearSourceEndConditions();
             IsComplete = true;
             Turn = -1;
             LastResult = "Combat ended.";
             Record.Ended = true;
+        }
+
+        // Those that were turned to stone and whose side lost are lost too: nobody is left to turn them back to flesh.
+        private void LoseStatues()
+        {
+            foreach (PlayerCharacter Statue in Bodies)
+            {
+                if (Statue.CurrentHP <= 0 || !Statue.Combat.HasFlag(ConditionRules.TurnedToStoneFlag))
+                {
+                    continue;
+                }
+
+                foreach (PlayerCharacter Survivor in Bodies)
+                {
+                    if (Survivor.CurrentHP > 0 && !Survivor.Combat.HasFlag(ConditionRules.TurnedToStoneFlag) && Relations.IsEnemy(Survivor, Statue))
+                    {
+                        FightRoll.Kill(Statue);
+                        break;
+                    }
+                }
+            }
         }
 
         internal void ClearSourceEndConditions()
@@ -801,6 +883,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             TrueSight.CheckIllusions(this);
+            StartLockedActions(Who);
             ApplyTurnStartEffects(Who);
             StartMinionTurns(Who);
             if (Who.CurrentHP <= 0)
@@ -824,6 +907,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             StartTurnActions(Who);
+        }
+
+        // A spell that makes the creature use the actions of its last turn again.
+        private static void StartLockedActions(PlayerCharacter Who)
+        {
+            Who.Combat.Locked = null;
+            foreach (ActiveSpell AffectingSpell in Who.ActiveSpells.GetAffectingSpells())
+            {
+                if (AffectingSpell.ActionLock != null)
+                {
+                    AffectingSpell.ActionLock.StartTurn(Who, AffectingSpell);
+                }
+            }
+
+            Who.Combat.ListTurnAction.Clear();
         }
 
         // What the start of the turn of Who changes, whether or not it can act.
@@ -850,6 +948,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ApplyTargetMoments(Who, LifeSimRequirement.SpellTargetTurnStartRequirementName);
             TraitMoment.Play(this, Who, Who, LifeSimRequirement.StartsTurnRequirementName);
             ApplyBarrierUserMoments(Who);
+            foreach (ActiveSpell OwnSpell in Who.ActiveSpells.GetCastSpells())
+            {
+                MovingZoneRules.DriftZones(this, OwnSpell);
+            }
+
             foreach (ActiveSpell OwnSpell in Who.ActiveSpells.GetCastSpells())
             {
                 if (OwnSpell.ActsOnUserTurnStart)
@@ -885,6 +988,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 OwnSpell.SourceCastableSpell.ApplyMomentIn(this, OwnSpell, OwnSpell.ListZone[0].GetArea(CombatFrame.FrameOf(OwnSpell.SpellUser)), MomentRequirementName,
                     new List<EncounterSequence>());
+                return;
+            }
+
+            foreach (PlayerCharacter AffectedCreature in new List<PlayerCharacter>(OwnSpell.ListAffected))
+            {
+                OwnSpell.SourceCastableSpell.ApplyMoment(this, OwnSpell, AffectedCreature, MomentRequirementName, true);
             }
         }
 
@@ -998,6 +1107,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 ActiveZone.RecordEntry(Mover, Round);
                 EncounterSequence StartedSequence = SourceCastableSpell.ApplyZoneMoment(this, ActiveZone, Mover, LifeSimRequirement.SpellZoneMoveStartRequirementName);
+                if (StartedSequence != null)
+                {
+                    ListStartedSequence.Add(StartedSequence);
+                }
+            }
+        }
+
+        // The zones the creature stands in act on it as it starts a Strike or a spell there. The moment only comes in an encounter.
+        public void ApplyActStartMoments(PlayerCharacter Creature, string MomentRequirementName, List<EncounterSequence> ListStartedSequence)
+        {
+            foreach (SpellZone ActiveZone in GetSpellZones())
+            {
+                CastableSpell SourceCastableSpell = ActiveZone.SourceSpell.SourceCastableSpell;
+                if (!SourceCastableSpell.HasSkillsForMoment(MomentRequirementName) || !ActiveZone.Contains(this, Creature) || !SourceCastableSpell.CanAffect(this, Creature))
+                {
+                    continue;
+                }
+
+                EncounterSequence StartedSequence = SourceCastableSpell.ApplyZoneMoment(this, ActiveZone, Creature, MomentRequirementName);
                 if (StartedSequence != null)
                 {
                     ListStartedSequence.Add(StartedSequence);
@@ -1371,17 +1499,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // those; anyone else takes any action.
         public bool AllowsStrikeAction(PlayerCharacter Character)
         {
-            return Character.Combat.OnlyActionTraitPath.Length == 0 && (!IsUncommanded(Character) || Character.Uncommanded.AllowsStrikeAction());
+            bool IsLimited = Character.Combat.OnlyActionTraitPath.Length > 0 || Character.Combat.HasOnlySolitaryActions;
+            bool IsLocked = Character.Combat.Locked != null && !Character.Combat.Locked.AllowsStrike();
+            return !IsLimited && !IsLocked && (!IsUncommanded(Character) || Character.Uncommanded.AllowsStrikeAction());
         }
 
         public bool AllowsMoveAction(PlayerCharacter Character)
         {
-            return Character.Combat.OnlyActionTraitPath.Length == 0 && (!IsUncommanded(Character) || Character.Uncommanded.AllowsMoveAction());
+            bool IsLimited = Character.Combat.OnlyActionTraitPath.Length > 0 || Character.Combat.HasOnlySolitaryActions;
+            bool IsLocked = Character.Combat.Locked != null && !Character.Combat.Locked.AllowsMove();
+            return !IsLimited && !IsLocked && (!IsUncommanded(Character) || Character.Uncommanded.AllowsMoveAction());
         }
 
         public bool AllowsCapabilityAction(PlayerCharacter Character, CharacterCapability Capability)
         {
             if (Character.BattleForm.PreventsCapability(Capability) || ConditionRules.DisablesCapability(Character, Capability))
+            {
+                return false;
+            }
+
+            if (Character.Combat.Locked != null && !Character.Combat.Locked.Allows(Capability))
+            {
+                return false;
+            }
+
+            if (Character.Combat.HasOnlySolitaryActions && !Character.Combat.SetSolitaryCapabilityPath.Contains(Capability.RelativePath))
             {
                 return false;
             }
@@ -1703,7 +1845,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public int GetDefenseBonus(PlayerCharacter Target, bool IsRangedAttack, bool TriggeredByMovement)
         {
-            if (Target == null)
+            if (Target == null || Target.Combat.HasFlag(ConditionRules.NoBonusesFlag))
             {
                 return 0;
             }
@@ -1785,6 +1927,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     int SureTotal = Choice.SureNatural + FailedCheck.Creature.Combat.AssuredChecks.GetBonus(FailedCheck.SkillName);
                     ReportOutcome(RerollLine.AddText(" instead of a failure: a sure ").AddNumber(SureTotal).AddText("."));
+                }
+                else if (Choice.StatusBonus > 0 && Choice.SelectedNatural == Natural)
+                {
+                    ReportOutcome(RerollLine.AddText(": +").AddNumber(Choice.StatusBonus).AddText(" to the check."));
                 }
                 else
                 {
@@ -2173,6 +2319,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HasCoveringCreature(PlayerCharacter Attacker, PlayerCharacter Target)
         {
             return RangedCover.GetCoveringCreatures(Attacker, Target).Count > 0;
+        }
+
+        // The distance a ranged attack counts to its target, with what the zones on its way add or take away, as a lens that bends space: they help the allies of their
+        // user, and hinder its enemies, except one that stands in the zone.
+        public float GetShotDistance(PlayerCharacter Attacker, PlayerCharacter Target, float Distance)
+        {
+            foreach (SpellZone ActiveZone in GetSpellZones())
+            {
+                if (ActiveZone.Shots == null || !ActiveZone.Shots.ChangesRange())
+                {
+                    continue;
+                }
+
+                MapInfo Frame = CombatFrame.FrameOf(Attacker);
+                if (!ActiveZone.IsCrossed(Attacker.Position, CombatFrame.PositionIn(Target, Frame), Frame))
+                {
+                    continue;
+                }
+
+                PlayerCharacter SpellUser = ActiveZone.SourceSpell.SpellUser;
+                if (Attacker == SpellUser || Relations.IsAllied(SpellUser, Attacker))
+                {
+                    Distance -= PracticeMath.ToUnits(ActiveZone.Shots.AllyRangeFeet);
+                }
+                else if (Relations.IsHostile(SpellUser, Attacker) && !ActiveZone.ContainsPoint(Attacker.Position, Frame))
+                {
+                    Distance += PracticeMath.ToUnits(ActiveZone.Shots.FoeRangeFeet);
+                }
+            }
+
+            return Math.Max(0f, Distance);
         }
 
         internal RangedCover GetRangedCover(PlayerCharacter Attacker, PlayerCharacter Target)

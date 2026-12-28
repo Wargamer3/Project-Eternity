@@ -99,6 +99,10 @@ namespace ProjectEternity.Core.Scene
         private List<SceneAnswer> ListOfferedAnswer;
         // The answers given so far, in order: those of the player and those the scene took by itself.
         private readonly List<SceneGivenAnswer> ListChosenAnswer;
+        // The QTEs missed so far in the groups that aren't judged yet.
+        private readonly Dictionary<string, int> DicMissCountByGroup;
+        // The moment of the scene until which what the player does was counted.
+        private double PromptFollowedFrame;
         // The story answers the conditions still look at: once a scene is played again, what it leads to only knows the answers given this time.
         private readonly List<string> ListRememberedAnswer;
         // The answers an editor shows the scene through; empty in a game.
@@ -187,8 +191,8 @@ namespace ProjectEternity.Core.Scene
         public bool IsPlayingVideo => PlayingVideo != null;
         // The last button asked for, until the scene moves elsewhere; null when there is none.
         public SceneButtonPrompt ShownPrompt { get; private set; }
-        // How many times the player pressed it, whether that was enough, and the frames played since that is known.
-        public int PromptPressCount { get; private set; }
+        // How far the player is with it, whether that was enough, and the frames played since that is known.
+        public ScenePromptProgress PromptProgress { get; private set; }
         public SceneButtonPrompt.Results PromptResult { get; private set; }
         public int PromptResultFrames { get; private set; }
 
@@ -315,6 +319,7 @@ namespace ProjectEternity.Core.Scene
             ListLentCharacter = new List<CinematicWorldCharacter>();
             ListOfferedAnswer = new List<SceneAnswer>();
             ListChosenAnswer = new List<SceneGivenAnswer>();
+            DicMissCountByGroup = new Dictionary<string, int>();
             ListStoryAnswer = new List<string>();
             ListRememberedAnswer = new List<string>();
             ListShownAnswer = new List<SceneGivenAnswer>();
@@ -772,6 +777,7 @@ namespace ProjectEternity.Core.Scene
             PendingSignal = string.Empty;
             PromptChoice = null;
             ShownPrompt = null;
+            DicMissCountByGroup.Clear();
             IdleSeconds = Frame / Timeline.FramesPerSeconds;
             DialogueHoldFrames = 0;
             Array.Clear(ArrayDialogueHoldFramesAtCue, 0, ArrayDialogueHoldFramesAtCue.Length);
@@ -936,7 +942,7 @@ namespace ProjectEternity.Core.Scene
             SceneVideo LatestCue = null;
             foreach (SceneVideo VideoCue in Scene.ListVideo)
             {
-                if (VideoCue.Frame <= TargetFrame && (LatestCue == null || VideoCue.Frame >= LatestCue.Frame))
+                if (VideoCue.IsPlaying(TargetFrame) && VideoCue.TakesOver(LatestCue))
                 {
                     LatestCue = VideoCue;
                 }
@@ -1401,7 +1407,8 @@ namespace ProjectEternity.Core.Scene
             if (PromptChoice != null)
             {
                 ShownPrompt = PromptChoice.Prompt;
-                PromptPressCount = 0;
+                PromptProgress = new ScenePromptProgress(ShownPrompt);
+                PromptFollowedFrame = Frame;
                 PromptResult = SceneButtonPrompt.Results.Pending;
             }
         }
@@ -1419,39 +1426,69 @@ namespace ProjectEternity.Core.Scene
             PromptDisplay = GameDisplay;
         }
 
-        /// <summary>
-        /// Tells the scene that the player pressed a button of the game. It only counts while the scene asks for that one and nothing else holds it.
-        /// </summary>
-        public void PressButton(SceneButtonPrompt.Buttons PressedButton)
+        // Whether what the player does counts: the scene asks for something, still misses it, and nothing else holds it.
+        private bool FollowsPrompt()
         {
             bool IsSceneHeld = WaitingForConfirm || !string.IsNullOrEmpty(PendingSignal);
-            if (PromptChoice == null || PromptChoice.Prompt.Button != PressedButton || PromptResult != SceneButtonPrompt.Results.Pending || IsSceneHeld)
+            return PromptChoice != null && PromptResult == SceneButtonPrompt.Results.Pending && !IsSceneHeld;
+        }
+
+        /// <summary>
+        /// Tells the scene what the player does with the controls of the game.
+        /// </summary>
+        public void FollowInput(ScenePromptInput Input)
+        {
+            if (!FollowsPrompt())
             {
                 return;
             }
 
-            PromptPressCount++;
-            Audio.PlaySound(PromptChoice.Prompt.PressSoundPath, PromptChoice.Prompt.PressSoundVolume);
-            if (PromptPressCount < PromptChoice.Prompt.PressCount)
+            double PlayedFrame = Frame + FrameRemainder;
+            bool IsPressed = PromptProgress.Follow(Input, PlayedFrame - PromptFollowedFrame);
+            PromptFollowedFrame = PlayedFrame;
+            CountPromptProgress(IsPressed);
+        }
+
+        /// <summary>
+        /// Presses the button the scene asks for once, whichever it is in the game, or does the whole gesture. For an editor.
+        /// </summary>
+        public void PressAskedButton()
+        {
+            if (!FollowsPrompt())
+            {
+                return;
+            }
+
+            bool IsPress = PromptChoice.Prompt.Action == SceneButtonPrompt.Actions.Press;
+            if (IsPress)
+            {
+                PromptProgress.Press();
+            }
+            else
+            {
+                PromptProgress.Complete();
+            }
+
+            CountPromptProgress(IsPress);
+        }
+
+        private void CountPromptProgress(bool IsPressed)
+        {
+            // A gesture is heard once it is done, a button each time it is pressed.
+            if (IsPressed || PromptProgress.IsDone())
+            {
+                Audio.PlaySound(PromptChoice.Prompt.PressSoundPath, PromptChoice.Prompt.PressSoundVolume);
+            }
+
+            if (!PromptProgress.IsDone())
             {
                 return;
             }
 
             SetPromptResult(SceneButtonPrompt.Results.Success);
-            if (PromptChoice.Prompt.GoesOnAtOnce)
+            if (PromptChoice.Prompt.GoesOnAtOnce && PromptChoice.ListAnswer.Count > 0)
             {
                 GivePromptAnswer();
-            }
-        }
-
-        /// <summary>
-        /// Presses the button the scene asks for, whichever it is in the game.
-        /// </summary>
-        public void PressAskedButton()
-        {
-            if (PromptChoice != null)
-            {
-                PressButton(PromptChoice.Prompt.Button);
             }
         }
 
@@ -1472,15 +1509,26 @@ namespace ProjectEternity.Core.Scene
 
         private void GivePromptAnswer()
         {
+            SceneChoice AnsweredChoice = PromptChoice;
+            SceneButtonPrompt AnsweredPrompt = PromptChoice.Prompt;
+            PromptChoice = null;
+            PromptGuardSeconds = PromptGuardDuration;
+            int MissCount;
+            DicMissCountByGroup.TryGetValue(AnsweredPrompt.Group, out MissCount);
             if (PromptResult == SceneButtonPrompt.Results.Pending)
             {
                 SetPromptResult(SceneButtonPrompt.Results.Failure);
+                MissCount++;
             }
 
-            SceneChoice AnsweredChoice = PromptChoice;
-            PromptChoice = null;
-            PromptGuardSeconds = PromptGuardDuration;
-            GiveAnswer(AnsweredChoice, Frame, AnsweredChoice.Prompt.GetGivenAnswer(PromptPressCount));
+            if (AnsweredChoice.ListAnswer.Count == 0)
+            {
+                DicMissCountByGroup[AnsweredPrompt.Group] = MissCount;
+                return;
+            }
+
+            DicMissCountByGroup.Remove(AnsweredPrompt.Group);
+            GiveAnswer(AnsweredChoice, Frame, AnsweredPrompt.GetGivenAnswer(MissCount));
         }
 
         private void GiveAnswer(SceneChoice AnsweredChoice, int AnswerFrame, SceneAnswer GivenAnswer)
@@ -2247,6 +2295,132 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
+        /// A camera that shows everyone on the stage from head to toe, or everything that stands there when nobody does. It is in front of them, or as close to it as it can be
+        /// without a wall in the way. Null on an empty stage.
+        /// </summary>
+        public SceneCameraPose GetStagePose(Rectangle Canvas)
+        {
+            List<CinematicStageModel> ListShownModel = new List<CinematicStageModel>();
+            bool HasCharacter = false;
+            foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+            {
+                HasCharacter |= StageObject.Model.AnimationNames.Count > 0;
+            }
+
+            const float StandingHeight = 2;
+            Vector3 Lowest = new Vector3(float.MaxValue);
+            Vector3 Highest = new Vector3(float.MinValue);
+            Vector3 Front = Vector3.Zero;
+            foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+            {
+                // A model without any animation is a part of the place the others stand in.
+                if (HasCharacter && StageObject.Model.AnimationNames.Count == 0)
+                {
+                    continue;
+                }
+
+                ListShownModel.Add(StageObject);
+                Matrix World = GetModelWorld(StageObject, Frame, 0);
+                Vector3 Top = Vector3.Up * StandingHeight;
+                Vector3 Side = Vector3.Zero;
+                if (StageObject.DrawnModel != null)
+                {
+                    Top = Vector3.Up * StageObject.DrawnModel.Top;
+                    Side = new Vector3(StageObject.DrawnModel.UpperReach);
+                }
+
+                Vector3 Reach = Side * World.Right.Length();
+                Lowest = Vector3.Min(Lowest, World.Translation - new Vector3(Reach.X, 0, Reach.Z));
+                Highest = Vector3.Max(Highest, Vector3.Transform(Top, World) + new Vector3(Reach.X, 0, Reach.Z));
+                Vector3 ModelFront = Vector3.TransformNormal(Vector3.Backward, World);
+                Front += Vector3.Normalize(new Vector3(ModelFront.X, 0, ModelFront.Z));
+            }
+
+            if (ListShownModel.Count == 0)
+            {
+                return null;
+            }
+
+            Vector3 Middle = (Lowest + Highest) * 0.5f;
+            Vector3 Size = Highest - Lowest;
+            if (Front.Length() < 1)
+            {
+                // They face each other: they are seen from the side.
+                Front = Vector3.Backward;
+                if (Size.Z > Size.X)
+                {
+                    Front = Vector3.Right;
+                }
+            }
+
+            Front.Normalize();
+            SceneCameraPose PreviousCamera = FreeCamera;
+            SceneCameraPose BestPose = null;
+            int MostSeen = -1;
+            foreach (float Pitch in new float[] { 0, 20, 40 })
+            {
+                foreach (float Yaw in new float[] { 0, 30, -30, 60, -60, 90, -90, 180 })
+                {
+                    if (MostSeen == ListShownModel.Count)
+                    {
+                        break;
+                    }
+
+                    FreeCamera = CreatePoseAround(Middle, Size, Vector3.Transform(Front, Matrix.CreateRotationY(MathHelper.ToRadians(Yaw))), MathHelper.ToRadians(Pitch), Canvas);
+                    int SeenCount = CountSeenModels(ListShownModel, Canvas);
+                    if (SeenCount > MostSeen)
+                    {
+                        MostSeen = SeenCount;
+                        BestPose = FreeCamera;
+                    }
+                }
+            }
+
+            FreeCamera = PreviousCamera;
+            return BestPose;
+        }
+
+        /// <summary>
+        /// The camera that shows a whole block of space from one side.
+        /// </summary>
+        private static SceneCameraPose CreatePoseAround(Vector3 Middle, Vector3 Size, Vector3 Side, float Pitch, Rectangle Canvas)
+        {
+            const float Margin = 1.3f;
+            float HalfAngle = MathF.Tan(MathHelper.ToRadians(CinematicScene.DefaultFieldOfView) * 0.5f);
+            float HalfWidth = (Math.Abs(Side.Z) * Size.X + Math.Abs(Side.X) * Size.Z) * 0.5f;
+            float HalfDepth = (Math.Abs(Side.X) * Size.X + Math.Abs(Side.Z) * Size.Z) * 0.5f;
+            float Distance = Math.Max(Size.Y * 0.5f, HalfWidth * Canvas.Height / Canvas.Width) * Margin / HalfAngle + HalfDepth;
+            Vector3 Direction = Side * MathF.Cos(Pitch) + Vector3.Up * MathF.Sin(Pitch);
+            return new SceneCameraPose(Middle + Direction * Distance, Middle, CinematicScene.DefaultFieldOfView, 0);
+        }
+
+        /// <summary>
+        /// Counts the models whose chest nothing hides from the free camera.
+        /// </summary>
+        private int CountSeenModels(List<CinematicStageModel> ListModel, Rectangle Canvas)
+        {
+            const float ChestHeight = 0.7f;
+            Viewport CanvasView = new Viewport(Canvas);
+            int SeenCount = 0;
+            foreach (CinematicStageModel StageObject in ListModel)
+            {
+                if (StageObject.DrawnModel == null || !GetCurrentCameraMatrices(Canvas, out Matrix View, out Matrix Projection))
+                {
+                    continue;
+                }
+
+                Vector3 Chest = Vector3.Transform(Vector3.Up * StageObject.DrawnModel.Top * ChestHeight, GetModelWorld(StageObject, Frame, 0));
+                Vector3 CanvasPoint = CanvasView.Project(Chest, Projection, View, Matrix.Identity);
+                if (GetObjectAt(Canvas, new Vector2(CanvasPoint.X, CanvasPoint.Y)) == StageObject.Placement.Name)
+                {
+                    SeenCount++;
+                }
+            }
+
+            return SeenCount;
+        }
+
+        /// <summary>
         /// The animations a model of the scene can play.
         /// </summary>
         public List<string> GetModelClipNames(string ModelName)
@@ -2362,7 +2536,7 @@ namespace ProjectEternity.Core.Scene
             // Each cue takes over from the view the cues before it give, so going from one to the next never jumps while it blends.
             foreach (SceneCameraFollow FollowCue in Stage.ListCameraFollow)
             {
-                if (FollowCue.CameraName == CameraName && FollowCue.Frame <= StoryFrame)
+                if (FollowCue.CameraName == CameraName && FollowCue.IsPlaying(StoryFrame))
                 {
                     ApplyCameraFollow(CameraPose, FollowCue, KeyedPosition, KeyedTarget, StoryFrame);
                 }
@@ -2425,7 +2599,7 @@ namespace ProjectEternity.Core.Scene
             SceneColors Colors = new SceneColors();
             foreach (SceneColorGrade ColorCue in Stage.ListColorGrade)
             {
-                if (ColorCue.Frame <= StoryFrame)
+                if (ColorCue.IsPlaying(StoryFrame))
                 {
                     Colors.BlendTo(ColorCue, GetBlendProgress(StoryFrame - ColorCue.Frame, ColorCue.BlendFrames));
                 }
@@ -2463,7 +2637,7 @@ namespace ProjectEternity.Core.Scene
             SceneFilm CueFilm = new SceneFilm();
             foreach (SceneFilmLook LookCue in Stage.ListFilmLook)
             {
-                if (LookCue.Frame <= StoryFrame && (LookCue.Hour == Hour || LookCue.Hour == SceneLight.Hours.Always))
+                if (LookCue.IsPlaying(StoryFrame) && (LookCue.Hour == Hour || LookCue.Hour == SceneLight.Hours.Always))
                 {
                     CueFilm.TakeLook(LookCue);
                     Film.BlendTo(CueFilm, GetBlendProgress(StoryFrame - LookCue.Frame, LookCue.BlendFrames));
@@ -2487,7 +2661,7 @@ namespace ProjectEternity.Core.Scene
 
             foreach (SceneFilmLook LookCue in Stage.ListFilmLook)
             {
-                if (LookCue.Frame <= GetStoryFrame(Frame) && LookCue.Hour != OtherHour)
+                if (LookCue.IsPlaying(GetStoryFrame(Frame)) && LookCue.Hour != OtherHour)
                 {
                     ShownLook = LookCue;
                 }
@@ -2505,7 +2679,7 @@ namespace ProjectEternity.Core.Scene
             SceneFocus Focus = new SceneFocus();
             foreach (SceneCameraFocus FocusCue in Stage.ListCameraFocus)
             {
-                if (FocusCue.CameraName == CameraName && FocusCue.Frame <= StoryFrame)
+                if (FocusCue.CameraName == CameraName && FocusCue.IsPlaying(StoryFrame))
                 {
                     ApplyCameraFocus(Focus, FocusCue, View, StoryFrame);
                 }
@@ -2788,11 +2962,19 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
+        /// <summary>
+        /// Whether a cue of a sorted list hasn't started yet, nor any after it: the cues of the scene come first, then those of each of its layers.
+        /// </summary>
+        private bool StartsLast(SceneEvent SortedCue, float PlayedFrame)
+        {
+            return SortedCue.Frame > PlayedFrame && SortedCue.LayerIndex == Scene.ListLayer.Count;
+        }
+
         private bool HasFaceCue(string ModelName, float StoryFrame)
         {
             foreach (SceneFace FaceCue in Stage.ListFace)
             {
-                if (FaceCue.ModelName == ModelName && FaceCue.Frame <= StoryFrame)
+                if (FaceCue.ModelName == ModelName && FaceCue.IsPlaying(StoryFrame))
                 {
                     return true;
                 }
@@ -2847,12 +3029,12 @@ namespace ProjectEternity.Core.Scene
             List<SceneFace> ListShownCue = new List<SceneFace>();
             foreach (SceneFace FaceCue in Stage.ListFace)
             {
-                if (FaceCue.Frame > StoryFrame)
+                if (StartsLast(FaceCue, StoryFrame))
                 {
                     break;
                 }
 
-                if (FaceCue.ModelName == ModelName)
+                if (FaceCue.ModelName == ModelName && FaceCue.IsPlaying(StoryFrame))
                 {
                     if (FaceCue.GetPart(MotionFrame - GetMotionCueFrame(FaceCue.Frame)) == 1)
                     {
@@ -3004,7 +3186,7 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// The speech a model says on that frame; null when it has none.
+        /// The speech a model says on that frame; null when it has none. One of a layer that is over leaves the mouth to what is under it.
         /// </summary>
         private SceneSpeech GetActiveSpeech(string ModelName, float SampleFrame)
         {
@@ -3012,12 +3194,17 @@ namespace ProjectEternity.Core.Scene
             float StoryFrame = GetStoryFrame(SampleFrame);
             foreach (SceneSpeech StorySpeech in Stage.ListSpeech)
             {
-                if (StorySpeech.Frame > StoryFrame)
+                if (StartsLast(StorySpeech, StoryFrame))
                 {
                     break;
                 }
 
-                if (StorySpeech.ModelName == ModelName)
+                if (StorySpeech.ModelName != ModelName || !StorySpeech.IsPlaying(StoryFrame))
+                {
+                    continue;
+                }
+
+                if (StorySpeech.LayerIndex == 0 || GetSpeechFrames(StorySpeech, SampleFrame) < StorySpeech.GetLength() + ClosingMouthFrames)
                 {
                     ActiveSpeech = StorySpeech;
                 }
@@ -3118,7 +3305,7 @@ namespace ProjectEternity.Core.Scene
             DicVisibleOverlay.Clear();
             foreach (SceneOverlay OverlayCue in Scene.ListOverlay)
             {
-                if (OverlayCue.Frame <= SampleFrame && (!DicVisibleOverlay.TryGetValue(OverlayCue.Name, out SceneOverlay PreviousPlacement) || OverlayCue.Frame >= PreviousPlacement.Frame))
+                if (OverlayCue.IsPlaying(SampleFrame) && (!DicVisibleOverlay.TryGetValue(OverlayCue.Name, out SceneOverlay PreviousPlacement) || OverlayCue.TakesOver(PreviousPlacement)))
                 {
                     DicVisibleOverlay[OverlayCue.Name] = OverlayCue;
                 }
@@ -3241,7 +3428,7 @@ namespace ProjectEternity.Core.Scene
             SceneFade ActiveFade = null;
             foreach (SceneFade FadeCue in Scene.ListFade)
             {
-                if (FadeCue.Frame <= SampleFrame && (ActiveFade == null || FadeCue.Frame >= ActiveFade.Frame))
+                if (FadeCue.IsPlaying(SampleFrame) && FadeCue.TakesOver(ActiveFade))
                 {
                     ActiveFade = FadeCue;
                 }
@@ -3288,7 +3475,7 @@ namespace ProjectEternity.Core.Scene
             SceneShake ActiveShake = null;
             foreach (SceneShake ShakeCue in Scene.ListShake)
             {
-                if (ShakeCue.Frame <= SampleFrame && (ActiveShake == null || ShakeCue.Frame >= ActiveShake.Frame))
+                if (ShakeCue.IsPlaying(SampleFrame) && ShakeCue.TakesOver(ActiveShake))
                 {
                     ActiveShake = ShakeCue;
                 }
@@ -3324,7 +3511,7 @@ namespace ProjectEternity.Core.Scene
             SceneTransparency ActiveTransparency = null;
             foreach (SceneTransparency TransparencyCue in Scene.ListTransparency)
             {
-                if (TransparencyCue.Frame <= Frame && (ActiveTransparency == null || TransparencyCue.Frame >= ActiveTransparency.Frame))
+                if (TransparencyCue.IsPlaying(Frame) && TransparencyCue.TakesOver(ActiveTransparency))
                 {
                     ActiveTransparency = TransparencyCue;
                 }
@@ -3335,18 +3522,16 @@ namespace ProjectEternity.Core.Scene
 
         private bool ModelReceivesFog(string ModelName, float Frame)
         {
-            bool FogEnabled = true;
-            int LastCueFrame = -1;
+            SceneObjectFog ActiveFog = null;
             foreach (SceneObjectFog ObjectFogCue in Scene.ListObjectFog)
             {
-                if (ObjectFogCue.ModelName == ModelName && ObjectFogCue.Frame <= Frame && ObjectFogCue.Frame >= LastCueFrame)
+                if (ObjectFogCue.ModelName == ModelName && ObjectFogCue.IsPlaying(Frame) && ObjectFogCue.TakesOver(ActiveFog))
                 {
-                    FogEnabled = ObjectFogCue.Enabled;
-                    LastCueFrame = ObjectFogCue.Frame;
+                    ActiveFog = ObjectFogCue;
                 }
             }
 
-            return FogEnabled;
+            return ActiveFog == null || ActiveFog.Enabled;
         }
 
         /// <summary>
@@ -3357,7 +3542,7 @@ namespace ProjectEternity.Core.Scene
             SceneShadow ActiveShadow = null;
             foreach (SceneShadow ShadowCue in Scene.ListShadow)
             {
-                if (ShadowCue.ModelName == ModelName && ShadowCue.Frame <= Frame && (ActiveShadow == null || ShadowCue.Frame >= ActiveShadow.Frame))
+                if (ShadowCue.ModelName == ModelName && ShadowCue.IsPlaying(Frame) && ShadowCue.TakesOver(ActiveShadow))
                 {
                     ActiveShadow = ShadowCue;
                 }
@@ -3485,12 +3670,17 @@ namespace ProjectEternity.Core.Scene
         {
             string HolderName = HeldModel.Placement.ParentModelName;
             NodeIndex = HeldModel.Placement.ParentNodeIndex;
-            for (int A = 0; A < Stage.ListAttachment.Count && Stage.ListAttachment[A].Frame <= StoryFrame; A++)
+            foreach (SceneAttachment AttachmentCue in Stage.ListAttachment)
             {
-                if (Stage.ListAttachment[A].ObjectName == HeldModel.Placement.Name)
+                if (StartsLast(AttachmentCue, StoryFrame))
                 {
-                    HolderName = Stage.ListAttachment[A].HolderName;
-                    NodeIndex = Stage.ListAttachment[A].HolderNodeIndex;
+                    break;
+                }
+
+                if (AttachmentCue.ObjectName == HeldModel.Placement.Name && AttachmentCue.IsPlaying(StoryFrame))
+                {
+                    HolderName = AttachmentCue.HolderName;
+                    NodeIndex = AttachmentCue.HolderNodeIndex;
                 }
             }
 
@@ -3586,7 +3776,7 @@ namespace ProjectEternity.Core.Scene
                 ModelAnimationLayer Layer = StageObject.ListGestureLayer[G];
                 float Weight = 0;
                 double Seconds = 0;
-                if (Gesture.Frame <= StoryFrame)
+                if (Gesture.IsPlaying(StoryFrame))
                 {
                     float ElapsedFrames = MotionFrame - GetMotionCueFrame(Gesture.Frame);
                     Weight = Gesture.GetWeight(ElapsedFrames, Convert.ToSingle(Model.AnimationDuration(Gesture.Clip) * Timeline.FramesPerSeconds));
@@ -3611,13 +3801,8 @@ namespace ProjectEternity.Core.Scene
             List<SceneModelClip> ListClip = StageObject.ListClip;
             // The clips of a stage model start and end on story frames.
             float StoryFrame = GetStoryFrame(Frame);
-            int ActiveClipIndex = ListClip.Count - 1;
-            while (ActiveClipIndex >= 0 && ListClip[ActiveClipIndex].Frame > StoryFrame)
-            {
-                ActiveClipIndex--;
-            }
-
-            if (ActiveClipIndex < 0 || !ClipIsActive(StageObject, ListClip[ActiveClipIndex], StoryFrame))
+            int ActiveClipIndex = GetShownClipIndex(StageObject, ListClip.Count, StoryFrame);
+            if (ActiveClipIndex < 0)
             {
                 string IdleClip = StageObject.IdleClip;
                 if (HasClip(Model, IdleClip))
@@ -3637,14 +3822,108 @@ namespace ProjectEternity.Core.Scene
             SceneModelClip ActiveClip = ListClip[ActiveClipIndex];
             float MotionFrame = StoryFrame + Convert.ToSingle(DialogueHoldFrames);
             float ClipFrame = MotionFrame - GetMotionCueFrame(ActiveClip.Frame);
-            if (ClipFrame >= ActiveClip.BlendFrames - 1)
+            if (ClipFrame >= ActiveClip.BlendFrames - 1 && GetLayerWeight(ActiveClip, Frame) == 1)
             {
                 Model.PlayAnimation(ActiveClip.Clip);
                 Model.SetAnimationSeconds(GetSceneClipTime(Model, ActiveClip, ClipFrame));
                 return;
             }
 
-            SetBlendedClipPose(StageObject, ActiveClipIndex, MotionFrame);
+            StageObject.ListPoseSample.Clear();
+            AddClipPose(StageObject, ActiveClipIndex, Frame);
+            Model.SetAnimationPoseSequence(StageObject.ListPoseSample);
+        }
+
+        /// <summary>
+        /// The clip a model plays among the first ones of its list: the last one started in the highest layer that still plays one; -1 for the idle clip.
+        /// </summary>
+        private static int GetShownClipIndex(CinematicStageModel StageObject, int ClipCount, float StoryFrame)
+        {
+            List<SceneModelClip> ListClip = StageObject.ListClip;
+            // In a layer, a clip that ended leaves the model to what is under the layer, not to the clips it replaced.
+            int EndedLayerIndex = int.MaxValue;
+            for (int C = ClipCount - 1; C >= 0; C--)
+            {
+                if (!ListClip[C].IsPlaying(StoryFrame) || ListClip[C].LayerIndex >= EndedLayerIndex)
+                {
+                    continue;
+                }
+
+                if (ClipIsActive(StageObject, ListClip[C], StoryFrame))
+                {
+                    return C;
+                }
+
+                EndedLayerIndex = ListClip[C].LayerIndex;
+                if (EndedLayerIndex == 0)
+                {
+                    break;
+                }
+            }
+
+            return -1;
+        }
+
+        // How much of the layer of a clip shows; the scene itself always shows whole.
+        private float GetLayerWeight(SceneModelClip Clip, float Frame)
+        {
+            if (Clip.LayerIndex == 0)
+            {
+                return 1;
+            }
+
+            return Scene.ListLayer[Clip.LayerIndex - 1].GetWeight(Frame);
+        }
+
+        /// <summary>
+        /// Adds the pose of a clip that isn't alone: over what is under its layer, or over the clips it takes over from.
+        /// </summary>
+        private void AddClipPose(CinematicStageModel StageObject, int ClipIndex, float Frame)
+        {
+            float StoryFrame = GetStoryFrame(Frame);
+            float MotionFrame = StoryFrame + Convert.ToSingle(DialogueHoldFrames);
+            if (ClipIndex < 0)
+            {
+                AddIdlePose(StageObject, IdleSeconds);
+                return;
+            }
+
+            SceneModelClip ShownClip = StageObject.ListClip[ClipIndex];
+            float ClipFrame = MotionFrame - GetMotionCueFrame(ShownClip.Frame);
+            float Weight = GetLayerWeight(ShownClip, Frame);
+            if (ClipFrame < ShownClip.BlendFrames - 1)
+            {
+                if (ShownClip.LayerIndex == 0)
+                {
+                    AddBlendedClipPose(StageObject, ClipIndex, MotionFrame);
+                    return;
+                }
+
+                Weight *= (ClipFrame + 1) / ShownClip.BlendFrames;
+            }
+
+            if (Weight < 1)
+            {
+                AddClipPose(StageObject, GetShownClipIndex(StageObject, ClipIndex, StoryFrame), Frame);
+            }
+
+            StageObject.ListPoseSample.Add(new Animated3DModel.AnimationPoseSample(ShownClip.Clip, GetSceneClipTime(StageObject.Model, ShownClip, ClipFrame), Weight));
+        }
+
+        private static void AddIdlePose(CinematicStageModel StageObject, double IdleSeconds)
+        {
+            string IdleClip = StageObject.IdleClip;
+            double IdleTime = 0;
+            if (HasClip(StageObject.Model, IdleClip))
+            {
+                IdleTime = GetClipTime(StageObject.Model, IdleClip, StageObject.IdleStartSeconds + IdleSeconds, true);
+            }
+            else
+            {
+                IdleClip = string.Empty;
+            }
+
+            StageObject.ListPoseSample.Add(new Animated3DModel.AnimationPoseSample(IdleClip, IdleTime, 1));
         }
 
         private int GetMotionCueFrame(int CueFrame)
@@ -3657,7 +3936,10 @@ namespace ProjectEternity.Core.Scene
             return CueFrame + ArrayDialogueHoldFramesAtCue[CueFrame];
         }
 
-        private void SetBlendedClipPose(CinematicStageModel StageObject, int ActiveClipIndex, float MotionFrame)
+        /// <summary>
+        /// Adds the pose of a clip of the scene, with those it takes over from.
+        /// </summary>
+        private void AddBlendedClipPose(CinematicStageModel StageObject, int ActiveClipIndex, float MotionFrame)
         {
             List<SceneModelClip> ListClip = StageObject.ListClip;
             IPosedModel Model = StageObject.Model;
@@ -3678,7 +3960,6 @@ namespace ProjectEternity.Core.Scene
             SceneModelClip FirstClip = ListClip[FirstBlendIndex];
             int InitialPoseMotionFrame = GetMotionCueFrame(FirstClip.Frame) - 1;
             List<Animated3DModel.AnimationPoseSample> ListPoseSample = StageObject.ListPoseSample;
-            ListPoseSample.Clear();
             if (FirstBlendIndex > 0 && ClipIsActive(StageObject, ListClip[FirstBlendIndex - 1], FirstClip.Frame - 1))
             {
                 SceneModelClip InitialClip = ListClip[FirstBlendIndex - 1];
@@ -3686,17 +3967,7 @@ namespace ProjectEternity.Core.Scene
             }
             else
             {
-                string IdleClip = StageObject.IdleClip;
-                double IdleTime = 0;
-                if (HasClip(Model, IdleClip))
-                {
-                    IdleTime = GetClipTime(Model, IdleClip, StageObject.IdleStartSeconds + Math.Max(0, InitialPoseMotionFrame) / Timeline.FramesPerSeconds, true);
-                }
-                else
-                {
-                    IdleClip = string.Empty;
-                }
-                ListPoseSample.Add(new Animated3DModel.AnimationPoseSample(IdleClip, IdleTime, 1));
+                AddIdlePose(StageObject, Math.Max(0, InitialPoseMotionFrame) / Timeline.FramesPerSeconds);
             }
 
             // Each step blends into the pose left by the preceding step. A replacement clip resets the
@@ -3728,8 +3999,6 @@ namespace ProjectEternity.Core.Scene
                 float Weight = FractionalFrame / (ActiveClip.BlendFrames - (LastWholeMotionFrame - MotionCueFrame) - 1);
                 ListPoseSample.Add(new Animated3DModel.AnimationPoseSample(ActiveClip.Clip, GetSceneClipTime(Model, ActiveClip, MotionFrame - MotionCueFrame), Weight));
             }
-
-            Model.SetAnimationPoseSequence(ListPoseSample);
         }
 
         private static bool ClipIsActive(CinematicStageModel StageObject, SceneModelClip Clip, float Frame)
@@ -3807,8 +4076,7 @@ namespace ProjectEternity.Core.Scene
                 foreach (SceneTexture TextureCue in Stage.ListTexture)
                 {
                     if (TextureCue.ModelName == StageObject.Placement.Name && (TextureCue.Material == MaterialName || TextureCue.Material == MaterialSlot)
-                        && TextureCue.Frame <= StoryFrame
-                        && (ActiveTexture == null || TextureCue.Frame >= ActiveTexture.Frame))
+                        && TextureCue.IsPlaying(StoryFrame) && TextureCue.TakesOver(ActiveTexture))
                     {
                         ActiveTexture = TextureCue;
                     }
@@ -4108,7 +4376,7 @@ namespace ProjectEternity.Core.Scene
             foreach (SceneLight LightCue in Scene.ListLight)
             {
                 bool IsForHour = LightCue.Hour == SceneLight.Hours.Always || Hour == SceneLight.Hours.Always || LightCue.Hour == Hour;
-                if (IsForHour && LightCue.LightingGroup == LightingGroup && LightCue.Frame <= Frame && (ActiveLight == null || LightCue.Frame >= ActiveLight.Frame))
+                if (IsForHour && LightCue.LightingGroup == LightingGroup && LightCue.IsPlaying(Frame) && LightCue.TakesOver(ActiveLight))
                 {
                     ActiveLight = LightCue;
                 }
@@ -4148,9 +4416,14 @@ namespace ProjectEternity.Core.Scene
             SceneLightState BlendedLight = default;
             foreach (SceneLight LightCue in GetOrderedLights(LightingGroup, Hour))
             {
-                if (LightCue.Frame > Frame)
+                if (StartsLast(LightCue, Frame))
                 {
                     break;
+                }
+
+                if (!LightCue.IsPlaying(Frame))
+                {
+                    continue;
                 }
 
                 float BlendShare = 1;
@@ -4176,7 +4449,7 @@ namespace ProjectEternity.Core.Scene
                 }
 
                 int LightIndex = ListOrderedLight.Count;
-                while (LightIndex > 0 && ListOrderedLight[LightIndex - 1].Frame > LightCue.Frame)
+                while (LightIndex > 0 && SceneEvent.CompareLayers(ListOrderedLight[LightIndex - 1], LightCue) > 0)
                 {
                     LightIndex--;
                 }
@@ -4411,14 +4684,14 @@ namespace ProjectEternity.Core.Scene
             Array.Clear(ArraySampledPointLight, 0, ArraySampledPointLight.Length);
             foreach (ScenePointLight PointLightCue in Scene.ListPointLight)
             {
-                if (PointLightCue.LightingGroup != LightingGroup || PointLightCue.Frame > Frame || PointLightCue.Slot < 1 || PointLightCue.Slot > ArraySampledPointLight.Length)
+                if (PointLightCue.LightingGroup != LightingGroup || !PointLightCue.IsPlaying(Frame) || PointLightCue.Slot < 1 || PointLightCue.Slot > ArraySampledPointLight.Length)
                 {
                     continue;
                 }
 
                 int SlotIndex = PointLightCue.Slot - 1;
                 ScenePointLight PreviousCue = ArraySampledPointLight[SlotIndex];
-                if (PreviousCue == null || PointLightCue.Frame >= PreviousCue.Frame)
+                if (PointLightCue.TakesOver(PreviousCue))
                 {
                     ArraySampledPointLight[SlotIndex] = PointLightCue;
                 }
@@ -4432,9 +4705,9 @@ namespace ProjectEternity.Core.Scene
             {
                 foreach (SceneLightingTransition TransitionCue in Scene.ListLightingTransition)
                 {
-                    if (TransitionCue.Frame >= ActiveLight.Frame && TransitionCue.Frame <= Frame
+                    if (TransitionCue.TakesOver(ActiveLight) && TransitionCue.IsPlaying(Frame)
                         && (string.IsNullOrEmpty(TransitionCue.LightingGroup) || TransitionCue.LightingGroup == LightingGroup)
-                        && (ActiveTransition == null || TransitionCue.Frame >= ActiveTransition.Frame))
+                        && TransitionCue.TakesOver(ActiveTransition))
                     {
                         ActiveTransition = TransitionCue;
                     }

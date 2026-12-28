@@ -54,6 +54,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int WideScale = 2;
 
         /// <summary>
+        /// The empty texels around each letter of the spread picture, and its letters to a row.
+        /// </summary>
+        private const int LetterMargin = 2;
+        private const int SpreadLettersPerRow = 16;
+
+        /// <summary>
         /// DrawGaijiFont's colour of each FontColorTbl entry on the PS2 scale: 0 and 15 have none and fall to the dark default.
         /// </summary>
         private static readonly int[] ArrayColorRed;
@@ -151,6 +157,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<GaijiGlyph> ListGlyph;
         private readonly Dictionary<char, GaijiGlyph> DicGlyphByLetter;
 
+        /// <summary>
+        /// Where each rectangle of the game's picture stands in the spread one.
+        /// </summary>
+        private readonly Dictionary<Rectangle, Rectangle> DicSpreadRectangle;
+        private Texture2D SourceSheet;
+        private Texture2D SpreadSheet;
+
         static GaijiFont()
         {
             ArrayColorRed = new int[] { 0x28, 0x22, 0x5F, 0x5E, 0x20, 0x20, 0x22, 0x73, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x28 };
@@ -182,6 +195,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             ListGlyph = new List<GaijiGlyph>();
             DicGlyphByLetter = new Dictionary<char, GaijiGlyph>();
+            DicSpreadRectangle = new Dictionary<Rectangle, Rectangle>();
+            SourceSheet = null;
+            SpreadSheet = null;
         }
 
         /// <summary>
@@ -191,6 +207,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             ListGlyph = new List<GaijiGlyph>();
             DicGlyphByLetter = new Dictionary<char, GaijiGlyph>();
+            DicSpreadRectangle = new Dictionary<Rectangle, Rectangle>();
+            SourceSheet = null;
+            SpreadSheet = null;
 
             FileStream FS = new FileStream(FontPath, FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
@@ -402,6 +421,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void DrawText(CustomSpriteBatch g, Texture2D Sheet, string Text, int X, int Y, GaijiTextStyle Style, int WindowColor, int Alpha, bool IsWide)
         {
+            if (Sheet != SourceSheet && Sheet != null)
+            {
+                SpreadLetters(Sheet);
+            }
+
             int ColorIndex = WindowColor;
             int LineX = 0;
             int LineY = 0;
@@ -437,6 +461,71 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// The letters touch each other in the game's picture, which it draws texel for texel. Drawn larger, a letter takes a line of those beside it
+        /// (the foot of the p over the y): each is drawn from a picture where nothing stands around it.
+        /// </summary>
+        private void SpreadLetters(Texture2D Sheet)
+        {
+            SourceSheet = Sheet;
+            DicSpreadRectangle.Clear();
+            if (SpreadSheet != null)
+            {
+                SpreadSheet.Dispose();
+                SpreadSheet = null;
+            }
+
+            Rectangle SheetBounds = new Rectangle(0, 0, Sheet.Width, Sheet.Height);
+            List<Rectangle> ListSource = new List<Rectangle>();
+            int CellWidth = 0;
+            int CellHeight = 0;
+            foreach (GaijiGlyph ActiveGlyph in ListGlyph)
+            {
+                AddSource(ListSource, SheetBounds, new Rectangle(ActiveGlyph.U, ActiveGlyph.V, ActiveGlyph.Width, ActiveGlyph.Height));
+                if (ActiveGlyph.Code >= FirstLetterCode)
+                {
+                    AddSource(ListSource, SheetBounds, new Rectangle(ActiveGlyph.U + NarrowSetShift, ActiveGlyph.V, ActiveGlyph.Width, ActiveGlyph.Height));
+                }
+
+                CellWidth = Math.Max(CellWidth, ActiveGlyph.Width + 2 * LetterMargin);
+                CellHeight = Math.Max(CellHeight, ActiveGlyph.Height + 2 * LetterMargin);
+            }
+
+            if (ListSource.Count == 0)
+            {
+                return;
+            }
+
+            Color[] ArraySourceTexel = new Color[Sheet.Width * Sheet.Height];
+            Sheet.GetData(ArraySourceTexel);
+            int SpreadWidth = CellWidth * SpreadLettersPerRow;
+            int SpreadHeight = CellHeight * ((ListSource.Count + SpreadLettersPerRow - 1) / SpreadLettersPerRow);
+            Color[] ArrayTexel = new Color[SpreadWidth * SpreadHeight];
+            for (int S = 0; S < ListSource.Count; ++S)
+            {
+                Rectangle Source = ListSource[S];
+                int Left = S % SpreadLettersPerRow * CellWidth + LetterMargin;
+                int Top = S / SpreadLettersPerRow * CellHeight + LetterMargin;
+                for (int Y = 0; Y < Source.Height; ++Y)
+                {
+                    Array.Copy(ArraySourceTexel, (Source.Y + Y) * Sheet.Width + Source.X, ArrayTexel, (Top + Y) * SpreadWidth + Left, Source.Width);
+                }
+
+                DicSpreadRectangle.Add(Source, new Rectangle(Left, Top, Source.Width, Source.Height));
+            }
+
+            SpreadSheet = new Texture2D(Sheet.GraphicsDevice, SpreadWidth, SpreadHeight);
+            SpreadSheet.SetData(ArrayTexel);
+        }
+
+        private static void AddSource(List<Rectangle> ListSource, Rectangle SheetBounds, Rectangle Source)
+        {
+            if (Source.Width > 0 && Source.Height > 0 && SheetBounds.Contains(Source) && !ListSource.Contains(Source))
+            {
+                ListSource.Add(Source);
+            }
+        }
+
         private void DrawGlyph(CustomSpriteBatch g, Texture2D Sheet, GaijiGlyph Glyph, int CellX, int CellY, GaijiTextStyle Style, int ColorIndex, int Alpha,
             bool IsWide)
         {
@@ -462,6 +551,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int ScreenX = CellX + OffsetX;
             int ScreenY = CellY + OffsetY - ScreenLift;
             Rectangle Source = new Rectangle(U, Glyph.V, Glyph.Width, Glyph.Height);
+            Rectangle SpreadSource;
+            if (DicSpreadRectangle.TryGetValue(Source, out SpreadSource))
+            {
+                Sheet = SpreadSheet;
+                Source = SpreadSource;
+            }
 
             if (!IsLetter)
             {

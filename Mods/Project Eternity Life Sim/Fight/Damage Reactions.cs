@@ -10,6 +10,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class DamageReactions
     {
         public readonly List<DamageProtection> ListProtection;
+        // How much of each resistance of a creature the damage ignores, as in a place full of magic.
+        private readonly Dictionary<PlayerCharacter, int> DicIgnoredResistanceByCreature;
         // The shields raised against the damage, one for each creature a shield covers.
         private readonly List<ShieldCover> ListShieldCover;
         // What the reactions do once the damage is dealt, as an attack made at once with a stored charge, for the game to play in order.
@@ -24,6 +26,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public DamageReactions()
         {
             ListProtection = new List<DamageProtection>();
+            DicIgnoredResistanceByCreature = new Dictionary<PlayerCharacter, int>();
             ListShieldCover = new List<ShieldCover>();
             ListFollowUpSequence = new List<EncounterSequence>();
             DicDamageByTypeByCreature = new Dictionary<PlayerCharacter, Dictionary<string, int>>();
@@ -68,6 +71,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Resistance;
         }
 
+        public void IgnoreResistance(PlayerCharacter Creature, int Amount)
+        {
+            int IgnoredResistance;
+            DicIgnoredResistanceByCreature.TryGetValue(Creature, out IgnoredResistance);
+            DicIgnoredResistanceByCreature[Creature] = Math.Max(IgnoredResistance, Amount);
+        }
+
         // The resistances the reactions give the creature against this effect join its own.
         public void AddResistances(PlayerCharacter Creature, HitDefenses Defenses)
         {
@@ -78,6 +88,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Defenses.AddResistance(ActiveProtection.DamageTypes, ActiveProtection.Resistance);
                 }
             }
+
+            DicIgnoredResistanceByCreature.TryGetValue(Creature, out Defenses.IgnoredResistance);
         }
 
         // The defenses that counted against the damage, kept for the log (ReportDefenses).

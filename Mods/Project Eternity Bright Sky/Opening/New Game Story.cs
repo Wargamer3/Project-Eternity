@@ -179,6 +179,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             switch (ActiveStep)
             {
                 case Steps.Storybook:
+                    if ((PressedPad & NameEntry.PadStart) != 0)
+                    {
+                        Book.Skip();
+                    }
+
                     Book.Step((PressedPad & NameEntry.PadCross) != 0);
                     if (Book.ActiveStep == OpeningStorybook.Steps.Done)
                     {

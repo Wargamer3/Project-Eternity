@@ -42,6 +42,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int Will;
         public int Athletics;
         public int Initiative;
+        // The d20 it rolled for its initiative.
+        public int InitiativeNatural;
         public int ActionsLeft = 3;
         private readonly HashSet<string> SetQuickenedCapabilityPath;
         private bool QuickenedStride;
@@ -55,6 +57,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HasCompletedActions;
         // The trait of the capabilities its actions left can only be used for, as one last press. Empty for actions it can use for anything.
         public string OnlyActionTraitPath = string.Empty;
+        // The actions it has left can't involve anybody else: Interact actions, items, and these capabilities.
+        public bool HasOnlySolitaryActions;
+        public readonly HashSet<string> SetSolitaryCapabilityPath;
         internal bool QuickenedActionLeft { get; private set; }
         internal bool ChoosingQuickenedActionLoss { get; private set; }
         internal int EncounterActionsLeft
@@ -318,6 +323,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<string> ListHandlessManeuver;
         // It is only the likeness of a creature: it stands there, and nobody commands it.
         public bool IsDecoy;
+        // False for a creature under control that has no enemy left to be sent against (ControlledCreature).
+        public bool SidesWithController = true;
+        // It is a being a spell called for a moment: it isn't quite there, and neither stops nor covers anything.
+        public bool IsIncarnate;
+        // It is an image a spell makes, which one can see through (IllusionExamination).
+        public bool IsImage;
+        // The spell that makes it take someone for what they aren't (SpellDeceit). Null for none.
+        public ActiveSpell DeceivingSpell;
+        // The image its spells start from. Null when they start from itself.
+        public PlayerCharacter CastingImage;
+        // The actions it has to use on this turn (LockedActions). Null when it is free.
+        public LockedActions Locked;
+        // The actions it used on its turn, or on the last one until the next starts, in their order.
+        public readonly List<NamedAction> ListTurnAction;
         // It can Feint a creature within the range increment of a weapon it holds to throw.
         public bool FeintsWithThrownWeapons;
         // It can Disarm with Thievery, which leaves the creature open to its next attack.
@@ -451,6 +470,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The maximum Hit Points the character's draining conditions take away, as ConditionRules counts them.
         public int DrainedHitPoints;
         public bool Dead;
+        // The round of its fight the character died in, and whether an effect killed it at once, as a death effect.
+        public int DeathRound;
+        public bool DiedOfKillingEffect;
         public double DyingRecoveryRemaining;
         public double PersistentDamageRemaining;
         public bool KnockedOut;
@@ -773,8 +795,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal CharacterCombat(PlayerCharacter Character)
         {
             SetQuickenedCapabilityPath = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            SetSolitaryCapabilityPath = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             SetFreeFirstActionPath = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             ListFreeActionTraitPath = new List<string>();
+            ListTurnAction = new List<NamedAction>();
             CastsThisTurn = new TurnCasts();
             ListPassiveSense = new List<ActiveSpellSense>();
             ListPersistentTolerance = new List<PersistentTolerance>();
@@ -1282,7 +1306,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool KeepsShieldRaised()
         {
             GetActiveStance();
-            return StanceRaisesShield;
+            return StanceRaisesShield || Character.ActiveSpells.HasStandingShield();
         }
 
         /// <summary>
@@ -1762,6 +1786,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             HasCompletedActions = false;
             OnlyActionTraitPath = string.Empty;
             ActionInProgress = null;
+            HasOnlySolitaryActions = false;
             LatestAction = null;
             bool HasQuickenedAction = QuickenedStride || QuickenedStrike || SetQuickenedCapabilityPath.Count > 0 || ConditionRules.HasQuickenedCondition(Character) || HoldsQuickeningWeapon();
             int AvailableActions = BaseActions + Convert.ToInt32(HasQuickenedAction);
@@ -2892,6 +2917,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The best bonus of the kind it always has to the roll. 0 for none.
         public int GetPassiveRollBonus(string Kind, string Roll)
         {
+            if (ConditionRules.IgnoresBonuses(Character, Kind))
+            {
+                return 0;
+            }
+
             int Best = 0;
             foreach (PassiveRollBonus OwnBonus in ListPassiveRollBonus)
             {
@@ -3947,6 +3977,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int StatusBonus = Math.Max(GetSaveStatusBonus(SavingThrow), EffectStatusBonus);
             int CircumstanceBonus = Math.Max(Character.ActiveSpells.GetBonus("Circumstance", SavingThrow), EffectCircumstanceBonus);
             CircumstanceBonus = Math.Max(CircumstanceBonus, ShieldBlock.GetRaisedSaveBonus(Character, SavingThrow));
+            if (HasFlag(ConditionRules.NoBonusesFlag))
+            {
+                StatusBonus = 0;
+                CircumstanceBonus = 0;
+            }
+
             int ItemBonus = Character.ActiveSpells.GetBonus("Item", SavingThrow);
             StrikeDegree Degree = PracticeMath.Degree(Natural, Bonus + StatusBonus + CircumstanceBonus + ItemBonus, Penalty, DC);
             if (DicSaveOutcomeChange.TryGetValue(SavingThrow, out Dictionary<StrikeDegree, SavingThrowResult> DicChange)
@@ -4262,6 +4298,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 EndCondition(HeldCondition);
                 ListSuspendedCondition.Add(new SuspendedCondition(HeldCondition, TurnEnds));
+            }
+        }
+
+        // The condition put aside comes back at once, as when the spell that held it ends.
+        public void ReturnConditionAside(string ConditionName)
+        {
+            for (int S = ListSuspendedCondition.Count - 1; S >= 0; S--)
+            {
+                SuspendedCondition PutAsideCondition = ListSuspendedCondition[S];
+                if (PutAsideCondition.HeldCondition.Name == ConditionName)
+                {
+                    ListSuspendedCondition.RemoveAt(S);
+                    Conditions.Add(PutAsideCondition.HeldCondition);
+                    RefreshSpeed();
+                }
             }
         }
 
@@ -5160,7 +5211,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int C = Conditions.Count - 1; C >= 0; C--)
             {
                 ActiveCondition Condition = Conditions[C];
-                if (!BattleCondition.TicksAtTurnEnd(Condition.Clock))
+                if (!BattleCondition.TicksAtTurnEnd(Condition.Clock) || !ConditionRules.IsTimePassing(this, Condition))
                 {
                     continue;
                 }
@@ -5243,7 +5294,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int C = Conditions.Count - 1; C >= 0; C--)
             {
                 ActiveCondition Condition = Conditions[C];
-                if (Condition.Clock == Clock && Condition.Source == Source && Condition.Rounds > 0)
+                if (Condition.Clock == Clock && Condition.Source == Source && Condition.Rounds > 0 && ConditionRules.IsTimePassing(this, Condition))
                 {
                     Condition.Rounds--;
                     if (Condition.Rounds == 0)

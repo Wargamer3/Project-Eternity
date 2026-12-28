@@ -99,26 +99,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 FinishHeader();
             }
-            if (Manager.ListLocalPlayer != null && Manager.Home.Entrances != SelectedWorld.Entrances)
-            {
-                foreach (DungeonRun ActiveDungeon in Manager.Home.Entrances.DicOpen.Values)
-                {
-                    ActiveDungeon.ReleaseCharacters();
-                }
-                if (Manager.Home.Dungeon != null)
-                {
-                    Manager.Home.Dungeon.ReleaseCharacters();
-                    Manager.Home.Dungeon = null;
-                }
-                foreach (PlayerOverseer LocalPlayer in Manager.ListLocalPlayer)
-                {
-                    if (LocalPlayer.Session.EnteredDungeon != null)
-                    {
-                        LocalPlayer.Session.SynchronizeDungeonReturn(LocalPlayer.Session.EnteredDungeon);
-                        LocalPlayer.Session.EnteredDungeon = null;
-                    }
-                }
-            }
             Slot = SelectedWorld;
             Manager.Home.Entrances = Slot.Entrances;
             Manager.Clock.Weather = Slot.Weather;
@@ -311,11 +291,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WeldGround(Info);
             }
 
-            if (Body && Info.Kind == GroundKind.None && DungeonPlaces.StandsOn(Info.ChunkX, Info.ChunkZ, Slot.ChunkSize))
+            DungeonPlace GroundPlace = null;
+            if (Info.Kind == GroundKind.None)
+            {
+                GroundPlace = DungeonPlaces.GetPlaceOn(Info.ChunkX, Info.ChunkZ, Slot.ChunkSize);
+            }
+
+            // An open floor lays its ground as soon as the chunk is near, so that its trees have the time to grow.
+            if (GroundPlace != null && (Body || GroundPlace.Landscape != null))
             {
                 // The ground under a dungeon is land: people cross from one chunk to the next on it. It has no file to read.
                 Info.Kind = GroundKind.Heightmap;
-                Info.Heights = HeightField.Create(Slot.ChunkSize, Slot.Spacing, DungeonPlace.GroundLevel);
+                GroundPlace.LayGround(Info, Slot);
                 Info.BodyReady = true;
             }
             else if (Body && Info.Kind == GroundKind.None && Info.Heights == null)
@@ -702,7 +689,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                                 MeshChunk.Ensure(Info, Eye.Y);
                             }
                         }
-                        else if (Info.Kind == GroundKind.Heightmap && Info.Scatter == null && Slot.Holds(X, Z))
+                        else if (Info.Kind == GroundKind.Heightmap && Info.Scatter == null && (Slot.Holds(X, Z) || Info.Landscape != null))
                         {
                             float Projected = DistanceToChunk(Eye + Lead, X, Z, Slot.ChunkSize);
                             float Priority = Math.Min(Distance, Projected);
@@ -1245,6 +1232,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Info.MeshModel = null;
 
             Info.Heights = null;
+            Info.Landscape = null;
             Info.ListDroppedWeapon.Clear();
             Info.Scatter = null;
             Info.Treeline = null;

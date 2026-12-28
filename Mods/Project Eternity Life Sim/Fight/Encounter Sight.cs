@@ -121,6 +121,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Difficulty = 0;
             foreach (SpellBarrier StandingBarrier in Fight.GetSpellBarriers())
             {
+                if (IllusionExamination.IsDisbelieved(StandingBarrier.SourceSpell, Observer))
+                {
+                    continue;
+                }
+
                 Vector3 From = StandingBarrier.ToBarrierFrame(Observer.Position, CombatFrame.FrameOf(Observer)) + SpellBarrier.LineRise;
                 Vector3 To = StandingBarrier.ToBarrierFrame(Target.Position, CombatFrame.FrameOf(Target)) + SpellBarrier.LineRise;
                 SpellBarrierForm.Sights Sight = StandingBarrier.GetSightAcross(Vision, From, To);
@@ -167,7 +172,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (PlayerCharacter SpellUser in Fight.Bodies)
             {
-                if (SpellUser.ActiveSpells.HasConcealingZoneCovering(Target) || SpellUser.ActiveSpells.HasConcealingZoneCovering(Observer))
+                if (SpellUser.ActiveSpells.HasConcealingZoneCovering(Target, Observer) || SpellUser.ActiveSpells.HasConcealingZoneCovering(Observer, Observer))
                 {
                     return true;
                 }

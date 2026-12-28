@@ -105,6 +105,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 RollWithFortune();
                 RerollNumber();
+                Natural = Defender.ActiveSpells.LimitNatural(Save, Natural);
                 PlayerCharacter Lender = Effect.Reactions.GetModifierLender(Defender, Save, GetOwnModifier());
                 if (Lender != null)
                 {
@@ -381,6 +382,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Odds;
+        }
+
+        // Two creatures bound to the same fate: when one of these finished saves is a critical failure and the other a success, both become failures.
+        public void ShareFailure(DefensiveSave LinkedSave)
+        {
+            bool IsUneven = GetResult().Degree == StrikeDegree.CriticalFailure && LinkedSave.GetResult().Degree >= StrikeDegree.Success;
+            bool IsUnevenForOther = LinkedSave.GetResult().Degree == StrikeDegree.CriticalFailure && GetResult().Degree >= StrikeDegree.Success;
+            if (!IsUneven && !IsUnevenForOther)
+            {
+                return;
+            }
+
+            FixedResult = new SavingThrowResult(StrikeDegree.Failure, FixedResult.DamageDivisor);
+            LinkedSave.FixedResult = new SavingThrowResult(StrikeDegree.Failure, LinkedSave.FixedResult.DamageDivisor);
+            Fight.ReportOutcome(new CombatLogLine().AddCombatant(Defender).AddText(" and ").AddCombatant(LinkedSave.Defender).AddText(" share their fate: both saves are failures."));
         }
 
         // The creature that takes the outcome of the save: one a reaction put in the defender's place, or the defender.

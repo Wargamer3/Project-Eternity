@@ -18,25 +18,29 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private const string BoardsPathFromMaps = "../../Sorcerer Sim/Boards/";
         private const string MapExtension = ".pem";
 
-        // Relative to the folder of the boards, without its extension.
-        public readonly string BoardPath;
+        public readonly MatchSetup Setup;
         public readonly SorcererStreetMap Board;
         public readonly SorcererMatchPlayer MatchPlayer;
         public readonly MatchFavorites Favorites;
         private readonly SorcererStreetBattleParams Params;
 
-        public ReadyMatch(string BoardPath, Sorcerer MatchSorcerer)
+        public ReadyMatch(MatchSetup Setup, Sorcerer MatchSorcerer)
         {
-            this.BoardPath = BoardPath;
+            this.Setup = Setup;
             Favorites = new MatchFavorites(MatchSorcerer);
             CardResources.Prepare();
             Params = SorcererStreetBattleParams.DicParams[string.Empty];
-            Board = new SorcererStreetMap(BoardsPathFromMaps + BoardPath, new SorcererSimGameInfo(this), Params);
+            Board = new SorcererStreetMap(BoardsPathFromMaps + Setup.BoardPath, new SorcererSimGameInfo(this), Params);
             Params.Map = Board;
             Board.CanSuspend = false;
             Board.Load();
             MatchPlayer = new SorcererMatchPlayer(MatchSorcerer, Board);
             Board.AddPlayer(MatchPlayer);
+            if (Setup.OpponentPath.Length > 0)
+            {
+                Board.AddPlayer(OpponentBook.CreatePlayer(Setup.OpponentPath, Board));
+            }
+
             // The first turn begins without its music and its voice: Start plays them.
             SorcererStreetAudio.Unload(Board);
             Board.Init();

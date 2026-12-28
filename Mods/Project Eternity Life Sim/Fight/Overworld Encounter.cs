@@ -227,6 +227,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How the bodies fight in a real-time encounter. Null in one played in turns.
         public readonly ActionCombat Action;
         private double RealTimeRoundElapsed;
+        // Local players who watch the encounter without a combatant, such as after Remote Control started it.
+        public readonly List<PlayerOverseer> ListSpectator;
+        // What its zones and its walls look like.
+        public readonly SpellFieldEffects FieldEffects;
         // In real time, the player stopped the fight to give orders: nothing in the world moves until it resumes.
         private bool PausedForOrders;
         // In real time, the actions each decision starts with: those the combatant had as the current round started.
@@ -243,6 +247,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicRealTimeWalkByWalker = new Dictionary<PlayerCharacter, FollowPath>();
             DicActionsPerDecisionByCombatant = new Dictionary<PlayerCharacter, int>();
             ListStrikePlayback = new List<UnarmedStrikePairPlayback>();
+            ListSpectator = new List<PlayerOverseer>();
+            FieldEffects = new SpellFieldEffects();
             ListWeaponFlight = new List<EncounterWeaponFlight>();
             FreedWeapons = new EncounterFreedWeapons(this);
             ListInitiativeChooser = new List<PlayerCharacter>();
@@ -326,6 +332,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             AIObjective Objective = new AIObjective { GoalName = "Fight", IsFight = true, HasFixedPlan = true };
+            if (!RealTime)
+            {
+                Combatant.Movement.GroundMoves.KeepCover();
+            }
+
+            Combatant.Movement.GroundMoves.EnterFight();
             Combatant.Combat.CombatEncounter = this;
             Combatant.Combat.ActionHistory.StartFight();
             Combatant.Combat.EnteredStanceThisTurn = false;
@@ -475,6 +487,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return GetManualUser(Character.Combat.Owner);
             }
 
+            // One under control is played by whoever plays the creature that controls it.
+            if (Character != null)
+            {
+                PlayerCharacter Controller = ControlledCreature.GetController(Character);
+                if (Controller != null)
+                {
+                    return GetOwnUser(Controller);
+                }
+            }
+
+            return GetOwnUser(Character);
+        }
+
+        // The player who answers the choices the character makes for itself.
+        private static PlayerOverseer GetOwnUser(PlayerCharacter Character)
+        {
             // A condition such as fleeing or confused takes the character's turns, even a player's.
             if (Character == null || Character.AI.AIControlled || Character.SharedMapContex == null || ConditionRules.GetForcedBehaviorName(Character).Length > 0)
             {
@@ -742,6 +770,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool HasHostilePair()
         {
+            ControlledCreature.UpdateSides(Fight);
             if (PendingDefensiveRoll.Count > 0 || HasActiveAct())
             {
                 return true;
@@ -2353,7 +2382,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             bool IsHostileTarget = Fight.Relations.IsHostile(Character, Target);
-            if (Target.CurrentHP <= 0 && (Target.Combat.Dead || IsHostileTarget || !Maneuver.HelpsFallen))
+            if (Target.CurrentHP <= 0 && (IsHostileTarget || !Maneuver.HelpsFallen || (Target.Combat.Dead && !Maneuver.RaisesDead)))
             {
                 return false;
             }
@@ -2992,7 +3021,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            // The space was found in the frame of the spell user's chunk.
+            PlayerCharacter Summoned = PlaceCreature(SpellUser, Creature, SummoningSpell, SummonPosition, IsDecoy);
+            if (Fight.CanCommandMinion(Summoned))
+            {
+                Fight.CommandMinion(Summoned, 2);
+            }
+        }
+
+        // An image a spell makes stands at the point, or in the free space nearest to it. It acts when the spell is Sustained, if it can strike.
+        public PlayerCharacter BringImage(ActiveSpell CallingSpell, BestiaryEntry ImageEntry, Vector3 Point, bool CanStrike)
+        {
+            PlayerCharacter Image = PlaceCreature(CallingSpell.SpellUser, ImageEntry, CallingSpell, Point, !CanStrike);
+            Image.Combat.IsImage = true;
+            Vector3 FreeSpace;
+            // Past a border, it stands in the next chunk already: its own position is in the frame of that one.
+            if (LandingSpace.GetNearestArrival(Fight, Image, Image.Position, out FreeSpace))
+            {
+                Image.Movement.PlaceAt(FreeSpace);
+            }
+
+            return Image;
+        }
+
+        // The position is in the frame of the spell user's chunk.
+        private PlayerCharacter PlaceCreature(PlayerCharacter SpellUser, BestiaryEntry Creature, ActiveSpell SummoningSpell, Vector3 SummonPosition, bool IsDecoy)
+        {
             NavMapGameManager Manager = SpellUser.SharedMapContex.RootMapContainer;
             MapInfo SpellUserFrame = CombatFrame.FrameOf(SpellUser);
             PlayerCharacter Summoned = new PlayerCharacter(Creature, Manager.Content, Manager, SpellUserFrame);
@@ -3007,10 +3060,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SummoningSpell.ListSummoned.Add(Summoned);
             Fight.Spells.SummonCreature(SpellUser, Summoned, Summoned.Position);
             AddToFight(Summoned);
-            if (Fight.CanCommandMinion(Summoned))
-            {
-                Fight.CommandMinion(Summoned, 2);
-            }
+            return Summoned;
+        }
+
+        // The body of a being a spell calls for a moment. It takes no part in the fight, which only moves it before it departs: the creatures of the fight are those of its
+        // spell user.
+        public PlayerCharacter BringIncarnate(ActiveSpell CallingSpell, BestiaryEntry BeingEntry, Vector3 Position)
+        {
+            PlayerCharacter SpellUser = CallingSpell.SpellUser;
+            NavMapGameManager Manager = SpellUser.SharedMapContex.RootMapContainer;
+            MapInfo SpellUserFrame = CombatFrame.FrameOf(SpellUser);
+            PlayerCharacter Body = new PlayerCharacter(BeingEntry, Manager.Content, Manager, SpellUserFrame);
+            SpellUserFrame.Adopt(Body);
+            Body.Movement.PlaceAt(Position);
+            Body.Init();
+            Body.Combat.IsIncarnate = true;
+            Body.Combat.Side = SpellUser.Combat.Side;
+            Body.Combat.Owner = SpellUser;
+            Body.Combat.SkipTurn = true;
+            CallingSpell.ListSummoned.Add(Body);
+            AddToFight(Body);
+            Fight.Report(new CombatLogLine().AddCombatant(Body).AddText(" arrives."));
+            return Body;
         }
 
         // The minion that just arrived beside its master fights with it.
@@ -3118,13 +3189,47 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Several images: the blow that hits one only ends the others on a failed flat check.
+        private bool KeepsOtherImages(ActiveSpell CallingSpell, PlayerCharacter HitImage)
+        {
+            if (CallingSpell.ImageShatterDifficulty == 0 || CallingSpell.ListSummoned.Count < 2)
+            {
+                return false;
+            }
+
+            int Natural = FightRoll.RollFlatCheck(Fight);
+            bool AreKept = Natural >= CallingSpell.ImageShatterDifficulty;
+            CombatLogLine CheckLine = new CombatLogLine().AddCombatant(HitImage).AddText(" vanishes. Flat check " + Natural + " vs DC " + CallingSpell.ImageShatterDifficulty + ": ");
+            if (AreKept)
+            {
+                CheckLine.AddText("the others stay.");
+            }
+            else
+            {
+                CheckLine.AddText("the others vanish too.");
+            }
+
+            Fight.ReportOutcome(CheckLine);
+            return AreKept;
+        }
+
         // A summoned creature reduced to 0 Hit Points ends its spell, and the creatures whose spell ended leave the field.
         private void ProcessBanishments()
         {
             foreach (PlayerCharacter Body in new List<PlayerCharacter>(Fight.Bodies))
             {
                 ActiveSpell SummoningSpell = Body.ActiveSpells.SummoningSpell;
-                if (SummoningSpell != null && Body.CurrentHP <= 0)
+                if (SummoningSpell == null || Body.CurrentHP > 0)
+                {
+                    continue;
+                }
+
+                if (KeepsOtherImages(SummoningSpell, Body))
+                {
+                    SummoningSpell.ListSummoned.Remove(Body);
+                    Banish(Body);
+                }
+                else
                 {
                     SummoningSpell.SpellUser.ActiveSpells.EndSpell(SummoningSpell);
                 }
@@ -3143,6 +3248,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AIObjective Objective;
                 if (DicCombatObjectiveByCharacter.TryGetValue(Summoned, out Objective))
                 {
+                    CancelPlan(Summoned);
                     Summoned.Orders.EndCombatObjective(Objective);
                     DicCombatObjectiveByCharacter.Remove(Summoned);
                 }
@@ -3159,6 +3265,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (Summoned.Movement.BodyPhysics != null)
                 {
                     Summoned.Movement.BodyPhysics.Release(Summoned);
+                }
+
+                if (Summoned.ActiveSpells.IsKeptAway())
+                {
+                    Fight.Report(new CombatLogLine().AddCombatant(Summoned).AddText(" is out of reach."));
+                    continue;
+                }
+
+                if (Summoned.Combat.IsIncarnate)
+                {
+                    Fight.Report(new CombatLogLine().AddCombatant(Summoned).AddText(" departs."));
+                    continue;
                 }
 
                 if (Summoned.LivesByMaster())
@@ -3207,7 +3325,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Character.Combat.SpendEncounterActions(SustainCost);
             CreatureAction SustainAction = CreatureAction.CreateConcentration(Character, "Sustain");
-            if (SustainedSpell.SustainRules.ChangesOption)
+            if (SustainedSpell.SustainRules.ChangesOption && Order.Choice.Length > 0)
             {
                 Fight.StartAction(SustainAction, new EncounterSpellOptionChange(Fight, SustainedSpell, Order.Choice));
                 return true;
@@ -3676,6 +3794,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!Fight.Spells.CanOccupySpace(Choice, ChosenPoint))
             {
                 Fight.LastResult = "Choose a free space you can see within " + Choice.DistanceFeet + " feet.";
+                if (Choice.PointedAction != null)
+                {
+                    Fight.LastResult = Choice.PointedAction.GetError(ChosenPoint);
+                }
+
                 if (Choice.MovedCreature != null && !Choice.IsTeleport)
                 {
                     Fight.LastResult = "Something stands in the way of " + Choice.MovedCreature.Name + " there.";
@@ -4790,7 +4913,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // reaction, which answers what is already happening. A spell that flies takes effect once it is there. A body that walks, falls, swims or sits keeps its motion.
         public StrikeContact StartSpellMotion(CastableSpell SpellToCast, List<PlayerCharacter> ListTarget, LifeSimSpellCastContext SpellCastContext, bool IsReaction)
         {
-            PlayerCharacter SpellUser = SpellToCast.SpellUser;
+            PlayerCharacter SpellUser = SpellToCast.GetPerformer();
             SpellCastMotion Motion = SpellCastMotion.GetMotion(SpellCastContext, SpellUser.Animation.GetHandsName());
             float NoticeSeconds = 0f;
             if (!IsReaction)
@@ -4823,7 +4946,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private StrikeContact StartRelease(CastableSpell SpellToCast, List<PlayerCharacter> ListTarget, LifeSimSpellCastContext SpellCastContext, SpellCastMotion Motion,
             float ReleaseSeconds)
         {
-            PlayerCharacter SpellUser = SpellToCast.SpellUser;
+            PlayerCharacter SpellUser = SpellToCast.GetPerformer();
             SpellEffect ShownEffect = SpellEffect.Start(SpellToCast, ListTarget, SpellCastContext, Motion, ReleaseSeconds);
             SpellCastContext.Outcome.CastingSpell.ShownEffect = ShownEffect;
             StrikeContact Release = new StrikeContact(ReleaseSeconds);
@@ -5282,6 +5405,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return IsUsable;
         }
 
+        // True when the character could use the capability now, whatever it has to use first (LockedActions).
+        public bool CanUseCapabilityNow(PlayerCharacter Character, CharacterCapability Capability)
+        {
+            LifeSimCharacterParams Params = LifeSimCharacterParams.GlobalParams;
+            LifeSimBattleContext BattleContext = Params.BattleContext;
+            PlayerCharacter MomentSelf = BattleContext.Self;
+            PlayerCharacter MomentOpponent = BattleContext.Opponent;
+            StrikeRoll MomentRoll = BattleContext.Roll;
+            Params.SpellCasts.BeginNestedCast();
+            bool IsUsable = CanActivateCapability(Character, Capability);
+            Params.SpellCasts.EndNestedCast();
+            BattleContext.Self = MomentSelf;
+            BattleContext.Opponent = MomentOpponent;
+            BattleContext.Roll = MomentRoll;
+            return IsUsable;
+        }
+
         private static bool CanActivateCapability(PlayerCharacter Character, CharacterCapability ActiveCapability)
         {
             ActiveCapability.Init(Character.SharedMapContex);
@@ -5578,8 +5718,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return false;
             }
-            if (!Fight.Relations.IsHostile(Character, Target) || ConditionRules.ForbidsHostileActionAgainst(Character, Target) || Target.ActiveSpells.BarsAttacksOf(Character)
-                || CombatFrame.Distance(Character, Target) > ReachUnits)
+            if (!Fight.Relations.IsHostile(Character, Target) || ConditionRules.ForbidsHostileActionAgainst(Character, Target) || Target.ActiveSpells.BarsAttacksOf(Character))
+            {
+                return false;
+            }
+
+            float Distance = CombatFrame.Distance(Character, Target);
+            if (IsRanged)
+            {
+                Distance = Fight.GetShotDistance(Character, Target, Distance);
+            }
+
+            if (Distance > ReachUnits)
             {
                 return false;
             }
@@ -6362,6 +6512,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             FinishAirEndpoint(Active, false);
 
+            if (Active.Combat.HasActedThisTurn)
+            {
+                ConditionRules.EndConditionsAfterOwnAction(Active);
+            }
+
+            if (Active.Combat.Locked != null)
+            {
+                Active.Combat.Locked.CheckNext(this, Active);
+            }
+
             // A player's turn waits for its choices, and ends on its own once no action is left, as an AI turn does.
             if (GetManualUser(Active) != null)
             {
@@ -6492,6 +6652,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (PlayerCharacter Combatant in Fight.Order)
             {
+                // One action of the three of a round takes a third of it.
+                if (RealTimeRoundElapsed >= RealTimeRoundSeconds / 3d)
+                {
+                    ConditionRules.EndConditionsAfterOwnAction(Combatant);
+                }
+
                 Fight.SetActing(Combatant);
                 UpdateRealTimeAct(Combatant, gameTime);
                 UpdateFightingMinions(Combatant, gameTime);
@@ -6607,13 +6773,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Action.End();
             }
 
-            foreach (EncounterAct EndedAct in Fight.ListAct)
-            {
-                Fight.PlayAct(EndedAct);
-                EndAct();
-            }
-
-            Fight.PlaySharedAct();
+            EndActs();
             foreach (UnarmedStrikePairPlayback StrikePlayback in ListStrikePlayback)
             {
                 StrikePlayback.StopSounds();
@@ -6629,6 +6789,80 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ProcessBanishments();
+        }
+
+        private void EndActs()
+        {
+            foreach (EncounterAct EndedAct in Fight.ListAct)
+            {
+                Fight.PlayAct(EndedAct);
+                EndAct();
+            }
+
+            Fight.PlaySharedAct();
+        }
+
+        // Two fights in real time met: everybody of the other one goes on in this one as it is, with its wounds, its spells and its orders.
+        // Its dead come too: they can still be brought back.
+        public void TakeOver(OverworldEncounter MetEncounter)
+        {
+            MetEncounter.EndActs();
+            MetEncounter.ProcessBanishments();
+            // What was used once this round goes by its number, which must not come back.
+            int NextRound = Math.Max(Fight.Round, MetEncounter.Fight.Round);
+            Fight.MoveToRound(NextRound);
+            MetEncounter.Fight.MoveToRound(NextRound);
+            List<PlayerCharacter> ListLivingNewcomer = new List<PlayerCharacter>();
+            foreach (PlayerCharacter Newcomer in new List<PlayerCharacter>(MetEncounter.Fight.Bodies))
+            {
+                TakeOver(MetEncounter, Newcomer);
+                TakeOverBeings(MetEncounter, Newcomer);
+                if (!Newcomer.Combat.Dead)
+                {
+                    ListLivingNewcomer.Add(Newcomer);
+                }
+            }
+
+            FreedWeapons.TakeOver(MetEncounter.FreedWeapons);
+            LodgedWeapons.TakeOver(MetEncounter.LodgedWeapons);
+            Fight.Awareness.TakeOver(MetEncounter.Fight.Awareness);
+            Fight.Knowledge.TakeOver(MetEncounter.Fight.Knowledge);
+            Fight.Report(new CombatLogLine().AddText("Another fight comes to this one."));
+            Action.Reinforcements.NoteMeeting(ListLivingNewcomer);
+        }
+
+        // The beings it called come along.
+        private void TakeOverBeings(OverworldEncounter MetEncounter, PlayerCharacter Newcomer)
+        {
+            foreach (ActiveSpell OwnSpell in Newcomer.ActiveSpells.GetCastSpells())
+            {
+                if (OwnSpell.Being == null)
+                {
+                    continue;
+                }
+
+                PlayerCharacter Body = OwnSpell.Being.Body;
+                MetEncounter.CancelPlan(Body);
+                DicCombatObjectiveByCharacter.Add(Body, MetEncounter.DicCombatObjectiveByCharacter[Body]);
+                MetEncounter.DicCombatObjectiveByCharacter.Remove(Body);
+                Body.Combat.CombatEncounter = this;
+            }
+        }
+
+        private void TakeOver(OverworldEncounter MetEncounter, PlayerCharacter Newcomer)
+        {
+            MetEncounter.CancelPlan(Newcomer);
+            MetEncounter.FinishThrownWeapons(Newcomer);
+            DicCombatObjectiveByCharacter.Add(Newcomer, MetEncounter.DicCombatObjectiveByCharacter[Newcomer]);
+            MetEncounter.DicCombatObjectiveByCharacter.Remove(Newcomer);
+            ActionFighter FormerFighter = MetEncounter.Action.GetFighter(Newcomer);
+            bool HasTurns = MetEncounter.Fight.Order.Contains(Newcomer);
+            MetEncounter.Action.Dismiss(Newcomer);
+            MetEncounter.Fight.HandOver(Newcomer);
+            Newcomer.Combat.CombatEncounter = this;
+            Fight.TakeOver(Newcomer, HasTurns);
+            Action.GetFighter(Newcomer).TakeOver(FormerFighter);
+            DicActionsPerDecisionByCombatant[Newcomer] = Newcomer.Combat.ActionsLeft;
         }
 
         private void ReleaseFromFight(PlayerCharacter Combatant, AIObjective Objective)
@@ -6867,728 +7101,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 else
                 {
                     ListSegment.RemoveAt(ListSegment.Count - 1);
-                }
-            }
-        }
-    }
-
-    [FirstUpdateMethods(nameof(Update), nameof(TryStart))]
-    public sealed class OverworldEncounterManager
-    {
-        private enum Prompts { Turn, FreeAction, AreaDamageStep, GrantedMove, ReactionTarget, MovementDestination, Space, MovementContest, TurnEndCondition, TemporaryHitPoints,
-            DefensiveRoll, EncounterDecision, Displacement }
-
-        public readonly CombatRelations Relations;
-        public OverworldEncounter Current;
-        // How often the others around a real-time fight look whether they join it.
-        private const double WitnessSeconds = .5d;
-        // One that gave up a fight takes it up again with a foe this close.
-        private const float TruceMeters = 6f;
-
-        // The encounters that start from now on play in real time instead of in turns.
-        public bool RealTimeEncounters;
-        private double WitnessRemaining;
-        // Local players who watch the current encounter without a combatant, such as after Remote Control started one.
-        public readonly List<PlayerOverseer> ListSpectator;
-        // Every fight of the session, oldest first, kept in memory so its log can be read after it ends.
-        public readonly List<FightRecord> ListFightRecord;
-        private readonly SpellFieldEffects FieldEffects;
-
-        public OverworldEncounterManager()
-        {
-            FieldEffects = new SpellFieldEffects();
-            Relations = new CombatRelations();
-            ListSpectator = new List<PlayerOverseer>();
-            ListFightRecord = new List<FightRecord>();
-        }
-
-        // The encounter becomes the current one and its record joins the fights of the session.
-        public void StartEncounter(OverworldEncounter Encounter)
-        {
-            Current = Encounter;
-            Encounter.Fight.Record.Number = ListFightRecord.Count + 1;
-            ListFightRecord.Add(Encounter.Fight.Record);
-        }
-
-
-        // A local player whose controlled or assigned character fights in the current encounter.
-        private bool HasLocalCombatant(NavMapGameManager MapManager)
-        {
-            return GetLocalCombatants(MapManager).Count > 0;
-        }
-
-        // The combatant of each local player who fights in the current encounter.
-        private List<PlayerCharacter> GetLocalCombatants(NavMapGameManager MapManager)
-        {
-            List<PlayerCharacter> ListLocalCombatant = new List<PlayerCharacter>();
-            foreach (PlayerOverseer LocalPlayer in MapManager.ListLocalPlayer)
-            {
-                PlayerCharacter LocalCombatant = GetLocalCombatant(LocalPlayer);
-                if (LocalCombatant != null)
-                {
-                    ListLocalCombatant.Add(LocalCombatant);
-                }
-            }
-
-            return ListLocalCombatant;
-        }
-
-        // The controlled character of the player in the current encounter, or else the first of its assigned ones there. Null when none of them fights.
-        private PlayerCharacter GetLocalCombatant(PlayerOverseer LocalPlayer)
-        {
-            if (LocalPlayer == null || LocalPlayer.Session == null)
-            {
-                return null;
-            }
-
-            if (LocalPlayer.Session.Controlled != null && Current.Fight.Bodies.Contains(LocalPlayer.Session.Controlled))
-            {
-                return LocalPlayer.Session.Controlled;
-            }
-
-            foreach (PlayerCharacter AssignedCharacter in LocalPlayer.Session.Assigned)
-            {
-                if (Current.Fight.Bodies.Contains(AssignedCharacter))
-                {
-                    return AssignedCharacter;
-                }
-            }
-
-            return null;
-        }
-
-        // The zones and the barriers the spells leave on the field of the fight, shown each frame once the overlays of the last frame are cleared.
-        public void AddFieldOverlays(NavMapGameManager MapManager)
-        {
-            if (Current != null && Current.HasHostilePair())
-            {
-                EncounterSpellZoneOutlines.Add(Current.Fight, GetLocalCombatants(MapManager), MapManager);
-                EncounterSpellBarrierDrawing.Add(Current.Fight, MapManager);
-                FieldEffects.Play(Current.Fight, GetLocalCombatants(MapManager));
-                if (Current.RealTime)
-                {
-                    ActionAreaWarningDrawing.Add(Current.Action, GetLocalCombatants(MapManager), MapManager);
-                }
-            }
-        }
-
-        public void Update(NavMapGameManager MapManager, IEnumerable<MapInfo> Areas, GameTime gameTime)
-        {
-            if (Current != null)
-            {
-                if (!Current.HasHostilePair())
-                {
-                    // A Strike's damage lands when its swing reaches the target; the fight waits for the last swings to end and the fallen to finish falling.
-                    Current.UpdateLastBlows(gameTime.ElapsedGameTime.TotalSeconds);
-                    if (Current.IsShowingLastBlows())
-                    {
-                        return;
-                    }
-
-                    End(MapManager);
-                }
-                else
-                {
-                    Current.AnnouncesTurns = HasLocalCombatant(MapManager);
-                    Current.Update(gameTime);
-                    if (Current.RealTime)
-                    {
-                        TakeInWitnesses(new List<MapInfo>(Areas), gameTime.ElapsedGameTime.TotalSeconds);
-                        UpdateRealTimePanels(MapManager);
-                    }
-                    else
-                    {
-                        UpdatePlayerPanels(MapManager);
-                    }
-                    UpdateSpectatorPanels(MapManager);
-                    return;
-                }
-            }
-
-            List<MapInfo> ListSimulatedChunk = new List<MapInfo>(Areas);
-            foreach (MapInfo ActiveArea in ListSimulatedChunk)
-            {
-                if (TryStart(ActiveArea, ListSimulatedChunk))
-                {
-                    UpdatePlayerPanels(MapManager);
-                    return;
-                }
-            }
-        }
-
-        // Starts an encounter when someone in the chunk sees a hostile character, in this chunk or in another one.
-        public bool TryStart(MapInfo Area, List<MapInfo> ListSimulatedChunk)
-        {
-            if (Current != null || Area == null || Area.People == null)
-            {
-                return false;
-            }
-
-            PlayerCharacter Observer = null;
-            PlayerCharacter Target = null;
-            for (int P = 0; P < Area.People.Count && Observer == null; P++)
-            {
-                PlayerCharacter ActiveCharacter = Area.People[P];
-                if (!CanJoinEncounter(ActiveCharacter, Area) || ActiveCharacter.AI.Belief == null)
-                {
-                    continue;
-                }
-
-                foreach (PlayerCharacter ActiveSeenCharacter in ActiveCharacter.AI.Belief.ListVisibleCharacter)
-                {
-                    if (ActiveSeenCharacter != null && ActiveSeenCharacter.SharedMapContex != null && ListSimulatedChunk.Contains(ActiveSeenCharacter.SharedMapContex.CurrentMapInfo)
-                        && !ActiveSeenCharacter.Combat.HiddenFromBattle && !ActiveSeenCharacter.Combat.InPractice && ActiveSeenCharacter.DungeonMind == null && ActiveSeenCharacter.SceneHold == null
-                        && Relations.IsHostile(ActiveCharacter, ActiveSeenCharacter) && !IsAtTruce(ActiveCharacter, ActiveSeenCharacter))
-                    {
-                        Observer = ActiveCharacter;
-                        Target = ActiveSeenCharacter;
-                        break;
-                    }
-                }
-            }
-
-            if (Observer == null)
-            {
-                return false;
-            }
-
-            List<PlayerCharacter> ListParticipants = ParticipantsVisibleTo(ListSimulatedChunk, Observer, Target);
-            if (ListParticipants.Count < 2)
-            {
-                return false;
-            }
-
-            bool HasTurnParticipant = false;
-            foreach (PlayerCharacter ActiveParticipant in ListParticipants)
-            {
-                if (!ActiveParticipant.Combat.SkipTurn && ActiveParticipant.Combat.Owner == null)
-                {
-                    HasTurnParticipant = true;
-                    break;
-                }
-            }
-
-            if (!HasTurnParticipant)
-            {
-                return false;
-            }
-
-            OverworldEncounter StartedEncounter = new OverworldEncounter(ListParticipants, Relations, RealTimeEncounters);
-            StartedEncounter.IsOpenToOthers = RealTimeEncounters;
-            StartEncounter(StartedEncounter);
-            return true;
-        }
-
-        // Those in sight of a foe that fights join it, with the others who guard the same room. One that only sees friends run by stays where it is.
-        private void TakeInWitnesses(List<MapInfo> ListSimulatedChunk, double Seconds)
-        {
-            WitnessRemaining -= Seconds;
-            if (WitnessRemaining > 0d || !Current.IsOpenToOthers)
-            {
-                return;
-            }
-
-            WitnessRemaining = WitnessSeconds;
-            List<PlayerCharacter> ListOutsider = GetOutsiders(ListSimulatedChunk);
-            List<PlayerCharacter> ListWitness = new List<PlayerCharacter>();
-            foreach (PlayerCharacter Outsider in ListOutsider)
-            {
-                if (IsInSightOfFoe(Outsider))
-                {
-                    ListWitness.Add(Outsider);
-                }
-            }
-
-            foreach (PlayerCharacter Witness in new List<PlayerCharacter>(ListWitness))
-            {
-                foreach (PlayerCharacter Outsider in ListOutsider)
-                {
-                    if (!ListWitness.Contains(Outsider) && WorldStream.DungeonPlaces.GuardTogether(Witness, Outsider))
-                    {
-                        ListWitness.Add(Outsider);
-                    }
-                }
-            }
-
-            Current.TakeIn(ListWitness);
-        }
-
-        // Everyone in the simulated chunks who could join the fight and isn't in it.
-        private List<PlayerCharacter> GetOutsiders(List<MapInfo> ListSimulatedChunk)
-        {
-            List<PlayerCharacter> ListOutsider = new List<PlayerCharacter>();
-            foreach (MapInfo SimulatedChunk in ListSimulatedChunk)
-            {
-                if (SimulatedChunk == null || SimulatedChunk.People == null)
-                {
-                    continue;
-                }
-
-                foreach (PlayerCharacter NearbyCharacter in SimulatedChunk.People)
-                {
-                    if (CanJoinEncounter(NearbyCharacter, SimulatedChunk) && NearbyCharacter.Combat.CombatEncounter == null)
-                    {
-                        ListOutsider.Add(NearbyCharacter);
-                    }
-                }
-            }
-
-            return ListOutsider;
-        }
-
-        // True when one of the two just gave up a fight, and the other one doesn't come right up to it.
-        private static bool IsAtTruce(PlayerCharacter First, PlayerCharacter Second)
-        {
-            return (First.AI.TruceRemaining > 0d || Second.AI.TruceRemaining > 0d) && CombatFrame.Distance(First, Second) > TruceMeters * PracticeMath.UnitsPerMeter;
-        }
-
-        private bool IsInSightOfFoe(PlayerCharacter Outsider)
-        {
-            foreach (PlayerCharacter Combatant in Current.Fight.Bodies)
-            {
-                if (Combatant.CurrentHP > 0 && Combatant.AI.Belief != null && Combatant.AI.Belief.ListVisibleCharacter.Contains(Outsider) && Relations.IsHostile(Combatant, Outsider)
-                    && !IsAtTruce(Combatant, Outsider))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        // A living character filed in the chunk that can take part in a fight of the world, rather than a practice, a dungeon or a scene.
-        private static bool CanJoinEncounter(PlayerCharacter Character, MapInfo Chunk)
-        {
-            return Character != null && Character.SharedMapContex != null && Character.SharedMapContex.CurrentMapInfo == Chunk && !Character.Combat.HiddenFromBattle
-                && !Character.Combat.InPractice && Character.DungeonMind == null && Character.SceneHold == null && Character.CurrentHP > 0;
-        }
-
-        // The observer, its target, and everyone in the simulated chunks that a participant is hostile or allied to, and sees or goes through a dungeon with, until no one
-        // else joins. In a real-time fight, all those who guard the same room of a dungeon are in it from the start.
-        private List<PlayerCharacter> ParticipantsVisibleTo(List<MapInfo> ListSimulatedChunk, PlayerCharacter Observer, PlayerCharacter Target)
-        {
-            List<PlayerCharacter> ListParticipants = new List<PlayerCharacter>();
-            ListParticipants.Add(Observer);
-            if (!ListParticipants.Contains(Target))
-            {
-                ListParticipants.Add(Target);
-            }
-
-            bool Added;
-            do
-            {
-                Added = false;
-                foreach (MapInfo SimulatedChunk in ListSimulatedChunk)
-                {
-                    if (SimulatedChunk == null || SimulatedChunk.People == null)
-                    {
-                        continue;
-                    }
-
-                    foreach (PlayerCharacter NearbyCharacter in SimulatedChunk.People)
-                    {
-                        if (!CanJoinEncounter(NearbyCharacter, SimulatedChunk) || ListParticipants.Contains(NearbyCharacter))
-                        {
-                            continue;
-                        }
-
-                        foreach (PlayerCharacter ActiveParticipant in ListParticipants)
-                        {
-                            bool Visible = ActiveParticipant.AI.Belief != null && ActiveParticipant.AI.Belief.ListVisibleCharacter.Contains(NearbyCharacter);
-                            bool Together = WorldStream.DungeonPlaces.AreTogether(ActiveParticipant, NearbyCharacter)
-                                || (RealTimeEncounters && WorldStream.DungeonPlaces.GuardTogether(ActiveParticipant, NearbyCharacter));
-                            bool Related = Relations.IsHostile(ActiveParticipant, NearbyCharacter) || Relations.IsAllied(ActiveParticipant, NearbyCharacter);
-                            if ((Visible || Together) && Related)
-                            {
-                                ListParticipants.Add(NearbyCharacter);
-                                Added = true;
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-            while (Added);
-
-            return ListParticipants;
-        }
-
-        private void UpdatePlayerPanels(NavMapGameManager MapManager)
-        {
-            PlayerCharacter Active = null;
-            Prompts Prompt = Prompts.Turn;
-            if (Current != null)
-            {
-                AreaDamageStepChoice Reaction = Current.GetAreaDamageStep();
-                GrantedMove Move = Current.GrantedMoves.GetCurrent();
-                SpellTargetChoice ReactionTarget = Current.GetSpellTargetChoice();
-                MovementDestinationChoice MovementDestination = Current.GetMovementDestinationChoice();
-                SpaceChoice PendingSpace = Current.GetSpaceChoice();
-                DefensiveRollChoice DefensiveRoll = Current.GetDefensiveRollChoice();
-                EncounterDecision Decision = Current.GetEncounterDecision();
-                TemporaryHitPointOffer TemporaryHitPoints = Current.GetTemporaryHitPointOffer();
-                Active = Current.GetMovementContestChooser();
-                if (DefensiveRoll != null)
-                {
-                    Active = DefensiveRoll.Defender;
-                    Prompt = Prompts.DefensiveRoll;
-                }
-                else if (Decision != null)
-                {
-                    Active = Decision.Character;
-                    Prompt = Prompts.EncounterDecision;
-                }
-                else if (ReactionTarget != null)
-                {
-                    Active = ReactionTarget.Chooser;
-                    Prompt = Prompts.ReactionTarget;
-                }
-                else if (MovementDestination != null)
-                {
-                    Active = MovementDestination.Chooser;
-                    Prompt = Prompts.MovementDestination;
-                }
-                else if (PendingSpace != null)
-                {
-                    Active = PendingSpace.Chooser;
-                    Prompt = Prompts.Space;
-                }
-                else if (Move != null && (Active == null || !Move.HasStarted()))
-                {
-                    // A contest against the move is answered while it is made.
-                    Active = Move.Mover;
-                    Prompt = Prompts.GrantedMove;
-                }
-                else if (TemporaryHitPoints != null)
-                {
-                    Active = TemporaryHitPoints.Recipient;
-                    Prompt = Prompts.TemporaryHitPoints;
-                }
-                else if (Active != null)
-                {
-                    Prompt = Prompts.MovementContest;
-                }
-                else if (Reaction != null)
-                {
-                    Prompt = Prompts.AreaDamageStep;
-                    Active = Reaction.Impact.Target;
-                }
-                else if (Current.GetTurnEndConditionChooser() != null)
-                {
-                    Active = Current.GetTurnEndConditionChooser();
-                    Prompt = Prompts.TurnEndCondition;
-                }
-                else if (Current.HasPendingDisplacement() && Current.DisplacementChooser() != Current.Fight.Acting)
-                {
-                    Active = Current.DisplacementChooser();
-                    Prompt = Prompts.Displacement;
-                }
-                else
-                {
-                    Active = Current.GetFreeActionChooser();
-                    if (Active != null)
-                    {
-                        Prompt = Prompts.FreeAction;
-                    }
-                    else
-                    {
-                        Active = Current.Fight.Acting;
-                    }
-                }
-            }
-            PlayerOverseer ActiveUser = OverworldEncounter.GetManualUser(Active);
-
-            foreach (PlayerOverseer ActivePlayer in MapManager.ListLocalPlayer)
-            {
-                if (ActivePlayer == null || ActivePlayer.Session == null || ActivePlayer.ActionHolder == null)
-                {
-                    continue;
-                }
-
-                RemoveStalePanels(ActivePlayer, ActiveUser, Active, Prompt);
-                if (Prompt == Prompts.MovementContest && ActivePlayer != ActiveUser)
-                {
-                    if (ActivePlayer.ActionHolder.HasMainPanel && ActivePlayer.ActionHolder.Last() is OverworldEncounterPanel)
-                    {
-                        EnsureMovementContestPanel(MapManager, ActivePlayer, Active);
-                    }
-                    continue;
-                }
-                if (ActivePlayer != ActiveUser || Active == null)
-                {
-                    continue;
-                }
-
-                ActivePlayer.Session.WatchFight(Active);
-                if (Prompt == Prompts.MovementContest)
-                {
-                    EnsureMovementContestPanel(MapManager, ActivePlayer, Active);
-                    continue;
-                }
-                bool HasPanel = false;
-                foreach (ActionPanel ActivePanel in ActivePlayer.ActionHolder.GetActionPanels())
-                {
-                    OverworldEncounterPanel EncounterPanel = ActivePanel as OverworldEncounterPanel;
-                    if (EncounterPanel != null && EncounterPanel.Encounter == Current && EncounterPanel.Character == Active)
-                    {
-                        HasPanel = true;
-                        break;
-                    }
-                }
-
-                // The new turn's announcement plays before its choices open.
-                if (!HasPanel && (Prompt == Prompts.Turn || Prompt == Prompts.FreeAction) && Current.AnnouncingTurn)
-                {
-                    continue;
-                }
-
-                if (!HasPanel)
-                {
-                    OverworldEncounterPanel Panel;
-                    if (Prompt == Prompts.FreeAction)
-                    {
-                        Panel = new ActionPanelOverworldEncounterFreeAction(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
-                    }
-                    else if (Prompt == Prompts.TurnEndCondition)
-                    {
-                        Panel = new ActionPanelOverworldEncounterTurnEndCondition(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
-                    }
-                    else if (Prompt == Prompts.AreaDamageStep)
-                    {
-                        Panel = new ActionPanelOverworldEncounterAreaStep(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
-                    }
-                    else if (Prompt == Prompts.GrantedMove)
-                    {
-                        Panel = new ActionPanelOverworldEncounterGrantedMove(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Current.GrantedMoves.GetCurrent());
-                    }
-                    else if (Prompt == Prompts.ReactionTarget)
-                    {
-                        Panel = new ActionPanelOverworldEncounterSpellTarget(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
-                    }
-                    else if (Prompt == Prompts.MovementDestination)
-                    {
-                        Panel = new ActionPanelOverworldEncounterMovementDestination(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
-                    }
-                    else if (Prompt == Prompts.Space)
-                    {
-                        Panel = new ActionPanelOverworldEncounterSpace(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
-                    }
-                    else if (Prompt == Prompts.DefensiveRoll)
-                    {
-                        Panel = new ActionPanelOverworldEncounterDefensiveRoll(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
-                    }
-                    else if (Prompt == Prompts.EncounterDecision)
-                    {
-                        Panel = new ActionPanelOverworldEncounterDecision(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
-                    }
-                    else if (Prompt == Prompts.TemporaryHitPoints)
-                    {
-                        Panel = new ActionPanelOverworldEncounterTemporaryHitPoints(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
-                    }
-                    else if (Prompt == Prompts.Displacement)
-                    {
-                        Panel = new ActionPanelOverworldEncounterDisplacement(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
-                    }
-                    else
-                    {
-                        // No panel of the turn is left, for example after a prompt: an activity that was in progress lost its panel and cannot go on.
-                        Current.EndInterruptedActivity();
-                        Panel = new ActionPanelOverworldEncounter(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
-                    }
-                    ActivePlayer.ActionHolder.AddToPanelListAndSelect(Panel);
-                }
-
-                // A maneuver or a spell that lets the player choose where it moves a creature opens that choice over the turn's panel.
-                if (Prompt == Prompts.Turn && Current.IsChoosingDisplacement(ActivePlayer) && !HasDisplacementPanel(ActivePlayer))
-                {
-                    ActivePlayer.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterDisplacement(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active));
-                }
-            }
-        }
-
-        private static bool HasDisplacementPanel(PlayerOverseer User)
-        {
-            foreach (ActionPanel ActivePanel in User.ActionHolder.GetActionPanels())
-            {
-                if (ActivePanel is ActionPanelOverworldEncounterDisplacement)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        // In real time no choice waits for a player: each local player with a combatant in the fight follows it in the real-time view.
-        private void UpdateRealTimePanels(NavMapGameManager MapManager)
-        {
-            foreach (PlayerOverseer ActivePlayer in MapManager.ListLocalPlayer)
-            {
-                PlayerCharacter LocalCombatant = GetLocalCombatant(ActivePlayer);
-                if (LocalCombatant == null || ActivePlayer.ActionHolder == null)
-                {
-                    continue;
-                }
-
-                if (ActionCombat.HasPlayer(LocalCombatant))
-                {
-                    ShowActionPanel(MapManager, ActivePlayer, LocalCombatant);
-                    continue;
-                }
-
-                ActivePlayer.Session.WatchFight(LocalCombatant);
-                bool HasPanel = false;
-                foreach (ActionPanel ActivePanel in ActivePlayer.ActionHolder.GetActionPanels())
-                {
-                    if (ActivePanel is ActionPanelOverworldEncounterRealTime)
-                    {
-                        HasPanel = true;
-                        break;
-                    }
-                }
-
-                if (!HasPanel)
-                {
-                    ActivePlayer.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterRealTime(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, LocalCombatant));
-                }
-            }
-        }
-
-        // A player drives its own character in the fight, seen from behind it.
-        private void ShowActionPanel(NavMapGameManager MapManager, PlayerOverseer ActivePlayer, PlayerCharacter LocalCombatant)
-        {
-            foreach (ActionPanel ActivePanel in ActivePlayer.ActionHolder.GetActionPanels())
-            {
-                if (ActivePanel is ActionPanelOverworldEncounterAction)
-                {
-                    return;
-                }
-            }
-
-            ActivePlayer.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterAction(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, LocalCombatant));
-        }
-
-        private void UpdateSpectatorPanels(NavMapGameManager MapManager)
-        {
-            foreach (PlayerOverseer Spectator in ListSpectator)
-            {
-                if (Spectator.ActionHolder == null)
-                {
-                    continue;
-                }
-
-                // End removes every spectator panel, so one still shown belongs to the current encounter.
-                bool HasPanel = false;
-                foreach (ActionPanel ActivePanel in Spectator.ActionHolder.GetActionPanels())
-                {
-                    if (ActivePanel is ActionPanelOverworldEncounterSpectator)
-                    {
-                        HasPanel = true;
-                        break;
-                    }
-                }
-
-                if (!HasPanel)
-                {
-                    Spectator.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterSpectator(Spectator, MapManager, Spectator.ActionHolder, Current));
-                }
-            }
-        }
-
-        private void RemoveSpectatorPanels()
-        {
-            foreach (PlayerOverseer Spectator in ListSpectator)
-            {
-                if (Spectator.ActionHolder == null)
-                {
-                    continue;
-                }
-
-                List<ActionPanel> ListPanels = Spectator.ActionHolder.GetActionPanels();
-                for (int P = ListPanels.Count - 1; P >= 0; P--)
-                {
-                    if (ListPanels[P] is ActionPanelOverworldEncounterSpectator)
-                    {
-                        Spectator.ActionHolder.Remove(ListPanels[P]);
-                    }
-                }
-            }
-
-            ListSpectator.Clear();
-        }
-
-        private void EnsureMovementContestPanel(NavMapGameManager MapManager, PlayerOverseer User, PlayerCharacter Chooser)
-        {
-            if (!User.ActionHolder.HasMainPanel || !(User.ActionHolder.Last() is ActionPanelOverworldMovementContest))
-            {
-                User.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldMovementContest(User, MapManager, User.ActionHolder, Current, Chooser));
-            }
-        }
-
-        private void RemoveStalePanels(PlayerOverseer User, PlayerOverseer ActiveUser, PlayerCharacter Active, Prompts Prompt)
-        {
-            List<ActionPanel> ListPanels = User.ActionHolder.GetActionPanels();
-            for (int P = ListPanels.Count - 1; P >= 0; P--)
-            {
-                OverworldEncounterPanel EncounterPanel = ListPanels[P] as OverworldEncounterPanel;
-                bool IsFreeActionPanel = EncounterPanel is ActionPanelOverworldEncounterFreeAction;
-                bool IsTurnEndConditionPanel = EncounterPanel is ActionPanelOverworldEncounterTurnEndCondition;
-                bool IsAreaStepPanel = EncounterPanel is ActionPanelOverworldEncounterAreaStep;
-                bool IsGrantedMovePanel = EncounterPanel is ActionPanelOverworldEncounterGrantedMove || EncounterPanel is ActionPanelOverworldEncounterGrantedDestination;
-                bool IsSpellTargetPanel = EncounterPanel is ActionPanelOverworldEncounterSpellTarget;
-                bool IsMovementDestinationPanel = EncounterPanel is ActionPanelOverworldEncounterMovementDestination;
-                bool IsSpacePanel = EncounterPanel is ActionPanelOverworldEncounterSpace;
-                bool IsContestPanel = EncounterPanel is ActionPanelOverworldMovementContest;
-                bool IsTemporaryHitPointsPanel = EncounterPanel is ActionPanelOverworldEncounterTemporaryHitPoints;
-                bool IsDefensiveRollPanel = EncounterPanel is ActionPanelOverworldEncounterDefensiveRoll;
-                bool IsEncounterDecisionPanel = EncounterPanel is ActionPanelOverworldEncounterDecision;
-                bool IsDisplacementPanel = EncounterPanel is ActionPanelOverworldEncounterDisplacement;
-                if (EncounterPanel != null && EncounterPanel.Encounter == Current && Prompt == Prompts.MovementContest)
-                {
-                    if (IsContestPanel && EncounterPanel.Character != Active)
-                    {
-                        User.ActionHolder.Remove(ListPanels[P]);
-                    }
-                    continue;
-                }
-                // The panel answers another prompt than the one open now.
-                bool ShowsOtherPrompt = IsFreeActionPanel != (Prompt == Prompts.FreeAction) || IsAreaStepPanel != (Prompt == Prompts.AreaDamageStep);
-                ShowsOtherPrompt = ShowsOtherPrompt || IsGrantedMovePanel != (Prompt == Prompts.GrantedMove) || IsSpellTargetPanel != (Prompt == Prompts.ReactionTarget);
-                ShowsOtherPrompt = ShowsOtherPrompt || IsMovementDestinationPanel != (Prompt == Prompts.MovementDestination) || IsSpacePanel != (Prompt == Prompts.Space);
-                ShowsOtherPrompt = ShowsOtherPrompt || IsTurnEndConditionPanel != (Prompt == Prompts.TurnEndCondition) || IsTemporaryHitPointsPanel != (Prompt == Prompts.TemporaryHitPoints);
-                ShowsOtherPrompt = ShowsOtherPrompt || IsDefensiveRollPanel != (Prompt == Prompts.DefensiveRoll) || IsEncounterDecisionPanel != (Prompt == Prompts.EncounterDecision);
-                // During the turn of the creature that chooses, the choice is open over the turn's panel.
-                ShowsOtherPrompt = ShowsOtherPrompt || (Prompt == Prompts.Displacement && !IsDisplacementPanel);
-                if (EncounterPanel != null && (User != ActiveUser || EncounterPanel.Encounter != Current || EncounterPanel.Character != Active || ShowsOtherPrompt || IsContestPanel))
-                {
-                    User.ActionHolder.Remove(ListPanels[P]);
-                }
-            }
-        }
-
-        public void End(NavMapGameManager MapManager)
-        {
-            foreach (PlayerCharacter Combatant in Current.Fight.Bodies)
-            {
-                Combatant.Combat.HiddenFromBattle = false;
-            }
-
-            Current.End();
-            Current.Fight.Record.Ended = true;
-            Current = null;
-            RemoveSpectatorPanels();
-            foreach (PlayerOverseer ActivePlayer in MapManager.ListLocalPlayer)
-            {
-                if (ActivePlayer == null)
-                {
-                    continue;
-                }
-
-                RemoveStalePanels(ActivePlayer, null, null, Prompts.Turn);
-                ActivePlayer.EndActionView();
-                if (ActivePlayer.Session != null && ActivePlayer.Session.Fighting)
-                {
-                    ActivePlayer.Session.WatchFight(ActivePlayer.Session.Controlled);
                 }
             }
         }

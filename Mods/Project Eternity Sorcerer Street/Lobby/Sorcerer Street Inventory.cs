@@ -115,6 +115,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class SorcererStreetInventory
     {
         public CardBook GlobalBook;//Just using a regular Book to store player owned cards;
+        public const int MaximumRaisingPartQuantity = 99;
+
+        public List<RaisedCreature> ListRaisedCreature;//Their cards are in GlobalBook.
+        public Dictionary<string, int> DicRaisingPartQuantityByPath;
         public Dictionary<string, CardSkinInfo> DicOwnedCardSkin;//Skins for Character the player doesn't have yet. UnitTypeAndPath + SkinTypeAndPath
         public Dictionary<string, CardAltInfo> DicOwnedCardAlt;//Alts for Character the player doesn't have yet. UnitTypeAndPath + SkinTypeAndPath
 
@@ -142,6 +146,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             RootCharacterContainer = new CharacterInventoryContainer("ALL");
 
             GlobalBook = ActiveBook = new CardBook("Global");
+            ListRaisedCreature = new List<RaisedCreature>();
+            DicRaisingPartQuantityByPath = new Dictionary<string, int>();
 
             DicOwnedBook = new Dictionary<string, CardBookInfo>();
             DicOwnedCharacter = new Dictionary<string, PlayerCharacterInfo>();
@@ -155,6 +161,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             RootBookContainer = new BookInventoryContainer("ALL");
             RootCharacterContainer = new CharacterInventoryContainer("ALL");
+
+            // The books need the cards of these creatures.
+            LoadRaisedCreatures(BR, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
 
             GlobalBook = new CardBook(BR, MemoryOptions.GetProfileCardContent(Content), DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
 
@@ -225,8 +234,42 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        private void LoadRaisedCreatures(BinaryReader BR, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        {
+            int RaisedCreatureCount = BR.ReadInt32();
+            ListRaisedCreature = new List<RaisedCreature>(RaisedCreatureCount);
+            for (int R = 0; R < RaisedCreatureCount; ++R)
+            {
+                RaisedCreature LoadedCreature = new RaisedCreature(BR, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+                ListRaisedCreature.Add(LoadedCreature);
+                Card.SetRaisedCreatureCard(LoadedCreature.CreateCard(null, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget));
+            }
+
+            int PartCount = BR.ReadInt32();
+            DicRaisingPartQuantityByPath = new Dictionary<string, int>(PartCount);
+            for (int P = 0; P < PartCount; ++P)
+            {
+                string PartPath = BR.ReadString();
+                DicRaisingPartQuantityByPath.Add(PartPath, BR.ReadInt32());
+            }
+        }
+
         public void Save(BinaryWriter BW)
         {
+            BW.Write(ListRaisedCreature.Count);
+            foreach (RaisedCreature SavedCreature in ListRaisedCreature)
+            {
+                SavedCreature.Save(BW);
+            }
+
+            BW.Write(DicRaisingPartQuantityByPath.Count);
+            foreach (KeyValuePair<string, int> OwnedPart in DicRaisingPartQuantityByPath)
+            {
+                BW.Write(OwnedPart.Key);
+                BW.Write(OwnedPart.Value);
+            }
+
             GlobalBook.SaveGlobalBook(BW);
             BW.Write(ActiveBook.BookName);
 
@@ -264,6 +307,76 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             foreach (string StoryAnswer in ListStoryAnswer)
             {
                 BW.Write(StoryAnswer);
+            }
+        }
+
+        public void AddRaisedCreature(RaisedCreature NewCreature, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        {
+            CreatureCard NewCard = NewCreature.CreateCard(null, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+            Card.SetRaisedCreatureCard(NewCard);
+            ListRaisedCreature.Add(NewCreature);
+            GlobalBook.AddCopies(NewCard, 1);
+        }
+
+        /// <summary>
+        /// The card of a raised creature is the same one in all the books, it follows the changes of the creature.
+        /// </summary>
+        public void UpdateRaisedCreatureCard(RaisedCreature ChangedCreature, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        {
+            CreatureCard NewCard = ChangedCreature.CreateCard(null, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+            Card.SetRaisedCreatureCard(NewCard);
+            GlobalBook.UpdateRaisedCreatureCard(NewCard);
+            foreach (CardBookInfo OwnedBook in DicOwnedBook.Values)
+            {
+                OwnedBook.Book.UpdateRaisedCreatureCard(NewCard);
+            }
+
+            foreach (Bot OwnedBot in DicOwnedBot.Values)
+            {
+                foreach (CardBook BotBook in OwnedBot.DicOwnedBook.Values)
+                {
+                    BotBook.UpdateRaisedCreatureCard(NewCard);
+                }
+            }
+        }
+
+        public int GetRaisedCreatureCount(string SpeciesPath)
+        {
+            int CreatureCount = 0;
+            foreach (RaisedCreature OwnedCreature in ListRaisedCreature)
+            {
+                if (OwnedCreature.Species.Path == SpeciesPath)
+                {
+                    ++CreatureCount;
+                }
+            }
+
+            return CreatureCount;
+        }
+
+        public int GetRaisingPartQuantity(RaisingPart OwnedPart)
+        {
+            DicRaisingPartQuantityByPath.TryGetValue(OwnedPart.Path, out int Quantity);
+            return Quantity;
+        }
+
+        public void AddRaisingPart(RaisingPart NewPart, int Quantity)
+        {
+            DicRaisingPartQuantityByPath[NewPart.Path] = Math.Min(MaximumRaisingPartQuantity, GetRaisingPartQuantity(NewPart) + Quantity);
+        }
+
+        public void UseRaisingPart(RaisingPart UsedPart)
+        {
+            int RemainingQuantity = GetRaisingPartQuantity(UsedPart) - 1;
+            if (RemainingQuantity == 0)
+            {
+                DicRaisingPartQuantityByPath.Remove(UsedPart.Path);
+            }
+            else
+            {
+                DicRaisingPartQuantityByPath[UsedPart.Path] = RemainingQuantity;
             }
         }
 

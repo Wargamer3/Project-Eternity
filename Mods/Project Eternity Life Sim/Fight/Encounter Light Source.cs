@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -20,7 +21,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public EncounterLightSource(ActiveSpell SourceSpell, PlayerCharacter LitCreature)
         {
             LightChange = SourceSpell.Light.LightChange;
-            Rank = SourceSpell.CastRank;
+            Rank = SourceSpell.CastRank + Convert.ToInt32(SourceSpell.Light.OvercomesOwnRank);
             ConcealsFromDarkvision = SourceSpell.Light.ConcealsFromDarkvision;
             this.LitCreature = LitCreature;
             BrightRadiusFeet = SourceSpell.Light.RadiusFeet;
@@ -30,7 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public EncounterLightSource(ActiveSpell SourceSpell, SpellZone LitZone)
         {
             LightChange = SourceSpell.Light.LightChange;
-            Rank = SourceSpell.CastRank;
+            Rank = SourceSpell.CastRank + Convert.ToInt32(SourceSpell.Light.OvercomesOwnRank);
             ConcealsFromDarkvision = SourceSpell.Light.ConcealsFromDarkvision;
             this.LitZone = LitZone;
         }

@@ -6,7 +6,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
     /// The end of the turn of the creature taking it, then of each of its minions, whose turn ends with it: for each, the turns of the weapons it released
-    /// (EncounterFreedWeaponTurns), its saves against its conditions and afflictions (EncounterTurnEndSaves), what ends with its turn, then its persistent damage
+    /// (EncounterFreedWeaponTurns), the departure of the beings it called (EncounterIncarnateDeparture), its saves against its conditions and afflictions (EncounterTurnEndSaves), what ends with its turn, then its persistent damage
     /// (EncounterPersistentDamage). Then the spells that last until the end of the turn in progress end, a dispersed creature re-forming in a space it chooses
     /// (SpaceChoice). The next turn starts once all that this started is over, such as a spell that asks at which creature it discharges.
     /// </summary>
@@ -22,6 +22,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool HasMinionTurnsEnded;
         private PlayerCharacter ActiveEnder;
         private EncounterFreedWeaponTurns FreedWeaponTurns;
+        private EncounterIncarnateDeparture BeingDeparture;
         private EncounterTurnEndSaves TurnEndSaves;
         private EncounterPersistentDamage PersistentDamage;
         private List<ActiveSpell> ListEndingSpell;
@@ -59,7 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Fight.StartNextTurn();
         }
 
-        // The turn of the creature ends, then those of its minions. False while a released weapon fights, or while a save or a persistent damage waits for its reactions.
+        // The turn of the creature ends, then those of its minions. False while a released weapon fights, while a being departs, or while a save or a persistent damage waits for its reactions.
         private bool EndCreatureTurns()
         {
             while (true)
@@ -73,6 +74,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     FreedWeaponTurns = null;
+                    BeingDeparture = new EncounterIncarnateDeparture(Fight, ActiveEnder);
+                }
+
+                if (BeingDeparture != null)
+                {
+                    BeingDeparture.PlayStages();
+                    if (!BeingDeparture.IsComplete)
+                    {
+                        return false;
+                    }
+
+                    BeingDeparture = null;
                     TurnEndSaves = new EncounterTurnEndSaves(Fight, ActiveEnder);
                 }
 
@@ -91,7 +104,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Fight.LastResult = FlightResult;
                     }
 
-                    if (ActiveEnder.Combat.Persistent.Count > 0 && !ActiveEnder.Combat.Dead)
+                    if (ActiveEnder.Combat.Persistent.Count > 0 && !ActiveEnder.Combat.Dead && !ActiveEnder.Combat.HasFlag(ConditionRules.OutOfTimeFlag))
                     {
                         PersistentDamage = new EncounterPersistentDamage(Fight, ActiveEnder);
                     }

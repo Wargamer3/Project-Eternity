@@ -63,6 +63,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Their bearers go on in this fight, with the weapons in them.
+        public void TakeOver(EncounterLodgedWeapons MetWeapons)
+        {
+            ListLodgedWeapon.AddRange(MetWeapons.ListLodgedWeapon);
+            MetWeapons.ListLodgedWeapon.Clear();
+        }
+
         // The fight is over: every weapon comes out.
         public void DropAll()
         {

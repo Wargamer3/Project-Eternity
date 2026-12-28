@@ -32,6 +32,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Theme.Masonry.RegisterSurfaces(DicFittedModels);
             }
+
+            RuinPieces.RegisterSurfaces(DicFittedModels);
         }
 
         // The middle of a cell, in the floor's units.
@@ -46,7 +48,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Chest.Model = OpenedChest;
         }
 
-        // Shows the water of the fountain, which shines, or its empty basin.
+        // Shows the water of the fountain, which shines and is heard, or its empty basin.
         public static void ShowWater(FurnitureItem Fountain, bool IsDry)
         {
             Fountain.Model = FountainFolder + Fountain.Interaction + ".glb";
@@ -54,6 +56,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Fountain.Model = FountainFolder + Fountain.Interaction + " Dry.glb";
             }
+
+            DungeonSounds.GiveWater(Fountain, IsDry);
         }
 
         // The rock under a raised floor, which people walk on through its paving.

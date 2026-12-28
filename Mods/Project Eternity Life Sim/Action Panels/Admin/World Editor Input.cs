@@ -124,13 +124,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PreviousKeys = KeysNow;
         }
 
-        // The gamepad's cursor, drawn only while the gamepad is in use. The dungeon editor also shows its controls over the view; the world
-        // editor lists them on its controls line.
-        public void DrawPadPointer(CustomSpriteBatch Batch, Rectangle View, bool DungeonHelp)
+        // The gamepad's cursor, drawn only while the gamepad is in use.
+        public void DrawPadPointer(CustomSpriteBatch Batch)
         {
             if (Controller.Active)
             {
-                Controller.Draw(Batch, View, Pointer, DungeonHelp);
+                Controller.Draw(Batch, Pointer);
             }
         }
     }

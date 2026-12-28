@@ -42,14 +42,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerCharacter Character;
         // How fast a character without a swim Speed crosses water, as a Speed in feet.
         public const float UsualSwimFeet = 16.25f;
+        // How fast a body goes on its belly, as a share of its walk.
+        private const double CrawlStrength = .4d;
+        // It turns on its elbows, much slower than on its feet.
+        private const float CrawlTurnSpeed = 2.5f;
 
         public bool OnBike;
         public Vector3 MovementSpeed = Vector3.Zero;
         public Vector3 ExternalSpeed = Vector3.Zero;//Wind, etc
         public float BaseMoveSpeed = 30f;
         public float MovePace = 1f;
-        public bool IgnoreTownSolids;
-        public bool DungeonPose;
         public float SwimPace = 1f;
         public float WetLine;
         public float WetAmount;
@@ -66,6 +68,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly JumpMotion Jumping;
         public readonly DashMotion Dash;
         public readonly FlightMotion Flight;
+        public readonly GroundMoves GroundMoves;
+        public readonly StepFollow StepFollow;
         public readonly WeaponLocomotion OneHandedMovement;
         public readonly ArmedTraversal TraversalEquipment;
         public readonly WeaponLocomotion ShieldMovement;
@@ -80,6 +84,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public TraversalCapabilities Body;
         public ParkourMotion Parkour;
         public Pose CurrentPose;
+        // The body crosses the part of its path it slides through, under something low.
+        public bool IsSliding;
         public NoisePrint Noise;
         public PlayerCharacter.SurfaceType CurrentSurface = PlayerCharacter.SurfaceType.Normal;
         internal readonly List<Structure> ListRoadStructures;
@@ -102,20 +108,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public bool PhysicsDriven => !IgnoreTownSolids && Physics != null && Physics.Drives(Character);
+        public bool PhysicsDriven => Physics != null && Physics.Drives(Character);
 
         internal float GroundMovementMultiplier
         {
             get
             {
-                if (DungeonPose)
-                {
-                    return MovePace * Locomotion.StairPace;
-                }
-                else
-                {
-                    return MovePace * ZoneSpeedMultiplier * RoadTravel.MovementMultiplier(Character) * Locomotion.StairPace;
-                }
+                return MovePace * ZoneSpeedMultiplier * RoadTravel.MovementMultiplier(Character) * Locomotion.StairPace;
             }
         }
 
@@ -142,6 +141,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Jumping = new JumpMotion();
             Dash = new DashMotion();
             Flight = new FlightMotion();
+            GroundMoves = new GroundMoves(Character);
+            StepFollow = new StepFollow();
             OneHandedMovement = new WeaponLocomotion(Weapon.HandTypes.OneHand, "One Handed ", CarryArms.Right);
             TraversalEquipment = new ArmedTraversal();
             ShieldMovement = new WeaponLocomotion(Weapon.HandTypes.OneHand, "Shield ", CarryArms.Left);
@@ -178,7 +179,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 || Steps[0] is EncounterSurfaceStride || Steps[0] is EncounterFlyStep || Steps[0] is EncounterCarryStep || Steps[0] is EncounterPassageStep;
         }
 
-        // Takes the character out of the physics of the world, for a dungeon or a scene that moves it.
+        // Takes the character out of the physics of the world, for a scene that moves it.
         internal void SuspendTownBody()
         {
             if (Physics != null)
@@ -267,7 +268,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 TargetDirection.Normalize();
             }
 
-            if (FaceYaw.HasValue && CurrentPose == Pose.Stand && !Sneak.Active && (!OnBike || DungeonPose) && !Swimming.Active)
+            if (FaceYaw.HasValue && CurrentPose == Pose.Stand && !Sneak.Active && !OnBike && !Swimming.Active)
             {
                 Strength = GroundLocomotion.FacingStrength(Convert.ToSingle(Strength), TargetDirection, FaceYaw.Value);
             }
@@ -277,22 +278,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Strength = Math.Min(Strength, .5d);
             }
 
+            if (CurrentPose == Pose.Crawl)
+            {
+                Strength = Math.Min(Strength, CrawlStrength);
+            }
+
             float StopSpeed = 18;
             float Friction = 6;
             float TurnSpeed = 12;
 
-            PlayerCharacter.SurfaceType Normal2;
-
-            if (DungeonPose)
-            {
-                Normal2 = PlayerCharacter.SurfaceType.Normal;
-            }
-            else
-            {
-                Normal2 = CurrentSurface;
-            }
-
-            switch (Normal2)
+            switch (CurrentSurface)
             {
                 case PlayerCharacter.SurfaceType.Ice:
                     Acceleration = 3.0f;
@@ -308,20 +303,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     break;
             }
 
+            if (CurrentPose == Pose.Crawl)
+            {
+                TurnSpeed = CrawlTurnSpeed;
+            }
+
             int BaseSpeedFeet = Math.Max(1, Character.Combat.SpeedFeet);
             float EncumbrancePace = Character.Inventory.AdjustSpeedForEncumbrance(BaseSpeedFeet) / Convert.ToSingle(BaseSpeedFeet);
             float Pace = Character.Inventory.AdjustSpeedForEncumbrance(BaseSpeedFeet + Character.ActiveSpells.GetStatusSpeedBonusFeet()) / Convert.ToSingle(BaseSpeedFeet);
-            if (OnBike && !DungeonPose)
+            if (OnBike)
             {
                 Pace = RideBike.UnitsPerSecond / Math.Max(BaseMoveSpeed, 1f);
             }
             Vector3 Movement = new Vector3(TargetDirection.X, TargetDirection.Y, 0f) * BaseMoveSpeed * (float)Strength * GroundMovementMultiplier * Pace;
-            if (!DungeonPose)
-            {
-                RideGuide.Follow(Character);
-            }
-
-            if (OnBike && !DungeonPose)
+            RideGuide.Follow(Character);
+            if (OnBike)
             {
                 RideBike.Ahead(Character);
             }
@@ -357,10 +353,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Aim.HasValue && !WallRun.TurningFromWall)
             {
-                if (CurrentPose == Pose.Stand && !Sneak.Active && (!OnBike || DungeonPose) && !Swimming.Active)
+                if (CurrentPose == Pose.Stand && !Sneak.Active && !OnBike && !Swimming.Active)
                 {
                     float Speed = new Vector2(MovementSpeed.X, MovementSpeed.Y).Length();
-                    if (!IgnoreTownSolids && Physics != null && Physics.Drives(Character))
+                    if (Physics != null && Physics.Drives(Character))
                     {
                         Speed = Physics.HorizontalSpeed(Character);
                     }
@@ -377,7 +373,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Locomotion.DesiredSpeed = Movement.Length();
-            if (!IgnoreTownSolids && Physics != null && Physics.Drives(Character))
+            if (Physics != null && Physics.Drives(Character))
             {
                 float Speed = Movement.Length();
                 Vector3 Direction;
@@ -420,9 +416,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MovementSpeed.Z = 0f;
 
             float SmoothedFriction = 1.0f - (float)Math.Exp(-Friction * DeltaTime);
-            // A dungeon floor is indoors. The overworld wind would slide her for as long as she stands still.
             Vector2 Gust;
-            if (DungeonPose || Climate.Roof(Character))
+            if (Climate.Roof(Character))
             {
                 Gust = Vector2.Zero;
             }
@@ -531,7 +526,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void EnterPoint(Vector3 Point)
         {
             MapInfo Chunk = CombatFrame.FrameOf(Character);
-            if (!DungeonPose && !IgnoreTownSolids && Chunk != null && Chunk.Kind == GroundKind.Heightmap && ChunkCross.Outside(Chunk, Point.X, Point.Y))
+            if (Chunk != null && Chunk.Kind == GroundKind.Heightmap && ChunkCross.Outside(Chunk, Point.X, Point.Y))
             {
                 Vector3 Origin = ChunkOrigin.Shift(Chunk);
                 ChunkCross.Settle(Character, Origin.X + Point.X, Origin.Z + Point.Y, Point.Z);
@@ -557,11 +552,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         bool BoxBlocks(Vector3 From, Vector3 To)
         {
-            if (IgnoreTownSolids)
-            {
-                return false;
-            }
-
             MapInfo Here = Character.SharedMapContex.CurrentMapInfo;
             if (Here == null)
             {
@@ -629,7 +619,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             GroundContact PhysicalGround;
             bool Physical = false;
             PhysicalGround = new GroundContact(Character.Position.Z, 0f, 0f);
-            if (!DungeonPose && BodyPhysics != null)
+            if (BodyPhysics != null)
             {
                 Physical = BodyPhysics.GetFootGround(Character, MapX, MapY, out PhysicalGround);
             }
@@ -700,7 +690,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal bool ReachedStairWaypoint(Vector3 Point)
         {
             MapInfo Here = Character.SharedMapContex.CurrentMapInfo;
-            if (IgnoreTownSolids || Here == null)
+            if (Here == null)
             {
                 return false;
             }
@@ -717,11 +707,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         float StairHeight(Vector3 Point)
         {
-            if (IgnoreTownSolids)
-            {
-                return Point.Z;
-            }
-
             MapInfo Here = Character.SharedMapContex.CurrentMapInfo;
             if (Here == null)
             {

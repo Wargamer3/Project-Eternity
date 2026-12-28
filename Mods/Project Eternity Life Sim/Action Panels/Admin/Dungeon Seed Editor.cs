@@ -9,12 +9,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // What a new drawing begins with.
         public enum Sheets { Seed, Empty }
 
-        readonly NavMapGameManager Manager;
         public readonly DungeonRun Run;
         // Null for a drawn dungeon, which may not be ready to be built.
         internal DungeonFloor FirstFloor;
         // What the dungeon will be like once it is regenerated.
-        internal DungeonTheme ChosenTheme;
+        internal DungeonStyle ChosenStyle;
         internal string SeedText;
         internal bool EditingSeed;
         internal bool Confirming;
@@ -24,9 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // What the pending regeneration replaces, listed while it waits for confirmation.
         internal readonly List<string> ListScope;
 
-        internal DungeonSeedEditor(NavMapGameManager Manager, DungeonRun Run)
+        internal DungeonSeedEditor(DungeonRun Run)
         {
-            this.Manager = Manager;
             this.Run = Run;
             ListScope = new List<string>();
             Refresh();
@@ -57,22 +55,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EditingSeed = false;
             Confirming = false;
             ChoosingDrawing = false;
-            ChosenTheme = Run.Theme;
+            ChosenStyle = Run.Style;
             SeedText = CurrentSeed();
             Message = "";
             ListScope.Clear();
-        }
-
-        public bool CanStartDrawing()
-        {
-            if (Run.FloorOf.Count > 0)
-            {
-                ChoosingDrawing = false;
-                Message = "Someone is still in this dungeon.";
-                return false;
-            }
-
-            return true;
         }
 
         // The dungeon goes on from the floors its seed gave, or from nothing.
@@ -105,11 +91,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             switch (Button.Control)
             {
-                case EditorControls.DungeonTheme:
+                case EditorControls.DungeonStyle:
                     Confirming = false;
                     Message = "";
                     ListScope.Clear();
-                    ChosenTheme = DungeonTheme.GetThemes()[Button.Value];
+                    ChosenStyle = DungeonStyle.GetStyles()[Button.Value];
                     break;
 
                 case EditorControls.Seed:
@@ -158,18 +144,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Message = "Review what regeneration replaces, then confirm. Any other button cancels.";
                         break;
                     }
-                    Run.Regenerate(ChosenTheme, Seed);
+                    WorldStream.DungeonPlaces.SendOutside(Run);
+                    Run.Regenerate(ChosenStyle, Seed);
                     Refresh();
-                    foreach (PlayerOverseer Player in Manager.ListLocalPlayer)
-                    {
-                        if (Player.Session.InDungeon && Run.CellX.TryGetValue(Player.Session.PartyId, out int X))
-                        {
-                            Player.Session.DungeonAimTarget = null;
-                            Player.Session.DungeonAimX = X;
-                            Player.Session.DungeonAimY = Run.CellY[Player.Session.PartyId];
-                            DungeonView.Frame(Player.Camera, Run, Player.Session.PartyId);
-                        }
-                    }
                     Confirming = false;
                     ListScope.Clear();
                     Message = "Dungeon regenerated with seed " + Seed + ".";
@@ -207,20 +184,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ListScope.Clear();
-            if (ChosenTheme != Run.Theme)
+            if (ChosenStyle != Run.Style)
             {
-                ListScope.Add(Run.Theme.Name + " becomes " + ChosenTheme.Name);
+                ListScope.Add(Run.Style.Name + " becomes " + ChosenStyle.Name);
             }
 
             if (NewSeed != Run.Seed)
             {
                 ListScope.Add("Seed " + Run.Seed + " becomes " + NewSeed + ": new layout");
             }
-            else if (ChosenTheme == Run.Theme && Run.GenerationVersion != DungeonGenerator.Version)
+            else if (ChosenStyle == Run.Style && Run.GenerationVersion != DungeonGenerator.Version)
             {
                 ListScope.Add("Same seed, newer generator: new layout");
             }
-            else if (ChosenTheme == Run.Theme)
+            else if (ChosenStyle == Run.Style)
             {
                 ListScope.Add("Same seed: same layout, contents reset");
             }
@@ -229,7 +206,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListScope.Add("Opened chests refilled: " + OpenedChests);
             ListScope.Add("Defeated monsters back: " + DefeatedMonsters);
             ListScope.Add("Freed captives back: " + FreedCaptives);
-            ListScope.Add("Party members sent to the entrance: " + Run.FloorOf.Count);
+            ListScope.Add("Whoever is inside goes back out.");
             ListScope.Add("Other entrances keep their dungeons.");
             ListScope.Add("This cannot be undone.");
         }

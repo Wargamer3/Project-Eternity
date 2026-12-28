@@ -13,12 +13,14 @@
         public enum Directions : byte
         {
             AwayFromSpellUser, TowardSpellUser, AwayFromAreaOrigin, TowardAreaOrigin, AlongArea, SwapWithSpellUser, TeleportTowardSpellUser, ChosenBySpellUser,
-            TeleportChosenBySpellUser, TossChosenBySpellUser, RepositionedBySpellUser, RepositionedThroughSpellUser
+            TeleportChosenBySpellUser, TossChosenBySpellUser, RepositionedBySpellUser, RepositionedThroughSpellUser, IntoLine
         }
 
         // The When of a condition the spell gives a creature whose movement stopped short, and of one it gives only when a solid stopped it.
         public const string StoppedWhen = "MoveStopped";
         public const string StoppedBySolidWhen = "MoveStoppedBySolid";
+        // The When of damage a creature takes for each foot it had left to move when a solid stopped it.
+        public const string StoppedBySolidPerFootWhen = "MoveStoppedBySolidPerFoot";
 
         public readonly string When;
         public readonly Directions Direction;

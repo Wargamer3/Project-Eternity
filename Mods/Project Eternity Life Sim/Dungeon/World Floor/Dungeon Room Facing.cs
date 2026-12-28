@@ -9,6 +9,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How far from its middle, in cells, the middle part of a side goes, and how much more than the rest its wall counts.
         const float MiddleReach = 1.5f;
         const int MiddleShare = 10;
+        // A hash of the rooms' own.
+        const int SideShift = 4001;
 
         public readonly DungeonSides.Sides Side;
         readonly Vector2 Middle;
@@ -22,6 +24,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Rectangle Room = Plan.Floor.Rooms[RoomId];
             Middle = Room.Location.ToVector2() + Room.Size.ToVector2() * 0.5f;
             int MostWall = -1;
+            if (Plan.Floor.GetLand() != null)
+            {
+                // Any side is as good as another in the open.
+                MostWall = 0;
+                Side = Enum.GetValues<DungeonSides.Sides>()[Plan.Floor.VisualHash(RoomId, SideShift) % DungeonSides.SideCount];
+            }
+
             foreach (DungeonSides.Sides RoomSide in Enum.GetValues<DungeonSides.Sides>())
             {
                 int Wall = CountWall(Plan, RoomId, RoomSide);

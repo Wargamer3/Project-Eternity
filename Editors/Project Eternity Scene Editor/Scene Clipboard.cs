@@ -44,9 +44,9 @@ namespace ProjectEternity.Editors.SceneEditor
             }
             else
             {
-                foreach (SceneRoutePart RoutePart in Place.ShownPath.Route.GetRouteParts())
+                foreach (SceneShownPart ShownPart in SceneShownPath.GetParts(Place.ShownPath.Route))
                 {
-                    CopyRouteEntries(CopiedScene, RoutePart, Place.ShownPath.Route, Selection, DicSceneEventByType);
+                    CopyRouteEntries(CopiedScene, ShownPart, Selection, DicSceneEventByType);
                 }
 
                 CopyEntries(CopiedScene, Place.Scene, Selection);
@@ -169,13 +169,14 @@ namespace ProjectEternity.Editors.SceneEditor
         /// <summary>
         /// Copies the selected entries of one part of the path on the frames it shows them, so they keep their distance from those of the other parts.
         /// </summary>
-        private static void CopyRouteEntries(CinematicScene CopiedScene, SceneRoutePart RoutePart, CinematicScene Route, SceneTimelineSelection Selection, Dictionary<string, SceneEvent> DicSceneEventByType)
+        private static void CopyRouteEntries(CinematicScene CopiedScene, SceneShownPart ShownPart, SceneTimelineSelection Selection, Dictionary<string, SceneEvent> DicSceneEventByType)
         {
+            SceneRoutePart RoutePart = ShownPart.Part;
+            int EndFrame = RoutePart.GetTimelineFrame(ShownPart.EndFrame);
             CinematicScene PartScene = new CinematicScene();
             foreach (SceneEvent SceneEntry in RoutePart.Timeline.GetSceneEvents())
             {
-                int RouteFrame = Route.GetRouteFrame(RoutePart.Timeline, SceneEntry.Frame);
-                if (Selection.Contains(SceneEntry) && Route.GetRoutePart(RouteFrame) == RoutePart)
+                if (Selection.Contains(SceneEntry) && SceneEntry.Frame >= RoutePart.TimelineFrame && SceneEntry.Frame < EndFrame)
                 {
                     SceneEntry.AddToScene(PartScene);
                     SetCopiedEventType.Add(SceneEntry.SceneEventType);
@@ -239,7 +240,7 @@ namespace ProjectEternity.Editors.SceneEditor
             foreach (SceneEvent PastedEntry in ListPastedEntry)
             {
                 int RouteFrame = PastedStart + PastedEntry.Frame - FirstFrame;
-                SceneRoutePart FramePart = Place.ShownPath.Route.GetRoutePart(RouteFrame);
+                SceneRoutePart FramePart = Place.ShownPath.GetEditedPart(Place.ShownPath.Route, RouteFrame);
                 if (SceneDialogueAnswer.CanHold(PastedEntry.SceneEventType))
                 {
                     SceneMovement.MoveEvent(PastedEntry, FramePart.GetTimelineFrame(RouteFrame) - PastedEntry.Frame);

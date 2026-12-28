@@ -41,7 +41,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float RingLife = 0.9f;
         const float RainMargin = 150f;
         // The fall speed of the rain drawn past the simulated drops, close to theirs.
-        const float CurtainSpeed = 200f;
+        const float RainSpeed = 270f;
+        // Lighter, the rain leaves no drop on the lens.
+        const float LensRain = 0.2f;
+        // How far from what the camera follows water runs down the walls, and over what distance it fades there.
+        const float WallWaterReach = 240f;
+        const float WallWaterFade = 80f;
+        const int WallWaterFaces = 60;
         // The cover height reported where nothing covers the place.
         public const float NoCover = -100000f;
 

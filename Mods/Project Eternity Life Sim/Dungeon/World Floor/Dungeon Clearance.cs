@@ -13,6 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         };
 
         readonly DungeonFloorPlan Plan;
+        readonly bool IsInOpen;
         // The cells nobody walks across.
         readonly HashSet<DungeonCell> SetFurnishedCell;
         // The cells of what people use, with the ones around them.
@@ -25,6 +26,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public DungeonClearance(DungeonFloorPlan Plan, DungeonFurnishing Furnishing)
         {
             this.Plan = Plan;
+            IsInOpen = Plan.Floor.GetLand() != null;
             SetFurnishedCell = Furnishing.SetFurnishedCell;
             SetUsedCell = new HashSet<DungeonCell>(SetFurnishedCell);
             SetStandingCell = new HashSet<DungeonCell>();
@@ -165,10 +167,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListRingCell;
         }
 
-        // Halls, doors, steps and what people use have nothing beside them.
+        // Halls, doors, steps and what people use have nothing beside them. In the open, the only halls are the trails.
         bool IsKeptClear(int RoomId, DungeonCell RingCell)
         {
-            return RingCell.RoomId != RoomId || RingCell.Role != DungeonRole.Floor || Plan.IsStep(RingCell) || SetUsedCell.Contains(RingCell);
+            bool IsHall = RingCell.RoomId != RoomId && (!IsInOpen || RingCell.Reserved);
+            return IsHall || RingCell.Role != DungeonRole.Floor || Plan.IsStep(RingCell) || SetUsedCell.Contains(RingCell);
         }
 
         bool IsTaken(DungeonCell Cell)

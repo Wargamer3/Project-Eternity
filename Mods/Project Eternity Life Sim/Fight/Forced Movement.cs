@@ -7,13 +7,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly PlayerCharacter Mover;
         public readonly PlayerCharacter MovedCreature;
         public readonly float DistanceFeet;
+        // True when a check of the mover decided it, as a Shove.
+        public readonly bool FollowsCheck;
         public float AllowedFeet;
 
-        protected ForcedMovement(PlayerCharacter Mover, PlayerCharacter MovedCreature, float DistanceFeet)
+        protected ForcedMovement(PlayerCharacter Mover, PlayerCharacter MovedCreature, float DistanceFeet, bool FollowsCheck)
         {
             this.Mover = Mover;
             this.MovedCreature = MovedCreature;
             this.DistanceFeet = DistanceFeet;
+            this.FollowsCheck = FollowsCheck;
             AllowedFeet = DistanceFeet;
         }
 

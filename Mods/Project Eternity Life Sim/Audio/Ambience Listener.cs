@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (PlayerOverseer LocalPlayer in ListLocalPlayer)
             {
-                if (LocalPlayer == null || LocalPlayer.Session == null || LocalPlayer.Session.InDungeon)
+                if (LocalPlayer == null || LocalPlayer.Session == null)
                 {
                     continue;
                 }

@@ -4,6 +4,8 @@
     // such as the bludgeoning damage of hitting a wall.
     public sealed class SpellMovementStopRule : CombatPushRule
     {
+        private const int StepFeet = 5;
+
         private readonly PlayerCharacter SpellUser;
         private readonly StrikeRoll Roll;
 
@@ -25,7 +27,13 @@
             {
                 if (AppliesOnStop(StopPacket.When, Result))
                 {
-                    int ResistedDamage = FightRoll.ApplyResistance(Result.Target, StopPacket.Type, FightRoll.PacketAmount(StopPacket, 0, false), Roll);
+                    int StopDamage = FightRoll.PacketAmount(StopPacket, 0, false);
+                    if (StopPacket.When == SpellForcedMovement.StoppedBySolidPerFootWhen)
+                    {
+                        StopDamage *= (Result.RequestedSteps - Result.MovedSteps) * StepFeet;
+                    }
+
+                    int ResistedDamage = FightRoll.ApplyResistance(Result.Target, StopPacket.Type, StopDamage, Roll);
                     Damage += FightRoll.Hurt(Result.Target, ResistedDamage, false, null);
                 }
             }
@@ -36,7 +44,7 @@
             }
             else
             {
-                Fight.ReportOutcome(new CombatLogLine().AddText("Something stops ").AddCombatant(Result.Target).AddText(" after ").AddNumber(Result.MovedSteps * 5).AddText(" feet."));
+                Fight.ReportOutcome(new CombatLogLine().AddText("Something stops ").AddCombatant(Result.Target).AddText(" after ").AddNumber(Result.MovedSteps * StepFeet).AddText(" feet."));
             }
 
             foreach (RollCondition StopCondition in Roll.Conditions)
@@ -50,7 +58,8 @@
 
         private static bool AppliesOnStop(string When, CombatPushResult Result)
         {
-            return When == SpellForcedMovement.StoppedWhen || (When == SpellForcedMovement.StoppedBySolidWhen && Result.HitSolid);
+            bool NeedsSolid = When == SpellForcedMovement.StoppedBySolidWhen || When == SpellForcedMovement.StoppedBySolidPerFootWhen;
+            return When == SpellForcedMovement.StoppedWhen || (NeedsSolid && Result.HitSolid);
         }
     }
 }

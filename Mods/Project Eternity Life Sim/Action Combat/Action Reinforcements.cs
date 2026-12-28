@@ -53,6 +53,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The last ones who came, shown for a while.
         private List<PlayerCharacter> ListLastArrival;
         private double AnnouncementRemaining;
+        // How long the meeting of two fights is still announced.
+        private double MeetingRemaining;
 
         public ActionReinforcements(OverworldEncounter Encounter)
         {
@@ -102,6 +104,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListLastArrival;
         }
 
+        // True just after another fight came to this one.
+        public bool IsMeetingAnnounced()
+        {
+            return MeetingRemaining > 0d;
+        }
+
         // True when the combatant knows others it could fetch, and nobody else is on the way to them.
         public bool HasHelpToFetch(PlayerCharacter Combatant)
         {
@@ -144,8 +152,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Encounter.Action.Morale.WelcomeArrival(ListArrival);
         }
 
+        // Those of another fight are in this one now. They are many enough: nobody else comes for a while.
+        public void NoteMeeting(List<PlayerCharacter> ListNewcomer)
+        {
+            MeetingRemaining = AnnouncedSeconds;
+            CalmRemaining = CalmSeconds;
+            Encounter.Action.Morale.WelcomeArrival(ListNewcomer);
+        }
+
         public void Update(double Seconds)
         {
+            MeetingRemaining -= Seconds;
             RunRemaining -= Seconds;
             AnnouncementRemaining -= Seconds;
             if (AnnouncementRemaining <= 0d && ListLastArrival.Count > 0)

@@ -110,6 +110,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             public readonly MeshPart Part;
             public Matrix Node;
+            // Whether something mirrors the part, whose faces then turn the other way from those of the file.
             public bool InverseCull;
 
             public ClusteredMesh(MeshPart Part, Matrix Node, bool InverseCull)
@@ -965,11 +966,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                     else if (InverseCull)
                     {
-                        Cull = RasterizerState.CullClockwise;
+                        Cull = RasterizerState.CullCounterClockwise;
                     }
                     else
                     {
-                        Cull = RasterizerState.CullCounterClockwise;
+                        Cull = RasterizerState.CullClockwise;
                     }
                     BlendState Blend;
                     if (Part.Translucent && !DrawsFacing)
@@ -1759,11 +1760,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         if (ActiveMesh.InverseCull)
                         {
-                            Cull = RasterizerState.CullClockwise;
+                            Cull = RasterizerState.CullCounterClockwise;
                         }
                         else
                         {
-                            Cull = RasterizerState.CullCounterClockwise;
+                            Cull = RasterizerState.CullClockwise;
                         }
                     }
 

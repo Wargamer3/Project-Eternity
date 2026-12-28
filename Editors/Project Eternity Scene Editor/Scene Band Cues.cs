@@ -5,6 +5,7 @@ namespace ProjectEternity.Editors.SceneEditor
 {
     /// <summary>
     /// What goes on above each box. Above those the shown path leaves out, it is what the path would play once they are selected: selecting one changes nothing above it.
+    /// An answer that plays over the scene only shows its own.
     /// </summary>
     public sealed class SceneBandCues
     {
@@ -32,7 +33,14 @@ namespace ProjectEternity.Editors.SceneEditor
             SceneLastingCues OtherCues;
             if (!DicOtherCues.TryGetValue(Holder, out OtherCues) || !OtherCues.GoesThrough(Box))
             {
-                OtherCues = new SceneLastingCues(ShownPath, ShownPath.GetRouteTo(Box), SoundLengths);
+                CinematicScene CueRoute = ShownPath.GetRouteTo(Box);
+                SceneLayer BoxLayer = SceneShownPath.GetLayer(CueRoute, ShownPath.GetAnswer(Holder));
+                if (BoxLayer != null)
+                {
+                    CueRoute = BoxLayer.Timeline;
+                }
+
+                OtherCues = new SceneLastingCues(ShownPath, CueRoute, SoundLengths);
                 DicOtherCues[Holder] = OtherCues;
             }
 

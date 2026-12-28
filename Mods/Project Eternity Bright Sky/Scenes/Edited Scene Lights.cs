@@ -86,7 +86,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             SceneLight FoundLight = null;
             foreach (SceneLight ActiveLight in ListLight)
             {
-                if (ActiveLight.LightingGroup == LightingGroup && ActiveLight.Frame <= Frame && (FoundLight == null || ActiveLight.Frame >= FoundLight.Frame))
+                if (ActiveLight.LightingGroup == LightingGroup && ActiveLight.IsPlaying(Frame) && ActiveLight.TakesOver(FoundLight))
                 {
                     FoundLight = ActiveLight;
                 }

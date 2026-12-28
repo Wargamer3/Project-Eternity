@@ -11,6 +11,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // How much closer a repelled creature can come without it counting, as when it turns around.
         private const float RepelledSlackUnits = 2f;
+        // How close to each other the points of a line are for the zones it passes through.
+        private const float CrossingStepFeet = 2f;
 
         // A zone along the barrier of its spell follows its standing sections, as the spaces of a wall of thorns, or its destroyed ones, as rubble.
         public enum BarrierParts : byte { None, Standing, Destroyed }
@@ -62,6 +64,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public SpellZoneEdge Edge;
         public SpellZoneSecrecy Secrecy;
         public SpellZoneLeveling Leveling;
+        // What the zone does to the ranged attacks that pass through it. Null for a zone that lets them pass.
+        public SpellZoneShots Shots;
+        // How far the zone goes away from the spell user as each of its turns starts, as a cloud the wind takes. 0 for one that stays.
+        public int DriftFeet;
         // The option of the spell its user Sustains it with for the zone to grow, and how many times it grew. Empty for a zone that grows at each Sustain.
         public string GrowthChoice;
         private int GrowthCount;
@@ -124,7 +130,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private SpellZone(ActiveSpell SourceSpell, SpellZoneRules Rules)
         {
             this.SourceSpell = SourceSpell;
-            CenterCreature = SourceSpell.SpellUser;
+            CenterCreature = SourceSpell.SourceCastableSpell.GetPerformer();
             IncludesCenter = SourceSpell.CastSpell.AreaIncludesSpellUser;
             ExtraStrideCost = Rules.ExtraStrideCost;
             AffectsCreaturesInside = Rules.AffectsCreaturesInside;
@@ -251,7 +257,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The area of a zone that stays where it was placed, in the frame of the chunk it was placed in, which its squares are counted in.
         public SpellDamageArea GetPlacedArea()
         {
-            if (RadiusIncreasePerSustainFeet > 0)
+            if (RadiusIncreasePerSustainFeet > 0 || AddedRadiusFeet > 0)
             {
                 return PlacedArea.CreateWithSize(PracticeMath.ToUnits(GetRadiusFeet()));
             }
@@ -279,7 +285,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (!ContainsPoint(Creature.Position, CombatFrame.FrameOf(Creature)))
+            // An illusion does nothing to one that sees through it.
+            if (IllusionExamination.IsDisbelieved(SourceSpell, Creature) && !SourceSpell.Disbelief.KeepsActing)
+            {
+                return false;
+            }
+
+            if (!ContainsSpaceAt(Creature.Position, CombatFrame.FrameOf(Creature), SpellDamageArea.GetLargerSpaceUnits(Creature)))
             {
                 return false;
             }
@@ -305,7 +317,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True when the living creature stands in the area of the zone, whatever the spell can affect, as smoke that hides the spell user too.
         public bool Covers(PlayerCharacter Creature)
         {
-            return Creature.CurrentHP > 0 && !Creature.Combat.Dead && ContainsPoint(Creature.Position, CombatFrame.FrameOf(Creature));
+            return Creature.CurrentHP > 0 && !Creature.Combat.Dead
+                && ContainsSpaceAt(Creature.Position, CombatFrame.FrameOf(Creature), SpellDamageArea.GetLargerSpaceUnits(Creature));
         }
 
         // True when the creature stands within the distance of the middle of the zone, measured along the ground.
@@ -335,6 +348,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True when the point, in the frame of the map given, lies in the zone: in its area, on the trail it is, or near enough to the sections of the barrier it follows.
         public bool ContainsPoint(Vector3 Position, MapInfo Frame)
         {
+            return ContainsSpaceAt(Position, Frame, 0f);
+        }
+
+        // The same for a creature whose middle is on the point, which an area holds by the edge of its space (SpellDamageArea.GetLargerSpaceUnits).
+        public bool ContainsSpaceAt(Vector3 Position, MapInfo Frame, float LargerSpaceUnits)
+        {
             if ((WhileChoice.Length > 0 && SourceSpell.LastChoice != WhileChoice) || (Ground != null && !Ground.Covers(Position, Frame)))
             {
                 return false;
@@ -352,7 +371,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (AlongBarrier == BarrierParts.None)
             {
-                return GetArea(Frame).Contains(Position);
+                return GetArea(Frame).ContainsSpaceAt(Position, LargerSpaceUnits);
             }
 
             bool FollowsDestroyed = AlongBarrier == BarrierParts.Destroyed;
@@ -365,6 +384,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         return true;
                     }
+                }
+            }
+
+            return false;
+        }
+
+        // True when the straight line between the points, in the frame of the map given, passes through the zone.
+        public bool IsCrossed(Vector3 From, Vector3 To, MapInfo Frame)
+        {
+            int Steps = Math.Max(1, Convert.ToInt32(MathF.Ceiling(Vector3.Distance(From, To) / PracticeMath.ToUnits(CrossingStepFeet))));
+            for (int S = 0; S <= Steps; S++)
+            {
+                if (ContainsPoint(Vector3.Lerp(From, To, S / (float)Steps), Frame))
+                {
+                    return true;
                 }
             }
 
@@ -446,6 +480,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             SpellZoneCreatureState CreatureState;
             return DicStateByCreature.TryGetValue(Creature, out CreatureState) && CreatureState.IsBarred;
+        }
+
+        // The creature that was leaving the zone doesn't get out. A walk ends as it notices it (EncounterGroundMovement). In real time, where a creature goes where it
+        // wants, the zone pulls it back at once.
+        public void Hold(PlayerCharacter Creature, Skirmish Fight)
+        {
+            OverworldEncounter Encounter = Creature.Combat.CombatEncounter;
+            if (Encounter != null && Encounter.RealTime)
+            {
+                Vector3 Inward = GetArea(CombatFrame.FrameOf(Creature)).GetPieceAt(Creature.Position).Origin - Creature.Position;
+                Inward.Z = 0f;
+                Encounter.ForceCombatantMovement(SourceSpell.SpellUser, Creature, Inward, 1, false, null);
+                KeepInside(Creature);
+                return;
+            }
+
+            GetCreatureState(Creature).IsHeld = true;
+            Fight.ReportOutcome(new CombatLogLine().AddCombatant(Creature).AddText(" can't get out of ").AddAction(SourceSpell.CastSpell.Name).AddText("."));
+        }
+
+        public bool Holds(PlayerCharacter Creature)
+        {
+            SpellZoneCreatureState CreatureState;
+            return DicStateByCreature.TryGetValue(Creature, out CreatureState) && CreatureState.IsHeld;
+        }
+
+        // The creature is back in the zone, which it never left: it didn't enter it again.
+        public void KeepInside(PlayerCharacter Creature)
+        {
+            GetCreatureState(Creature).IsHeld = false;
+            if (!ListInside.Contains(Creature))
+            {
+                ListInside.Add(Creature);
+            }
         }
 
         // True when the creature would come closer to the user of the spell, which keeps it away. The points are in the frame.

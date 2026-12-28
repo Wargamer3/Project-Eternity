@@ -65,6 +65,8 @@ namespace ProjectEternity.Core.Scene
         public readonly List<SceneBox> ListBox;
         // The timelines a scene built from its boxes and the player's answers follows, in order; empty for a scene as written.
         public readonly List<SceneRoutePart> ListRoutePart;
+        // What the player's answers play while the scene goes on, the last one over the others; empty for a scene as written.
+        public readonly List<SceneLayer> ListLayer;
         // Settings read before the scene is complete, until GiveKeySettings.
         private readonly List<SceneKeySetting> ListReadKeySetting;
 
@@ -114,6 +116,7 @@ namespace ProjectEternity.Core.Scene
             ListCustomEvent = new List<SceneEvent>();
             ListBox = new List<SceneBox>();
             ListRoutePart = new List<SceneRoutePart>();
+            ListLayer = new List<SceneLayer>();
             ListReadKeySetting = new List<SceneKeySetting>();
         }
 
@@ -212,6 +215,7 @@ namespace ProjectEternity.Core.Scene
             AddPageEvents(ListSceneEvent);
             AddDialogueAnswers(ListSceneEvent);
             ListSceneEvent.AddRange(ListButtonPrompt);
+            AddAnswerTimings(ListSceneEvent);
             ListSceneEvent.AddRange(ListBox);
             ListSceneEvent.AddRange(ListCustomEvent);
             return ListSceneEvent;
@@ -310,6 +314,46 @@ namespace ProjectEternity.Core.Scene
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Adds what a file stores beside the answers that play while the scene goes on.
+        /// </summary>
+        private void AddAnswerTimings(List<SceneEvent> ListSceneEvent)
+        {
+            Dictionary<int, int> DicDialogueCountByFrame = new Dictionary<int, int>();
+            foreach (SceneDialogue Dialogue in ListDialogue)
+            {
+                int DialogueIndex = CountQuestion(DicDialogueCountByFrame, Dialogue.Frame);
+                AddAnswerTimings(ListSceneEvent, Dialogue.Frame, false, DialogueIndex, Dialogue.ListAnswer);
+            }
+
+            Dictionary<int, int> DicPromptCountByFrame = new Dictionary<int, int>();
+            foreach (SceneButtonPrompt Prompt in ListButtonPrompt)
+            {
+                int PromptIndex = CountQuestion(DicPromptCountByFrame, Prompt.Frame);
+                AddAnswerTimings(ListSceneEvent, Prompt.Frame, true, PromptIndex, Prompt.ListAnswer);
+            }
+        }
+
+        private static void AddAnswerTimings(List<SceneEvent> ListSceneEvent, int Frame, bool IsPromptAnswer, int QuestionIndex, List<SceneAnswer> ListAnswer)
+        {
+            for (int A = 0; A < ListAnswer.Count; A++)
+            {
+                if (ListAnswer[A].Moment == SceneAnswer.Moments.WhileSceneGoesOn)
+                {
+                    ListSceneEvent.Add(new SceneAnswerTiming(Frame, IsPromptAnswer, QuestionIndex, A, ListAnswer[A]));
+                }
+            }
+        }
+
+        // The place of a question among those of its frame, counted as they come.
+        private static int CountQuestion(Dictionary<int, int> DicQuestionCountByFrame, int Frame)
+        {
+            int QuestionIndex;
+            DicQuestionCountByFrame.TryGetValue(Frame, out QuestionIndex);
+            DicQuestionCountByFrame[Frame] = QuestionIndex + 1;
+            return QuestionIndex;
         }
 
         /// <summary>
@@ -539,7 +583,7 @@ namespace ProjectEternity.Core.Scene
             SceneMouthKey ActiveKey = null;
             foreach (SceneMouthKey MouthKey in ListMouthKey)
             {
-                if (MouthKey.ModelName == ModelName && MouthKey.Frame <= Frame && (ActiveKey == null || MouthKey.Frame >= ActiveKey.Frame))
+                if (MouthKey.ModelName == ModelName && MouthKey.IsPlaying(Frame) && MouthKey.TakesOver(ActiveKey))
                 {
                     ActiveKey = MouthKey;
                 }
@@ -603,6 +647,20 @@ namespace ProjectEternity.Core.Scene
             }
 
             return ListFrameDialogue[DialogueIndex];
+        }
+
+        public SceneButtonPrompt GetPromptOnFrame(int Frame, int PromptIndex)
+        {
+            List<SceneButtonPrompt> ListFramePrompt = new List<SceneButtonPrompt>();
+            foreach (SceneButtonPrompt Prompt in ListButtonPrompt)
+            {
+                if (Prompt.Frame == Frame)
+                {
+                    ListFramePrompt.Add(Prompt);
+                }
+            }
+
+            return ListFramePrompt[PromptIndex];
         }
 
         /// <summary>
@@ -819,12 +877,38 @@ namespace ProjectEternity.Core.Scene
                 if (Prompt.Frame > LastAskedFrame && Prompt.Frame < FrameCount)
                 {
                     SceneChoice PromptChoice = GetPromptChoice(Prompt);
+                    if (!EndsGroup(Prompt))
+                    {
+                        PromptChoice = SceneChoice.CreateUndecided(Prompt, FrameCount);
+                    }
+
                     ListPromptChoice.Add(PromptChoice);
                     LastAskedFrame = PromptChoice.Frame;
                 }
             }
 
             return ListPromptChoice;
+        }
+
+        /// <summary>
+        /// Whether a QTE is the one that shows the success or the failure of its group: the last one, or the only one.
+        /// </summary>
+        public bool EndsGroup(SceneButtonPrompt GroupPrompt)
+        {
+            if (GroupPrompt.Group.Length == 0)
+            {
+                return true;
+            }
+
+            foreach (SceneButtonPrompt Prompt in ListButtonPrompt)
+            {
+                if (Prompt.Group == GroupPrompt.Group && Prompt.Frame > GroupPrompt.Frame && Prompt.Frame < FrameCount)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -931,7 +1015,7 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// The frame on which this scene shows a frame of one of its timelines; -1 when it doesn't go through it.
+        /// The frame on which this scene shows a frame of one of its timelines, those that play while it goes on included; -1 when it doesn't go through it.
         /// </summary>
         public int GetRouteFrame(CinematicScene Timeline, int TimelineFrame)
         {
@@ -948,6 +1032,15 @@ namespace ProjectEternity.Core.Scene
                 if (ListPart[P].Timeline == Timeline && TimelineFrame >= ListPart[P].TimelineFrame && RouteFrame < EndFrame)
                 {
                     return RouteFrame;
+                }
+            }
+
+            foreach (SceneLayer PlayedLayer in ListLayer)
+            {
+                int LayerFrame = PlayedLayer.Timeline.GetRouteFrame(Timeline, TimelineFrame);
+                if (LayerFrame >= 0 && PlayedLayer.StartFrame + LayerFrame < PlayedLayer.EndFrame)
+                {
+                    return PlayedLayer.StartFrame + LayerFrame;
                 }
             }
 
@@ -1405,13 +1498,35 @@ namespace ProjectEternity.Core.Scene
             return StartFrame >= 0 && StartFrame < FrameCount && (EndFrame == -1 || EndFrame > StartFrame && EndFrame <= LastEndFrame);
         }
 
+        /// <summary>
+        /// Where the texture of a material has slid to. The highest layer that slides it answers for the scene.
+        /// </summary>
         public bool SampleMaterialUv(string ModelName, string MaterialName, string MaterialSlot, float Frame, out Vector2 Offset)
+        {
+            for (int L = ListLayer.Count; L > 0; L--)
+            {
+                if (ListLayer[L - 1].Covers(Frame) && SampleLayerMaterialUv(L, ModelName, MaterialName, MaterialSlot, Frame, out Offset))
+                {
+                    return true;
+                }
+            }
+
+            return SampleLayerMaterialUv(0, ModelName, MaterialName, MaterialSlot, Frame, out Offset);
+        }
+
+        // For the scene itself the index is 0.
+        public bool SampleLayerMaterialUv(int LayerIndex, string ModelName, string MaterialName, string MaterialSlot, float Frame, out Vector2 Offset)
         {
             SceneMaterialUvKey PreviousKey = null;
             SceneMaterialUvKey NextKey = null;
             SceneMaterialUvKey FollowingKey = null;
             foreach (SceneMaterialUvKey UvKey in ListMaterialUv)
             {
+                if (UvKey.LayerIndex != LayerIndex)
+                {
+                    continue;
+                }
+
                 if (UvKey.ModelName != ModelName || string.IsNullOrEmpty(UvKey.Material) || (UvKey.Material != MaterialName && UvKey.Material != MaterialSlot))
                 {
                     continue;
@@ -1462,13 +1577,35 @@ namespace ProjectEternity.Core.Scene
             return true;
         }
 
+        /// <summary>
+        /// How opaque an object or one of its materials is. The highest layer that fades it answers for the scene.
+        /// </summary>
         public bool SampleOpacity(string ObjectName, float Frame, out float Opacity, string MaterialName = "", string MaterialSlot = "")
+        {
+            for (int L = ListLayer.Count; L > 0; L--)
+            {
+                if (ListLayer[L - 1].Covers(Frame) && SampleLayerOpacity(L, ObjectName, Frame, out Opacity, MaterialName, MaterialSlot))
+                {
+                    return true;
+                }
+            }
+
+            return SampleLayerOpacity(0, ObjectName, Frame, out Opacity, MaterialName, MaterialSlot);
+        }
+
+        // For the scene itself the index is 0.
+        public bool SampleLayerOpacity(int LayerIndex, string ObjectName, float Frame, out float Opacity, string MaterialName, string MaterialSlot)
         {
             SceneOpacity PreviousKey = null;
             SceneOpacity NextKey = null;
             SceneOpacity FollowingKey = null;
             foreach (SceneOpacity OpacityKey in ListOpacity)
             {
+                if (OpacityKey.LayerIndex != LayerIndex)
+                {
+                    continue;
+                }
+
                 if (OpacityKey.ObjectName != ObjectName || string.IsNullOrEmpty(OpacityKey.Material) != string.IsNullOrEmpty(MaterialSlot))
                 {
                     continue;

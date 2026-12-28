@@ -111,7 +111,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Crouching = true;
-            Owner.Animation.Leap.Crouch();
+            Owner.Animation.Leap.Crouch(EndsWithStrike());
         }
 
         public override bool Update(GameTime Time)
@@ -414,10 +414,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FaceJump(Landing - Start);
             Flying = true;
             Encounter.LeaveAirEndpoint(Owner);
-            Owner.Animation.Leap.TakeOff();
+            Owner.Animation.Leap.TakeOff(EndsWithStrike());
             Owner.Combat.Fall.BeginTraversal(Owner, Start.Z, LandingProtection);
             Owner.Movement.CurrentPose = Pose.MidAir;
             Owner.Combat.GetActiveStance();
+        }
+
+        // The jump is made to Strike where it ends. Several Strikes are made on the way instead.
+        private bool EndsWithStrike()
+        {
+            return JumpStrike != null && JumpStrike.StrikeCount == 1;
         }
 
         private void FaceJump(Vector3 Direction)

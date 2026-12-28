@@ -33,7 +33,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Observer.Combat.TrueSight.CheckIllusionsOn(Observer, Creature, Fight);
                     }
                 }
+
+                Observer.Combat.TrueSight.CheckIllusionsAround(Observer, Fight);
             }
+        }
+
+        // The images, the walls and the scenes that a creature can disbelieve, and what lasts on the observer itself.
+        private void CheckIllusionsAround(PlayerCharacter Observer, Skirmish Fight)
+        {
+            SpellDamageArea SeenArea = new SpellDamageArea(CombatFrame.FrameOf(Observer), Observer.Position, PracticeMath.ToUnits(RangeFeet));
+            foreach (ActiveSpell Illusion in IllusionExamination.GetIllusions(Fight))
+            {
+                bool IsNear = Illusion.ListAffected.Contains(Observer) || IllusionExamination.IsIn(Illusion, SeenArea);
+                if (!IsNear || Illusion.DicSeenThroughByObserver.ContainsKey(Observer) || !IllusionExamination.CanExamine(Fight, Observer, Illusion))
+                {
+                    continue;
+                }
+
+                bool IsSeenThrough = Counteracts(Observer, Illusion);
+                Illusion.DicSeenThroughByObserver.Add(Observer, IsSeenThrough);
+                if (IsSeenThrough)
+                {
+                    IllusionExamination.SeeThrough(Fight, Observer, Illusion);
+                }
+            }
+        }
+
+        private bool Counteracts(PlayerCharacter Observer, ActiveSpell Illusion)
+        {
+            StrikeDegree Degree = PracticeMath.Degree(RandomHelper.Next(20) + 1, StealthRules.GetPerceptionModifier(Observer), 0, Illusion.DifficultyClass);
+            return CounteractRules.Counteracts(Degree, CounteractRank, Illusion.CastRank);
         }
 
         private void CheckIllusionsOn(PlayerCharacter Observer, PlayerCharacter Creature, Skirmish Fight)
@@ -45,8 +74,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                StrikeDegree Degree = PracticeMath.Degree(RandomHelper.Next(20) + 1, StealthRules.GetPerceptionModifier(Observer), 0, Illusion.DifficultyClass);
-                bool IsSeenThrough = CounteractRules.Counteracts(Degree, CounteractRank, Illusion.CastRank);
+                bool IsSeenThrough = Counteracts(Observer, Illusion);
                 Illusion.DicSeenThroughByObserver.Add(Observer, IsSeenThrough);
                 if (IsSeenThrough)
                 {
@@ -59,6 +87,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True when the observer sees the creature as if the spell weren't on it.
         public static bool SeesThrough(PlayerCharacter Observer, PlayerCharacter Creature, ActiveSpell Illusion)
         {
+            if (IllusionExamination.IsDisbelieved(Illusion, Observer))
+            {
+                return true;
+            }
+
             if (Observer.Combat.TrueSight == null || !Observer.Combat.TrueSight.Reaches(Observer, Creature))
             {
                 return false;

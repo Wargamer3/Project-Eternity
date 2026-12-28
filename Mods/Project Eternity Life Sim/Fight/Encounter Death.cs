@@ -49,6 +49,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 else
                 {
                     FightRoll.Kill(Creature);
+                    Creature.Combat.DeathRound = Fight.Round;
+                    Creature.Combat.DiedOfKillingEffect = Death.Cause == CreatureDeath.DeathCauses.KillingEffect;
                     Fight.ReportOutcome(new CombatLogLine().AddCombatant(Creature).AddText(" dies."));
                     ReactionOffer = new EncounterCreatureReactionOffer(Fight, EncounterCreatureReactionOffer.CreatureMoments.Dies, Death);
                 }

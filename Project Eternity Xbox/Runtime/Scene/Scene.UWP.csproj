@@ -9,11 +9,16 @@
   <ItemGroup>
     <ProjectReference Include="..\Animation\Animation.UWP.csproj"><Name>Animation.UWP</Name></ProjectReference>
     <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Constants\Constants.UWP.csproj"><Name>Constants.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
     <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Input\Input.UWP.csproj"><Name>Input.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Rendering\Rendering.UWP.csproj"><Name>Rendering.UWP</Name></ProjectReference>
     <Compile Include="$(RuntimeSource)Scene Event.cs"><Link>Shared\Scene Event.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Layer.cs"><Link>Shared\Scene Layer.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Answer Timing.cs"><Link>Shared\Scene Answer Timing.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Prompt Input.cs"><Link>Shared\Scene Prompt Input.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Prompt Progress.cs"><Link>Shared\Scene Prompt Progress.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cinematic Scene.cs"><Link>Shared\Cinematic Scene.cs</Link></Compile>
     <ProjectReference Include="..\FMOD\FMOD.UWP.csproj"><Name>FMOD.UWP</Name></ProjectReference>
     <Compile Include="$(RuntimeSource)Cinematic Audio.cs"><Link>Shared\Cinematic Audio.cs</Link></Compile>

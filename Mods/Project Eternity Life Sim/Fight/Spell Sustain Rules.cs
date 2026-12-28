@@ -13,13 +13,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The options that become the one the spell was cast with, as another type for the damage it adds to Strikes, and those after which the spell ends.
         public readonly List<string> ListKeptChoice;
         public readonly List<string> ListEndingChoice;
+        // The option the spell was cast or Sustained with last isn't offered, as a fountain that never plays the same show twice in a row.
+        public bool VariesChoice;
         // The options offered replace those the spell was cast with, as one power of a mantle changed for another: it gives what the new ones give
         // (CastableSpell.ChangeOptions).
         public bool ChangesOption;
+        // An option taken before isn't offered again, as a shape already used.
+        public bool OffersEachOptionOnce;
         // The creature chosen, or the barrier placed, stands in the spell's zone, wherever its user is. Otherwise it is within the spell's reach from its user.
         public bool TargetsInZone;
         // How far a Sustain moves the spell's zone, in a straight line. 0 for a zone that stays.
         public int ZoneMoveFeet;
+        // The option that moves it. Empty when every Sustain does.
+        public string ZoneMoveChoice;
         // The spell user moves the zone as it casts the spell too, as terrain that rolls onto its foes at once.
         public bool MovesOnCast;
         // The moving zone acts on every creature it passes over, instead of those in it once it stopped.
@@ -40,6 +46,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListKeptChoice = new List<string>();
             ListEndingChoice = new List<string>();
             CarriedCondition = string.Empty;
+            ZoneMoveChoice = string.Empty;
+        }
+
+        // True when the Sustain moves the spell's zone with this option.
+        public bool MovesZone(string SustainChoice)
+        {
+            return ZoneMoveFeet > 0 && (ZoneMoveChoice.Length == 0 || ZoneMoveChoice == SustainChoice);
         }
     }
 }

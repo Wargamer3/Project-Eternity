@@ -37,6 +37,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly DungeonPiece Steps;
 
         public CavernMasonry()
+            : base(false)
         {
             ListLowFace = AddPieces("Cavern Low Face", FaceCount, CellMeters, HallMeters, WallMeters);
             ListHighFace = AddPieces("Cavern High Face", FaceCount, CellMeters, HallMeters + CourseMeters, WallMeters);

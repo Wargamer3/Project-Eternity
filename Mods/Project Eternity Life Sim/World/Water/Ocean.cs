@@ -212,7 +212,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 // Past the detail reach the far ground draws this chunk's ground, and the horizon sea its water, from the same heights.
-                if (HeightDraw.IsLeftToFarGround(CoastalChunk, Eye, HorizonSheet.Ready))
+                if (HeightDraw.IsLeftToFarGround(CoastalChunk, Eye, LandscapeView.HasHorizon()))
                 {
                     continue;
                 }
@@ -264,7 +264,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WakeMap.Clear(Effect);
             Effect.CurrentTechnique = Effect.Techniques["Ocean"];
             BindColors(WorldStream.Slot.Sea);
-            FarGround.BindSeaBed(Effect);
+            LandscapeView.GetFarGround().BindSeaBed(Effect);
             Effect.Parameters["MaximumWaveDepthFraction"].SetValue(MaximumWaveDepthFraction);
             EnsureHorizon(Device, Half);
             if (HorizonVertices == null || HorizonTriangles < 1)

@@ -120,12 +120,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static bool TryBeginRealTimeStrike(PlayerCharacter Attacker, PlayerCharacter Target, double Seconds, out string Result)
         {
-            return TryBeginRealTimeStrike(Attacker, Target, Seconds, out Result, out StrikeDegree? Degree);
-        }
-
-        internal static bool TryBeginRealTimeStrike(PlayerCharacter Attacker, PlayerCharacter Target, double Seconds, out string Result, out StrikeDegree? Degree)
-        {
-            Degree = null;
             Result = string.Empty;
             if (Attacker == null || Target == null || Attacker.RealTimeAction.RecoveryRemaining > 0 || Attacker.CurrentHP <= 0 || Target.CurrentHP <= 0)
             {
@@ -151,7 +145,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Skirmish Field = new Skirmish();
             Field.Strikes.Make(Attacker, Target, Attack, RandomHelper.Next(20) + 1, 0, false, string.Empty, false);
             Result = Field.LastResult;
-            Degree = Field.LastDegree;
             if (Result == "Out of reach." || Result == "No target." || Result == "Not loaded." || Result == "Muzzled.")
             {
                 return false;
@@ -443,7 +436,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                Total += PacketAmount(Packet, DieFace, Double, Roll.ListDamageDetail, Roll.SharedDice);
+                Total += GetRolledAmount(Roll, Packet, DieFace, Double, Roll.ListDamageDetail, Roll.SharedDice);
             }
 
             return Total;
@@ -463,7 +456,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                int Damage = PacketAmount(Packet, DieFace, false) + StatusBonus;
+                int Damage = GetRolledAmount(Roll, Packet, DieFace, false, null, null) + StatusBonus;
                 StatusBonus = 0;
                 if (DicDamageByType.ContainsKey(Packet.Type))
                 {
@@ -527,7 +520,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (DegreePacket.When != "Hit" && DegreePacket.When != "Persistent" && ConditionMatches(DegreePacket.When, Degree))
                 {
-                    AddDamage(DicSavedDamage, DegreePacket.Type, PacketAmount(DegreePacket, 0, false));
+                    AddDamage(DicSavedDamage, DegreePacket.Type, GetRolledAmount(Roll, DegreePacket, 0, false, null, null));
                 }
             }
 
@@ -550,25 +543,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int Damage = 0;
                 if ((Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess) && Packet.When == "Hit" && !Packet.Basic)
                 {
-                    Damage = PacketAmount(Packet, DieFace, DoublesDamage) + HitBonus;
+                    Damage = GetRolledAmount(Roll, Packet, DieFace, DoublesDamage, null, null) + HitBonus;
                     HitBonus = 0;
                 }
                 else if (Degree == StrikeDegree.Failure && Packet.When == "Failure" && !Packet.Basic)
                 {
-                    Damage = PacketAmount(Packet, DieFace, false);
+                    Damage = GetRolledAmount(Roll, Packet, DieFace, false, null, null);
                 }
                 else if (Degree == StrikeDegree.Failure && Packet.When == "Hit" && !Packet.Basic && Roll.SpellOutcome.HalvesDamageOnFailedAttack)
                 {
-                    Damage = (PacketAmount(Packet, DieFace, false) + HitBonus) / 2;
+                    Damage = (GetRolledAmount(Roll, Packet, DieFace, false, null, null) + HitBonus) / 2;
                     HitBonus = 0;
                 }
                 else if (Degree == StrikeDegree.CriticalSuccess && Packet.When == "Critical" && !Packet.Basic)
                 {
-                    Damage = PacketAmount(Packet, DieFace, false);
+                    Damage = GetRolledAmount(Roll, Packet, DieFace, false, null, null);
                 }
                 else if (Degree == StrikeDegree.Success && Packet.When == "Success" && !Packet.Basic)
                 {
-                    Damage = PacketAmount(Packet, DieFace, false);
+                    Damage = GetRolledAmount(Roll, Packet, DieFace, false, null, null);
                 }
 
                 AddDamage(DicDamageByType, Packet.Type, Damage);
@@ -678,6 +671,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Reactions.RecordDefenses(Target, Defenses);
             return Defenses.GetTotalDamage();
+        }
+
+        // What a packet of the roll deals. A spell on the one that deals it can have it rolled twice, and one of the two rolls kept.
+        private static int GetRolledAmount(StrikeRoll Roll, DamagePacket Packet, int DieFace, bool Double, List<string> ListDetail, SharedDamageDice SharedDice)
+        {
+            int Amount = PacketAmount(Packet, DieFace, Double, ListDetail, SharedDice);
+            switch (Roll.GetDamageLuck())
+            {
+                case SpellDamageLuck.Better:
+                    return Math.Max(Amount, PacketAmount(Packet, DieFace, Double, null, null));
+
+                case SpellDamageLuck.Worse:
+                    return Math.Min(Amount, PacketAmount(Packet, DieFace, Double, null, null));
+
+                default:
+                    return Amount;
+            }
         }
 
         internal static int PacketAmount(DamagePacket Packet, int DieFace, bool Double)
@@ -1237,7 +1247,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Natural;
             }
 
-            return KeepNatural(Creature, Natural, HasFortune, HasMisfortune);
+            return Creature.ActiveSpells.LimitNatural(RollName, KeepNatural(Creature, Natural, HasFortune, HasMisfortune));
         }
 
         private static int KeepNatural(PlayerCharacter Creature, int Natural, bool HasFortune, bool HasMisfortune)
@@ -1371,7 +1381,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            int KeptNatural = KeepNatural(Creature, Natural, HasFortune, HasMisfortune);
+            int KeptNatural = Creature.ActiveSpells.LimitNatural(RollName, KeepNatural(Creature, Natural, HasFortune, HasMisfortune));
             StrikeDegree Degree = GetCheckDegree(Creature, RollName, KeptNatural, Bonus, Penalty, DC);
             SpellReroll Reroll = null;
             if (!IsTwisted && Degree < StrikeDegree.Success)
@@ -1390,6 +1400,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CheckEvent RolledCheck = new CheckEvent(Creature, Kind, SkillName, Degree, ActionName);
                 RolledCheck.Opponent = Opponent;
                 RolledCheck.DifficultyClass = DC;
+                RolledCheck.Natural = KeptNatural;
+                RolledCheck.Bonus = Bonus;
+                RolledCheck.Penalty = Penalty;
                 DefensiveRollChoice OwnReroll = RerollFailedCheck(RolledCheck, KeptNatural);
                 if (OwnReroll != null && OwnReroll.SureNatural > 0)
                 {
@@ -1402,7 +1415,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 else if (OwnReroll != null)
                 {
                     KeptNatural = OwnReroll.SelectedNatural;
-                    Bonus += OwnReroll.CircumstanceBonus;
+                    Bonus += OwnReroll.CircumstanceBonus + OwnReroll.GetAddedStatusBonus(Creature, RollName);
                     Degree = PracticeMath.Degree(KeptNatural, Bonus, Penalty, DC);
                 }
             }
@@ -1673,6 +1686,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Hurt.Source != null && Damage > 0)
             {
                 Hurt.Source.Combat.NoteHurt(Target);
+                IllusionExamination.NoteImageHurt(Hurt.Source, Target, Damage);
             }
 
             if (Hurt.DeathCause == CreatureDeath.DeathCauses.MassiveDamage)

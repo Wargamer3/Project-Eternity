@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly int SurfaceRays;
         public readonly int GatherRays;
         public readonly int Bounces;
-        // Cells per voxel along each axis, for structures. Dungeon walls are whole cells, so the dungeon uses half as many.
+        // Cells per voxel along each axis.
         public readonly int CellsPerVoxel;
         // 0 without lightmaps.
         public readonly int LightmapPaths;

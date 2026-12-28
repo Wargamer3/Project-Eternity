@@ -102,6 +102,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     ListPendingUnlocks.Add(new PendingUnlockScreen("You just received:\n" + string.Join("\n", ListMissionMessage)));
                 }
+
+                foreach (RaisedCreature NewCreature in RaisedCreatureUnlocks.GiveUnlockedCreatures(ConditionsOwner))
+                {
+                    NewUnlocks = true;
+                    Card NewCard = ConditionsOwner.Inventory.GlobalBook.DicCardsByType[CreatureCard.CreatureCardType][NewCreature.CardPath].Card;
+                    ListPendingUnlocks.Add(new PendingUnlockScreen("You got a new creature!\nIts card grows and changes\nwith the parts you build into it.\nRaise it in the inventory.", NewCard));
+                }
             }
 
             if (NewUnlocks)
@@ -322,6 +329,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                         case "Story Answer":
                             if (!ConditionsOwner.Inventory.ListStoryAnswer.Contains(ActiveCondition.Item2))
+                            {
+                                AllConditionsValid = false;
+                            }
+                            break;
+
+                        case "Map Victories":
+                            string[] ArrayVictoryCondition = ActiveCondition.Item2.Split(';');
+                            if (ConditionsOwner.Records.GetVictoryCount(ArrayVictoryCondition[0]) < int.Parse(ArrayVictoryCondition[1]))
                             {
                                 AllConditionsValid = false;
                             }

@@ -991,6 +991,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return EditorEscape.Steps.CloseSeaColors;
             }
+            if (Page == Pages.Environment && Environment.Meadows.Open)
+            {
+                return EditorEscape.Steps.CloseGrassZones;
+            }
             if (Page == Pages.Logic && Logic.IsBusy())
             {
                 return EditorEscape.Steps.CancelLogicEdit;
@@ -1110,6 +1114,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case EditorEscape.Steps.CloseSeaColors:
                     Environment.Sea.Open = false;
+                    break;
+
+                case EditorEscape.Steps.CloseGrassZones:
+                    Environment.Meadows.Open = false;
                     break;
 
                 case EditorEscape.Steps.CancelLogicEdit:
@@ -2590,7 +2598,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         bool PickAtScreenPoint(Point ScreenPoint, bool EditRiver, out ChunkSurfaceHit Surface, List<ChunkSurfaceHit> ListPieceHits, bool SkipLocked = false)
         {
             Surface = new ChunkSurfaceHit();
-            if (Owner.Session.InDungeon || !MapCursor.TryScreenRay(new Viewport(Owner.Pane), Camera.View, Projection(), new Vector2(ScreenPoint.X, ScreenPoint.Y), out Ray Ray, out float Distance))
+            if (!MapCursor.TryScreenRay(new Viewport(Owner.Pane), Camera.View, Projection(), new Vector2(ScreenPoint.X, ScreenPoint.Y), out Ray Ray, out float Distance))
             {
                 return false;
             }
@@ -2808,7 +2816,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             switch (Button.Control)
             {
-                case EditorControls.DungeonTheme:
+                case EditorControls.DungeonStyle:
                 case EditorControls.Seed:
                 case EditorControls.SeedDigit:
                 case EditorControls.RegenerateDungeon:
@@ -2821,11 +2829,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
 
                 case EditorControls.StartDrawing:
-                    if (Entrance.CanStartDrawing())
-                    {
-                        Entrance.StartDrawing(Enum.GetValues<DungeonSeedEditor.Sheets>()[Button.Value]);
-                        OpenDrawing();
-                    }
+                    Entrance.StartDrawing(Enum.GetValues<DungeonSeedEditor.Sheets>()[Button.Value]);
+                    OpenDrawing();
                     return;
 
                 case EditorControls.OpenDrawing:
@@ -2917,6 +2922,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case EditorControls.SeaLayer:
                 case EditorControls.SeaSetting:
                     Message = Environment.Sea.Activate(Button);
+                    break;
+
+                case EditorControls.MeadowPanel:
+                case EditorControls.MeadowCommand:
+                case EditorControls.MeadowSetting:
+                    Message = Environment.Meadows.Activate(Button, new Vector2(Focus.X, Focus.Z));
                     break;
 
                 case EditorControls.BakeScope:
@@ -6263,7 +6274,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     InspectedStair = Stair;
                     DungeonRun Run = MapManager.Home.Entrances.Open(Stair, MapManager.Home, TargetChunk);
-                    Entrance = new DungeonSeedEditor(MapManager, Run);
+                    Entrance = new DungeonSeedEditor(Run);
                     TransformEntrance = false;
                     break;
                 }
@@ -6872,7 +6883,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 DrawBlockedTag(Batch);
             }
-            Input.DrawPadPointer(Batch, UI.View, false);
+            Input.DrawPadPointer(Batch);
             Rectangle BoxView = Rectangle.Intersect(UI.View, LocalPane().Bounds);
             if (Box.Dragging && !BoxView.IsEmpty)
             {

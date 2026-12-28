@@ -155,6 +155,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            IllusionExamination.ExamineArea(Fight, Seeker, ScannedArea, PerceptionCheck);
             if (!HasFound)
             {
                 Fight.ReportLearned(Seeker, new CombatLogLine().AddCombatant(Seeker).AddText(" finds nothing."));

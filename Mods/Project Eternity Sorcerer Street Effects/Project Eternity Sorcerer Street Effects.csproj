@@ -437,6 +437,7 @@
     <Compile Include="Effects\Evolve Paid Creature.cs" />
     <Compile Include="Effects\Become Discarded Creature.cs" />
     <Compile Include="Effects\Draw Cards With Synthesis.cs" />
+    <Compile Include="Effects\Draw Raised Creature.cs" />
     <Compile Include="Effects\Fatigue Creature.cs" />
     <Compile Include="Effects\End Fatigue.cs" />
     <Compile Include="Effects\Spread Enchantment.cs" />
@@ -505,7 +506,9 @@
     <Compile Include="Requirements\On Discard Requirement.cs" />
     <Compile Include="Requirements\Discarded Card Requirement.cs" />
     <Compile Include="Requirements\Highest Territory Requirement.cs" />
+    <Compile Include="Requirements\Creature Ability Requirement.cs" />
     <Compile Include="Requirements\Fatigued Requirement.cs" />
+    <Compile Include="Requirements\Raised Creature Requirement.cs" />
     <Compile Include="Requirements\On Enchanted Requirement.cs" />
     <Compile Include="Requirements\World Enchanted Requirement.cs" />
     <Compile Include="Requirements\Copies In Play Requirement.cs" />

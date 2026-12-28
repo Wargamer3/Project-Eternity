@@ -34,6 +34,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public abstract void DigHall(DungeonFloor Floor, DungeonLink Hall, Random Dice);
 
+        // Digs a hall from the room to a cell near the edge of the rock, which goes on past it on that side.
+        public abstract void DigWayOut(DungeonFloor Floor, int RoomId, Point End, Point Outward, Random Dice);
+
         // Digs what is missing around the cell the group arrives on, and returns that cell.
         public abstract Point DigEntry(DungeonFloor Floor, Point Link, Random Dice);
 

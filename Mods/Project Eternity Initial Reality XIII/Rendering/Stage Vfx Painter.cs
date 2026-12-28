@@ -116,6 +116,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         // The middle of the blur on the screen, then how far it goes.
         private Vector3 BlurCenter;
         private Vector4 BlurRing;
+        // What the filter of the frame does to the finished picture: how much of its colours goes away, then the light and the contrast it adds. Nothing at 0.
+        private Vector3 PictureFilter;
 
         public bool HasEffects => ListEffectModel.Count > 0;
         public bool HasBlur => BlurColor.W > 0;
@@ -159,12 +161,14 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             Array.Clear(ArrayLampColor, 0, PlaceLampCount);
             LampNumber = 0;
             ClearBlur();
+            PictureFilter = Vector3.Zero;
             if (HasEffects)
             {
                 View.Read(ViewMatrix, Projection);
                 ReadLights();
                 ReadPlaceLamps();
                 ReadBlur();
+                ReadFilter();
             }
         }
 
@@ -188,7 +192,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             int HiddenFrame = -1;
             foreach (SceneOpacity OpacityCue in Route.ListOpacity)
             {
-                if (OpacityCue.ObjectName == EffectName && OpacityCue.Percent <= 0 && OpacityCue.Frame <= Frame && OpacityCue.Frame > HiddenFrame)
+                if (OpacityCue.ObjectName == EffectName && OpacityCue.Percent <= 0 && OpacityCue.IsPlaying(Frame) && OpacityCue.Frame > HiddenFrame)
                 {
                     HiddenFrame = OpacityCue.Frame;
                 }
@@ -202,7 +206,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             int FirstFrame = Frame;
             foreach (SceneOpacity OpacityCue in Route.ListOpacity)
             {
-                if (OpacityCue.ObjectName == EffectName && OpacityCue.Percent > 0 && OpacityCue.Frame > HiddenFrame && OpacityCue.Frame < FirstFrame)
+                if (OpacityCue.ObjectName == EffectName && OpacityCue.Percent > 0 && OpacityCue.IsPlaying(Frame) && OpacityCue.Frame > HiddenFrame && OpacityCue.Frame < FirstFrame)
                 {
                     FirstFrame = OpacityCue.Frame;
                 }
@@ -292,6 +296,29 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             BlurRing = Layer.Ring;
         }
 
+        private void ReadFilter()
+        {
+            for (int E = 0; E < ListEffectModel.Count; E++)
+            {
+                StageModel EffectModel = ListEffectModel[E];
+                foreach (StageVfxLayer Layer in EffectModel.ListLayer)
+                {
+                    if (Layer.Kind == StageVfxLayer.Kinds.Filter && Layer.TryGetTime(ListEffectTime[E], out float LayerTime))
+                    {
+                        PictureFilter = Layer.GetFilter(LayerTime) * EffectModel.LentCharacter.Opacity;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Adds the filter of the frame to what the place does to the finished picture. The glow is made after it: it sends the whole to the graphics card.
+        /// </summary>
+        public void ApplyFilter(StageFinish Finish)
+        {
+            Finish.AddFilter(PictureFilter.X, PictureFilter.Y, PictureFilter.Z);
+        }
+
         /// <summary>
         /// Gives the lights of the effects to a shader that draws the models.
         /// </summary>
@@ -365,6 +392,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 case StageVfxLayer.Kinds.Lamp:
                 case StageVfxLayer.Kinds.PlaceLamp:
                 case StageVfxLayer.Kinds.Blur:
+                case StageVfxLayer.Kinds.Filter:
                     break;
 
                 case StageVfxLayer.Kinds.Aura:

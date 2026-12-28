@@ -156,6 +156,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     WeakenedCreature.AddLostHitPoints(CastFollowUp.GetAIDamage(SpellToCast.SpellUser, Creature, RolledDegree));
                 }
 
+                SpellMindAI.AddMindEffectsAI(WeakenedCreature, Fight, SpellCastContext, Creature, RolledDegree);
                 WeakenedCreature.AddDegree(Naturals);
             }
 

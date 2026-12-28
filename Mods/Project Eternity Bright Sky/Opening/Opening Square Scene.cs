@@ -73,12 +73,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static readonly string[] ArrayDanceName = { "1a", "1b", "2a", "2a", "2b", "3", "3b", "4a", "4b", "5" };
 
         /// <summary>
-        /// The frames played of each step, the priestess's (noroi) and the dancers' (dancer).
+        /// The frames played of each step, the priestess's (noroi) and the dancers' (dancer), those of the American disc.
         /// </summary>
-        private static readonly Point[] ArrayPriestessRange = { new Point(100, 750), new Point(201, 528), new Point(103, 802), new Point(126, 781),
-            new Point(1, 356), new Point(50, 629), new Point(185, 833), new Point(93, 665), new Point(124, 529), new Point(298, 747) };
-        private static readonly Point[] ArrayDancerRange = { new Point(12, 536), new Point(209, 536), new Point(111, 810), new Point(116, 771),
-            new Point(1, 356), new Point(1, 629), new Point(135, 783), new Point(82, 660), new Point(124, 529), new Point(327, 782) };
+        private static readonly Point[] ArrayPriestessRange = { new Point(100, 750), new Point(201, 533), new Point(103, 798), new Point(136, 777),
+            new Point(1, 352), new Point(50, 628), new Point(195, 843), new Point(103, 675), new Point(139, 542), new Point(298, 747) };
+        private static readonly Point[] ArrayDancerRange = { new Point(12, 536), new Point(209, 541), new Point(111, 806), new Point(126, 767),
+            new Point(1, 352), new Point(1, 628), new Point(145, 793), new Point(92, 670), new Point(139, 542), new Point(327, 782) };
 
         private static readonly Vector3 PriestessPlace = new Vector3(0f, 0f, 250f);
         private static readonly Vector3 LeadAmbient = new Vector3(22f, 22f, 12f);

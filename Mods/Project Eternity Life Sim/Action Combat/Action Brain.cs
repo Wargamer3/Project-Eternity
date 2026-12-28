@@ -12,8 +12,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // What the last decision asks of the body, until it is done.
         private enum BodyOrders { None, Strike, Approach, Walk, Guard, Wait, CloseIn }
 
-        private const double ShortestPauseSeconds = 2d;
-        private const double PauseSpanSeconds = 1.4d;
+        private const double ShortestPauseSeconds = 1.1d;
+        private const double PauseSpanSeconds = 1d;
+        // One thrown off its balance answers this soon once it found it again.
+        private const double AnswerSeconds = .2d;
         // How long it rests for each action its plan spent, less the time the plan took.
         private const double RestSecondsPerAction = 1.3d;
         private const double ShortestRestSeconds = .3d;
@@ -253,6 +255,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Fighter.HoldGuard(false);
             }
 
+            if (Fighter.Stage == ActionFighter.Stages.Stagger)
+            {
+                PauseRemaining = Math.Min(PauseRemaining, AnswerSeconds);
+            }
+
             if (Fighter.Stage != ActionFighter.Stages.Ready || !Fighter.CanAct())
             {
                 Encounter.StopWalk(Combatant);
@@ -378,6 +385,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             IsPlaying = false;
             int SpentActions = Math.Max(0, Encounter.GetActionsPerDecision(Combatant) - Combatant.Combat.ActionsLeft);
+            // It only chose its foe: it goes on at once.
+            if (SpentActions == 0)
+            {
+                PauseRemaining = ShortestRestSeconds;
+                return;
+            }
+
             PauseRemaining = Math.Max(ShortestRestSeconds, SpentActions * RestSecondsPerAction - PlaySeconds + RandomHelper.NextDouble() * PauseSpanSeconds);
         }
 

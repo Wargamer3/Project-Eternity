@@ -550,17 +550,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        internal void RemoveDungeonObjective(AIObjective Objective)
-        {
-            foreach (AutomatedAction ActiveStep in Objective.ListRemainingStep)
-            {
-                ActiveStep.OnCancel();
-            }
-
-            ListAIObjective.Remove(Objective);
-            RefreshCombatFlag();
-        }
-
         internal void AdvanceObjectiveSteps(AIObjective Objective, GameTime Time)
         {
             ListCurrentAIObjectiveStep = Objective.ListRemainingStep;
@@ -706,10 +695,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void GiveOrder(string Goal, List<AutomatedAction> Steps)
         {
-            if (Character.DungeonMind != null)
-            {
-                Character.DungeonMind.CancelAttack();
-            }
             AIObjective Order = new AIObjective();
             Order.GoalName = Goal;
             Order.IsPlayerOrder = true;

@@ -358,8 +358,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            OverworldEncounter Encounter = MapManager.Encounters.Current;
-            if (Encounter != null && Encounter.Fight.Bodies.Contains(Who))
+            OverworldEncounter Encounter = Who.Combat.CombatEncounter;
+            if (Encounter != null)
             {
                 ActionHolder.AddToPanelListAndSelect(new ActionPanelViewLogs(this, MapManager, ActionHolder, Who, Encounter.Fight.Record, null, ActionPanelViewLogs.LogViews.Results));
                 return;
@@ -622,6 +622,127 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // Ctrl, or the pad's right stick pushed in: the character crouches, and slides when it runs.
+        public bool CrouchHeld(KeyboardState Held)
+        {
+            if (OwnsKeyboard && (Held.IsKeyDown(Keys.LeftControl) || Held.IsKeyDown(Keys.RightControl)))
+            {
+                return true;
+            }
+
+            // In a match of the arena, the sticks of the pad push for something else.
+            if (MapManager.Arena != null)
+            {
+                return false;
+            }
+
+            foreach (GamepadInput Pad in Pads)
+            {
+                if (Pad.CrouchHeld())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Shift, or the pad's left stick pushed in.
+        public bool RunHeld(KeyboardState Held)
+        {
+            if (OwnsKeyboard && (Held.IsKeyDown(Keys.LeftShift) || Held.IsKeyDown(Keys.RightShift)))
+            {
+                return true;
+            }
+
+            if (MapManager.Arena != null)
+            {
+                return false;
+            }
+
+            foreach (GamepadInput Pad in Pads)
+            {
+                if (Pad.RunHeld())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // X, or B on the pad, rolls the character.
+        public bool RollPressed(KeyboardState Held)
+        {
+            if (ActiveInputManager != _deviceInput)
+            {
+                return false;
+            }
+
+            if (KeyPressed(Keys.X, Held))
+            {
+                return true;
+            }
+
+            foreach (GamepadInput Pad in Pads)
+            {
+                if (Pad.RollPressed() && !Pad.CrouchHeld())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Z, or B on the pad while the character crouches, lays it down or gets it up.
+        public bool LieDownPressed(KeyboardState Held)
+        {
+            if (ActiveInputManager != _deviceInput)
+            {
+                return false;
+            }
+
+            if (KeyPressed(Keys.Z, Held))
+            {
+                return true;
+            }
+
+            foreach (GamepadInput Pad in Pads)
+            {
+                if (Pad.RollPressed() && Pad.CrouchHeld())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // F, or the pad's left shoulder, takes cover behind a wall and leaves it.
+        public bool TakeCoverPressed(KeyboardState Held)
+        {
+            if (ActiveInputManager != _deviceInput)
+            {
+                return false;
+            }
+
+            if (KeyPressed(Keys.F, Held))
+            {
+                return true;
+            }
+
+            foreach (GamepadInput Pad in Pads)
+            {
+                if (Pad.TakeCoverPressed())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // Whether the jump is held down, for a flight that rises while it is.
         public bool JumpHeld(KeyboardState Held)
         {
@@ -875,12 +996,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void Update(GameTime gameTime)
         {
-            if (Session != null && Session.InDungeon && Session.SynchronizeDungeonReturn(MapManager.Home.RunFor(Session)))
-            {
-                FramePlayView();
-            }
-        
-            UpdateEncounterNotice(MapManager.Encounters.Current, gameTime.ElapsedGameTime.TotalSeconds);
+            UpdateEncounterNotice(MapManager.Encounters.GetFollowedEncounter(this), gameTime.ElapsedGameTime.TotalSeconds);
             CharacterSaveMessageRemaining = Math.Max(0d, CharacterSaveMessageRemaining - gameTime.ElapsedGameTime.TotalSeconds);
             if (KeyPressed(Keys.F9))
             {
@@ -904,20 +1020,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             UpdateFightCamera(gameTime);
-        }
-
-        // Points the view the player plays in at the character again, under any open menu. The views below it keep their cameras.
-        void FramePlayView()
-        {
-            List<ActionPanel> ListOpenPanel = ActionHolder.GetActionPanels();
-            for (int P = ListOpenPanel.Count - 1; P >= 0; P--)
-            {
-                if (ListOpenPanel[P] is ActionPanelLifeCursor || ListOpenPanel[P] is ActionPanelThirdPersonControlCharacter)
-                {
-                    ListOpenPanel[P].OnSelect();
-                    return;
-                }
-            }
         }
 
         // The open menu belongs to this player, so the input of this player closes it and not that of the whole machine.
@@ -1082,7 +1184,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Camera = FightView.Camera;
             PlayerCharacter WatchedFighter = Session.Controlled;
-            OverworldEncounter Encounter = MapManager.Encounters.Current;
+            OverworldEncounter Encounter = MapManager.Encounters.GetFollowedEncounter(this);
             if (Encounter != null && !Encounter.RealTime && Encounter.Fight.Acting != null)
             {
                 WatchedFighter = Encounter.Fight.Acting;
@@ -1133,7 +1235,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return PendingMessage;
             }
             PlayerCharacter Character = Member.Body;
-            if (Session.InDungeon || Character.SceneHold != null || Character.Combat.CombatEncounter != null || Character.Combat.InPractice || Character.Combat.Dying || Character.Life.Away.Busy)
+            if (Character.SceneHold != null || Character.Combat.CombatEncounter != null || Character.Combat.InPractice || Character.Combat.Dying || Character.Life.Away.Busy)
             {
                 return PendingMessage;
             }
@@ -1265,7 +1367,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             InLocalEncounter = false;
-            if (Encounter != null && Session != null && !Session.InDungeon)
+            if (Encounter != null && Session != null)
             {
                 InLocalEncounter = Session.Controlled != null && Encounter.Fight.Bodies.Contains(Session.Controlled);
                 for (int A = 0; A < Session.Assigned.Count && !InLocalEncounter; A++)
@@ -1294,11 +1396,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            OverworldEncounter Encounter = MapManager.Encounters.Current;
-            if (Encounter != null && Camera != null && !Session.InDungeon)
+            if (Camera != null)
             {
-                HealthBars.DrawAboveHeads(g, Encounter, Camera.View, Camera.Projection, Camera.LookAtTarget);
+                foreach (OverworldEncounter SeenEncounter in MapManager.Encounters.ListEncounter)
+                {
+                    HealthBars.DrawAboveHeads(g, SeenEncounter, Camera.View, Camera.Projection, Camera.LookAtTarget);
+                }
             }
+
             if (Session.Controlled != null && Session.Controlled.MaxHP > 0)
             {
                 HealthBars.DrawControlled(g, Session.Controlled);
@@ -1443,14 +1548,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else
             {
                 ActivePanel = MainPanel;
-            }
-            if ((Session != null && Session.InDungeon == true))
-            {
-                if (Session.View == CameraStyle.Life && ActivePanel is ActionPanelLifeCursor DungeonPanel && DungeonPanel.HasTarget)
-                {
-                    MapManager.DrawCursorColumn(g, Camera, Session.DungeonCursorPosition);
-                }
-                return;
             }
             if (CursorInput.UsingMouse)
             {

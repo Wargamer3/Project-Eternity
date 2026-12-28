@@ -40,8 +40,8 @@ namespace ProjectEternity.Core.Graphics
             return NewMesh;
         }
 
-        // Puts the feet at the origin and scales every level so the first one is TargetHeight tall, with the wind's distances.
-        public void Normalize(float TargetHeight)
+        // Puts the ground the tree stands on at the origin, with its roots under it, and scales every level so the first one is TargetHeight tall, with the wind's distances.
+        public void Normalize(float TargetHeight, float GroundY)
         {
             float Lowest = float.MaxValue;
             float Highest = float.MinValue;
@@ -55,7 +55,7 @@ namespace ProjectEternity.Core.Graphics
             }
 
             float Scale = TargetHeight / Math.Max(Highest - Lowest, 0.0001f);
-            Vector3 Shift = new Vector3(0f, -Lowest, 0f);
+            Vector3 Shift = new Vector3(0f, -GroundY, 0f);
             foreach (List<TreeMaterialMesh> ListMeshes in ArrayLevelMeshes)
             {
                 foreach (TreeMaterialMesh LevelMesh in ListMeshes)

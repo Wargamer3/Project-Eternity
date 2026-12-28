@@ -11,6 +11,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly int RadiusFeet;
         // Creatures with darkvision, but not greater darkvision, treat targets seen through the darkness as concealed.
         public readonly bool ConcealsFromDarkvision;
+        // It shines through magical darkness of its own rank too.
+        public bool OvercomesOwnRank;
 
         public SpellLight(LightChanges LightChange, int RadiusFeet, bool ConcealsFromDarkvision)
         {

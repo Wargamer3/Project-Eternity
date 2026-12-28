@@ -93,7 +93,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private static string GetCardKey(Card KeyedCard)
         {
-            return KeyedCard.CardType + "/" + KeyedCard.Path;
+            return KeyedCard.AssetPath;
         }
     }
 }

@@ -109,12 +109,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicUnawareObserversByCreature = new Dictionary<PlayerCharacter, List<PlayerCharacter>>();
         }
 
+        // Those of another fight come to this one: they still know who is hidden from whom.
+        public void TakeOver(EncounterAwareness OtherAwareness)
+        {
+            foreach (KeyValuePair<PlayerCharacter, CreatureDetection> KnownDetection in OtherAwareness.DicDetectionByCreature)
+            {
+                DicDetectionByCreature[KnownDetection.Key] = KnownDetection.Value;
+            }
+
+            foreach (KeyValuePair<PlayerCharacter, List<PlayerCharacter>> BlockedObserver in OtherAwareness.DicBlockedCreaturesByObserver)
+            {
+                DicBlockedCreaturesByObserver[BlockedObserver.Key] = BlockedObserver.Value;
+            }
+
+            foreach (KeyValuePair<PlayerCharacter, List<PlayerCharacter>> UnseenCreature in OtherAwareness.DicUnawareObserversByCreature)
+            {
+                DicUnawareObserversByCreature[UnseenCreature.Key] = UnseenCreature.Value;
+            }
+
+            ListExposingObserver.AddRange(OtherAwareness.ListExposingObserver);
+        }
+
         // How the observer detects the creature. Without a fight, such as in a practice, an invisible creature is hidden.
         public static DetectionStates GetDetectionState(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
         {
             if (Observer == Creature)
             {
                 return DetectionStates.Observed;
+            }
+
+            if (ConditionRules.IsHiddenFromAlly(Creature, Observer, ConditionRules.UnknownToAlliesFlag) || SpellDeceit.IsUnnoticed(Observer, Creature))
+            {
+                return DetectionStates.Undetected;
             }
 
             DetectionStates SensedState = SenseRules.GetSensedState(Observer, Creature, GetSeenState(Fight, Observer, Creature));
@@ -259,7 +285,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // An invisible creature the observer doesn't see through its invisibility.
         public static bool IsUnseenBy(PlayerCharacter Observer, PlayerCharacter Creature)
         {
-            return ConditionRules.IsInvisible(Creature) && !SeesThroughInvisibility(Observer, Creature);
+            bool IsInvisibleToObserver = ConditionRules.IsInvisible(Creature) || ConditionRules.IsHiddenFromAlly(Creature, Observer, ConditionRules.UnseenByAlliesFlag);
+            return IsInvisibleToObserver && !SeesThroughInvisibility(Observer, Creature);
         }
 
         // An observer with true sight or whose spell lets it see invisible creatures, or the glow of a revealing light, sees an invisible creature; so does the one that marked it or that

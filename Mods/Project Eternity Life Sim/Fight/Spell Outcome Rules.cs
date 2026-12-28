@@ -61,6 +61,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string EndsSpellWhen;
         // The degree of the result at which the creature can't move into the zones of the spell anymore. Empty for none.
         public string BarsZonesWhen;
+        // On that result of its save, a creature leaving the zones of the spell goes back into them, and its move ends (SpellZone.Holds). Empty for a spell that lets it out.
+        public string HoldsInZonesWhen;
         // The creature the zones are barred to can't come closer to the user of the spell in them.
         public bool RepelsBarredCreature;
         // The conditions of the spell the creature becomes temporarily immune to once it had them, as one a swarm of fireflies can't blind again.
@@ -77,6 +79,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Dictionary<string, int> DicCombinedDamageByType;
         // The skill the creature can check instead of its save when its modifier is higher, as Acrobatics to keep its balance on grease. Empty for none.
         public string AlternativeSaveSkill;
+        // The creature rolls with that skill whether or not it is better than its save.
+        public bool ReplacesSaveWithSkill;
         // The spell attack is a melee attack whatever the range of the spell, as that of a shadow beside its target.
         public bool AttacksInMelee;
         // A spell attack that fails, but not critically, deals half its damage.
@@ -181,8 +185,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<DamagePacket> ListSpellUserDamage;
         // A creature the spell brings to 0 Hit Points dies, as a death effect.
         public bool KillsAtZeroHitPoints;
+        // The spell goes no further once a creature critically succeeds at its save, as a chain of lightning.
+        public bool StopsAtCriticalSuccess;
         // The hunger the spell takes from the creature, as a full meal of conjured food. 0 for none.
         public int HungerRelief;
+        // The nights of rest it gives, and how many times the Hit Points of one each of them gives back. 0 for none.
+        public int RestNights;
+        public int RestHitPointsMultiplier;
+        // Its user and the creatures it reaches use the best d20 one of them rolled for initiative.
+        public bool SharesInitiativeRoll;
         // The circumstance penalty to the save of creatures with one of these traits, separated by |, as animals before a patron's growl. Empty for none.
         public string SavePenaltyTraitPaths;
         public int SavePenalty;
@@ -298,6 +309,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EndsForCreatureWhen = string.Empty;
             EndsSpellWhen = string.Empty;
             BarsZonesWhen = string.Empty;
+            HoldsInZonesWhen = string.Empty;
             RepelsBarredCreature = false;
             ZoneGrowthWhen = string.Empty;
             HitPointsExcludedTraitPaths = string.Empty;
@@ -310,6 +322,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListReadiedAbility = new List<string>();
             DicCombinedDamageByType = new Dictionary<string, int>();
             AlternativeSaveSkill = string.Empty;
+            ReplacesSaveWithSkill = false;
             AttackMisfortuneWhen = string.Empty;
             ShelteringCompanionClassPath = string.Empty;
             WorseSaveTraitPaths = string.Empty;
@@ -401,6 +414,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EndsForCreatureWhen = string.Empty;
             EndsSpellWhen = string.Empty;
             BarsZonesWhen = string.Empty;
+            HoldsInZonesWhen = string.Empty;
             RepelsBarredCreature = false;
             ListConditionImmunity.Clear();
             ListCooldown.Clear();
@@ -408,6 +422,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CombinedCreature = null;
             DicCombinedDamageByType.Clear();
             AlternativeSaveSkill = string.Empty;
+            ReplacesSaveWithSkill = false;
             AttacksInMelee = false;
             HalvesDamageOnFailedAttack = false;
             IgnoredHardness = 0;
@@ -468,7 +483,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TargetIsOffGuard = false;
             ListSpellUserDamage.Clear();
             KillsAtZeroHitPoints = false;
+            StopsAtCriticalSuccess = false;
             HungerRelief = 0;
+            RestNights = 0;
+            RestHitPointsMultiplier = 0;
+            SharesInitiativeRoll = false;
             SavePenaltyTraitPaths = string.Empty;
             SavePenalty = 0;
             ListAffliction.Clear();
@@ -553,15 +572,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 || EndsGrantingSpellWhen.Length > 0 || RedirectsAttackWhen.Length > 0 || AddedWounds > 0 || DropsToZeroHitPoints
                 || AttackMisfortuneWhen.Length > 0 || GrapplingAttackName.Length > 0 || ListAttackBacklash.Count > 0 || ListHurtShare.Count > 0 || ListBarrierRaise.Count > 0
                 || LastingEffectWhen.Length > 0 || EndsForCreatureWhen.Length > 0
-                || ListZoneChange.Count > 0 || EndsSpellWhen.Length > 0 || BarsZonesWhen.Length > 0 || ListPersistentRecovery.Count > 0 || ListAfflictionChange.Count > 0
+                || ListZoneChange.Count > 0 || EndsSpellWhen.Length > 0 || BarsZonesWhen.Length > 0 || HoldsInZonesWhen.Length > 0 || ListPersistentRecovery.Count > 0 || ListAfflictionChange.Count > 0
                 || TimedOutcome.GivesSomething() || ListResultDuration.Count > 0 || ExtendsSpellWhen.Length > 0 || WastesActionWhen.Length > 0 || SparesDefenderWhen.Length > 0
                 || DropsWeaponsWhen.Length > 0 || LoosensGripWhen.Length > 0
-                || BanishesWhen.Length > 0 || RaisesSaveWhen.Length > 0 || ListSaveAid.Count > 0 || HungerRelief > 0 || ListSpellUserDamage.Count > 0 || WeaponFall != null || MovesFallenWeapon();
+                || BanishesWhen.Length > 0 || RaisesSaveWhen.Length > 0 || ListSaveAid.Count > 0 || HungerRelief > 0 || RestNights > 0 || ListGivenHitPoints.Count > 0
+                || ListSpellUserDamage.Count > 0 || WeaponFall != null || MovesFallenWeapon();
         }
 
         // The creature gets what the spell gives while it lasts, when the degree of its result says so.
         public void GiveLastingEffect(PlayerCharacter Creature, StrikeDegree Degree, Skirmish Fight)
         {
+            if (SourceSpell != null && SourceSpell.Disbelief != null)
+            {
+                SourceSpell.Disbelief.NoteFirstDegree(Creature, Degree);
+            }
+
+            if (SourceSpell != null && SourceSpell.ActionLock != null)
+            {
+                SourceSpell.ActionLock.NoteDegree(Creature, Degree);
+            }
+
             if (LastingEffectWhen.Length > 0 && Creature.CurrentHP > 0 && FightRoll.ConditionMatches(LastingEffectWhen, Degree))
             {
                 SourceSpell.SpellUser.ActiveSpells.GiveLastingEffect(SourceSpell, Creature, Fight);
@@ -745,6 +775,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            if (HoldsInZonesWhen.Length > 0 && FightRoll.ConditionMatches(HoldsInZonesWhen, Degree))
+            {
+                foreach (SpellZone HoldingZone in SourceSpell.ListZone)
+                {
+                    HoldingZone.Hold(Creature, Fight);
+                }
+            }
+
             if (BarsZonesWhen.Length > 0 && FightRoll.ConditionMatches(BarsZonesWhen, Degree))
             {
                 foreach (SpellZone BarringZone in SourceSpell.ListZone)
@@ -783,7 +821,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // How much higher the creature's modifier with the alternative skill is than its modifier to the save, its bonuses to the save included. 0 when it isn't.
+        // What the creature rolls against the spell, for the log.
+        public string GetRolledName(string Save)
+        {
+            if (ReplacesSaveWithSkill)
+            {
+                return AlternativeSaveSkill;
+            }
+
+            return Save;
+        }
+
+        // How much higher the creature's modifier with the alternative skill is than its modifier to the save, its bonuses to the save included. 0 when it isn't, unless the
+        // check replaces the save: then how much lower, below 0.
         public int GetAlternativeSkillBonus(PlayerCharacter Creature, string Save)
         {
             if (AlternativeSaveSkill.Length == 0)
@@ -792,7 +842,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int SkillModifier = Creature.Combat.GetSkillCheckModifier(AlternativeSaveSkill) - Creature.Combat.CircumstancePenalty(AlternativeSaveSkill);
-            return Math.Max(0, SkillModifier + 10 - SaveDifficulty.GetDC(Creature, Save));
+            int AddedModifier = SkillModifier + 10 - SaveDifficulty.GetDC(Creature, Save);
+            if (ReplacesSaveWithSkill)
+            {
+                return AddedModifier;
+            }
+
+            return Math.Max(0, AddedModifier);
         }
 
         // The creature takes its share of the hurt the spell user would take, on the degree of its save, and the spell user takes the rest.
@@ -818,6 +874,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     .AddText("'s damage."));
                 Field.Hurt(new HurtEvent(Creature, SharedHurt.Source, SharedDamage, SharedHurt.Nonlethal, 1, 1, true, ActiveShare.KillsAtZeroHitPoints));
             }
+        }
+
+        // The Hit Points the nights of rest give the creature back.
+        public int GetRestHitPoints(PlayerCharacter Creature)
+        {
+            if (RestNights <= 0)
+            {
+                return 0;
+            }
+
+            CharacterHealthRecovery Recovery = Creature.HealthRecovery;
+            int NightHitPoints = Creature.Level * (Math.Max(1, Creature.CON) * Recovery.SleepMultiplier + Recovery.SleepHitPointsPerLevel);
+            return NightHitPoints * RestHitPointsMultiplier * RestNights;
+        }
+
+        // The creature recovers as after its nights of rest: the conditions a night eases, then the Hit Points its level and its Constitution give back, and its wounds once it is whole.
+        public void GiveRest(PlayerCharacter Creature, Skirmish Fight)
+        {
+            if (RestNights <= 0 || Creature.Combat.Dead)
+            {
+                return;
+            }
+
+            for (int N = 0; N < RestNights; N++)
+            {
+                ConditionRules.RecoverFromNightRest(Creature);
+            }
+
+            int HitPointsBefore = Creature.CurrentHP;
+            Fight.Spells.HealCreature(Creature, GetRestHitPoints(Creature), false);
+            if (Creature.CurrentHP >= Creature.MaxHP)
+            {
+                Creature.Combat.Wounded = 0;
+            }
+
+            Fight.ReportOutcome(new CombatLogLine().AddCombatant(Creature).AddText(" rests in an instant and regains ").AddNumber(Creature.CurrentHP - HitPointsBefore).AddText(" HP."));
         }
 
         // The creature gets the nourishment of a meal: its hunger goes down, and it recovers as after eating.
@@ -998,7 +1090,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (FightRoll.ConditionMatches(ZonePlacement.When, Degree))
                 {
                     ZonePlacement.PlacedZone.SourceSpell.ListZone.Add(ZonePlacement.PlacedZone);
-                    ZonePlacement.PlacedZone.AddCreaturesInside(Field);
+                    if (!ZonePlacement.PlacedZone.ActsWhenPlaced)
+                    {
+                        ZonePlacement.PlacedZone.AddCreaturesInside(Field);
+                    }
                 }
             }
         }
@@ -1546,9 +1641,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Vector3 Direction = GetMovementDirection(SpellUser, Creature, ActiveMovement.Direction);
                 Direction.Z = 0f;
                 int Steps = ActiveMovement.DistanceFeet / 5;
-                if (ActiveMovement.Direction == SpellForcedMovement.Directions.TowardSpellUser || ActiveMovement.Direction == SpellForcedMovement.Directions.TowardAreaOrigin)
+                if (ActiveMovement.Direction == SpellForcedMovement.Directions.TowardSpellUser || ActiveMovement.Direction == SpellForcedMovement.Directions.TowardAreaOrigin
+                    || ActiveMovement.Direction == SpellForcedMovement.Directions.IntoLine)
                 {
-                    // A pull stops where it would pass the spell user or the origin.
+                    // A pull stops where it would pass the spell user, the origin or the line.
                     Steps = Math.Min(Steps, Convert.ToInt32(Math.Floor(Direction.Length() / PracticeMath.ToUnits(5f))));
                 }
 
@@ -1786,6 +1882,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return SpellUserPosition - Creature.Position;
 
                 case SpellForcedMovement.Directions.AwayFromAreaOrigin:
+                    // One that stands in the very middle goes away from the spell user.
+                    if (Vector3.Distance(Creature.Position, Origin) < PracticeMath.ToUnits(1f))
+                    {
+                        return Creature.Position - SpellUserPosition;
+                    }
+
                     return Creature.Position - Origin;
 
                 case SpellForcedMovement.Directions.TowardAreaOrigin:
@@ -1798,6 +1900,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     return Creature.Position - SpellUserPosition;
+
+                case SpellForcedMovement.Directions.IntoLine:
+                    if (MovementArea == null)
+                    {
+                        return Vector3.Zero;
+                    }
+
+                    Vector3 FromOrigin = Creature.Position - Origin;
+                    FromOrigin.Z = 0f;
+                    return MovementArea.Direction * Vector3.Dot(FromOrigin, MovementArea.Direction) - FromOrigin;
 
                 default:
                     return Creature.Position - SpellUserPosition;
@@ -1843,6 +1955,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.EndsForCreatureWhen = EndsForCreatureWhen;
             CopyRules.EndsSpellWhen = EndsSpellWhen;
             CopyRules.BarsZonesWhen = BarsZonesWhen;
+            CopyRules.HoldsInZonesWhen = HoldsInZonesWhen;
             CopyRules.RepelsBarredCreature = RepelsBarredCreature;
             CopyRules.ListConditionImmunity.AddRange(ListConditionImmunity);
             CopyRules.ListCooldown.AddRange(ListCooldown);
@@ -1854,6 +1967,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             CopyRules.AlternativeSaveSkill = AlternativeSaveSkill;
+            CopyRules.ReplacesSaveWithSkill = ReplacesSaveWithSkill;
             CopyRules.AttacksInMelee = AttacksInMelee;
             CopyRules.HalvesDamageOnFailedAttack = HalvesDamageOnFailedAttack;
             CopyRules.IgnoredHardness = IgnoredHardness;
@@ -1913,7 +2027,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.TargetIsOffGuard = TargetIsOffGuard;
             CopyRules.ListSpellUserDamage.AddRange(ListSpellUserDamage);
             CopyRules.KillsAtZeroHitPoints = KillsAtZeroHitPoints;
+            CopyRules.StopsAtCriticalSuccess = StopsAtCriticalSuccess;
             CopyRules.HungerRelief = HungerRelief;
+            CopyRules.RestNights = RestNights;
+            CopyRules.RestHitPointsMultiplier = RestHitPointsMultiplier;
+            CopyRules.SharesInitiativeRoll = SharesInitiativeRoll;
             CopyRules.SavePenaltyTraitPaths = SavePenaltyTraitPaths;
             CopyRules.SavePenalty = SavePenalty;
             CopyRules.ListSpellUserHitPoints.AddRange(ListSpellUserHitPoints);

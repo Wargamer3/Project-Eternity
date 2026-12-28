@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             float Top;
             bool RoofBox;
-            return GetCover(WorldX, WorldZ, Floor, false, out Top, out RoofBox);
+            return GetCover(WorldX, WorldZ, Floor, false, NoCover, out Top, out RoofBox);
         }
 
         static bool UnderRoof(float WorldX, float WorldZ)
@@ -39,14 +39,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static bool GetCoverTop(float WorldX, float WorldZ, out float Top)
         {
             bool RoofBox;
-            return GetCover(WorldX, WorldZ, 0, true, out Top, out RoofBox);
+            return GetCover(WorldX, WorldZ, 0, true, NoCover, out Top, out RoofBox);
         }
 
-        // RoofBox tells that the top is the box around a roof model rather than its surface: the physics has no roof slopes, so
+        // RoofBox tells that the top is the box around a roof model rather than its surface, which has too many triangles to look at for each drop:
         // the rain stops at the ridge's height all over the roof, and nothing should splash there.
         static bool GetCoverTop(float WorldX, float WorldZ, out float Top, out bool RoofBox)
         {
-            return GetCover(WorldX, WorldZ, 0, true, out Top, out RoofBox);
+            return GetCover(WorldX, WorldZ, 0, true, NoCover, out Top, out RoofBox);
         }
 
         // Something covers the place higher than the given height, as a ceiling covers the walls of the room under it, or the place
@@ -64,7 +64,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static bool IsUnderBuildingAt(float WorldX, float WorldZ, float Height)
         {
             float Top;
-            return GetCoverTop(WorldX, WorldZ, out Top) && Top > Height;
+            bool RoofBox;
+            return GetCover(WorldX, WorldZ, 0, false, Height, out Top, out RoofBox);
         }
 
         // A floor or roof surface stands higher than the given height over the place, as a ceiling over the room under it.
@@ -85,8 +86,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Looks through the loose pieces and every structure over the place, owned by a lot or wild. With Surface, Top is the
-        // highest surface of the cover there. Without it, the first cover found answers.
-        static bool GetCover(float WorldX, float WorldZ, int Floor, bool Surface, out float Top, out bool RoofBox)
+        // highest surface of the cover there. Without it, the first cover found that stands higher than the given height answers.
+        static bool GetCover(float WorldX, float WorldZ, int Floor, bool Surface, float Height, out float Top, out bool RoofBox)
         {
             Top = NoCover;
             RoofBox = false;
@@ -126,7 +127,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                         if (!Surface)
                         {
-                            return true;
+                            if (IsHigher(CoverPiece, PieceX, PieceY, Height))
+                            {
+                                return true;
+                            }
+
+                            continue;
                         }
 
                         float PieceTop;
@@ -141,6 +147,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Hit;
+        }
+
+        // Whether the piece stands higher than that over the place. A roof goes down from its ridge to its eaves: someone who stands on it isn't under it.
+        static bool IsHigher(BuildingItem Piece, float PieceX, float PieceY, float Height)
+        {
+            if (Height <= NoCover)
+            {
+                return true;
+            }
+
+            float Top;
+            if (RoofShapes.IsRoof(Piece) && ModelFaces.HasRead(Piece.Model))
+            {
+                return Piece.Position.Z > Height || (RoofShapes.GetTop(Piece, PieceX, PieceY, out Top) && Top > Height);
+            }
+
+            return GetPieceTop(Piece, PieceX, PieceY, out Top) && Top > Height;
         }
 
         // Where a ray straight down through the place, in the piece's structure frame, first meets the piece.

@@ -26,6 +26,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Body.SetAnimationSeconds((PreviousSeconds + Seconds * Pace) % Duration);
         }
 
+        public static bool CrossesGround(string ClipName)
+        {
+            return GetClipSpeed(ClipName) > 0f;
+        }
+
         // 0 for a clip that crosses no ground.
         private static float GetClipSpeed(string ClipName)
         {

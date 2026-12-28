@@ -22,6 +22,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public PlayerCharacter Opponent;
         // The DC of a check against one DC, for a feat that knows whether it would change the result. 0 when it isn't told.
         public int DifficultyClass;
+        // The d20 of that check, its bonuses and its penalties.
+        public int Natural;
+        public int Bonus;
+        public int Penalty;
 
         public CheckEvent(PlayerCharacter Creature, CheckKinds Kind, string SkillName, StrikeDegree Degree)
             : this(Creature, Kind, SkillName, Degree, string.Empty)

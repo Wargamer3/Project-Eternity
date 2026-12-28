@@ -85,6 +85,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            if (Encounter.Action.Reinforcements.IsMeetingAnnounced())
+            {
+                Viewport MeetingPane = g.GraphicsDevice.Viewport;
+                DrawScaledText(g, "Another fight comes to yours!", new Vector2(MeetingPane.Width * .5f, MeetingPane.Height * BannerHeightShare), AnnounceColor, 2.4f);
+                return;
+            }
+
             List<PlayerCharacter> ListArrival = Encounter.Action.Reinforcements.GetAnnouncedArrivals();
             if (ListArrival.Count == 0)
             {
@@ -109,7 +116,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private static void DrawEscape(CustomSpriteBatch g, OverworldEncounter Encounter, PlayerCharacter Character)
         {
             double SecondsLeft = (1f - Encounter.Action.Pursuit.GetEscapeShare(Character)) * ActionPursuit.LostSeconds;
-            if (SecondsLeft >= ActionPursuit.LostSeconds || !Encounter.HasHostilePair())
+            // Nobody is after one on the ground, whose friends may still fight.
+            if (Character.CurrentHP <= 0 || SecondsLeft >= ActionPursuit.LostSeconds || !Encounter.HasHostilePair())
             {
                 return;
             }
@@ -119,7 +127,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Over the head of the creature, or on the ring for one out of sight.
-        private static void DrawSignAt(CustomSpriteBatch g, Camera3D Camera, PlayerCharacter Combatant, string Text, Color TextColor, float Scale)
+        public static void DrawSignAt(CustomSpriteBatch g, Camera3D Camera, PlayerCharacter Combatant, string Text, Color TextColor, float Scale)
         {
             Vector3 Pixel = GetPixel(g, Camera, GetMarkPlace(Combatant));
             Vector2 Place = new Vector2(Pixel.X, Math.Max(MarkMargin, Pixel.Y - NameLift));

@@ -20,6 +20,11 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             ListSorcerer.Remove(LeavingSorcerer);
         }
 
+        public static IReadOnlyList<Sorcerer> GetSorcerers()
+        {
+            return ListSorcerer;
+        }
+
         // Null for anyone who is not a sorcerer of a player.
         public static Sorcerer GetSorcerer(PlayerCharacter Body)
         {

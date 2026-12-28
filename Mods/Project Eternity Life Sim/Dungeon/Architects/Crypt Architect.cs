@@ -17,7 +17,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int LargestRoom = 12;
         // How far the ground goes around the stairs that come from the floor above.
         const int EntryReach = 2;
-        const int EntryHallWidth = 2;
+        // The ways to the stairs and out of its part of a floor are this wide.
+        const int WideHallWidth = 2;
         // The pillars stay this far from the cell a group arrives on.
         const int EntryGap = 4;
         // A platform in the middle of a room, with its steps, leaves this much ground along the walls. A smaller room has none.
@@ -82,6 +83,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             OpenWayIn(Floor, Hall.B, ListEnd);
         }
 
+        public override void DigWayOut(DungeonFloor Floor, int RoomId, Point End, Point Outward, Random Dice)
+        {
+            List<Point> ListEnd = new List<Point>();
+            ListEnd.Add(GetHallEnd(Floor, RoomId, End));
+            DigWay(Floor, ListEnd[0], End, WideHallWidth, Dice.Next(2) == 0);
+            OpenWayIn(Floor, RoomId, ListEnd);
+        }
+
         // Under the stairs of the floor above, a small room of its own joined to the nearest one.
         public override Point DigEntry(DungeonFloor Floor, Point Link, Random Dice)
         {
@@ -107,7 +116,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            DigWay(Floor, Link, Floor.Rooms[NearestId].Center, EntryHallWidth, Dice.Next(2) == 0);
+            DigWay(Floor, Link, Floor.Rooms[NearestId].Center, WideHallWidth, Dice.Next(2) == 0);
             return Link;
         }
 

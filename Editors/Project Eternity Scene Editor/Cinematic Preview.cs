@@ -194,16 +194,17 @@ namespace ProjectEternity.Editors.SceneEditor
             }
         }
 
-        public int PromptPressCount
+        // The share of the asked QTE that is done, from 0 to 1.
+        public float PromptShare
         {
             get
             {
                 if (GameView.FollowsPlay)
                 {
-                    return GameView.GameAnswer.PromptPressCount;
+                    return GameView.GameAnswer.PromptShare;
                 }
 
-                return Playback.PromptPressCount;
+                return Playback.PromptProgress.GetShare();
             }
         }
 
@@ -880,6 +881,14 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// A camera that shows everyone on the stage; null while nothing stands there.
+        /// </summary>
+        public SceneCameraPose GetStagePose()
+        {
+            return Playback.GetStagePose(GetCanvas(ClientSize.Width, ClientSize.Height));
         }
 
         /// <summary>

@@ -23,10 +23,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool EndsWhenWeaponReleased;
         // The weapon can't leave the hand of the creature, as metal welded to it.
         public bool KeepsWeaponInHand;
+        // The greatest resistance of each creature it affects doesn't count.
+        public bool TakesGreatestResistance;
         // How it is seen while it lasts. Null for one that shows nothing.
         public SpellLook Look;
         // The creature the spell was cast at, the first of its targets. Null for a spell cast at none.
         public PlayerCharacter CastTarget;
+        // Every creature it was cast at, in the order they were chosen.
+        public readonly List<PlayerCharacter> ListCastTarget;
         // The DC of the spell user's spells when it cast the spell, which a counteract check is against. 0 for a spell user without a spellcasting source.
         public int DifficultyClass;
         // The DC an effect of the spell gave it, which holds at every moment of the spell. Null for a spell with the DC of its user.
@@ -75,6 +79,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool ActsOnTargetStrikes;
         // The skills of the spell act on the creatures damaged by the Strikes of the creatures it affects, as a wisp that flies at one its user struck.
         public bool ActsOnTargetStrikeDamage;
+        // The skills of the spell add to the spells the creatures it affects cast while it lasts (Shapes Spell).
+        public bool ShapesUserSpells;
+        // The conditions the creatures it affects suffer nothing from while it lasts, and that come back once it ends.
+        public readonly List<string> ListConditionAside;
         // The spell user can Dismiss the spell as a free action when it hits a creature, which the spell then acts on.
         public bool CanBeDismissedOnHit;
         // Its skills change the bonuses the creatures it affects have on their own while it lasts, as a proficiency with a weapon (PlayerCharacter.RefreshPassiveBonuses).
@@ -102,6 +110,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The skill the creatures it affects have one more rank in, up to the maximum rank. Empty for none.
         public string RaisedSkillPath;
         public Proficiency.ProficiencyRanks RaisedSkillMaximumRank;
+        // The skills and the Lores the creatures it affects have at least a rank in, even untrained.
+        public readonly Dictionary<string, Proficiency.ProficiencyRanks> DicGivenRankBySkillPath;
+        // Its user and the creatures it affects see as well as the one of them that sees best in the dark.
+        public bool SharesVision;
+        // The companion it affects is out of the world while it lasts, and comes back beside its master.
+        public bool KeepsCompanionAway;
+        // The creatures it affects are inside its user: nobody sees them, and they come out beside it.
+        public bool HoldsCreatureInside;
+        // The creatures it affects are minions of its user while it lasts on them.
+        public bool TakesMinion;
+        // How creatures see through the illusion it is, and who did. Null for a spell nobody disbelieves.
+        public SpellDisbelief Disbelief;
+        // The flat check for the other images of the spell to stay once one is hit. 0 when they all end with it.
+        public int ImageShatterDifficulty;
+        // Whom those it lasts on take for someone else. Null for a spell that deceives nobody.
+        public SpellDeceit Deceit;
+        // The actions it makes those it lasts on use again. Null for a spell that forces none.
+        public SpellActionLock ActionLock;
+        // The options taken since it was cast, for a spell that offers each of them once.
+        public readonly List<string> ListTakenOption;
         // The checks (RollNames, separated by commas) of the creatures it affects whose result a natural 1 doesn't lower. Empty for none.
         public string SteadiedRolls;
         // Conceals the creatures it affects, as a blur.
@@ -113,6 +141,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // its Hunt Prey. Empty path for the spell user alone.
         public bool ShowsCreature;
         public string ShownSharingPath;
+        // Those this other spell brings together with the spell user, by its path, see the creatures too, as people who share their sight. Empty for none.
+        public string ShownGroupSpellPath;
         // Null for a spell that does not make its user fly.
         public EncounterFlightRule FlightRule;
         // The battle form the spell gives the creatures it affects. Null for a spell that gives none.
@@ -167,6 +197,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The spell summons a creature, and the creatures it summoned. They are banished when it ends.
         public bool SummonsCreature;
         public readonly List<PlayerCharacter> ListSummoned;
+        // The being the spell called for a moment, which departs as the spell ends. Null for a spell that called none.
+        public IncarnateBeing Being;
         // Damage added to each Strike of the spell user.
         public readonly List<DamagePacket> ListStrikeDamage;
         public bool ForcesLethalStrikes;
@@ -176,6 +208,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<SpellBarrier> ListBarrier;
         // The shield the spell gives the creatures it affects, as a shield of force. Null for none.
         public SpellShield Shield;
+        // The creatures it brought back to life.
+        public readonly List<PlayerCharacter> ListRaisedCreature;
+        // How many of the rolls it lasts for are left (EndsAfterRolls). 0 for one alone.
+        public int RollsLeft;
         // The armor the spell puts on the creatures it affects. Null for none.
         public SpellArmor Armor;
         public readonly List<ActiveSpellResistance> ListResistance;
@@ -223,6 +259,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Dictionary<PlayerCharacter, bool> DicSeenThroughByObserver;
         // The fortune it gives the creatures it affects on their next roll of a kind.
         public readonly List<ActiveSpellRollFortune> ListRollFortune;
+        // What it makes of the d20 of the creatures it affects.
+        public readonly List<SpellRollLimit> ListRollLimit;
+        // The damage dice of the creatures it affects are rolled twice.
+        public SpellDamageLuck DamageLuck;
+        // It keeps the rounds of the spells near it from passing. Null for a spell that doesn't.
+        public SpellDurationKeeping DurationKeeping;
         // The effects a success against becomes a critical success for the creatures it affects: those with one of these traits.
         public readonly List<string> ListImprovedSaveTraitPath;
         // The care it gives the creatures it affects against their afflictions, as a treated poison.
@@ -271,14 +313,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public MapInfo CarrierFrame;
         // The damage a reaction's resistance prevented, kept as a charge for an attack later, as a bottled storm's. 0 for none.
         public int StoredDamage;
-        // The spell its user can cast while this one lasts, without a slot, as a breath of smoke after eating fire (CastSpellEffect). Empty for none.
-        // Casting it ends this spell when EndsWhenGrantedSpellCast.
-        public string GrantedSpellPath;
-        public bool EndsWhenGrantedSpellCast;
-        // The capability that casts the granted spell, offered in the encounter while this spell lasts, and its copy for the spell user once offered.
-        public string GrantedCapabilityPath;
-        public CharacterCapability GrantedCapability;
-        // The rank the granted spell is cast at, as the rank of a spell copied from its caster. 0 for this spell's own rank.
+        // When two creatures it affects save against the same effect, one that critically fails and one that succeeds both fail instead.
+        public bool SharesFailedSaves;
+        // The Hit Points it gives back as the time of the world goes by. Null for none.
+        public SpellTimeHealing TimeHealing;
+        // The most damage one creature took from it, for what its user does with it afterwards, as a seed that gives back the life it drew.
+        public int MostDamageDealt;
+        // The area it was cast at. Null for one without an area.
+        public SpellDamageArea CastArea;
+        // How much lower the DC of the flat check to cast a spell under this condition is for the creatures the spell affects, as a hum that helps a stupefied mind.
+        public string EasedCastCondition;
+        public int CastCheckReduction;
+        // The spells its user can cast while this one lasts, without a slot, as a breath of smoke after eating fire (CastSpellEffect).
+        public readonly List<GrantedSpellAction> ListGrantedAction;
+        // The rank the granted spells are cast at, as the rank of a spell copied from its caster. 0 for this spell's own rank.
         public int GrantedSpellRank;
         // Casting the granted spell spends a spell slot of its rank, as a spell pieced together from another caster's.
         public bool GrantedSpellSpendsSlot;
@@ -375,6 +423,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EnchantedWeapon = SourceCastableSpell.ChosenWeapon;
             Choice = SourceCastableSpell.Choice;
             LastChoice = Choice;
+            EasedCastCondition = string.Empty;
             DifficultySourceName = string.Empty;
             SustainRules = new SpellSustainRules();
             Amped = SourceCastableSpell.Amped;
@@ -403,6 +452,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListConditionBearer = new List<PlayerCharacter>();
             ListUntrainedSkill = new List<string>();
             RaisedSkillPath = string.Empty;
+            DicGivenRankBySkillPath = new Dictionary<string, Proficiency.ProficiencyRanks>();
+            ShownGroupSpellPath = string.Empty;
+            ListConditionAside = new List<string>();
+            ListTakenOption = new List<string>();
             SteadiedRolls = string.Empty;
             ListModifier = new List<ActiveSpellModifier>();
             ListTraitModifier = new List<ActiveSpellTraitModifier>();
@@ -420,18 +473,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListPersistentCheck = new List<ActiveSpellPersistentCheck>();
             DicSeenThroughByObserver = new Dictionary<PlayerCharacter, bool>();
             ListRollFortune = new List<ActiveSpellRollFortune>();
+            ListRollLimit = new List<SpellRollLimit>();
             ListImprovedSaveTraitPath = new List<string>();
             ListAfflictionCare = new List<AfflictionCare>();
             EndsAfterRolls = string.Empty;
             ListSummoned = new List<PlayerCharacter>();
+            ListRaisedCreature = new List<PlayerCharacter>();
             ListAnchored = new List<PlayerCharacter>();
             DicSaveDegreeByCreature = new Dictionary<PlayerCharacter, StrikeDegree>();
+            ListCastTarget = new List<PlayerCharacter>();
             ListMark = new List<CreatureMark>();
             ListAIExpectedMark = new List<string>();
             ListGrantedFeat = new List<Feat>();
             AttackSource = string.Empty;
-            GrantedSpellPath = string.Empty;
-            GrantedCapabilityPath = string.Empty;
+            ListGrantedAction = new List<GrantedSpellAction>();
             DicPuzzleProgressByCreature = new Dictionary<PlayerCharacter, int>();
         }
 
@@ -494,6 +549,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 RoundsLeft -= PassedRounds;
                 SustainedThisTurn = false;
+                if (TimeHealing != null)
+                {
+                    TimeHealing.PassRounds(PassedRounds, ListAffected);
+                }
             }
         }
 
@@ -606,7 +665,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // too far.
         public bool EndsWithUserTurn()
         {
-            return (EndsAtTurnEnd && RoundsLeft <= 1) || (KeepingMark.Length > 0 && !HasMarkedCreature(KeepingMark)) || (DamageShare != null && DamageShare.IsBroken(this));
+            return (EndsAtTurnEnd && RoundsLeft <= 1 && Being == null) || (KeepingMark.Length > 0 && !HasMarkedCreature(KeepingMark)) || (DamageShare != null && DamageShare.IsBroken(this));
+        }
+
+        // True when the being of the spell departs with the turn of its user, which ends the spell (EncounterIncarnateDeparture).
+        public bool IsBeingDeparting()
+        {
+            return Being != null && RoundsLeft <= 1;
         }
 
         // True when a mark of the spell keeps the attacker from attacking those it affects.
@@ -669,6 +734,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return RemembersSaveDegree(Creature) && FightRoll.ConditionMatches(Results, GetSaveDegree(Creature));
         }
 
+        // How many creatures saved against the spell with one of the results.
+        public int CountSaveResults(string Results)
+        {
+            int ResultCount = 0;
+            foreach (StrikeDegree SavedDegree in DicSaveDegreeByCreature.Values)
+            {
+                if (FightRoll.ConditionMatches(Results, SavedDegree))
+                {
+                    ResultCount++;
+                }
+            }
+
+            return ResultCount;
+        }
+
+        // Another creature the spell was cast at that still stands, as the partner of one it drives to a meeting. Null for none.
+        public PlayerCharacter GetOtherCastTarget(PlayerCharacter Creature)
+        {
+            foreach (PlayerCharacter OtherTarget in ListCastTarget)
+            {
+                if (OtherTarget != Creature && OtherTarget.CurrentHP > 0)
+                {
+                    return OtherTarget;
+                }
+            }
+
+            return null;
+        }
+
         public void RememberSaveDegree(PlayerCharacter Creature, StrikeDegree Degree)
         {
             DicSaveDegreeByCreature[Creature] = Degree;
@@ -696,6 +790,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsShakenOffBy(PlayerCharacter Creature)
         {
             return KeptSaveSuccess(Creature) && DicSaveDegreeByCreature[Creature] == StrikeDegree.CriticalSuccess;
+        }
+
+        // The options its user can Sustain it with now.
+        public List<string> GetSustainChoices()
+        {
+            List<string> ListSustainChoice = new List<string>(SustainRules.ListChoice);
+            if (SustainRules.VariesChoice)
+            {
+                ListSustainChoice.Remove(LastChoice);
+            }
+
+            foreach (string TakenOption in ListTakenOption)
+            {
+                ListSustainChoice.Remove(TakenOption);
+            }
+
+            // A spell that needs it to go on can be Sustained as it is, without another option.
+            if (SustainRules.ChangesOption && CastSpell.IsSustained)
+            {
+                ListSustainChoice.Insert(0, string.Empty);
+            }
+
+            return ListSustainChoice;
+        }
+
+        // The creatures its zones stand around and move with, as the sick one a miasma comes from.
+        public List<PlayerCharacter> GetZoneCenters()
+        {
+            List<PlayerCharacter> ListCenter = new List<PlayerCharacter>();
+            foreach (SpellZone OwnZone in ListZone)
+            {
+                if (OwnZone.FollowsCreature())
+                {
+                    ListCenter.Add(OwnZone.CenterCreature);
+                }
+            }
+
+            return ListCenter;
         }
 
         // The spell goes on with the option its user Sustained it with. One that is kept also replaces the type of the damage it adds to Strikes.
@@ -788,6 +920,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The best vision in the dark among its user and the creatures it affects, without what this spell gives.
+        public CreatureVision.Visions GetSharedVision()
+        {
+            CreatureVision.Visions BestVision = SpellUser.ActiveSpells.GetOwnVision();
+            foreach (PlayerCharacter AffectedCreature in ListAffected)
+            {
+                CreatureVision.Visions CreatureOwnVision = AffectedCreature.ActiveSpells.GetOwnVision();
+                if (CreatureOwnVision > BestVision)
+                {
+                    BestVision = CreatureOwnVision;
+                }
+            }
+
+            return BestVision;
+        }
+
+        // True once the spell is cast when it only lasts for the creatures it has a result on, and has none: every one of them resisted.
+        public bool IsFeltByNobody()
+        {
+            bool ActsOnNewTargets = SustainChoosesTarget || SustainRules.ListTargetedChoice.Count > 0;
+            bool LeavesSomething = ListZone.Count > 0 || ListBarrier.Count > 0 || ListSummoned.Count > 0 || ListConditionBearer.Count > 0 || ListEffectBearer.Count > 0;
+            return GivesEffectOnResult && !ActsOnNewTargets && !LeavesSomething && ListAffected.Count == 0;
+        }
+
         // True for a care that lasts until the next save against the affliction.
         public bool IsSaveCareFor(Affliction Asset)
         {
@@ -802,26 +958,78 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // An action given twice, as by a heightened version of the same effect, is given once.
+        public void GrantAction(string SpellPath, string CapabilityPath, bool EndsWhenCast)
+        {
+            GrantedSpellAction EarlierAction = GetGrantedAction(SpellPath);
+            if (EarlierAction != null)
+            {
+                ListGrantedAction.Remove(EarlierAction);
+            }
+
+            ListGrantedAction.Add(new GrantedSpellAction(SpellPath, CapabilityPath, EndsWhenCast));
+        }
+
+        // Null when it doesn't grant that spell.
+        public GrantedSpellAction GetGrantedAction(string SpellPath)
+        {
+            foreach (GrantedSpellAction GivenAction in ListGrantedAction)
+            {
+                if (GivenAction.SpellPath == SpellPath)
+                {
+                    return GivenAction;
+                }
+            }
+
+            return null;
+        }
+
+        // Those already offered to its user.
+        public List<CharacterCapability> GetGrantedCapabilities()
+        {
+            List<CharacterCapability> ListGrantedCapability = new List<CharacterCapability>();
+            foreach (GrantedSpellAction GivenAction in ListGrantedAction)
+            {
+                if (GivenAction.Capability != null)
+                {
+                    ListGrantedCapability.Add(GivenAction.Capability);
+                }
+            }
+
+            return ListGrantedCapability;
+        }
+
+        // True when casting the spell it grants ends it, as a breath of smoke ends eating fire.
+        public bool EndsWhenCast(string SpellPath)
+        {
+            GrantedSpellAction GivenAction = GetGrantedAction(SpellPath);
+            return GivenAction != null && GivenAction.EndsSpellWhenCast;
+        }
+
         // True when the effects of the spell gave it something that lasts. A spell without them ends once it is cast.
         public bool HasLastingEffects()
         {
             bool ChangesSight = InvisibleUntilMoveAction || ConcealedWhileMoving || ConcealedOutsideBrightLight || Conceals || Light != null || Vision != CreatureVision.Visions.Normal
                 || SeesInvisible || ListSense.Count > 0 || GlowColor != Vector3.Zero || NegatesConcealment || CoverDegreesRemoved > 0
-                || ShowsCreature;
+                || ShowsCreature || SharesVision || KeepsCompanionAway || HoldsCreatureInside
+                || TakesMinion || Disbelief != null || Deceit != null || ActionLock != null;
             bool ChangesDefenses = Shield != null || Armor != null || ListResistance.Count > 0 || ListSaveModifier.Count > 0 || TemporaryHitPoints > 0 || MeleeAttackFlatCheck > 0
                 || RangedAttackFlatCheck > 0 || ListCircumstanceDefense.Count > 0 || ListTraitModifier.Count > 0 || ListImprovedSaveTraitPath.Count > 0 || ListImmunity.Count > 0;
             bool ChangesBody = Form != null || ListUnarmedAttack.Count > 0 || ListReach.Count > 0 || MinimumReachFeet > 0 || GivesSize || ShrinksSize || ConjuredWeapon != null || Punishment != null
                 || AttackTraitPath.Length > 0;
             bool ChangesFoes = ListMarkModifier.Count > 0 || ListStruckDamage.Count > 0 || ListWardModifier.Count > 0 || ListConditionRelief.Count > 0 || ListAddedTrait.Count > 0;
             bool ChangesRecovery = ListHealingBonus.Count > 0 || ListHealingReduction.Count > 0 || ListHealingCheck.Count > 0 || ListPersistentCheck.Count > 0 || HoldsAffliction
-                || ListAfflictionCare.Count > 0;
+                || ListAfflictionCare.Count > 0 || TimeHealing != null || SharesFailedSaves;
             bool ChangesActions = FlightRule != null || ListStrikeDamage.Count > 0 || ForcesLethalStrikes || ListModifier.Count > 0 || ListUntrainedSkill.Count > 0
-                || GrantedSpellPath.Length > 0 || ListRollFortune.Count > 0 || IgnoresAttackHindrances || GivesReactions || ListGrantedFeat.Count > 0
+                || ListGrantedAction.Count > 0 || ListRollFortune.Count > 0 || ListRollLimit.Count > 0 || DamageLuck != SpellDamageLuck.None || DurationKeeping != null
+                || IgnoresAttackHindrances || GivesReactions || ListGrantedFeat.Count > 0
                 || DamageShare != null || RollNudge > 0 || RerolledNumber > 0 || IgnoredMoveCost > 0 || CrossesSpaces || LeapFeet > 0 || LiftedConditionName.Length > 0
-                || ListCastTrait.Count > 0 || ChangesUserPassiveBonuses || ListPenaltyAgainst.Count > 0 || RaisedSkillPath.Length > 0 || SteadiedRolls.Length > 0;
+                || ListCastTrait.Count > 0 || ChangesUserPassiveBonuses || ListPenaltyAgainst.Count > 0 || RaisedSkillPath.Length > 0 || SteadiedRolls.Length > 0
+                || DicGivenRankBySkillPath.Count > 0;
             bool LeavesSomething = SummonsCreature || ListZone.Count > 0 || ListBarrier.Count > 0 || PlacesZonesOnResult || PlacesBarriersOnResult || HoldsConditions;
             bool ActsLater = RepeatsOnSustain || ActsOnUserTurnEnd || ActsOnUserTurnStart || ActsOnTurns || ActsOnEnd || ActsOnDamageDealtByTarget || ActsOnDamageDealtByUser
-                || ActsOnUserCast || ActsOnUserPassing || ActsOnDismiss || ActsOnTargetStrikes || ActsOnTargetStrikeDamage || ActsOnStrikeReceived || CanBeDismissedOnHit || ChangesPassiveBonuses || KeepsWeaponInHand;
+                || ActsOnUserCast || ActsOnUserPassing || ActsOnDismiss || ActsOnTargetStrikes || ActsOnTargetStrikeDamage || ActsOnStrikeReceived || CanBeDismissedOnHit
+                || ChangesPassiveBonuses || KeepsWeaponInHand || TakesGreatestResistance || ShapesUserSpells || ListConditionAside.Count > 0;
             bool ChangesCreature = ChangesSight || ChangesDefenses || ChangesBody || ChangesRecovery || ChangesActions;
             bool WaitsForItsEnd = DelaysTriggeringAttack || EndsWithTurnInProgress || EndsWithSpellPath.Length > 0;
             return ChangesCreature || ChangesFoes || LeavesSomething || ActsLater || FeignsDeath || WaitsForItsEnd;
@@ -847,6 +1055,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!ShowsCreature || Observer == SpellUser)
             {
                 return ShowsCreature;
+            }
+
+            if (ShownGroupSpellPath.Length > 0 && SpellUser.ActiveSpells.IsBoundWith(Observer, ShownGroupSpellPath))
+            {
+                return true;
             }
 
             foreach (ActiveSpell SharedCast in SpellUser.ActiveSpells.GetLastingCasts(ShownSharingPath))

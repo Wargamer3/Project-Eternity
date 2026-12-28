@@ -17,6 +17,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Segment = Segment;
             Kind = Segment.Kind;
             Owner.Movement.CurrentPose = Segment.RequiredPose;
+            Owner.Movement.IsSliding = Kind == Traversal.Slide;
         }
 
         public abstract bool Tick(double DeltaTime);
@@ -41,7 +42,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class TraversalControllers
     {
         // StopsAtEnd is true for the last segment of a walk that comes to rest at its last point.
-        public static TraversalController Create(PlayerCharacter Owner, PathSegment Segment, bool StopsAtEnd)
+        public static TraversalController Create(PlayerCharacter Owner, PathSegment Segment, bool StopsAtEnd, bool RunsOn)
         {
             switch (Segment.Kind)
             {
@@ -51,7 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case Traversal.Crawl:
                 case Traversal.Slide:
                 case Traversal.Swim:
-                    return new GroundController(Owner, Segment, StopsAtEnd);
+                    return new GroundController(Owner, Segment, StopsAtEnd, RunsOn);
 
                 case Traversal.Jump:
                     return new JumpController(Owner, Segment);
@@ -81,7 +82,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return new LedgeClimbController(Owner, Segment);
 
                 default:
-                    return new GroundController(Owner, Segment, StopsAtEnd);
+                    return new GroundController(Owner, Segment, StopsAtEnd, RunsOn);
             }
         }
     }
@@ -90,13 +91,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // The walk comes to rest at the last point of the segment, so a body moved by physics slows down in time to stop on it.
         private readonly bool StopsAtEnd;
+        // The walk goes on faster than its owner's own pace after the last point of the segment: it passes there as by any other point of the way.
+        private readonly bool RunsOn;
         private int Waypoint;
         internal int WaypointIndex => Waypoint;
 
-        public GroundController(PlayerCharacter Owner, PathSegment Segment, bool StopsAtEnd)
+        public GroundController(PlayerCharacter Owner, PathSegment Segment, bool StopsAtEnd, bool RunsOn)
             : base(Owner, Segment)
         {
             this.StopsAtEnd = StopsAtEnd;
+            this.RunsOn = RunsOn;
         }
 
         public static bool IsAtGroundDestination(Vector3 CharacterPosition, Vector3 Destination, float HorizontalReach)
@@ -161,8 +165,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float FrameDistance = FlatDistance;
             if (StopsAtEnd && PhysicsDriven)
             {
-                // Physics keeps the body moving once the walk ends: it goes no faster than the speed it still stops from before the last point.
-                float StoppingSpeed = Owner.Movement.BodyPhysics.GetStoppingSpeed(FlatDistance + GetFlatDistanceAfterWaypoint());
+                // Physics keeps the body moving once the walk ends: it goes no faster than the speed it still stops from before the last point, and it takes the turns on the
+                // way without leaving the path.
+                float StoppingSpeed = GetSpeedOnPath(FlatDistance, Owner.Movement.BaseMoveSpeed * Strength);
                 FrameDistance = Math.Min(FlatDistance, StoppingSpeed * (float)DeltaTime);
             }
 
@@ -195,17 +200,47 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Waypoint >= Segment.Polyline.Count;
         }
 
-        // The flat length of the segment from its current waypoint to its last point.
-        private float GetFlatDistanceAfterWaypoint()
+        // The fastest the body can go now, to slow down in time for each turn still ahead and to stop on the last point. FlatDistance is what is left to the current waypoint.
+        private float GetSpeedOnPath(float FlatDistance, float OwnSpeed)
         {
-            float Distance = 0f;
-            for (int P = Waypoint + 1; P < Segment.Polyline.Count; P++)
+            float Distance = FlatDistance;
+            float Speed = float.MaxValue;
+            for (int P = Waypoint; P < Segment.Polyline.Count - 1; P++)
             {
-                Vector3 Offset = Segment.Polyline[P] - Segment.Polyline[P - 1];
-                Distance += new Vector2(Offset.X, Offset.Y).Length();
+                float TurningSpeed = GetTurningSpeed(P, OwnSpeed);
+                float StoppingSpeed = Owner.Movement.BodyPhysics.GetStoppingSpeed(Distance);
+                Speed = Math.Min(Speed, MathF.Sqrt(TurningSpeed * TurningSpeed + StoppingSpeed * StoppingSpeed));
+                Distance += new Vector2(Segment.Polyline[P + 1].X - Segment.Polyline[P].X, Segment.Polyline[P + 1].Y - Segment.Polyline[P].Y).Length();
             }
 
-            return Distance;
+            return Math.Min(Speed, Owner.Movement.BodyPhysics.GetStoppingSpeed(Distance));
+        }
+
+        // The speed the path turns at, at one of its points: the share of it that goes sideways is no more than the speed of the body at its own pace.
+        private float GetTurningSpeed(int PointIndex, float OwnSpeed)
+        {
+            Vector3 Before = Owner.Position;
+            if (PointIndex > Waypoint)
+            {
+                Before = Segment.Polyline[PointIndex - 1];
+            }
+
+            Vector3 Point = Segment.Polyline[PointIndex];
+            Vector2 Arriving = new Vector2(Point.X - Before.X, Point.Y - Before.Y);
+            Vector2 Leaving = new Vector2(Segment.Polyline[PointIndex + 1].X - Point.X, Segment.Polyline[PointIndex + 1].Y - Point.Y);
+            float Lengths = Arriving.Length() * Leaving.Length();
+            if (Lengths < .001f)
+            {
+                return float.MaxValue;
+            }
+
+            float SidewaysShare = 1f;
+            if (Vector2.Dot(Arriving, Leaving) > 0f)
+            {
+                SidewaysShare = MathF.Abs(Arriving.X * Leaving.Y - Arriving.Y * Leaving.X) / Lengths;
+            }
+
+            return OwnSpeed / MathF.Max(SidewaysShare, .001f);
         }
 
         private void SkipReachedPoints()
@@ -215,7 +250,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Vector3 Offset = Segment.Polyline[Waypoint] - Owner.Position;
                 float Flat = new Vector3(Offset.X, Offset.Y, 0f).Length();
                 float Reach;
-                if (Waypoint == Segment.Polyline.Count - 1)
+                if (Waypoint == Segment.Polyline.Count - 1 && !RunsOn)
                 {
                     Reach = 1f;
                 }
@@ -228,7 +263,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     // A physics-driven walker can step onto a low solid between navigation waypoints.
                     // Require the expected height again at the destination before starting an interaction.
-                    if (Waypoint < Segment.Polyline.Count - 1)
+                    if (Waypoint < Segment.Polyline.Count - 1 || RunsOn)
                     {
                         if (Flat > Reach || Math.Abs(Offset.Z) > PhysicsManager.CharacterStepHeight)
                         {

@@ -15,7 +15,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public CastSpellManeuver(CastableSpell SpellToCast, int ActionsSpent)
             : base(SpellToCast.NeedsTarget(ActionsSpent), SpellToCast.CanTargetNonHostile(ActionsSpent), true, SpellToCast.CanTargetSelf(ActionsSpent), SpellToCast.TargetsCorpse(ActionsSpent),
-                SpellToCast.HelpsFallen(ActionsSpent), SpellToCast.IsRevealedByItsParts(ActionsSpent))
+                SpellToCast.HelpsFallen(ActionsSpent), SpellToCast.RaisesDead(ActionsSpent), SpellToCast.IsRevealedByItsParts(ActionsSpent))
         {
             this.SpellToCast = SpellToCast;
             this.ActionsSpent = ActionsSpent;
@@ -24,7 +24,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public CastSpellManeuver(CastableSpell SpellToCast, int ActionsSpent, List<PlayerCharacter> ListChosenTarget)
             : base(SpellToCast.NeedsTarget(ActionsSpent), SpellToCast.CanTargetNonHostile(ActionsSpent), true, SpellToCast.CanTargetSelf(ActionsSpent), SpellToCast.TargetsCorpse(ActionsSpent),
-                SpellToCast.HelpsFallen(ActionsSpent), SpellToCast.IsRevealedByItsParts(ActionsSpent))
+                SpellToCast.HelpsFallen(ActionsSpent), SpellToCast.RaisesDead(ActionsSpent), SpellToCast.IsRevealedByItsParts(ActionsSpent))
         {
             this.SpellToCast = SpellToCast;
             this.ActionsSpent = ActionsSpent;
@@ -109,6 +109,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            if (SpellToCast.JumpsBetweenTargets(ActionsSpent))
+            {
+                AddAIJumps(Fight, ListTarget, ListOtherCreature, MaxTargets);
+                return ListTarget;
+            }
+
             while (ListTarget.Count < MaxTargets && ListOtherCreature.Count > 0)
             {
                 PlayerCharacter NearestCreature = ListOtherCreature[0];
@@ -128,6 +134,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return ListTarget;
+        }
+
+        // The spell goes on to the nearest creature it can jump to from the last one, as long as there is one.
+        private void AddAIJumps(Skirmish Fight, List<PlayerCharacter> ListTarget, List<PlayerCharacter> ListOtherCreature, int MaxTargets)
+        {
+            while (ListTarget.Count < MaxTargets)
+            {
+                PlayerCharacter LastTarget = ListTarget[ListTarget.Count - 1];
+                PlayerCharacter NextTarget = null;
+                foreach (PlayerCharacter OtherCreature in ListOtherCreature)
+                {
+                    bool IsNearer = NextTarget == null || CombatFrame.Distance(LastTarget, OtherCreature) < CombatFrame.Distance(LastTarget, NextTarget);
+                    if (IsNearer && SpellToCast.FitsChosenTargets(Fight, ListTarget, OtherCreature, ActionsSpent))
+                    {
+                        NextTarget = OtherCreature;
+                    }
+                }
+
+                if (NextTarget == null)
+                {
+                    return;
+                }
+
+                ListTarget.Add(NextTarget);
+            }
         }
 
         // The allies the AI shares the spell with as it casts it, the nearest first: they hunt the same prey instead of its user hunting two. Its own companion shares it

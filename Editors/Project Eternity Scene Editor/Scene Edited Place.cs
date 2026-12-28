@@ -80,7 +80,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 return GetClipScene(OpenClip);
             }
 
-            return ShownPath.Route.GetRoutePart(CurrentFrame).Timeline;
+            return ShownPath.GetEditedPart(ShownPath.Route, CurrentFrame).Timeline;
         }
 
         // The frame of that timeline the playhead is on.
@@ -114,6 +114,26 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             return GetSceneTracks();
+        }
+
+        /// <summary>
+        /// The tracks of what the scene plays under the open box, on the frames of that box; none unless it belongs to an answer that plays while the scene goes on.
+        /// </summary>
+        public List<SceneUnderTrack> GetTracksUnder()
+        {
+            if (OpenBox == null || SceneShownPath.GetLayer(ShownPath.Route, ShownPath.GetAnswer(OpenBox.Timeline)) == null)
+            {
+                return new List<SceneUnderTrack>();
+            }
+
+            int StartFrame = ShownPath.Route.GetRouteFrame(OpenBox.Timeline, 0);
+            if (StartFrame < 0)
+            {
+                // The scene ends before the box.
+                return new List<SceneUnderTrack>();
+            }
+
+            return SceneUnderTrack.CreateTracks(ShownPath, GetSceneTracks(), StartFrame, OpenBox.Timeline.FrameCount);
         }
 
         /// <summary>
@@ -167,10 +187,12 @@ namespace ProjectEternity.Editors.SceneEditor
         /// </summary>
         public void KeepPlayhead(CinematicScene PreviousRoute)
         {
-            SceneRoutePart FramePart = PreviousRoute.GetRoutePart(CurrentFrame);
-            if (ShownPath.GetBox(FramePart.Timeline) == null)
+            SceneRoutePart FramePart = ShownPath.GetEditedPart(PreviousRoute, CurrentFrame);
+            bool PlaysOver = PreviousRoute.GetRoutePart(CurrentFrame).Timeline != FramePart.Timeline;
+            bool LeavesRoute = PlaysOver && ShownPath.Route.GetRouteFrame(FramePart.Timeline, 0) < 0;
+            if (ShownPath.GetBox(FramePart.Timeline) == null || LeavesRoute)
             {
-                // The box was cut, joined or deleted.
+                // The box was cut, joined or deleted, or it played over the scene, which stays on the same frame without it.
                 CurrentFrame = Math.Clamp(CurrentFrame, 0, ShownPath.Route.FrameCount - 1);
                 return;
             }
@@ -178,7 +200,13 @@ namespace ProjectEternity.Editors.SceneEditor
             List<SceneRoutePart> ListPart = PreviousRoute.GetRouteParts();
             int PartIndex = ListPart.IndexOf(FramePart);
             int TimelineFrame = Math.Min(FramePart.GetTimelineFrame(CurrentFrame), FramePart.Timeline.FrameCount - 1);
+            int PreviousFrame = CurrentFrame;
             CurrentFrame = ShownPath.Route.GetRouteFrame(FramePart.Timeline, TimelineFrame);
+            if (PlaysOver && CurrentFrame < 0)
+            {
+                CurrentFrame = Math.Min(PreviousFrame, ShownPath.Route.FrameCount - 1);
+            }
+
             while (CurrentFrame < 0 && PartIndex > 0)
             {
                 PartIndex--;

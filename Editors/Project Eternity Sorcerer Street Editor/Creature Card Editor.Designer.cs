@@ -350,6 +350,7 @@ namespace ProjectEternity.Editors.CardEditor
             txtMagicCost.Location = new System.Drawing.Point(152, 52);
             txtMagicCost.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             txtMagicCost.Maximum = new decimal(new int[] { 500, 0, 0, 0 });
+            txtMagicCost.Minimum = new decimal(new int[] { 500, 0, 0, int.MinValue });
             txtMagicCost.Name = "txtMagicCost";
             txtMagicCost.Size = new System.Drawing.Size(79, 23);
             txtMagicCost.TabIndex = 1;
@@ -553,6 +554,7 @@ namespace ProjectEternity.Editors.CardEditor
             txtMaxST.Increment = new decimal(new int[] { 10, 0, 0, 0 });
             txtMaxST.Location = new System.Drawing.Point(74, 52);
             txtMaxST.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtMaxST.Minimum = new decimal(new int[] { 100, 0, 0, int.MinValue });
             txtMaxST.Name = "txtMaxST";
             txtMaxST.Size = new System.Drawing.Size(85, 23);
             txtMaxST.TabIndex = 6;
@@ -573,6 +575,7 @@ namespace ProjectEternity.Editors.CardEditor
             txtMaxHP.Increment = new decimal(new int[] { 10, 0, 0, 0 });
             txtMaxHP.Location = new System.Drawing.Point(74, 22);
             txtMaxHP.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtMaxHP.Minimum = new decimal(new int[] { 100, 0, 0, int.MinValue });
             txtMaxHP.Name = "txtMaxHP";
             txtMaxHP.Size = new System.Drawing.Size(85, 23);
             txtMaxHP.TabIndex = 5;

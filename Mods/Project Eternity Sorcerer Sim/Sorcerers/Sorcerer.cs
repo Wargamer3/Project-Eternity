@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.GameScreens.LifeSimScreen;
 
@@ -16,6 +17,10 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private const string SorcererFileName = "Sorcerer.bin";
         private const string WorldFolderName = "Overworld";
         private const string CreatureCardsFolderName = "Creature Cards/";
+        private const int FirstBlankCardCount = 5;
+        // Nobody needs more copies of a card in a book.
+        private const int HighestUsefulCopyCount = 4;
+        private const int PointsForSpareCapture = 1;
         private const string StartingWorldsPath = "Content/Sorcerer Sim/Worlds";
 
         public readonly string Name;
@@ -30,8 +35,22 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         public FavoriteCreature Companion;
         // The boards they won at least once, relative to the folder of the boards.
         public readonly List<string> ListWonBoardPath;
+        // Each try to capture a creature uses one.
+        public int BlankCardCount;
+        public readonly Wildlife Wildlife;
+        public readonly CepterCircle Cepters;
+        private readonly Dictionary<string, TournamentRecord> DicTournamentRecordByFileName;
+        // The hours of the world since the game started. The shops change their cards with them.
+        public double PlayedHours;
+        // The same in the world and on the boards.
         public int Level;
+        // Toward the next level.
         public int EXP;
+        // True since they reached a level until they looked at what they can learn.
+        public bool HasNewLevel;
+        public int RankPoints;
+        // Where they last slept, in the world. They wake up there when they fall. Zero until they sleep somewhere.
+        public Vector3 RestPoint;
         public uint Money;
         // Null until they stand in their world.
         public PlayerCharacter Body;
@@ -54,6 +73,10 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             Collection.AddPile(Book);
             ListFavorite = new List<FavoriteCreature>();
             ListWonBoardPath = new List<string>();
+            Wildlife = new Wildlife();
+            Cepters = new CepterCircle();
+            DicTournamentRecordByFileName = new Dictionary<string, TournamentRecord>();
+            BlankCardCount = FirstBlankCardCount;
             Level = 1;
             EXP = 0;
             Money = 0;
@@ -89,6 +112,20 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             Level = BR.ReadInt32();
             EXP = BR.ReadInt32();
             Money = BR.ReadUInt32();
+            Wildlife = new Wildlife(BR);
+            BlankCardCount = BR.ReadInt32();
+            PlayedHours = BR.ReadDouble();
+            Cepters = new CepterCircle(BR);
+            HasNewLevel = BR.ReadBoolean();
+            RankPoints = BR.ReadInt32();
+            RestPoint = new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
+            int TournamentCount = BR.ReadInt32();
+            DicTournamentRecordByFileName = new Dictionary<string, TournamentRecord>(TournamentCount);
+            for (int T = 0; T < TournamentCount; T++)
+            {
+                string TournamentName = BR.ReadString();
+                DicTournamentRecordByFileName.Add(TournamentName, new TournamentRecord(BR));
+            }
         }
 
         // Gives the game its own copy of a starting world.
@@ -98,10 +135,10 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         }
 
         // Loads a match ahead, so it starts at once when they come to play it.
-        public void PrepareMatch(string BoardPath)
+        public void PrepareMatch(MatchSetup Setup)
         {
             DropReadyMatch();
-            NextMatch = new ReadyMatch(BoardPath, this);
+            NextMatch = new ReadyMatch(Setup, this);
         }
 
         public bool HasReadyMatch()
@@ -109,17 +146,17 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             return NextMatch != null;
         }
 
-        public bool HasReadyMatch(string BoardPath)
+        public bool HasReadyMatch(MatchSetup Setup)
         {
-            return NextMatch != null && NextMatch.BoardPath == BoardPath;
+            return NextMatch != null && NextMatch.Setup.IsSame(Setup);
         }
 
         // The caller plays it. Takes a few seconds when it wasn't prepared.
-        public ReadyMatch TakeReadyMatch(string BoardPath)
+        public ReadyMatch TakeReadyMatch(MatchSetup Setup)
         {
-            if (!HasReadyMatch(BoardPath))
+            if (!HasReadyMatch(Setup))
             {
-                PrepareMatch(BoardPath);
+                PrepareMatch(Setup);
             }
 
             ReadyMatch TakenMatch = NextMatch;
@@ -171,6 +208,21 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                 BW.Write(Level);
                 BW.Write(EXP);
                 BW.Write(Money);
+                Wildlife.Write(BW);
+                BW.Write(BlankCardCount);
+                BW.Write(PlayedHours);
+                Cepters.Write(BW);
+                BW.Write(HasNewLevel);
+                BW.Write(RankPoints);
+                BW.Write(RestPoint.X);
+                BW.Write(RestPoint.Y);
+                BW.Write(RestPoint.Z);
+                BW.Write(DicTournamentRecordByFileName.Count);
+                foreach (KeyValuePair<string, TournamentRecord> SavedRecord in DicTournamentRecordByFileName)
+                {
+                    BW.Write(SavedRecord.Key);
+                    SavedRecord.Value.Write(BW);
+                }
             }
 
             File.Move(NewSavePath, SavePath, true);
@@ -238,6 +290,120 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             Save();
         }
 
+        // The copies that are not in their book.
+        public int GetSpareCopyCount(string CardType, string CardPath)
+        {
+            return Collection.GetCopyCount(CardType, CardPath) - Book.GetCopyCount(CardType, CardPath);
+        }
+
+        public void BuyBlankCard(uint Price)
+        {
+            Money -= Price;
+            BlankCardCount++;
+        }
+
+        public void BuyCard(string CardType, string CardPath, uint Price)
+        {
+            Money -= Price;
+            Collection.AddCopies(CardType, CardPath, 1);
+        }
+
+        public void SellCard(string CardType, string CardPath, uint Price)
+        {
+            Money += Price;
+            Collection.RemoveCopy(CardType, CardPath);
+        }
+
+        public void EarnMoney(uint Gain)
+        {
+            Money += Gain;
+            FinishTrade();
+        }
+
+        // A new game: the body they chose already has a level of its own.
+        public void StartAtLevelOfBody()
+        {
+            Level = Body.Level;
+            HasNewLevel = true;
+        }
+
+        public void GainExperience(int Gain)
+        {
+            if (Level >= Experience.HighestLevel)
+            {
+                return;
+            }
+
+            EXP += Gain;
+            Body.Logs.AddLog("You gain " + Gain + " EXP.");
+            while (EXP >= Experience.LevelEXP && Level < Experience.HighestLevel)
+            {
+                EXP -= Experience.LevelEXP;
+                Level++;
+                HasNewLevel = true;
+                Body.Logs.AddLog("You reach level " + Level + "! Press " + SorcererSimWorld.GrowthKey + " to choose what you learn.");
+            }
+
+            GiveLevelToBody();
+            FinishTrade();
+        }
+
+        public void GiveLevelToBody()
+        {
+            if (Body.Level != Level)
+            {
+                Body.Level = Level;
+                Body.UpdateStats();
+                Body.HealthRecovery.RecoverFully();
+            }
+        }
+
+        public TournamentRecord GetTournamentRecord(Tournament PlayedTournament)
+        {
+            TournamentRecord Record;
+            if (!DicTournamentRecordByFileName.TryGetValue(PlayedTournament.FileName, out Record))
+            {
+                Record = new TournamentRecord();
+                DicTournamentRecordByFileName.Add(PlayedTournament.FileName, Record);
+            }
+
+            return Record;
+        }
+
+        public CepterRank.Ranks GetRank()
+        {
+            return CepterRank.GetRank(RankPoints);
+        }
+
+        public void GainRankPoints(int Gain)
+        {
+            CepterRank.Ranks FormerRank = GetRank();
+            RankPoints += Gain;
+            if (GetRank() != FormerRank)
+            {
+                Body.Logs.AddLog("The Cepters now call you: " + GetRank() + ".");
+            }
+
+            Save();
+        }
+
+        public void PayMoney(uint Price)
+        {
+            Money -= Price;
+            FinishTrade();
+        }
+
+        // The next match was loaded with what they owned before, and gives it back when it ends.
+        public void FinishTrade()
+        {
+            if (NextMatch != null)
+            {
+                NextMatch.MatchPlayer.TakeBelongings();
+            }
+
+            Save();
+        }
+
         // CardPath: relative to the folder of the creature cards, without its extension. Null when they have none of that kind.
         private FavoriteCreature GetFavorite(string CardPath)
         {
@@ -257,12 +423,30 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             return GetFavorite(CardPath) != null;
         }
 
-        // The first creature of a kind becomes a favorite. The next ones are common cards. The other paths tell what the favorite is in the world.
+        // True when they own as many common cards of this creature as a book can hold.
+        public bool HasEnoughCopies(string CardPath)
+        {
+            return Collection.GetCopyCount(SorcererStreetScreen.CreatureCard.CreatureCardType, CardPath) >= HighestUsefulCopyCount;
+        }
+
+        // The first creature of a kind becomes a favorite. The next ones are common cards, and past the last useful one, what their favorite learns from. The other paths
+        // tell what the favorite is in the world.
         public void CaptureCreature(string CardPath, string BestiaryPath, string LookPath)
         {
-            if (HasFavorite(CardPath))
+            FavoriteCreature OwnedFavorite = GetFavorite(CardPath);
+            if (OwnedFavorite != null)
             {
-                ReceiveCard(CreatureCardsFolderName + CardPath, 1);
+                if (HasEnoughCopies(CardPath))
+                {
+                    OwnedFavorite.EarnedPoints += PointsForSpareCapture;
+                    Body.Logs.AddLog(OwnedFavorite.Name + " learned from one more of its kind: " + PointsForSpareCapture + " point to spend.");
+                    Save();
+                }
+                else
+                {
+                    ReceiveCard(CreatureCardsFolderName + CardPath, 1);
+                }
+
                 return;
             }
 
@@ -364,8 +548,6 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         public void TakeMatchGains(SorcererMatchPlayer MatchPlayer)
         {
             Collection.ReplaceWith(MatchPlayer.Inventory.GlobalBook);
-            Level = MatchPlayer.Level;
-            EXP = MatchPlayer.EXP;
             Money = MatchPlayer.Records.CurrentMoney;
         }
 

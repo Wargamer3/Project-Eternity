@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -18,17 +19,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float Born;
         // The light it throws around. Null for none.
         public BurstLight Light;
+        // How loud and how high its sounds are, 1 for as they were made.
+        public float Volume;
+        public float Pitch;
+        // The first frame of its sounds that hasn't been heard.
+        public int NextSoundFrame;
 
         public WorldBurst(string AnimationName, Vector3 WorldPosition, Matrix Turn)
         {
             this.AnimationName = AnimationName;
+            Volume = 1f;
+            Pitch = 1f;
             MoveTo(WorldPosition, Turn);
         }
 
         public WorldBurst(string AnimationName, Vector3 WorldPosition, Matrix Turn, float Radius)
         {
             this.AnimationName = AnimationName;
+            Volume = 1f;
+            Pitch = 1f;
             MoveTo(WorldPosition, Turn, Radius);
+        }
+
+        // Where it plays, in absolute space.
+        public Vector3 GetPlace()
+        {
+            return new Vector3(Convert.ToSingle(WorldX), Height, Convert.ToSingle(WorldZ));
         }
 
         public void MoveTo(Vector3 WorldPosition, Matrix NewTurn)

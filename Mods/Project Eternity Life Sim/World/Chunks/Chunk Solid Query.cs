@@ -348,6 +348,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static bool GetBuildingHit(BuildingItem Item, Ray Local, ref float Best)
         {
             Vector3 Normal;
+            return GetBuildingHit(Item, Local, ref Best, out Normal);
+        }
+
+        public static bool GetBuildingHit(BuildingItem Item, Ray Local, ref float Best, out Vector3 Normal)
+        {
             return TestBuilding(Item, Local, ref Best, out Normal);
         }
 

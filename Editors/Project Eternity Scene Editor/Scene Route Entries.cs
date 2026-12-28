@@ -21,13 +21,12 @@ namespace ProjectEternity.Editors.SceneEditor
             DicTimelineByEntryByList = new Dictionary<int, Dictionary<object, CinematicScene>>();
             GatheredScene = new CinematicScene();
             ListGatheredList = GetLists(GatheredScene);
-            List<SceneRoutePart> ListPart = ShownPath.Route.GetRouteParts();
             Dictionary<CinematicScene, int> DicShownLengthByTimeline = new Dictionary<CinematicScene, int>();
-            for (int P = 0; P < ListPart.Count; P++)
+            foreach (SceneShownPart ShownPart in SceneShownPath.GetParts(ShownPath.Route))
             {
                 // A question inside a box comes back to it, and an answer that leaves the scene cuts it short.
-                CinematicScene PartTimeline = ListPart[P].Timeline;
-                DicShownLengthByTimeline[PartTimeline] = ListPart[P].GetTimelineFrame(ShownPath.GetPartEnd(P));
+                CinematicScene PartTimeline = ShownPart.Part.Timeline;
+                DicShownLengthByTimeline[PartTimeline] = ShownPart.Part.GetTimelineFrame(ShownPart.EndFrame);
                 if (!ListTimeline.Contains(PartTimeline))
                 {
                     ListTimeline.Add(PartTimeline);

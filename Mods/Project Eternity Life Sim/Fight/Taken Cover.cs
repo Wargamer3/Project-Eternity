@@ -173,7 +173,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0;
             }
 
-            int CoverBonus = RangedCover.Measure(SpellUser, Creature, Area.Origin, Area.Frame, SpellUser, null).ArmorBonus;
+            int CoverBonus = RangedCover.Measure(SpellUser, Creature, Area.Origin, Area.Frame, null, null).ArmorBonus;
             if (CoverBonus < StandardCoverBonus)
             {
                 return 0;
@@ -181,6 +181,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             int OwnBonus = Math.Max(Creature.ActiveSpells.GetBonus("Circumstance", ReflexSave), Creature.ActiveSpells.GetBonus("Circumstance", RollNames.Save));
             return Math.Max(0, CoverBonus - OwnBonus);
+        }
+
+        // The creature is already behind its cover, as when a fight starts. It lasts until it moves, like that of the action.
+        public static void Take(PlayerCharacter Creature)
+        {
+            ActiveCondition Cover = new ActiveCondition();
+            Cover.Name = "Taking Cover";
+            Cover.Flag = Flag;
+            Cover.Clock = ConditionRules.MoveClock;
+            Cover.StartPosition = Creature.Position;
+            Cover.StartFrame = Creature.SharedMapContex.CurrentMapInfo;
+            Creature.Combat.Conditions.Add(Cover);
         }
 
         public static void End(PlayerCharacter Creature)

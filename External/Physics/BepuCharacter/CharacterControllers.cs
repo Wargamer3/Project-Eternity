@@ -69,15 +69,23 @@ namespace Physics
         /// </summary>
         public float MaximumStepHeight;
         /// <summary>
+        /// How far ahead the character looks for the top of a low obstacle when it comes down on an edge that is too steep to stand on, such as a rounded one. Zero refuses the step.
+        /// </summary>
+        public float StepReach;
+        /// <summary>
+        /// How far the last update moved the character at once, to put it on an obstacle or down on the ground under a ledge. Zero when it did not.
+        /// </summary>
+        public Vector3 Stepped;
+        /// <summary>
         /// Distance from the body's center down to the bottom of its shape along the up axis.
         /// </summary>
         public float FootOffset;
         /// <summary>
-        /// Set during collision detection when low obstacle contacts were ignored so the character can step onto them.
+        /// Set during collision detection when the character touches a low obstacle it can step onto. Its contacts are ignored, unless the last step was refused.
         /// </summary>
         public bool StepContact;
         /// <summary>
-        /// Updates during which low contacts are kept because the last step found no room above the obstacle.
+        /// Updates left before the character looks again for room above the obstacle that refused its last step. Its contacts are kept meanwhile.
         /// </summary>
         public int StepRefusals;
         /// <summary>
@@ -422,7 +430,7 @@ namespace Physics
         /// </summary>
         void IgnoreStepContacts<TManifold>(ref CharacterController character, CollidableReference characterCollidable, CollidableReference supportCollidable, CollidablePair pair, ref TManifold manifold, Vector3 up) where TManifold : struct, IContactManifold<TManifold>
         {
-            if (character.MaximumStepHeight <= 0 || character.StepRefusals > 0 || supportCollidable.Mobility != CollidableMobility.Static)
+            if (character.MaximumStepHeight <= 0 || supportCollidable.Mobility != CollidableMobility.Static)
                 return;
             var characterIsB = pair.B.Packed == characterCollidable.Packed;
             if (manifold.Convex)
@@ -438,8 +446,9 @@ namespace Physics
                     if (height > character.MaximumStepHeight)
                         return;
                 }
-                convexManifold.Count = 0;
                 character.StepContact = true;
+                if (character.StepRefusals == 0)
+                    convexManifold.Count = 0;
             }
             else
             {
@@ -458,9 +467,11 @@ namespace Physics
                     var normal = characterIsB ? -contact.Normal : contact.Normal;
                     if (Vector3.Dot(normal, up) > character.CosMaximumSlope)
                         continue;
+                    character.StepContact = true;
+                    if (character.StepRefusals > 0)
+                        continue;
                     --nonconvexManifold.Count;
                     contact = Unsafe.Add(ref nonconvexManifold.Contact0, nonconvexManifold.Count);
-                    character.StepContact = true;
                 }
             }
         }
@@ -500,10 +511,10 @@ namespace Physics
             }
         }
 
-        StepSweep SweepDown(BodyReference body, Vector3 up, float lift, float distance)
+        StepSweep SweepDown(BodyReference body, Vector3 up, float lift, float distance, Vector3 ahead)
         {
             var hits = new StepSweep();
-            var start = new RigidPose(body.Pose.Position + up * lift, body.Pose.Orientation);
+            var start = new RigidPose(body.Pose.Position + up * lift + ahead, body.Pose.Orientation);
             var velocity = new BodyVelocity(-up * distance);
             var shape = body.Collidable.Shape;
             if (shape.Type == Cylinder.Id)
@@ -517,6 +528,18 @@ namespace Physics
             return hits;
         }
 
+        static bool IsTooSteep(ref CharacterController character, ref StepSweep hits, Vector3 up)
+        {
+            return hits.Hit && MathF.Abs(Vector3.Dot(hits.Normal, up)) <= character.CosMaximumSlope;
+        }
+
+        static Vector3 GetWalkingDirection(ref CharacterController character, Vector3 up)
+        {
+            //The same basis as the one of the motion constraint.
+            var right = Vector3.Cross(character.ViewDirection, up);
+            return Vector3.Normalize(right * character.TargetVelocity.X + character.ViewDirection * character.TargetVelocity.Y);
+        }
+
         /// <summary>
         /// Moves characters onto the low obstacles whose contacts were ignored during the last timestep and down onto ground within the step height
         /// when they walk off a ledge. Call after each timestep.
@@ -525,12 +548,16 @@ namespace Physics
         {
             //Ignore rises and drops smaller than this so resting contact noise never moves the character.
             const float minimumStep = 0.25f;
+            //An obstacle that refused a step holds the character off it. The next look is from over its edge, so the character does not have to move into it.
+            const float retryReach = 0.5f;
             for (int i = 0; i < characters.Count; ++i)
             {
                 ref var character = ref characters[i];
                 var body = Simulation.Bodies[character.BodyHandle];
                 var walking = character.TargetVelocity.LengthSquared() > 1e-4f;
-                if (character.StepRefusals > 0)
+                character.Stepped = Vector3.Zero;
+                var wasRefused = character.StepRefusals > 0;
+                if (wasRefused)
                     --character.StepRefusals;
                 if (!body.Awake || character.MaximumStepHeight <= 0 || !walking)
                 {
@@ -539,11 +566,20 @@ namespace Physics
                 }
                 QuaternionEx.Transform(character.LocalUp, body.Pose.Orientation, out var up);
                 var upSpeed = Vector3.Dot(body.Velocity.Linear, up);
-                if (character.StepContact)
+                if (character.StepContact && character.StepRefusals == 0)
                 {
                     var lift = character.MaximumStepHeight + 0.1f;
-                    var hits = SweepDown(body, up, lift, lift);
-                    if (hits.Blocked || (hits.Hit && MathF.Abs(Vector3.Dot(hits.Normal, up)) <= character.CosMaximumSlope))
+                    var ahead = Vector3.Zero;
+                    if (wasRefused)
+                        ahead = GetWalkingDirection(ref character, up) * retryReach;
+                    var hits = SweepDown(body, up, lift, lift, ahead);
+                    if (character.StepReach > 0 && !hits.Blocked && IsTooSteep(ref character, ref hits, up))
+                    {
+                        ahead = GetWalkingDirection(ref character, up) * character.StepReach;
+                        hits = SweepDown(body, up, lift, lift, ahead);
+                        hits.Blocked |= !hits.Hit;
+                    }
+                    if (hits.Blocked || IsTooSteep(ref character, ref hits, up))
                     {
                         character.StepRefusals = 30;
                     }
@@ -552,8 +588,10 @@ namespace Physics
                         var rise = lift * (1f - hits.T);
                         if (rise > minimumStep)
                         {
-                            body.Pose.Position += up * rise;
-                            if (upSpeed < 0)
+                            character.Stepped = up * rise + ahead;
+                            body.Pose.Position += character.Stepped;
+                            //The top of the obstacle stops the fall, and the rise of a character that walked up a slope. A jump is faster than its walk.
+                            if (upSpeed < character.TargetVelocity.Length())
                                 body.Velocity.Linear -= up * upSpeed;
                             Simulation.Awakener.AwakenBody(character.BodyHandle);
                         }
@@ -561,13 +599,14 @@ namespace Physics
                 }
                 else if (character.WasSupported && !character.Supported && upSpeed <= 0)
                 {
-                    var hits = SweepDown(body, up, 0f, character.MaximumStepHeight);
-                    if (hits.Hit && !hits.Blocked && hits.T > 0 && MathF.Abs(Vector3.Dot(hits.Normal, up)) > character.CosMaximumSlope)
+                    var hits = SweepDown(body, up, 0f, character.MaximumStepHeight, Vector3.Zero);
+                    if (hits.Hit && !hits.Blocked && hits.T > 0 && !IsTooSteep(ref character, ref hits, up))
                     {
                         var drop = character.MaximumStepHeight * hits.T;
                         if (drop > minimumStep)
                         {
-                            body.Pose.Position -= up * drop;
+                            character.Stepped = -up * drop;
+                            body.Pose.Position += character.Stepped;
                             body.Velocity.Linear -= up * upSpeed;
                         }
                     }

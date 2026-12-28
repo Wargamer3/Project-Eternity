@@ -1,3 +1,4 @@
+using System;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -53,6 +54,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Degree = Degree;
             this.Natural = Natural;
             this.UsesFortune = UsesFortune;
+        }
+
+        // What the status bonus of the reaction adds to a check: only the best status bonus counts.
+        public int GetAddedStatusBonus(PlayerCharacter RollingCreature, string RollName)
+        {
+            return Math.Max(0, StatusBonus - RollingCreature.ActiveSpells.GetBonus("Status", RollName));
         }
     }
 }

@@ -60,8 +60,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Format 18 stores the hour, day and weather each saved playtest runs in. Format 19 adds the world logic, format 20 the sea and sky looks,
         // format 21 the world's weather forecast, format 22 the sea's own colors in place of its look, format 23 the damage type a dropped weapon is set to,
         // format 24 the shape it has, format 25 the variables of the logic, format 26 how long a dropped weapon still can't be released to fight on its own,
-        // format 27 the dungeons drawn by hand, format 28 the rules the world plays with.
-        public const int Format = 28;
+        // format 27 the dungeons drawn by hand, format 28 the rules the world plays with, format 29 the zones where the grass has its own look.
+        public const int Format = 29;
         internal readonly List<CatalogPlacement> CatalogPlacements;
         internal readonly List<SavedNpcPlaytest> Playtests = new List<SavedNpcPlaytest>();
         internal readonly List<CameraBookmark> ListBookmarks;
@@ -70,6 +70,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal readonly List<string> ListRecentAssets;
         internal readonly DungeonEntrances Entrances;
         internal readonly WorldWeather Weather;
+        public readonly WorldMeadows Meadows;
         public readonly WorldLogic Logic;
 
         private readonly Dictionary<long, List<DroppedWeapon>> DicDroppedWeaponsByChunk;
@@ -144,6 +145,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListRecentAssets = new List<string>();
             CatalogPlacements = new List<CatalogPlacement>();
             Weather = new WorldWeather();
+            Meadows = new WorldMeadows();
             Logic = new WorldLogic();
             Entrances = new DungeonEntrances();
             SetEditedChunk = new HashSet<MapInfo>();
@@ -528,6 +530,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Slot.Sea.SetPreset((SeaLooks)BR.ReadByte());
                         Slot.SkyLook = (SkyLooks)BR.ReadByte();
                     }
+                    if (Version >= 29)
+                    {
+                        Slot.Meadows.Read(BR);
+                    }
                 }
             }
         
@@ -609,7 +615,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     BW.Write(RulesPath);
                     WriteDroppedWeapons(BW);
                     Weather.Save(BW);
-                    Entrances.Write(BW, false);
+                    Entrances.Write(BW);
                     BW.Write(ListBookmarks.Count);
                     foreach (CameraBookmark SavedView in ListBookmarks)
                     {
@@ -631,6 +637,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Logic.WriteVariables(BW);
                     Sea.Write(BW);
                     BW.Write((byte)SkyLook);
+                    Meadows.Write(BW);
                     BW.Flush();
                     Stream.Flush(true);
                 }

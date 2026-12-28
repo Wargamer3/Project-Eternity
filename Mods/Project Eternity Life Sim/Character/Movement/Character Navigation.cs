@@ -423,6 +423,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (SpellBarrier StandingBarrier in Encounter.Fight.GetSpellBarriers())
             {
+                PlayerCharacter BarrierUser = StandingBarrier.SourceSpell.SpellUser;
+                if (StandingBarrier.Form.CarriesOnlyAllies && Character != BarrierUser && !Encounter.Fight.Relations.IsAllied(BarrierUser, Character))
+                {
+                    continue;
+                }
+
                 foreach (NavTriangle Surface in StandingBarrier.GetWalkSurfaces())
                 {
                     ListSurfaces.Add(new NavTriangle(ChunkOrigin.Rebase(Surface.A, StandingBarrier.Frame, Chunk), ChunkOrigin.Rebase(Surface.B, StandingBarrier.Frame, Chunk),

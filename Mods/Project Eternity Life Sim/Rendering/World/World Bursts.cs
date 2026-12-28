@@ -31,6 +31,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static readonly List<WorldBurst> ListVisible = new List<WorldBurst>();
         static readonly List<float> ListLightWorth = new List<float>();
         static readonly Dictionary<string, WorldAnimation> DicAnimationByName = new Dictionary<string, WorldAnimation>(StringComparer.OrdinalIgnoreCase);
+        // What each animation of the dictionary above sounds like.
+        static readonly Dictionary<string, List<SoundCue>> DicSoundCueByName = new Dictionary<string, List<SoundCue>>(StringComparer.OrdinalIgnoreCase);
+        // How many files an effect with variants has: "Fist Swing", "Fist Swing 2", "Fist Swing 3".
+        static readonly Dictionary<string, int> DicVariantCountByName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        // Not the dice of the rules.
+        static readonly Random VariantDice = new Random();
         // Names whose file is missing or has no length, so the game does not read them again each burst.
         static readonly HashSet<string> SetMissingAnimation = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -80,6 +86,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void Remove(WorldBurst EndedBurst)
         {
             ListBursts.Remove(EndedBurst);
+            WorldSounds.FadeOut(EndedBurst);
+        }
+
+        // One of the files of an effect that has several, at random.
+        public static string GetVariantName(string AnimationName)
+        {
+            int VariantCount;
+            if (!DicVariantCountByName.TryGetValue(AnimationName, out VariantCount))
+            {
+                VariantCount = 1;
+                while (File.Exists(TavernEffects.GetAnimationFile(AnimationName + " " + (VariantCount + 1))))
+                {
+                    VariantCount++;
+                }
+
+                DicVariantCountByName.Add(AnimationName, VariantCount);
+            }
+
+            int Variant = VariantDice.Next(VariantCount) + 1;
+            if (Variant == 1)
+            {
+                return AnimationName;
+            }
+
+            return AnimationName + " " + Variant;
         }
 
         // True when the effect has a file.
@@ -114,6 +145,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Now = SkyDraw.CloudClock;
             Vector3 Eye = Matrix.Invert(View).Translation;
             BoundingFrustum Sight = new BoundingFrustum(View * Projection);
+            WorldSounds.Hear(View);
             ListVisible.Clear();
             for (int B = ListBursts.Count - 1; B >= 0; B--)
             {
@@ -130,6 +162,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
+                StartSounds(ActiveBurst, Now - ActiveBurst.Born);
                 Vector3 Center = RenderCenter(ActiveBurst);
                 if (Vector3.Distance(Center, Eye) > DrawReach || Sight.Contains(new BoundingSphere(Center, ActiveBurst.Radius)) == ContainmentType.Disjoint)
                 {
@@ -216,7 +249,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Animation = new WorldAnimation(FilePath, Content);
                 if (Animation.Duration > 0d)
                 {
+                    // Several bursts share it: WorldSounds plays its sounds for each of them.
+                    Animation.PlaySounds = false;
                     DicAnimationByName.Add(AnimationName, Animation);
+                    DicSoundCueByName.Add(AnimationName, ReadSoundCues(Animation));
                     return Animation;
                 }
 
@@ -225,6 +261,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             SetMissingAnimation.Add(AnimationName);
             return null;
+        }
+
+        static List<SoundCue> ReadSoundCues(WorldAnimation Animation)
+        {
+            List<SoundCue> ListSoundCue = new List<SoundCue>();
+            foreach (List<Timeline> ListTrack in Animation.ListAnimationLayer.EngineLayer.DicTimelineEvent.Values)
+            {
+                foreach (Timeline Track in ListTrack)
+                {
+                    if (Track is SFXTimeline)
+                    {
+                        AddSoundCues((SFXTimeline)Track, ListSoundCue);
+                    }
+                }
+            }
+
+            return ListSoundCue;
+        }
+
+        static void AddSoundCues(SFXTimeline SoundTrack, List<SoundCue> ListSoundCue)
+        {
+            foreach (KeyValuePair<int, AnimationObjectKeyFrame> ActiveKeyFrame in SoundTrack.DicAnimationKeyFrame)
+            {
+                SFX Sound = new SFXTimeline.SFXKeyFrame(ActiveKeyFrame.Value).SFX;
+                if (!string.IsNullOrEmpty(Sound.SFXPath))
+                {
+                    ListSoundCue.Add(new SoundCue(ActiveKeyFrame.Key, Sound.SFXPath, Sound.Volume, Sound.Loop));
+                }
+            }
+        }
+
+        // The sounds the effect reached since the last frame. It is heard whether it is in view or not.
+        static void StartSounds(WorldBurst ActiveBurst, float Seconds)
+        {
+            int Frame = Convert.ToInt32(Math.Floor(Seconds * Timeline.FramesPerSeconds));
+            foreach (SoundCue Cue in DicSoundCueByName[ActiveBurst.AnimationName])
+            {
+                if (Cue.Frame >= ActiveBurst.NextSoundFrame && Cue.Frame <= Frame)
+                {
+                    WorldSounds.Start(ActiveBurst, Cue);
+                }
+            }
+
+            ActiveBurst.NextSoundFrame = Math.Max(ActiveBurst.NextSoundFrame, Frame + 1);
         }
 
         static Vector3 RenderCenter(WorldBurst Burst)

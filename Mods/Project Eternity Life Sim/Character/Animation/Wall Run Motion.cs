@@ -78,7 +78,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Available = true;
         }
 
-        internal bool Advance(PlayerCharacter Owner, PhysicsManager Physics, DungeonFloor Floor, Vector3 Velocity, Vector3 Wish, bool Air, bool Jump, float Seconds, out Vector3 Driven)
+        internal bool Advance(PlayerCharacter Owner, PhysicsManager Physics, Vector3 Velocity, Vector3 Wish, bool Air, bool Jump, float Seconds, out Vector3 Driven)
         {
             Driven = Velocity;
             if (EncounterRun)
@@ -143,11 +143,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             Vector3 Point;
             Vector3 Face;
-            bool Found = Contact(Owner, Physics, Floor, Direction, out Point, out Face);
+            bool Found = Contact(Owner, Physics, Direction, out Point, out Face);
             if (!Found && !Active)
             {
                 Vector3 Across = new Vector3(Forward.Z, 0f, -Forward.X);
-                Found = Contact(Owner, Physics, Floor, Across, out Point, out Face) || Contact(Owner, Physics, Floor, -Across, out Point, out Face);
+                Found = Contact(Owner, Physics, Across, out Point, out Face) || Contact(Owner, Physics, -Across, out Point, out Face);
             }
             if (!Found || Active && Vector3.Dot(Face, Normal) < .94f || Kicked && Vector3.Dot(Face, Normal) > -.65f)
             {
@@ -293,20 +293,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Phase += Seconds * 1.6f;
         }
 
-        static bool Contact(PlayerCharacter Owner, PhysicsManager Physics, DungeonFloor Floor, Vector3 Direction, out Vector3 Point, out Vector3 Face)
+        static bool Contact(PlayerCharacter Owner, PhysicsManager Physics, Vector3 Direction, out Vector3 Point, out Vector3 Face)
         {
             Vector3 Feet = new Vector3(Owner.Position.X, Owner.Position.Z, Owner.Position.Y);
             Vector3 Chest = Feet + Vector3.UnitY * 15f;
-            if (Floor != null)
-            {
-                if (!WallBraceMotion.GridContact(Floor, Chest, Direction, out Point, out Face))
-                {
-                    return false;
-                }
-                Vector3 Inside = Point + Face;
-                float Bottom = DungeonRun.GroundAt(Floor, Inside.X, Inside.Z);
-                return Chest.Y >= Bottom && Chest.Y <= Bottom + DungeonView.WallHeight;
-            }
             Vector3 Start = Physics.GetParkourFeet(Owner) + Vector3.UnitY * 15f;
             Vector3 Sweep = Direction * (PhysicsManager.CharacterRadius + 5f);
             ParkourHit Hit = Physics.ProbeParkour(Owner, Start, Sweep);

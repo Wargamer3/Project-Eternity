@@ -33,80 +33,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Camera == null)
             {
                 UndergroundView.Reset();
+                LandscapeView.Reset();
             }
             else
             {
                 UndergroundView.Update(Camera.CameraPosition3D);
-            }
-            DungeonGlow.Clear();
-            LifeSimRenderResources.Get(g.GraphicsDevice).DungeonLight.Hide();
-            if (Viewer != null && Viewer.InDungeon && Camera != null)
-            {
-                DungeonRun Run = Home.RunFor(Viewer);
-                int FloorIndex;
-                if (Run.FloorOf.TryGetValue(Viewer.PartyId, out FloorIndex))
-                {
-                    DungeonFloor Floor = Run.Visit(FloorIndex);
-                    int X = 0;
-                    int Y = 0;
-                    if (Run.CellX.ContainsKey(Viewer.PartyId))
-                    {
-                        X = Run.CellX[Viewer.PartyId];
-                        Y = Run.CellY[Viewer.PartyId];
-                    }
-
-                    Run.Settle(Viewer.PartyId);
-                    float Px;
-                    float Py;
-                    Vector3 Focus = DungeonView.Spot(X, Y, 0);
-                    if (Run.PosX.TryGetValue(Viewer.PartyId, out Px) && Run.PosY.TryGetValue(Viewer.PartyId, out Py))
-                    {
-                        float Feet = 0f;
-                        if (!Run.Altitude.TryGetValue(Viewer.PartyId, out Feet))
-                        {
-                            Feet = DungeonRun.GroundAt(Floor, Px, Py);
-                        }
-
-                        Focus = new Vector3(Px, Feet, Py);
-                    }
-
-                    g.End();
-                    Vector3 Eye = Matrix.Invert(Camera.View).Translation;
-                    SkyDraw.Light(Clock, this, Eye);
-                    SceneShade.Begin(g.GraphicsDevice);
-                    PlacedBoxDraw.Dungeon(g.GraphicsDevice, Floor, Camera.View, Camera.Projection, Eye, Focus, Run, FloorIndex);
-                    PartyMember ViewerMember = Run.Party.Find(Viewer.PartyId);
-                    DungeonCharacterMind Mind = null;
-                    if (ViewerMember != null && ViewerMember.Body != null)
-                    {
-                        Mind = ViewerMember.Body.DungeonMind;
-                    }
-
-                    PlayerCharacter Target = null;
-                    if (Mind != null && Mind.ActionTarget != null)
-                    {
-                        Target = Mind.ActionTarget;
-                    }
-                    else if (Viewer.View == CameraStyle.Eyes || Viewer.View == CameraStyle.Orbit)
-                    {
-                        Target = Viewer.DungeonAimTarget;
-                    }
-                    else if (Mind != null)
-                    {
-                        Target = Mind.Target;
-                    }
-
-                    if (Target != null && Mind != null && Mind.Visible(Target) && Target.CurrentHP > 0)
-                    {
-                        PlacedBoxDraw.HighlightPerson(g.GraphicsDevice, Target, Camera.View, Camera.Projection, Vector3.Zero);
-                    }
-                    SceneShade.Present(g.GraphicsDevice, Camera, this, null, Camera.Projection, true);
-                    g.Begin();
-                    BeginOverlay(g);
-                    DungeonView.DrawCombatFeedback(g, Camera, Mind);
-                    DungeonCombatPresentation.DrawTarget(g, Camera, Mind, Target);
-                    return;
-                }
+                LandscapeView.Update(Camera.CameraPosition3D);
             }
 
             g.End();
@@ -259,7 +191,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     EditorFocus = Camera.LookAtTarget;
                 }
                 Structures.GatherBuildingView(ListTerrain, WorldAnchor.Absolute(Look), WorldStream.BuildingReleaseReach, ListDrawnStructure, EditorFocus);
-                if (HorizonSheet.Ready && !UndergroundView.IsInDungeon)
+                if (LandscapeView.HasHorizon() && !UndergroundView.IsInDungeon)
                 {
                     LeaveDeepStructuresToHorizon(Camera);
                 }
@@ -280,7 +212,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DetailedStructures.Clear();
             DetailedStructures.UnionWith(ListDrawnStructure);
             DetailedStructures.UnionWith(GridStructures);
-            bool Sheet = Camera != null && HorizonSheet.Ready && !UndergroundView.IsInDungeon;
+            bool Sheet = Camera != null && LandscapeView.HasHorizon() && !UndergroundView.IsInDungeon;
             if (Sheet)
             {
                 g.End();
@@ -553,7 +485,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // The paving covers the ground of a dungeon, which would only show as bright joints between the stones.
             if (!UndergroundView.IsInDungeon)
             {
-                HeightDraw.DrawView(Device, LoadedGround, View, Projection, HorizonSheet.Ready);
+                HeightDraw.DrawView(Device, LoadedGround, View, Projection, LandscapeView.HasHorizon());
             }
 
             PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.RideGuide);
@@ -621,7 +553,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    Who.Rendering.Draw3DOnMap(Device, View, Projection, Shift, Who != SeeingBody, BattleSight.GetBodyOpacity(BattleViewer, Who));
+                    float BodyOpacity = BattleSight.GetBodyOpacity(BattleViewer, Who);
+                    if (SeeingBody == null)
+                    {
+                        BodyOpacity *= ViewClearance.GetBodyOpacity(BattleViewer, Who, Camera);
+                    }
+
+                    Who.Rendering.Draw3DOnMap(Device, View, Projection, Shift, Who != SeeingBody, BodyOpacity);
                     DrawnCharacters++;
                 }
             }
@@ -1395,7 +1333,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListCollider.Add(Outline);
         }
 
-        static float DrawReach()
+        // Past this distance from the eye, the far ground takes the place of the chunks'.
+        public static float DrawReach()
         {
             return DrawChunkRadius * PictureOptions.Reach + 512f;
         }

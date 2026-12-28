@@ -79,16 +79,17 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// Moves an entry to a frame of the route. It goes to the box that plays there.
+        /// Moves an entry to a frame of the route. It goes to the box that plays there, among those of the same answer when that one plays over the scene.
         /// </summary>
         public override void MoveTo(object Entry, int RouteFrame)
         {
-            SceneRoutePart NextPart = ShownPath.Route.GetRoutePart(RouteFrame);
+            int KeptFrame = ShownPath.KeepWithTimeline(GetTimeline(Entry), RouteFrame);
+            SceneRoutePart NextPart = ShownPath.GetPartBeside(GetTimeline(Entry), KeptFrame);
             CinematicScene NextTimeline = NextPart.Timeline;
-            int NextFrame = NextPart.GetTimelineFrame(RouteFrame);
+            int NextFrame = NextPart.GetTimelineFrame(KeptFrame);
             SceneDialogue Dialogue = Entry as SceneDialogue;
             bool HasAnswers = Entry is SceneButtonPrompt || (Dialogue != null && Dialogue.ListAnswer.Count > 0);
-            int AddedFrames = RouteFrame - GetFrame(Entry);
+            int AddedFrames = KeptFrame - GetFrame(Entry);
             if (HasAnswers && AddedFrames > 0)
             {
                 // What follows a question moves with it: it can't go into its own answers.
@@ -103,7 +104,7 @@ namespace ProjectEternity.Editors.SceneEditor
 
         public override object AddEntry(int RouteFrame)
         {
-            SceneRoutePart FramePart = ShownPath.Route.GetRoutePart(RouteFrame);
+            SceneRoutePart FramePart = ShownPath.GetEditedPart(ShownPath.Route, RouteFrame);
             object Entry = CreateEntry(FramePart.GetTimelineFrame(RouteFrame));
             RouteEntries.Add(ListIndex, Entry, FramePart.Timeline);
             ListEntry.Add(Entry);

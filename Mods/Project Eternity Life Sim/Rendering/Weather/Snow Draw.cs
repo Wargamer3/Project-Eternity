@@ -26,7 +26,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Vector3 Drift = new Vector3(Climate.Now.Wind.X * Carry, 0f, Climate.Now.Wind.Y * Carry);
-            PrecipitationParticles.Draw(Device, Camera, "Snow", Snow, Drift);
+            PrecipitationParticles.DrawSnow(Device, Camera, Snow, Drift);
         }
     }
 }

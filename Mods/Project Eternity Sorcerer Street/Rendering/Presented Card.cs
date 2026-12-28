@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CardSprite = Card.sprCard;
             if (CardSprite == null)
             {
-                CardSprite = Screen.Content.Load<Texture2D>("Sorcerer Street/" + GetCardFolder(Card) + Card.Path);
+                CardSprite = Screen.Content.Load<Texture2D>(Card.AssetPath);
             }
 
             Vector2 SourcePosition = CreatureCardAnimation.GetBattleCardCenter(SourceCreature, SourceOnRight);
@@ -139,21 +139,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 AddActiveCardMarkers(Layer.ListChildren[C], ListActiveCardMarker);
             }
-        }
-
-        private static string GetCardFolder(Card PresentedCard)
-        {
-            if (PresentedCard is CreatureCard)
-            {
-                return "Creature Cards/";
-            }
-
-            if (PresentedCard is SpellCard)
-            {
-                return "Spell Cards/";
-            }
-
-            return "Item Cards/";
         }
     }
 }

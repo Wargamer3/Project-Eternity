@@ -19,10 +19,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How far the stones over the way at the foot of a shaft hang into it.
         const float ShaftLintelHeight = 0.6f * PracticeMath.UnitsPerMeter;
 
+        // Whether the mouths of its halls have jambs and beams, which also stand where a hall goes on in another theme.
+        public readonly bool FramesHalls;
         readonly List<DungeonPiece> ListPiece;
 
-        protected DungeonMasonry()
+        protected DungeonMasonry(bool FramesHalls)
         {
+            this.FramesHalls = FramesHalls;
             ListPiece = new List<DungeonPiece>();
         }
 

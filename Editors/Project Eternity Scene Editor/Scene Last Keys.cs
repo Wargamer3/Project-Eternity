@@ -16,10 +16,9 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             DicKeyByNameByType = new Dictionary<string, Dictionary<string, SceneMovingKey>>();
             DicPageKeyFrame = new Dictionary<SceneMovingKey, int>();
-            List<SceneRoutePart> ListPart = ShownPath.Route.GetRouteParts();
-            for (int P = 0; P < ListPart.Count && ListPart[P].Timeline != BoxTimeline; P++)
+            foreach (SceneShownPart EarlierPart in ShownPath.GetPartsBefore(BoxTimeline))
             {
-                ReadPart(ListPart[P], ListPart[P].GetTimelineFrame(ShownPath.GetPartEnd(P)));
+                ReadPart(EarlierPart.Part, EarlierPart.Part.GetTimelineFrame(EarlierPart.EndFrame));
             }
         }
 

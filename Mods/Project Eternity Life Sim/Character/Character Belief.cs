@@ -882,7 +882,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 foreach (PlayerCharacter ActiveCharacter in NearChunk.People)
                 {
-                    if (ActiveCharacter == null || ActiveCharacter == Viewer || ActiveCharacter.CurrentHP <= 0 || ActiveCharacter.DungeonMind != null
+                    if (ActiveCharacter == null || ActiveCharacter == Viewer || ActiveCharacter.CurrentHP <= 0
                         || Vector3.Distance(ViewerPosition, ChunkOrigin.Rebase(ActiveCharacter.Position, NearChunk, Chunk)) > PeopleRadius)
                     {
                         continue;

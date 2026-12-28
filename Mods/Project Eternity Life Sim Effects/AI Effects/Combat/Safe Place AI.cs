@@ -22,12 +22,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Exit = Runner.Position;
             SpellDamageArea FramedArea = Area.InFrame(CombatFrame.FrameOf(Runner));
+            float LargerSpaceUnits = SpellDamageArea.GetLargerSpaceUnits(Runner);
             float ShortestWay = PracticeMath.ToUnits(LongestExitFeet);
             for (int W = 0; W < WayCount; W++)
             {
                 Vector3 Way = GetWay(W * MathHelper.TwoPi / WayCount);
                 float Length = StepUnits;
-                while (Length < ShortestWay && FramedArea.Contains(Runner.Position + Way * Length))
+                while (Length < ShortestWay && FramedArea.ContainsSpaceAt(Runner.Position + Way * Length, LargerSpaceUnits))
                 {
                     Length += StepUnits;
                 }
@@ -77,7 +78,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// <summary>True when nothing stands on the way to the place, nor on it.</summary>
         public static bool IsOpen(PlayerCharacter Runner, Vector3 Place)
         {
-            return RangedCover.HasClearSight(Runner, Place) && !WorldStream.DungeonPlaces.IsFurnished(CombatFrame.FrameOf(Runner), Place);
+            return RangedCover.IsWayOpen(Runner, Place) && !WorldStream.DungeonPlaces.IsFurnished(CombatFrame.FrameOf(Runner), Place);
         }
     }
 }

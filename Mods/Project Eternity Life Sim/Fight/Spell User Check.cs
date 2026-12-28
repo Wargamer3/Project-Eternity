@@ -44,6 +44,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int SharedAttackCount;
         // The check is an attack roll with the weapon of its user, as to help an ally strike.
         public bool UsesAttackRoll;
+        // The check uses the spell attack modifier of its user.
+        public bool UsesSpellAttack;
+        public int SpellAttackModifier;
         // The maneuver takes the creature from where it stands.
         public bool MovesCreature;
         // The circumstance penalty to the check for each size the creature is larger than its user, up to two sizes, or the bonus for each size it is smaller.
@@ -220,7 +223,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private CheckEvent.CheckKinds GetKind()
         {
-            if (UsesAttackRoll)
+            if (UsesAttackRoll || UsesSpellAttack)
             {
                 return CheckEvent.CheckKinds.Attack;
             }
@@ -235,6 +238,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private string GetRollName()
         {
+            if (UsesSpellAttack)
+            {
+                return RollNames.SpellAttack;
+            }
+
             if (UsesAttackRoll)
             {
                 return RollNames.Attack;
@@ -250,6 +258,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private int GetBonus(PlayerCharacter Creature)
         {
+            if (UsesSpellAttack)
+            {
+                return SpellAttackModifier;
+            }
+
             if (UsesAttackRoll)
             {
                 return GetAttackBonus();

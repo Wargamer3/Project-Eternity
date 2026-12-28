@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class MotionTransition
     {
         private readonly ArmatureInstance Armature;
-        private readonly float DurationSeconds;
+        private float DurationSeconds;
         private readonly List<Matrix4x4> ListPose;
         private float ElapsedSeconds;
 
@@ -33,6 +33,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Matrix4x4.Invert(Armature.LogicalNodes[Hips].VisualParent.ModelMatrix, out ToParent);
                 ListPose[Hips] = TurnedHips * ToParent;
             }
+        }
+
+        // A motion longer to get to than most, as one that turns the body over.
+        public void SetDuration(float DurationSeconds)
+        {
+            this.DurationSeconds = DurationSeconds;
         }
 
         public bool IsOver()

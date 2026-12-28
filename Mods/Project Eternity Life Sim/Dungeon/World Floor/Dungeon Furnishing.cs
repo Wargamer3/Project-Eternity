@@ -9,6 +9,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // How far a chest stands from the wall behind it: its lid opens there.
         const float ChestWallGap = 0.21f * PracticeMath.UnitsPerMeter;
+        // How many cells deep the doorway of the stairs is under the open sky.
+        const int EntranceCells = 3;
         static readonly Vector3 WaterLight = new Vector3(0.36f, 0.86f, 0.96f);
         // Next to the lamps, it only tints what is close.
         const float WaterLightIntensity = 0.45f;
@@ -62,11 +64,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             StairsUp.Model = Plan.GetTheme(UpCell).StairsUpModel;
+            if (Floor.GetLand() != null)
+            {
+                if (Floor.EntryLeaves)
+                {
+                    StairsUp = CreateEntrance(DungeonStairs.ExitDoorwayName, UpCell);
+                }
+                else
+                {
+                    StairsUp = CreateEntrance(DungeonStairs.UpDoorwayName, UpCell);
+                }
+            }
 
             if (DownCell != null)
             {
                 // These are taken from their top step, which is their back.
                 StairsDown = CreateFurniture(DungeonStairs.DownName, DownCell, -GetUseDirection(DownCell).ToVector2());
+                if (Floor.GetLand() != null)
+                {
+                    StairsDown = CreateEntrance(DungeonStairs.DownDoorwayName, DownCell);
+                }
             }
 
             foreach (DungeonObject FloorChest in Floor.Objects)
@@ -86,6 +103,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     DicLockByGate.Add(CreateGate(LockedGate, FloorLock.IsOpen), FloorLock);
                 }
             }
+        }
+
+        // Under the open sky, the stairs are in a doorway of their own, like the one on the map. Its front is that of their cell, and it stands on those behind.
+        FurnitureItem CreateEntrance(string Name, DungeonCell StairCell)
+        {
+            Point Front = GetUseDirection(StairCell);
+            FurnitureItem Entrance = CreateFurniture(Name, StairCell, Front.ToVector2());
+            Entrance.Position -= new Vector3(Front.ToVector2() * (Entrance.Length - DungeonKit.CellSize) * 0.5f, 0f);
+            Point Aside = new Point(Front.Y, Front.X);
+            for (int B = 0; B < EntranceCells; B++)
+            {
+                for (int A = -1; A <= 1; A++)
+                {
+                    SetFurnishedCell.Add(Plan.Floor.At(StairCell.X - Front.X * B + Aside.X * A, StairCell.Y - Front.Y * B + Aside.Y * A));
+                }
+            }
+
+            return Entrance;
         }
 
         // The cell people stand on to use the furniture of the cell: across from a wall, and out of the doorways, when there is one like that.

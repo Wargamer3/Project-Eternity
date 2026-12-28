@@ -11,10 +11,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int SmallestRoom = 2;
         const int UsualRoom = 3;
         const int LargestRoom = 4;
-        // On a floor with fewer squares than this from side to side, a group arrives in a room of one square and the others take a share of the floor at most.
+        // On a floor with fewer squares than this from side to side, a group arrives in a room of one square, and the others are closer together and take a share of the floor at most.
         const int UsualFloor = 10;
         const int RoomsAcross = 3;
         const int SquaresPerRoom = 26;
+        const int SquaresPerCloseRoom = 13;
         const int FewestRooms = 4;
         const int MostRooms = 32;
         const int PlaceAttempts = 60;
@@ -46,8 +47,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             FortressGrid Grid = new FortressGrid(Floor, ArrivalCell);
             Rectangle ArrivalSquares = new Rectangle(Grid.GetSquare(ArrivalCell), new Point(1, 1));
+            int RoomShare = SquaresPerCloseRoom;
             if (Math.Min(Grid.ColumnCount, Grid.RowCount) >= UsualFloor)
             {
+                RoomShare = SquaresPerRoom;
                 ArrivalSquares.Inflate(1, 1);
                 ArrivalSquares = Rectangle.Intersect(ArrivalSquares, new Rectangle(0, 0, Grid.ColumnCount, Grid.RowCount));
             }
@@ -55,7 +58,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DigRoom(Floor, Grid.GetCells(ArrivalSquares), Dice);
             DigPlannedRooms(Floor, ListPlannedRoom, Link, DrawnGapCells, FortressGrid.HallCells, Dice);
 
-            int RoomCount = Math.Clamp(Grid.ColumnCount * Grid.RowCount / SquaresPerRoom, FewestRooms, MostRooms);
+            int RoomCount = Math.Clamp(Grid.ColumnCount * Grid.RowCount / RoomShare, FewestRooms, MostRooms);
             for (int R = Floor.Rooms.Count; R < RoomCount; R++)
             {
                 Rectangle Place = FindPlace(Floor, Grid, ChooseSize(Grid.ColumnCount, Dice), ChooseSize(Grid.RowCount, Dice), Dice);
@@ -74,11 +77,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Point Start = LeaveRoom(Floor, Grid, Hall.A, Floor.Rooms[Hall.B].Center, ListWayCell);
             Point End = LeaveRoom(Floor, Grid, Hall.B, Floor.Rooms[Hall.A].Center, ListWayCell);
             List<Point> ListSquare = new FortressHallRoute(Floor, Grid, Start, End, Hall.Shortcut).GetSquares();
-            for (int S = 1; S < ListSquare.Count; S++)
-            {
-                DigCells(Floor, Grid.GetCellsBetween(ListSquare[S - 1], ListSquare[S]));
-            }
-
+            DigSquares(Floor, Grid, ListSquare);
             for (int S = 1; S < ListSquare.Count - 1; S++)
             {
                 Point Heading = ListSquare[S] - ListSquare[S - 1];
@@ -92,6 +91,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             OpenWayIn(Floor, Hall.A, ListWayCell);
             OpenWayIn(Floor, Hall.B, ListWayCell);
+        }
+
+        // From square to square to the nearest one, and straight on from there.
+        public override void DigWayOut(DungeonFloor Floor, int RoomId, Point End, Point Outward, Random Dice)
+        {
+            FortressGrid Grid = GetGrid(Floor);
+            List<Point> ListWayCell = new List<Point>();
+            Point Start = LeaveRoom(Floor, Grid, RoomId, End, ListWayCell);
+            Point LastSquare = Grid.GetNearestClearSquare(End);
+            DigSquares(Floor, Grid, new FortressHallRoute(Floor, Grid, Start, LastSquare, false).GetSquares());
+            DigStraight(Floor, Grid.GetMiddle(LastSquare), End);
+            OpenWayIn(Floor, RoomId, ListWayCell);
         }
 
         // A group arrives in the first room, right under the stairs of the floor above.
@@ -232,12 +243,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Point HallEnd = GetHallEnd(Floor, RoomId, Goal);
             Point NearestSquare = Grid.GetNearestClearSquare(HallEnd);
             ListWayCell.Add(HallEnd);
-            foreach (Point WayCell in new StraightHallRoute(Floor, HallEnd, Grid.GetMiddle(NearestSquare)).GetCells())
+            DigStraight(Floor, HallEnd, Grid.GetMiddle(NearestSquare));
+            return NearestSquare;
+        }
+
+        // A corridor around both cells, off the squares.
+        static void DigStraight(DungeonFloor Floor, Point Start, Point End)
+        {
+            foreach (Point WayCell in new StraightHallRoute(Floor, Start, End).GetCells())
             {
                 DigCells(Floor, new Rectangle(WayCell.X - FortressGrid.HallCells / 2, WayCell.Y - FortressGrid.HallCells / 2, FortressGrid.HallCells, FortressGrid.HallCells));
             }
+        }
 
-            return NearestSquare;
+        static void DigSquares(DungeonFloor Floor, FortressGrid Grid, List<Point> ListSquare)
+        {
+            for (int S = 1; S < ListSquare.Count; S++)
+            {
+                DigCells(Floor, Grid.GetCellsBetween(ListSquare[S - 1], ListSquare[S]));
+            }
         }
 
         static void DigCells(DungeonFloor Floor, Rectangle Cells)

@@ -81,21 +81,13 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             IsInWorld = true;
             StandBesideLeader(true);
             Body.AI.SeedBelief();
-            AIObjective FollowOrder = new AIObjective();
-            FollowOrder.GoalName = FollowSorcererOrder.FollowGoal;
-            FollowOrder.ChosenBehavior = new FollowSorcererOrder(this);
-            FollowOrder.IsStandingOrder = true;
-            Body.Orders.CommitBottom(FollowOrder);
+            KeepWalkingOrder.Give(Body, Way.Walked);
         }
 
         public void LeaveWorld()
         {
             IsInWorld = false;
-            while (Body.Orders.TopObjective() != null)
-            {
-                Body.Orders.PopTopObjective();
-            }
-
+            KeepWalkingOrder.TakeBack(Body);
             Body.SharedMapContex.CurrentMapInfo.Drop(Body);
             MapManager.Physics.Release(Body);
         }

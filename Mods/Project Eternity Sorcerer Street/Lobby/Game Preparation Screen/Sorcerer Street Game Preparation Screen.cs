@@ -184,6 +184,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             base.Update(gameTime);
             if (IsOfflineRoom)
             {
+                // The lobby may not have had the time to finish before the room opened.
+                SorcererStreetPlayerUnlockInventory.LoadInventoryAssetsThisFrame();
                 PendingUnlockScreen.CheckForUnlocks(this);
             }
 

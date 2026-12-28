@@ -18,11 +18,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static ActionPanel Open(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Holder)
         {
-            if (Owner.Session.InDungeon)
-            {
-                return new ActionPanelDungeonEditor(Owner, MapManager, Holder);
-            }
-
             return new ActionPanelWorldEditor(Owner, MapManager, Holder);
         }
 

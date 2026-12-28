@@ -109,6 +109,7 @@ namespace ProjectEternity.Core.Editor
         public const string GUIRootPathSorcererStreetCards = "SorcererStreet/Cards";
         public const string GUIRootPathSorcererStreetCharacters = "SorcererStreet/Characters";
         public const string GUIRootPathSorcererStreetCardsCreatures = "SorcererStreet/Cards/Creatures";
+        public const string GUIRootPathSorcererStreetCardsRaisedCreatures = "SorcererStreet/Cards/Raised Creatures";
         public const string GUIRootPathSorcererStreetCardsItems = "SorcererStreet/Cards/Items";
         public const string GUIRootPathSorcererStreetCardsSpells = "SorcererStreet/Cards/Spells";
         public const string GUIRootPathSorcererStreetSkillChains = "SorcererStreet/Skill Chains";

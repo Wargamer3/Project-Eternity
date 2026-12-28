@@ -26,6 +26,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected Camera3D Camera;
         protected TerrainSorcererStreet ActiveTerrain;
         private bool CursorFollowsMouse;
+        private Vector2 CameraTargetMinimum;
+        private Vector2 CameraTargetMaximum;
 
         public ActionPanelViewMap(SorcererStreetMap Map)
             : base("View Map", Map, true)
@@ -64,11 +66,40 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Camera.LookAtTarget = SourceCamera.LookAtTarget;
             CameraTarget = SourceCamera.LookAtTarget;
             Map.Camera3DOverride = Camera;
+            SetCameraTargetLimits();
 
             Player ActivePlayer = Map.ListPlayer[Map.ActivePlayerIndex];
             Vector3 PlayerPosition = new Vector3(ActivePlayer.GamePiece.X, ActivePlayer.GamePiece.Z, ActivePlayer.GamePiece.Y);
             CursorPosition = GetSelectionViewport().Project(PlayerPosition, Camera.Projection, Camera.View, Matrix.Identity);
             UpdateActiveTerrain();
+        }
+
+        /// <summary>
+        /// The camera keeps its height while it moves, so a land much higher than its target is in the middle of the screen only once the target is behind it.
+        /// </summary>
+        private void SetCameraTargetLimits()
+        {
+            Vector3 ViewDirection = Camera.LookAtTarget - Camera.CameraPosition3D;
+            Vector2 HalfTile = new Vector2(Map.TileSize.X, Map.TileSize.Y) / 2f;
+            CameraTargetMinimum = Vector2.Zero;
+            CameraTargetMaximum = new Vector2(Map.MapSize.X * Map.TileSize.X, Map.MapSize.Y * Map.TileSize.Y);
+
+            foreach (MapLayer ActiveLayer in Map.LayerManager.ListLayer)
+            {
+                foreach (TerrainSorcererStreet Territory in ActiveLayer.ArrayTerrain)
+                {
+                    if (Territory.TerrainTypeIndex == 0)
+                    {
+                        continue;
+                    }
+
+                    float HeightShare = (Territory.WorldPosition.Z - CameraTarget.Y) / ViewDirection.Y;
+                    Vector2 TerritoryCenter = new Vector2(Territory.WorldPosition.X, Territory.WorldPosition.Y) + HalfTile;
+                    Vector2 CenteringTarget = TerritoryCenter - new Vector2(ViewDirection.X, ViewDirection.Z) * HeightShare;
+                    CameraTargetMinimum = Vector2.Min(CameraTargetMinimum, CenteringTarget);
+                    CameraTargetMaximum = Vector2.Max(CameraTargetMaximum, CenteringTarget);
+                }
+            }
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -269,8 +300,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PanRight.Normalize();
             PanDown.Normalize();
             CameraTarget += PanRight * Pan.X + PanDown * Pan.Y;
-            CameraTarget.X = MathHelper.Clamp(CameraTarget.X, 0, Map.MapSize.X * Map.TileSize.X);
-            CameraTarget.Z = MathHelper.Clamp(CameraTarget.Z, 0, Map.MapSize.Y * Map.TileSize.Y);
+            CameraTarget.X = MathHelper.Clamp(CameraTarget.X, CameraTargetMinimum.X, CameraTargetMaximum.X);
+            CameraTarget.Z = MathHelper.Clamp(CameraTarget.Z, CameraTargetMinimum.Y, CameraTargetMaximum.Y);
             SetTarget();
         }
 

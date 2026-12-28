@@ -159,8 +159,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // A companion that lives by its master's life is there while the master stands, except in a fight, where it only comes and goes when it is called or falls.
+        // One a spell keeps in a small space of its own isn't there.
         public bool CanStandBeside(PlayerCharacter Master)
         {
+            if (Creature.ActiveSpells.IsKeptAway())
+            {
+                return false;
+            }
+
             if (!Creature.LivesByMaster())
             {
                 return true;

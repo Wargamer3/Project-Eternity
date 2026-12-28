@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public enum BuildingKind { Wall, Door, Window, Floor, Stairs, Roof, Railing, Beam, OverheadBeam, FlimsyFloor, FlimsyWall }
 
-    internal readonly struct PieceTriangle
+    public readonly struct PieceTriangle
     {
         internal readonly Vector3 A;
         internal readonly Vector3 B;

@@ -29,6 +29,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly Scrollbar RowScrollbar;
         private readonly Rectangle RowListArea;
         public readonly List<string> ListRow;
+        public readonly List<int> ListUnavailableRowIndex;
         public int CursorIndex;
         private int FirstVisibleRowIndex;
         private bool HasEquippedRow;
@@ -40,6 +41,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.fntRow = fntRow;
 
             ListRow = new List<string>();
+            ListUnavailableRowIndex = new List<int>();
 
             float Ratio = Constants.Height / 2160f;
             float ScrollbarX = FrameX + sprFrameTop.Width - ScrollbarMargin;
@@ -128,6 +130,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Color ColorBox = Color.FromNonPremultiplied(204, 204, 204, 255);
             Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
             Color ColorEquipped = Color.FromNonPremultiplied(20, 130, 40, 255);
+            Color ColorUnavailable = Color.FromNonPremultiplied(150, 150, 150, 255);
 
             float DrawX = FrameX * Ratio;
             float DrawY = FrameY * Ratio;
@@ -145,6 +148,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (HasEquippedRow && R == EquippedRowIndex)
                 {
                     ColorRow = ColorEquipped;
+                }
+                else if (ListUnavailableRowIndex.Contains(R))
+                {
+                    ColorRow = ColorUnavailable;
                 }
 
                 g.DrawString(fntRow, ListRow[R], new Vector2(RowTextX * Ratio, RowY + RowHeight * Ratio / 2 - fntRow.LineSpacing / 2), ColorRow);

@@ -107,7 +107,9 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             bool HasWon = Creature.CurrentHP <= 0;
             if (HasWon)
             {
-                PlayingSorcerers.GetSorcerer(Fighter).BeatenCreature = Creature;
+                Sorcerer WinningSorcerer = PlayingSorcerers.GetSorcerer(Fighter);
+                WinningSorcerer.BeatenCreature = Creature;
+                WinningSorcerer.GainExperience(Experience.GetCreatureEXP(Creature.Level, WinningSorcerer.Level));
             }
             else
             {

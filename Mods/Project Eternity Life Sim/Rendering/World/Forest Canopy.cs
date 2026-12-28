@@ -12,18 +12,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class ForestCanopy
     {
         // The cache is derived from chunk data. Each record describes an actual planted tree.
-        const int Format = 12;
+        const int Format = 13;
         const int Magic = 0x3143464C;
         // How much a tree darkens the ground of its cell, per squared height. Set so the average tree of real size shades as the
         // smaller trees of the first forest did.
         const float ShadePerSquaredHeight = 0.00000028f;
-        const int TileSize = 4096;
+        public const int TileSize = 4096;
         public const float DefaultRoofStart = 4600f;
         public const float DefaultRoofEnd = 8800f;
         // Where the canopy roof starts to replace the trees' impostors, and where it has replaced them all. The roof is made to be seen from
         // above: a world watched from the ground moves it farther before it opens, and gives the defaults back when it closes.
         public static float RoofStart = DefaultRoofStart;
         public static float RoofEnd = DefaultRoofEnd;
+        // The same for the land of an open dungeon floor, where people walk: farther than nearly all of it.
+        const float LandRoofStart = 40000f;
+        const float LandRoofEnd = 52000f;
         // How deep the scene draws. Past it, the horizon draws the trees and the roofs with its own projection.
         public const float SceneDepth = 9650f;
         const float HorizonReach = 56000f;
@@ -128,6 +131,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Every saved model's front, side and top impostor views, which the roof reads: color, and normals with exposure.
         static RenderTarget2D CrownColor;
         static RenderTarget2D CrownNormal;
+        // The models the saved trees name by number, and the ones the views above were copied from.
+        static readonly SavedTreeModels SavedModels;
+        static string[] ArrayWarmedModels;
         static LifeSimForestModel[] ArrayTreeModels;
         static ForestCrownFrame[] ArrayCrownFrames;
         static readonly List<ForestTile> ListResident;
@@ -158,6 +164,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RoofScheduler = new ConcurrentExclusiveSchedulerPair(TaskScheduler.Default, 1);
             PendingRoofs = new Queue<RoofPreparation>();
             DicTiles = new Dictionary<long, ForestTile>();
+            SavedModels = new SavedTreeModels();
         }
 
         public static bool Grows(ForestRecipe Recipe, float Height, float Slope)
@@ -226,6 +233,67 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
             }
+        }
+
+        // The trees of a chunk that is not of the map, in its own coordinates.
+        public static void AddTrees(Vector2 ChunkCorner, List<ScatterSpot> ListPlanted)
+        {
+            foreach (ScatterSpot PlantedSpot in ListPlanted)
+            {
+                Tree Planted = new Tree();
+                Planted.Feet = new Vector3(ChunkCorner.X + PlantedSpot.Position.X, PlantedSpot.Position.Z, ChunkCorner.Y + PlantedSpot.Position.Y);
+                Planted.Height = PlantedSpot.Height;
+                Planted.Model = SavedModels.GetNumber(PlantedSpot.Model);
+                Store(Planted);
+            }
+
+            ShadeStale = true;
+        }
+
+        // Every tree between two corners goes, with those of the tiles their crowns hang over.
+        public static void RemoveTiles(Vector2 Min, Vector2 Max)
+        {
+            for (int P = PendingRoofs.Count; P > 0; P--)
+            {
+                RoofPreparation Pending = PendingRoofs.Dequeue();
+                if (IsTileWithin(Pending.Tile, Min, Max))
+                {
+                    Pending.Obsolete = true;
+                }
+                else
+                {
+                    PendingRoofs.Enqueue(Pending);
+                }
+            }
+
+            foreach (ForestTile RemovedTile in new List<ForestTile>(DicTiles.Values))
+            {
+                if (!IsTileWithin(RemovedTile, Min, Max))
+                {
+                    continue;
+                }
+
+                if (ListResident.Remove(RemovedTile))
+                {
+                    RemovedTile.Roof.Dispose();
+                    RemovedTile.Roof = null;
+                }
+
+                if (ListTreeResident.Remove(RemovedTile))
+                {
+                    ReleaseTreeSets(RemovedTile);
+                }
+
+                DicTiles.Remove(WorldStream.Key(RemovedTile.TileX, RemovedTile.TileZ));
+            }
+
+            ListVisible.Clear();
+            ShadeStale = true;
+        }
+
+        static bool IsTileWithin(ForestTile Tile, Vector2 Min, Vector2 Max)
+        {
+            return Tile.TileX >= Cell(Min.X, TileSize) - 1 && Tile.TileX <= Cell(Max.X, TileSize) + 1 && Tile.TileZ >= Cell(Min.Y, TileSize) - 1 && Tile.TileZ <= Cell(Max.Y, TileSize) + 1;
         }
 
         internal static bool TreeSiteOccupied(MapInfo Chunk, Vector2 Site, float LocalX, float LocalZ)
@@ -300,13 +368,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             foreach (ScatterSpot Spot in Chunk.Scatter)
             {
-                int Model = Array.IndexOf(ForestScatter.ArrayDetailedTrees, Spot.Model);
+                int Model = GetSavedModel(Chunk, Spot);
                 if (Model >= 0)
                 {
                     Store(new Tree { Feet = new Vector3(Start.X + Spot.Position.X, Spot.Position.Z, Start.Y + Spot.Position.Y), Height = Spot.Height, Model = Model });
                 }
             }
             ShadeStale = true;
+        }
+
+        // Whether the tree stands where someone planted it. The buildings around a planted tree do not clear it away.
+        static bool IsPlantedByHand(MapInfo Chunk, ScatterSpot Spot)
+        {
+            return Chunk.Forest != null && Chunk.Forest.TreeEdits.ContainsKey(new Vector2(Spot.Position.X, Spot.Position.Y));
+        }
+
+        // The number of the model of a chunk's tree, or -1 when the distant forest does not draw it.
+        static int GetSavedModel(MapInfo Chunk, ScatterSpot Spot)
+        {
+            if (IsPlantedByHand(Chunk, Spot))
+            {
+                return SavedModels.AddPlanted(Spot.Model);
+            }
+
+            return SavedModels.GetNumber(Spot.Model);
+        }
+
+        // Whether the distant forest draws the trees of this model.
+        public static bool IsSavedModel(string Model)
+        {
+            return SavedModels.GetNumber(Model) >= 0;
         }
 
         internal static void UpdateSavedClearance(WorldSlot Slot, MapInfo Chunk)
@@ -330,6 +421,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ShadeStale = true;
             Landscape = Slot;
             Clearance = new ForestClearance();
+            SavedModels.Reset();
             if (Slot == null || string.IsNullOrEmpty(Slot.Folder))
             {
                 return;
@@ -343,7 +435,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         int Count = Reader.ReadInt32();
                         int Footprints = Reader.ReadInt32();
-                        if (Count >= 0 && Footprints >= 0 && Length == 16L + Count * 20L + Footprints * 28L)
+                        if (Count >= 0 && Footprints >= 0 && SavedModels.Read(Reader) && Length == Reader.BaseStream.Position + Count * 20L + Footprints * 28L)
                         {
                             for (int T = 0; T < Count; T++)
                             {
@@ -359,7 +451,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
             }
+
+            SavedModels.Reset();
             Gather(Slot);
+        }
+
+        static void StoreAndWrite(BinaryWriter Writer, Tree Planted)
+        {
+            Store(Planted);
+            Writer.Write(Planted.Feet.X);
+            Writer.Write(Planted.Feet.Y);
+            Writer.Write(Planted.Feet.Z);
+            Writer.Write(Planted.Height);
+            Writer.Write(Planted.Model);
         }
 
         static void Gather(WorldSlot Slot)
@@ -374,6 +478,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Done = 0;
             int Count = 0;
             List<Tree> ListTrees = new List<Tree>();
+            List<Tree> ListHandPlanted = new List<Tree>();
             LotWorld Lots = new LotWorld();
             if (File.Exists(Slot.LotsPath))
             {
@@ -413,12 +518,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                                 Tree Planted = new Tree();
                                 Planted.Feet = new Vector3(X * Slot.ChunkSize + PlantedSpot.Position.X, PlantedSpot.Position.Z, Z * Slot.ChunkSize + PlantedSpot.Position.Y);
                                 Planted.Height = PlantedSpot.Height;
-                                Planted.Model = Array.IndexOf(ForestScatter.ArrayDetailedTrees, PlantedSpot.Model);
-                                ListTrees.Add(Planted);
+                                Planted.Model = GetSavedModel(Chunk, PlantedSpot);
+                                if (Planted.Model < 0)
+                                {
+                                    continue;
+                                }
+
+                                if (IsPlantedByHand(Chunk, PlantedSpot))
+                                {
+                                    ListHandPlanted.Add(Planted);
+                                }
+                                else
+                                {
+                                    ListTrees.Add(Planted);
+                                }
                             }
                         }
                     }
 
+                    SavedModels.Write(Writer);
                     // A later file may own a bridge approach or building that extends over this tree.
                     foreach (Tree Planted in ListTrees)
                     {
@@ -426,14 +544,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         {
                             continue;
                         }
-                        Store(Planted);
-                        Writer.Write(Planted.Feet.X);
-                        Writer.Write(Planted.Feet.Y);
-                        Writer.Write(Planted.Feet.Z);
-                        Writer.Write(Planted.Height);
-                        Writer.Write(Planted.Model);
+                        StoreAndWrite(Writer, Planted);
                         Count++;
                     }
+
+                    foreach (Tree Planted in ListHandPlanted)
+                    {
+                        StoreAndWrite(Writer, Planted);
+                        Count++;
+                    }
+
                     Clearance.Write(Writer);
                     Writer.BaseStream.Position = 8;
                     Writer.Write(Count);
@@ -599,7 +719,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void Warm(GraphicsDevice Device)
         {
-            if (DicTiles.Count == 0 || (CrownColor != null && !CrownColor.IsDisposed && CrownColor.GraphicsDevice == Device))
+            if (DicTiles.Count == 0 || (CrownColor != null && !CrownColor.IsDisposed && CrownColor.GraphicsDevice == Device && ArrayWarmedModels == SavedModels.ArrayModel))
             {
                 return;
             }
@@ -612,16 +732,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ReleaseRoofs();
                 ReleaseTreeSets();
             }
-            int Models = ForestScatter.ArrayDetailedTrees.Length;
+            ArrayWarmedModels = SavedModels.ArrayModel;
+            int Models = ArrayWarmedModels.Length;
             ArrayTreeModels = new LifeSimForestModel[Models];
             ArrayCrownFrames = new ForestCrownFrame[Models];
             // Each model captures its impostor while it loads.
             for (int M = 0; M < Models; M++)
             {
-                LifeSimForestModel TreeModel = ForestScatter.TreeModel(Device, ForestScatter.ArrayDetailedTrees[M]);
+                LifeSimForestModel TreeModel = ForestScatter.TreeModel(Device, ArrayWarmedModels[M]);
                 ArrayTreeModels[M] = TreeModel;
                 // A model without views keeps the frame of a tree standing in a sphere as tall as the tree. Its roof stays empty.
-                float ModelHeight = ForestScatter.GetModelHeight(ForestScatter.ArrayDetailedTrees[M]);
+                float ModelHeight = ForestScatter.GetModelHeight(ArrayWarmedModels[M]);
                 float CrownRadius = 0f;
                 Vector3 ViewCenter = new Vector3(0f, ModelHeight * 0.5f, 0f);
                 float ViewRadius = ModelHeight * 0.5f;
@@ -734,6 +855,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DrawRoofs(Device, View, Projection, Origin, FogStart, FogSpan, FogTint, HorizonReach, true);
         }
 
+        // Where the roofs start to replace the trees and where they have replaced them all, for the eye being drawn.
+        public static Vector2 GetRoofRange()
+        {
+            if (LandscapeView.Landscape != null)
+            {
+                return new Vector2(LandRoofStart, LandRoofEnd);
+            }
+
+            return new Vector2(RoofStart, RoofEnd);
+        }
+
         // The canopy draws its saved trees: the world it saved is the one streaming.
         public static bool DrawsSavedTrees()
         {
@@ -783,7 +915,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             foreach (ScatterSpot LiveTree in Chunk.Scatter)
             {
-                int Model = Array.IndexOf(ForestScatter.ArrayDetailedTrees, LiveTree.Model);
+                int Model = SavedModels.GetNumber(LiveTree.Model);
                 if (Model >= 0)
                 {
                     Vector3 Feet = new Vector3(Origin.X + LiveTree.Position.X, LiveTree.Position.Z, Origin.Y + LiveTree.Position.Y);
@@ -911,6 +1043,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 Eye = Camera.Translation - Origin;
             BoundingFrustum Sight = new BoundingFrustum(Matrix.CreateTranslation(Origin) * View * Projection);
             ListVisible.Clear();
+            Vector2 RoofRange = GetRoofRange();
             RoofFrame++;
             UploadPreparedRoofs(Device);
             int NewRoofs = 0;
@@ -929,7 +1062,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                     Vector3 Half = (Tile.Bounds.Max - Tile.Bounds.Min) * 0.5f;
                     float Farthest = Vector3.Distance(Eye, Tile.Bounds.Min + Half) + Half.Length();
-                    if (Farthest <= RoofStart || (Horizon && Vector3.Dot(Tile.Bounds.Min + Half - Eye, Camera.Forward) + Half.Length() < SceneDepth))
+                    if (Farthest <= RoofRange.X || (Horizon && Vector3.Dot(Tile.Bounds.Min + Half - Eye, Camera.Forward) + Half.Length() < SceneDepth))
                     {
                         continue;
                     }
@@ -963,7 +1096,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 RoofEffect.Parameters["MinimumDepth"].SetValue(MinimumDepth);
                 RoofEffect.Parameters["Reach"].SetValue(HorizonReach);
-                RoofEffect.Parameters["Transition"].SetValue(new Vector2(RoofStart, RoofEnd));
+                RoofEffect.Parameters["Transition"].SetValue(RoofRange);
                 // The same light PrepareWind gives the trees' impostors.
                 RoofEffect.Parameters["SunDir"].SetValue(SkyDraw.KeyDirection);
                 RoofEffect.Parameters["SunColor"].SetValue(SkyDraw.KeyColor);

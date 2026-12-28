@@ -12,6 +12,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string DefeatNote = "PARTY DEFEATED - Rescued to the surface at 1 HP. Rest or switch characters.";
 
         public readonly List<PlayerCharacter> Assigned;
+        // Those that follow the orders of the player in a fight without being one of the characters it plays, as a creature that goes with one of them.
+        public readonly List<PlayerCharacter> ListFollower;
         public bool AdminOpen;
         // The world editor the admin menu opened last, for RemoteControlServer, which checks it is still among the player's panels.
         public ActionPanelWorldEditor OpenedWorldEditor;
@@ -27,17 +29,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         int purse = 2000;
         public HouseholdState Home;
         public string HouseholdId = HouseholdState.Id;
-        public bool InDungeon;
-        internal DungeonRun EnteredDungeon;
-        public int DungeonAimX;
-        public int DungeonAimY;
-        public Vector3 DungeonCursorPosition;
-        public PlayerCharacter DungeonAimTarget;
         public int Seat;
         public string PartyId = "";
         public PlayerOverseer User;
 
-        public bool Hop;
         public PlayerCharacter InformationCharacter
         {
             get
@@ -83,35 +78,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public PlaySession()
         {
             Assigned = new List<PlayerCharacter>();
+            ListFollower = new List<PlayerCharacter>();
         }
 
-
-        public bool SynchronizeDungeonReturn(DungeonRun Run)
+        // Everyone the player gives orders to in a fight, its characters first.
+        public List<PlayerCharacter> GetOrderedGroup()
         {
-            if (!InDungeon || Run == null || Run.FloorOf.ContainsKey(PartyId))
-            {
-                return false;
-            }
-        
-            InDungeon = false;
-            DungeonAimTarget = null;
-            DungeonAimX = 0;
-            DungeonAimY = 0;
-            DungeonCursorPosition = Vector3.Zero;
-            Hop = false;
-            if (Run.TakeRescueNotice(PartyId))
-            {
-                PracticeNote = DefeatNote;
-            }
-            else if (WorldStream.DungeonPlaces.GetPlaceOf(Controlled) != null)
-            {
-                PracticeNote = "";
-            }
-            else
-            {
-                PracticeNote = "Returned to the surface.";
-            }
-            return true;
+            List<PlayerCharacter> ListMember = new List<PlayerCharacter>(Assigned);
+            ListMember.AddRange(ListFollower);
+            return ListMember;
         }
 
         public void ApplyKey(Keys Key)
@@ -295,7 +270,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
             PlayerCharacter Member = Assigned[OneBased - 1];
-            if (User != null && !InDungeon)
+            if (User != null)
             {
                 if (Member.Movement.ResidentChunk == null)
                 {
@@ -337,12 +312,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool Jump()
         {
-            if (InDungeon)
-            {
-                Hop = true;
-                return true;
-            }
-
             if (Controlled == null)
             {
                 return false;
@@ -353,15 +322,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Controlled.Movement.Parkour.Cancel("Released by player");
                 return true;
             }
+
+            // It jumps as soon as the roll or the slide it is in lets it, and gets up from the ground.
+            if (Controlled.Movement.GroundMoves.IsBusy())
+            {
+                Controlled.Movement.GroundMoves.AskToJump();
+                return true;
+            }
+
             if (Controlled.Movement.WallRun.Active)
             {
                 return Controlled.Movement.Jump();
             }
-            if (Controlled.Movement.StartParkour())
+            if (Controlled.Movement.StartParkour() || Controlled.Movement.GroundMoves.Mount() || Controlled.Movement.Jump())
             {
                 return true;
             }
-            return Controlled.Movement.Jump();
+
+            // Pressed a little before it lands.
+            Controlled.Movement.GroundMoves.AskToJump();
+            return false;
         }
 
         public void BeginPractice(PlayerCharacter Who, FurnitureItem Dummy)
@@ -464,7 +444,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             // A player that drives its own character in a real-time fight keeps its view behind it (ActionPanelOverworldEncounterAction).
-            bool Now = !InDungeon && HasFight(Who) && !ActionCombat.HasPlayer(Who);
+            bool Now = HasFight(Who) && !ActionCombat.HasPlayer(Who);
             if (Now && !Fighting)
             {
                 if (View == CameraStyle.Free)

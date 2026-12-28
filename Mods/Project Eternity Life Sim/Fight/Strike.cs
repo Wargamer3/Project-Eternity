@@ -727,6 +727,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             float Distance = Vector3.Distance(Origin, CombatFrame.PositionIn(Target, OriginFrame));
+            if (Ranged)
+            {
+                Distance = Field.GetShotDistance(Attacker, Target, Distance);
+            }
+
             float FixedRangeFeet = AreaReachFeet;
             if (FixedRangeFeet <= 0f && ThrownWeapon == null)
             {
@@ -927,6 +932,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Roll.RaiseCircumstancePenalty(Cover.ThrownWeaponPenalty);
             }
+            if (Ranged)
+            {
+                Roll.RaiseCircumstancePenalty(Cover.WeaponShotPenalty);
+            }
             Roll.RaiseCircumstanceDamageBonus(Attacker.ActiveSpells.GetBonus("Circumstance", "Damage"));
             Roll.CircumstanceDamageBonus -= ConditionRules.GetCircumstancePenaltyAgainst(Attacker, Target, "Damage");
             Roll.RaiseStatusDamageBonus(Math.Max(Attacker.ActiveSpells.GetBonus("Status", "Damage"), Attacker.ActiveSpells.GetBonusAgainst("Status", "Damage", Target)));
@@ -1096,7 +1105,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             // The target of a creature that Strikes from hiding stays off-guard against this Strike, set as it was prepared. The attacker is observed after it.
             Field.Awareness.RevealActing(Field, Attacker);
-            if (FightRoll.FailsAttackFlatCheck(Field, Attacker, Target, Roll, Context.Ranged))
+            if (!Context.Reactions.IgnoresHindrances() && FightRoll.FailsAttackFlatCheck(Field, Attacker, Target, Roll, Context.Ranged))
             {
                 if (!Context.Hold && !Roll.HoldPenalty)
                 {
@@ -1126,6 +1135,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 ConditionRules.EndConditionsAfterAttackRoll(Attacker);
                 ConditionRules.EndConditionsAfterAttackAgainst(Attacker, Target);
+                if (!Context.Ranged)
+                {
+                    Target.ActiveSpells.PlayStoppedAttackMoments(Field, Attacker);
+                }
+
                 return false;
             }
 
@@ -1187,12 +1201,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             // A spell can have the attacker's next attack ignore its circumstance penalties, and give it a fortune, which ends the spell.
-            if (Attacker.ActiveSpells.IgnoresAttackHindrances())
+            if (Attacker.ActiveSpells.IgnoresAttackHindrances() || Context.Reactions.IgnoresHindrances())
             {
                 Roll.CircumstancePenalty = 0;
             }
 
-            bool HasSpellFortune = !Context.UsesFortune && Attacker.ActiveSpells.UseRollFortune(RollNames.Attack, HasMisfortune);
+            bool HasSpellFortune = !Context.UsesFortune && (Context.Reactions.GivesFortune() || Attacker.ActiveSpells.UseRollFortune(RollNames.Attack, HasMisfortune));
             if (HasMisfortune != (Context.UsesFortune || HasSpellFortune))
             {
                 FateTwist Twist = FateTwist.Offer(Attacker, HasMisfortune);
@@ -1231,6 +1245,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            Context.Natural = Attacker.ActiveSpells.LimitNatural(RollNames.Attack, Context.Natural);
             Context.NaturalBeforeDefense = Context.Natural;
             Context.Degree = Context.GetDegree();
             ConditionRules.EndConditionsAfterAttackRoll(Attacker);

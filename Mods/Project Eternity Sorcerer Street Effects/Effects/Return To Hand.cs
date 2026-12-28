@@ -127,7 +127,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return null;
                 }
 
-                Owner.ListCardInHand.Add(new CreatureCard(Params.Map.LastDestroyedCreaturePath, Params.Map.Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget));
+                Owner.ListCardInHand.Add(Card.FromType(CreatureCard.CreatureCardType, Params.Map.LastDestroyedCreaturePath, Params.Map.Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget));
                 return "Return Last Destroyed Creature";
             }
 

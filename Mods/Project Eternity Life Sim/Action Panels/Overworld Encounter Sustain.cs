@@ -107,7 +107,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Text += " Its effect happens again on the creatures it affects.";
             }
 
-            if (SustainedSpell.SustainRules.ZoneMoveFeet > 0)
+            if (SustainedSpell.SustainRules.MovesZone(SustainChoice))
             {
                 Text += " Its area moves up to " + SustainedSpell.SustainRules.ZoneMoveFeet + " feet.";
             }

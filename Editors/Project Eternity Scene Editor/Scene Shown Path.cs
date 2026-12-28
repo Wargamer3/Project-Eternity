@@ -284,6 +284,25 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
+        /// Whether a QTE is judged with a later one of its group, which shows the success or the failure for both.
+        /// </summary>
+        public bool IsJudgedLater(SceneButtonPrompt Prompt)
+        {
+            bool PassedPrompt = false;
+            foreach (SceneButtonPrompt OrderedPrompt in GetButtonPrompts(GetHolder(GetAskingTimeline(Prompt.ListAnswer[0]))))
+            {
+                if (PassedPrompt && Prompt.Group.Length > 0 && OrderedPrompt.Group == Prompt.Group)
+                {
+                    return true;
+                }
+
+                PassedPrompt |= OrderedPrompt == Prompt;
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// The dialogue or the button an answer is one of. Its frames are those of the timeline that asks, and can go past its end.
         /// </summary>
         public SceneChoice GetQuestion(SceneAnswer Answer)
@@ -820,6 +839,19 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
+        /// The same path without any answer to the question of that one, without showing it.
+        /// </summary>
+        public SceneShownPath CreatePathWithout(SceneAnswer Answer)
+        {
+            SceneShownPath OtherPath = new SceneShownPath(_Scene);
+            OtherPath.SetShownAnswer.UnionWith(SetShownAnswer);
+            OtherPath.SetShownAnswer.ExceptWith(GetQuestion(Answer).ListAnswer);
+            OtherPath.ListStoryAnswer.AddRange(ListStoryAnswer);
+            OtherPath.CreateRoute();
+            return OtherPath;
+        }
+
+        /// <summary>
         /// The shown route when it goes through a box, or the one it becomes once that box is selected, without selecting it.
         /// </summary>
         public CinematicScene GetRouteTo(SceneBox Box)
@@ -898,17 +930,139 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
+        /// The parts of a route in the order they play, then those of what its answers play while it goes on.
+        /// </summary>
+        public static List<SceneShownPart> GetParts(CinematicScene Route)
+        {
+            List<SceneShownPart> ListShownPart = new List<SceneShownPart>();
+            AddParts(ListShownPart, Route.GetRouteParts(), 0, Route.FrameCount);
+            foreach (SceneLayer PlayedLayer in Route.ListLayer)
+            {
+                AddParts(ListShownPart, PlayedLayer.Timeline.GetRouteParts(), PlayedLayer.StartFrame, PlayedLayer.EndFrame);
+            }
+
+            return ListShownPart;
+        }
+
+        private static void AddParts(List<SceneShownPart> ListShownPart, List<SceneRoutePart> ListPart, int StartFrame, int EndFrame)
+        {
+            for (int P = 0; P < ListPart.Count; P++)
+            {
+                SceneRoutePart AddedPart = ListPart[P];
+                int PartFrame = StartFrame + AddedPart.Frame;
+                int PartEnd = EndFrame;
+                if (P + 1 < ListPart.Count)
+                {
+                    PartEnd = Math.Min(EndFrame, StartFrame + ListPart[P + 1].Frame);
+                }
+
+                // The end of the scene can leave out the last boxes of what plays over it.
+                if (PartFrame < PartEnd)
+                {
+                    ListShownPart.Add(new SceneShownPart(new SceneRoutePart(AddedPart.Timeline, AddedPart.TimelineFrame, AddedPart.StartFrame, PartFrame), PartEnd));
+                }
+            }
+        }
+
+        /// <summary>
+        /// What an answer plays while a route goes on; null when it holds the scene, or when the route doesn't go through it.
+        /// </summary>
+        public static SceneLayer GetLayer(CinematicScene Route, SceneAnswer Answer)
+        {
+            foreach (SceneLayer PlayedLayer in Route.ListLayer)
+            {
+                if (PlayedLayer.Answer == Answer)
+                {
+                    return PlayedLayer;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The part that takes the edits on a frame of a route: that of the open answer while it plays over the scene, or else that of the scene.
+        /// </summary>
+        public SceneRoutePart GetEditedPart(CinematicScene Route, int RouteFrame)
+        {
+            return GetPartOver(Route, _OpenAnswer, RouteFrame);
+        }
+
+        /// <summary>
+        /// The part on a frame of the route that stays with a timeline: what an answer plays over the scene doesn't mix with the scene.
+        /// </summary>
+        public SceneRoutePart GetPartBeside(CinematicScene Timeline, int RouteFrame)
+        {
+            return GetPartOver(_Route, GetAnswer(Timeline), RouteFrame);
+        }
+
+        private static SceneRoutePart GetPartOver(CinematicScene Route, SceneAnswer Answer, int RouteFrame)
+        {
+            SceneLayer PlayedLayer = GetLayer(Route, Answer);
+            if (PlayedLayer == null || !PlayedLayer.Covers(RouteFrame))
+            {
+                return Route.GetRoutePart(RouteFrame);
+            }
+
+            SceneRoutePart LayerPart = PlayedLayer.Timeline.GetRoutePart(RouteFrame - PlayedLayer.StartFrame);
+            return new SceneRoutePart(LayerPart.Timeline, LayerPart.TimelineFrame, LayerPart.StartFrame, PlayedLayer.StartFrame + LayerPart.Frame);
+        }
+
+        /// <summary>
+        /// The closest frame of the route an entry of a timeline can go to: those of an answer that plays over the scene stay in it.
+        /// </summary>
+        public int KeepWithTimeline(CinematicScene Timeline, int RouteFrame)
+        {
+            SceneLayer PlayedLayer = GetLayer(_Route, GetAnswer(Timeline));
+            if (PlayedLayer == null)
+            {
+                return RouteFrame;
+            }
+
+            return Math.Clamp(RouteFrame, PlayedLayer.StartFrame, PlayedLayer.EndFrame - 1);
+        }
+
+        /// <summary>
+        /// What the route plays before a box: the parts of the scene until then, and the boxes before it in its answer.
+        /// </summary>
+        public List<SceneShownPart> GetPartsBefore(CinematicScene BoxTimeline)
+        {
+            List<SceneShownPart> ListEarlierPart = new List<SceneShownPart>();
+            SceneLayer PlayedLayer = GetLayer(_Route, GetAnswer(BoxTimeline));
+            foreach (SceneRoutePart ScenePart in _Route.GetRouteParts())
+            {
+                if (ScenePart.Timeline == BoxTimeline)
+                {
+                    return ListEarlierPart;
+                }
+
+                if (PlayedLayer == null || ScenePart.Frame < PlayedLayer.StartFrame)
+                {
+                    ListEarlierPart.Add(new SceneShownPart(ScenePart, GetPartEnd(_Route.GetRouteParts().IndexOf(ScenePart))));
+                }
+            }
+
+            if (PlayedLayer != null)
+            {
+                SceneShownPart LastPart = ListEarlierPart[ListEarlierPart.Count - 1];
+                ListEarlierPart[ListEarlierPart.Count - 1] = new SceneShownPart(LastPart.Part, PlayedLayer.StartFrame);
+                AddParts(ListEarlierPart, PlayedLayer.Timeline.GetRouteParts(), PlayedLayer.StartFrame, PlayedLayer.StartFrame + PlayedLayer.Timeline.GetRouteFrame(BoxTimeline, 0));
+            }
+
+            return ListEarlierPart;
+        }
+
+        /// <summary>
         /// The frame of a timeline shown on a route frame, or the last one shown before it.
         /// </summary>
         public int GetNearestFrame(CinematicScene Timeline, int RouteFrame)
         {
-            List<SceneRoutePart> ListPart = _Route.GetRouteParts();
             int NearestFrame = 0;
-            for (int P = 0; P < ListPart.Count; P++)
+            foreach (SceneShownPart ShownPart in GetParts(_Route))
             {
-                if (ListPart[P].Timeline == Timeline && ListPart[P].Frame <= RouteFrame)
+                if (ShownPart.Part.Timeline == Timeline && ShownPart.Part.Frame <= RouteFrame)
                 {
-                    NearestFrame = ListPart[P].GetTimelineFrame(Math.Min(RouteFrame, GetPartEnd(P) - 1));
+                    NearestFrame = ShownPart.Part.GetTimelineFrame(Math.Min(RouteFrame, ShownPart.EndFrame - 1));
                 }
             }
 
@@ -917,10 +1071,16 @@ namespace ProjectEternity.Editors.SceneEditor
 
         /// <summary>
         /// The frames of the route something takes that starts on a frame of a timeline and lasts that long there. The answers given meanwhile play before the rest of it;
-        /// after one that leaves the scene, it goes on to the end.
+        /// after one that leaves the scene, it goes on to the end. What starts in an answer that plays over the scene ends with it.
         /// </summary>
         public int GetRouteLength(CinematicScene Timeline, int TimelineFrame, int Length)
         {
+            SceneLayer PlayedLayer = GetLayer(_Route, GetAnswer(Timeline));
+            if (PlayedLayer != null)
+            {
+                return Math.Min(Length, PlayedLayer.EndFrame - _Route.GetRouteFrame(Timeline, TimelineFrame));
+            }
+
             HashSet<SceneAnswer> SetEarlierAnswer = GetAnswersTo(Timeline);
             List<SceneRoutePart> ListPart = _Route.GetRouteParts();
             int RouteStart = _Route.GetRouteFrame(Timeline, TimelineFrame);
@@ -951,12 +1111,15 @@ namespace ProjectEternity.Editors.SceneEditor
         /// </summary>
         public bool FollowsSameParts(CinematicScene OtherRoute)
         {
-            List<SceneRoutePart> ListPart = _Route.GetRouteParts();
-            List<SceneRoutePart> ListOtherPart = OtherRoute.GetRouteParts();
+            List<SceneShownPart> ListPart = GetParts(_Route);
+            List<SceneShownPart> ListOtherPart = GetParts(OtherRoute);
             bool SameParts = ListPart.Count == ListOtherPart.Count && _Route.FrameCount == OtherRoute.FrameCount;
             for (int P = 0; P < ListPart.Count && SameParts; P++)
             {
-                SameParts = ListPart[P].Timeline == ListOtherPart[P].Timeline && ListPart[P].TimelineFrame == ListOtherPart[P].TimelineFrame && ListPart[P].Frame == ListOtherPart[P].Frame;
+                SceneRoutePart Part = ListPart[P].Part;
+                SceneRoutePart OtherPart = ListOtherPart[P].Part;
+                bool SameFrames = Part.TimelineFrame == OtherPart.TimelineFrame && Part.Frame == OtherPart.Frame && ListPart[P].EndFrame == ListOtherPart[P].EndFrame;
+                SameParts = Part.Timeline == OtherPart.Timeline && SameFrames;
             }
 
             return SameParts;
@@ -981,7 +1144,7 @@ namespace ProjectEternity.Editors.SceneEditor
         /// </summary>
         public string DescribeFrame(int RouteFrame)
         {
-            SceneRoutePart FramePart = _Route.GetRoutePart(RouteFrame);
+            SceneRoutePart FramePart = GetEditedPart(_Route, RouteFrame);
             SceneAnswer PartAnswer = GetAnswer(FramePart.Timeline);
             string FrameName = GetHolderFrame(FramePart.Timeline, FramePart.GetTimelineFrame(RouteFrame)).ToString();
             if (PartAnswer != null)

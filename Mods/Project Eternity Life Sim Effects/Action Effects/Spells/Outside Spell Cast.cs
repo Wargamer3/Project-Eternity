@@ -112,7 +112,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool CanTarget(PlayerCharacter Creature)
         {
             PlayerCharacter SpellUser = SpellToCast.SpellUser;
-            if (Creature.Combat.Dead || Creature.Combat.CombatEncounter != null)
+            if ((Creature.Combat.Dead && !SpellToCast.RaisesDead(ActionsSpent)) || Creature.Combat.CombatEncounter != null)
             {
                 return false;
             }

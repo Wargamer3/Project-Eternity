@@ -25,6 +25,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly bool IsTeleport;
         // The chooser must see the space, as one it teleports to.
         public readonly bool NeedsSight;
+        // The action of a being that points there. Null when a creature or a zone goes there.
+        public readonly IncarnateAction PointedAction;
         public bool Answered;
         public bool HasDestination;
         // In the frame of the chooser's chunk.
@@ -57,6 +59,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             : this(Chooser, Prompt, Origin, DistanceFeet, TeleportedCreature, true, false)
         {
             IsTeleport = true;
+        }
+
+        public SpaceChoice(PlayerCharacter Chooser, string Prompt, Vector3 Origin, int DistanceFeet, IncarnateAction PointedAction)
+            : this(Chooser, Prompt, Origin, DistanceFeet, false)
+        {
+            this.PointedAction = PointedAction;
         }
 
         // The creature that takes the space.

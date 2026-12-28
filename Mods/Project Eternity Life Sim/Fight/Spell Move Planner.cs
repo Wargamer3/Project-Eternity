@@ -49,9 +49,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            foreach (PlayerCharacter AffectedCreature in ListAffectedCreature)
+            List<PlayerCharacter> ListMover = ListAffectedCreature;
+            if (MoveRules.Mover == GrantedMoveRules.Movers.Images)
             {
-                AddFor(AffectedCreature, MoveRules);
+                ListMover = SpellImages.GetImagesOf(SourceSpell.SpellUser);
+            }
+
+            foreach (PlayerCharacter MovedCreature in ListMover)
+            {
+                AddFor(MovedCreature, MoveRules);
             }
         }
 

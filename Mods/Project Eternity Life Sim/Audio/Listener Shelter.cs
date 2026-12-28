@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // How open to the sky the listener stands: 1 outdoors, IndoorLevel under a roof. It eases between the two, so walking
+    // How open to the sky the listener stands: 1 outdoors, IndoorLevel under a roof, 0 in a dungeon. It eases between them, so walking
     // through a door muffles the rain and thunder over a moment instead of at once.
     public class ListenerShelter
     {
@@ -15,13 +15,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         bool IsUnderRoof;
         float Openness = 1f;
 
-        public void Advance(Vector3 ListenerPosition, float Seconds)
+        public void Advance(Vector3 ListenerPosition, bool IsInDungeon, float Seconds)
         {
             IsUnderRoof = WeatherDraw.IsCoveredAbove(ListenerPosition.X, ListenerPosition.Z, ListenerPosition.Y + CeilingClearance);
             float TargetOpenness = 1f;
             if (IsUnderRoof)
             {
                 TargetOpenness = IndoorLevel;
+            }
+
+            if (IsInDungeon)
+            {
+                TargetOpenness = 0f;
             }
 
             float Step = (1f - IndoorLevel) * Seconds / FadeSeconds;

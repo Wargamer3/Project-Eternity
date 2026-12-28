@@ -106,7 +106,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     SpellOutcomeRules.GrantTemporaryImmunity(ShieldSpell.SpellUser, GetRecastKey(ShieldSpell.CastSpell), RaisedShield.RecastDelayRounds, 0d);
                 }
 
-                ShieldSpell.SpellUser.ActiveSpells.EndSpell(ShieldSpell);
+                if (RaisedShield.StandsByItself)
+                {
+                    ShieldSpell.SpellUser.ActiveSpells.EndForCreature(ShieldSpell, Defender);
+                }
+                else
+                {
+                    ShieldSpell.SpellUser.ActiveSpells.EndSpell(ShieldSpell);
+                }
             }
         }
 

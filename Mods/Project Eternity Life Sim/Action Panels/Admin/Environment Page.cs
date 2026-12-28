@@ -19,6 +19,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal readonly WeatherEditor Weather;
         // The sea panel, opened beside the Sky button.
         internal readonly SeaColorEditor Sea;
+        // The grass panel, opened under the sea's button.
+        internal readonly MeadowEditor Meadows;
         public BakeScopes Scope;
         // The building shown in Scene, for the Scene building scope, or null.
         public Structure SceneBuilding;
@@ -45,6 +47,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.WorldZones = WorldZones;
             Weather = new WeatherEditor(WorldZones, History);
             Sea = new SeaColorEditor(History);
+            Meadows = new MeadowEditor(History);
             Preview = new DayPreview();
             PendingBake = -1;
             ListScope = new List<Structure>();

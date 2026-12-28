@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     Particles.DrawOnSquares(g, Shader, "Splash", ShownValues.Rain, RainMovement);
                 }
-                Particles.DrawInAir(g, Shader, "Rain", ShownValues.Rain, RainMovement);
+                Particles.DrawRain(g, Shader, ShownValues.Rain, RainMovement);
             }
             if (ShownValues.Snow > 0)
             {

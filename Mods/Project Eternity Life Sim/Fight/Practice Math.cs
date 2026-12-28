@@ -607,9 +607,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Total = Roll.FlatBonus + Roll.DamageAbility + Roll.ExtraDamage + Roll.WeaponSpecializationDamage + Roll.CircumstanceDamageBonus + Roll.StatusDamageBonus;
             List<int> ListFace = new List<int>();
             Roll.WeaponDiceDamage = 0;
+            ListFace.AddRange(RollWeaponDice(Roll, Rolls));
             for (int I = 0; I < Roll.DiceCount; I++)
             {
-                ListFace.Add(RollDie(Roll, Roll.DiceFaces, I, Rolls));
                 Total += ListFace[I];
                 if (I < Roll.WeaponDiceCount)
                 {
@@ -900,6 +900,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 FightRoll.RunDamage(Roll.Weapon.ListTraits, Roll);
             }
+        }
+
+        // The dice of the weapon. A spell can have them rolled twice, and one of the two rolls kept.
+        private static List<int> RollWeaponDice(StrikeRoll Roll, int[] Rolls)
+        {
+            List<int> ListFace = new List<int>();
+            int Total = 0;
+            for (int I = 0; I < Roll.DiceCount; I++)
+            {
+                ListFace.Add(RollDie(Roll, Roll.DiceFaces, I, Rolls));
+                Total += ListFace[I];
+            }
+
+            SpellDamageLuck Luck = Roll.GetDamageLuck();
+            if (Luck == SpellDamageLuck.None || Roll.DealsMaximumDamage)
+            {
+                return ListFace;
+            }
+
+            List<int> ListSecondFace = new List<int>();
+            int SecondTotal = 0;
+            for (int I = 0; I < Roll.DiceCount; I++)
+            {
+                ListSecondFace.Add(RollDie(Roll, Roll.DiceFaces, I, null));
+                SecondTotal += ListSecondFace[I];
+            }
+
+            if ((Luck == SpellDamageLuck.Better) == (SecondTotal > Total))
+            {
+                return ListSecondFace;
+            }
+
+            return ListFace;
         }
 
         private static int RollDie(StrikeRoll Roll, int Faces, int Index, int[] Rolls)

@@ -30,6 +30,10 @@ namespace ProjectEternity.Editors.SceneEditor
     {
         private const float SamePlaceDistance = 0.01f;
         private const float SameAngle = 1;
+        // Under these an object doesn't seem to jump, or while it goes that many times less far than on the next frame of the scene.
+        private const float SmallestJump = 0.05f;
+        private const float SmallestTurn = 5;
+        private const float FastestMove = 2;
         private readonly SceneShownPath ShownPath;
         private readonly SceneAnswerNames OtherSceneNames;
         private readonly SceneAnswer Answer;
@@ -50,8 +54,17 @@ namespace ProjectEternity.Editors.SceneEditor
             Length = GetLengthText();
             Content = GetContentText();
             Next = GetNextText();
-            End = GetEndText(GetPlaces(Answer, true, false));
-            Warning = (GetConditionWarning() + " " + GetWarning()).Trim();
+            if (Answer.PlaysWithScene())
+            {
+                End = GetReturnText();
+                CinematicScene Route = ShownPath.CreatePathThrough(Answer).Route;
+                Warning = (GetConditionWarning() + " " + GetCutWarning(Route) + GetJumpWarning(Route)).Trim();
+            }
+            else
+            {
+                End = GetEndText(GetPlaces(Answer, true, false));
+                Warning = (GetConditionWarning() + " " + GetWarning()).Trim();
+            }
         }
 
         /// <summary>
@@ -69,6 +82,11 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private string GetConditionWarning()
         {
+            if (Question.Prompt != null && ShownPath.IsJudgedLater(Question.Prompt))
+            {
+                return "Never shown: the last QTE of “" + Question.Prompt.Group + "” shows the success or the failure for all of them.";
+            }
+
             if (Question.Prompt != null)
             {
                 foreach (SceneAnswer QuestionAnswer in Question.ListAnswer)
@@ -79,7 +97,7 @@ namespace ProjectEternity.Editors.SceneEditor
                     }
                 }
 
-                return "The player never has to press this button on this path: another one is asked at that time, or an answer that shows something comes before its end.";
+                return "The player never gets to this QTE on this path: another one is asked at that time, or an answer that shows something comes before its end.";
             }
 
             bool HasCondition = Answer.Condition != SceneAnswer.Conditions.Always;
@@ -156,7 +174,8 @@ namespace ProjectEternity.Editors.SceneEditor
 
                 foreach (SceneEvent BoxEvent in BoxTimeline.GetHeldEvents())
                 {
-                    if (!(BoxEvent is SceneDialogueMotion) && !(BoxEvent is SceneDialogueExpression) && !(BoxEvent is SceneDialogueAnswer) && !(BoxEvent is SceneAnswerConditionScene))
+                    bool IsAnswerPart = BoxEvent is SceneDialogueAnswer || BoxEvent is SceneAnswerConditionScene || BoxEvent is SceneAnswerTiming;
+                    if (!(BoxEvent is SceneDialogueMotion) && !(BoxEvent is SceneDialogueExpression) && !IsAnswerPart)
                     {
                         EntryCount++;
                     }
@@ -167,7 +186,7 @@ namespace ProjectEternity.Editors.SceneEditor
             List<string> ListPart = new List<string>();
             AddCount(ListPart, DialogueCount, "dialogue");
             AddCount(ListPart, QuestionCount, "question");
-            AddCount(ListPart, ButtonCount, "button");
+            AddCount(ListPart, ButtonCount, "QTE");
             AddCount(ListPart, MovementCount, "movement key");
             AddCount(ListPart, ClipCount, "character animation");
             AddCount(ListPart, CameraChangeCount, "camera change");
@@ -199,6 +218,11 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private string GetNextText()
         {
+            if (Answer.PlaysWithScene())
+            {
+                return "The scene goes on under it.";
+            }
+
             if (Answer.Destination == SceneAnswer.Destinations.EndScene)
             {
                 return "The scene ends.";
@@ -225,40 +249,145 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// The names of the objects that an answer to the question moves or turns.
+        /// What happens to the objects and the animations an answer has over the scene, once it ends.
         /// </summary>
-        private SortedSet<string> GetMovedObjectNames()
+        private string GetReturnText()
         {
-            SortedSet<string> SetObjectName = new SortedSet<string>(StringComparer.Ordinal);
-            foreach (SceneAnswer QuestionAnswer in Question.ListAnswer)
+            SortedSet<string> SetReturningName = new SortedSet<string>(StringComparer.Ordinal);
+            AddMovedObjectNames(SetReturningName, Answer);
+            foreach (CinematicScene AnswerTimeline in Answer.Timeline.GetAllTimelines())
             {
-                foreach (CinematicScene AnswerTimeline in QuestionAnswer.Timeline.GetAllTimelines())
+                foreach (SceneModelClip AnswerClip in AnswerTimeline.ListModelClip)
                 {
-                    foreach (SceneVectorKey PositionKey in AnswerTimeline.ListPosition)
-                    {
-                        SetObjectName.Add(PositionKey.ObjectName);
-                    }
-
-                    foreach (SceneRotation RotationKey in AnswerTimeline.ListRotation)
-                    {
-                        SetObjectName.Add(RotationKey.ObjectName);
-                    }
+                    SetReturningName.Add(AnswerClip.ModelName);
                 }
             }
 
-            return SetObjectName;
+            if (SetReturningName.Count == 0)
+            {
+                return "Nothing to bring back: the scene is already there.";
+            }
+
+            string ReturnText = string.Join(", ", SetReturningName);
+            if (SetReturningName.Count == 1)
+            {
+                ReturnText += " goes back to what the scene has";
+            }
+            else
+            {
+                ReturnText += " go back to what the scene has";
+            }
+
+            if (Answer.ReturnFrames == 0)
+            {
+                return ReturnText + ", at once.";
+            }
+
+            return ReturnText + ", over the last " + Answer.ReturnFrames + " frames.";
+        }
+
+        /// <summary>
+        /// Tells how much of the answer is never seen: nothing plays over a scene that is over.
+        /// </summary>
+        private string GetCutWarning(CinematicScene Route)
+        {
+            SceneLayer PlayedLayer = SceneShownPath.GetLayer(Route, Answer);
+            if (PlayedLayer == null || PlayedLayer.EndFrame - PlayedLayer.StartFrame >= Answer.GetLength())
+            {
+                return string.Empty;
+            }
+
+            int ShownLength = PlayedLayer.EndFrame - PlayedLayer.StartFrame;
+            return "Only " + ShownLength + " of its " + Answer.GetLength() + " frames are shown: the scene ends first. Make the scene longer, or let this play before the scene goes on.";
+        }
+
+        /// <summary>
+        /// Names what is suddenly elsewhere once the answer ends and the scene shows alone again. A camera change on that frame hides it.
+        /// </summary>
+        private string GetJumpWarning(CinematicScene Route)
+        {
+            SceneLayer PlayedLayer = SceneShownPath.GetLayer(Route, Answer);
+            SortedSet<string> SetObjectName = new SortedSet<string>(StringComparer.Ordinal);
+            AddMovedObjectNames(SetObjectName, Answer);
+            if (PlayedLayer == null || PlayedLayer.EndFrame + 1 >= Route.FrameCount || SetObjectName.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            SceneMotion Motion = new SceneMotion(Route);
+            float EndFrame = PlayedLayer.EndFrame + Motion.GetStoryOffset(PlayedLayer.EndFrame);
+            SceneCameraCut EndCut = Motion.GetCameraCut(EndFrame);
+            if (EndCut != null && EndCut.Frame == PlayedLayer.EndFrame)
+            {
+                return string.Empty;
+            }
+
+            Dictionary<string, SceneObjectPlace> DicLastPlace = GetObjectPlaces(SetObjectName, Motion, EndFrame - 1);
+            Dictionary<string, SceneObjectPlace> DicScenePlace = GetObjectPlaces(SetObjectName, Motion, EndFrame);
+            Dictionary<string, SceneObjectPlace> DicNextPlace = GetObjectPlaces(SetObjectName, Motion, EndFrame + 1);
+            List<string> ListJumpingName = new List<string>();
+            foreach (string ObjectName in SetObjectName)
+            {
+                // What moves fast in the scene goes as far on every frame.
+                SceneObjectPlace ScenePlace = DicScenePlace[ObjectName];
+                float SceneMove = Vector3.Distance(ScenePlace.Position, DicNextPlace[ObjectName].Position);
+                float LastMove = Vector3.Distance(ScenePlace.Position, DicLastPlace[ObjectName].Position);
+                double SceneTurn = 1 - Vector3.Dot(ScenePlace.Front, DicNextPlace[ObjectName].Front);
+                double LastTurn = 1 - Vector3.Dot(ScenePlace.Front, DicLastPlace[ObjectName].Front);
+                if (LastMove > SmallestJump + SceneMove * FastestMove || LastTurn > 1 - Math.Cos(MathHelper.ToRadians(SmallestTurn)) + SceneTurn * FastestMove)
+                {
+                    ListJumpingName.Add(ObjectName);
+                }
+            }
+
+            if (ListJumpingName.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            return string.Join(", ", ListJumpingName) + " will jump to the place the scene has when this ends. Give “Goes back” some frames to bring it there smoothly.";
+        }
+
+        private static void AddMovedObjectNames(SortedSet<string> SetObjectName, SceneAnswer MovingAnswer)
+        {
+            foreach (CinematicScene AnswerTimeline in MovingAnswer.Timeline.GetAllTimelines())
+            {
+                foreach (SceneVectorKey PositionKey in AnswerTimeline.ListPosition)
+                {
+                    SetObjectName.Add(PositionKey.ObjectName);
+                }
+
+                foreach (SceneRotation RotationKey in AnswerTimeline.ListRotation)
+                {
+                    SetObjectName.Add(RotationKey.ObjectName);
+                }
+            }
         }
 
         /// <summary>
         /// Where an answer leaves the objects its question can move, or where they are when it is asked. RestStarted: one frame later, once the rest of the scene had its say.
+        /// One that plays over the scene leaves everything where the scene has it.
         /// </summary>
         private Dictionary<string, SceneObjectPlace> GetPlaces(SceneAnswer EndedAnswer, bool AnswerPlayed, bool RestStarted)
         {
-            Dictionary<string, SceneObjectPlace> DicEndByObject = new Dictionary<string, SceneObjectPlace>();
-            SortedSet<string> SetObjectName = GetMovedObjectNames();
+            SortedSet<string> SetObjectName = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (SceneAnswer QuestionAnswer in Question.ListAnswer)
+            {
+                AddMovedObjectNames(SetObjectName, QuestionAnswer);
+            }
+
             if (SetObjectName.Count == 0)
             {
-                return DicEndByObject;
+                return new Dictionary<string, SceneObjectPlace>();
+            }
+
+            if (EndedAnswer.PlaysWithScene())
+            {
+                CinematicScene RouteWithout = ShownPath.CreatePathWithout(EndedAnswer).Route;
+                int GivenFrame = Math.Max(0, RouteWithout.GetRouteFrame(ShownPath.GetAskingTimeline(EndedAnswer), 0)) + Question.Frame;
+                SceneMotion MotionWithout = new SceneMotion(RouteWithout);
+                int NextFrame = Math.Min(GivenFrame + 1, RouteWithout.FrameCount - 1);
+                return GetObjectPlaces(SetObjectName, MotionWithout, NextFrame + MotionWithout.GetStoryOffset(NextFrame));
             }
 
             SceneShownPath AnswerPath = ShownPath.CreatePathThrough(EndedAnswer);
@@ -276,7 +405,12 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             SceneMotion Motion = new SceneMotion(Route);
-            float StoryFrame = LastFrame + Motion.GetStoryOffset(LastFrame);
+            return GetObjectPlaces(SetObjectName, Motion, LastFrame + Motion.GetStoryOffset(LastFrame));
+        }
+
+        private Dictionary<string, SceneObjectPlace> GetObjectPlaces(SortedSet<string> SetObjectName, SceneMotion Motion, float StoryFrame)
+        {
+            Dictionary<string, SceneObjectPlace> DicEndByObject = new Dictionary<string, SceneObjectPlace>();
             foreach (string ObjectName in SetObjectName)
             {
                 Vector3 InitialPosition = Vector3.Zero;

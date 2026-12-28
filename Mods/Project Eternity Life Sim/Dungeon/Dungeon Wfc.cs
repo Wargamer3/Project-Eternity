@@ -9,18 +9,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class DungeonModules
     {
         public const int Count = 64;
-        public static readonly string[] Floors;
-
-        static DungeonModules()
-        {
-            Floors = new string[]
-            {
-                "Dungeon Floor 1.glb",
-                "Dungon Floor 2.glb",
-                "Dungeon Floor 3.glb"
-            };
-        }
-
         public static bool Walkable(int Id)
         {
             return Id < 48;
@@ -44,35 +32,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return 2;
             }
-        }
-        public static string Model(DungeonCell Cell, int Id)
-        {
-            if (!Walkable(Id))
-            {
-                return "Dungeon Wall 1.glb";
-            }
-        
-            if (Cell.Role == DungeonRole.Step)
-            {
-                return "Dungeon Half Stair.glb";
-            }
-        
-            if (Cell.Role == DungeonRole.StairUp || Cell.Role == DungeonRole.StairDown)
-            {
-                return "Dungeon Stairs 1.glb";
-            }
-        
-            if (Cell.Role == DungeonRole.Door)
-            {
-                return "Dungeon Doorway 1.glb";
-            }
-        
-            return Floors[Id / 16];
-        }
-        public static bool Allows(DungeonCell Cell)
-        {
-            return Cell.ModuleId >= 0 && Cell.ModuleId < Count && Walkable(Cell.ModuleId) == Cell.Walkable() && Cell.Model == Model(Cell, Cell.ModuleId) && Cell.North == Edge(Cell.ModuleId, 0)
-                && Cell.East == Edge(Cell.ModuleId, 1) && Cell.South == Edge(Cell.ModuleId, 2) && Cell.West == Edge(Cell.ModuleId, 3);
         }
     }
 
@@ -442,13 +401,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Cell.Role = DungeonRole.Wall;
                 }
         
-                Cell.ModuleId = Id;
-                Cell.North = DungeonModules.Edge(Id, 0);
-                Cell.East = DungeonModules.Edge(Id, 1);
-                Cell.South = DungeonModules.Edge(Id, 2);
-                Cell.West = DungeonModules.Edge(Id, 3);
-                Cell.Model = DungeonModules.Model(Cell, Id);
-                Cell.Rotation = (int)(unchecked((uint)(I * 19349663 ^ Floor.VisualSeed)) % 4);
             }
         }
     }

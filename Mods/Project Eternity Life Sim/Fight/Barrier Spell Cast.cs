@@ -118,6 +118,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CastLine.AddText(": ").AddDegree(Degree).AddText(" (").AddNumber(Natural + SpellCastContext.AttackBonus - MultipleAttackPenalty).AddText(" vs AC ")
                     .AddNumber(TargetedBarrier.ArmorClass).AddText(").");
                 DicDamageByType = FightRoll.GetSpellAttackDamageByType(Roll, Degree, 0);
+                if (SpellCastContext.DestroysBarrierSection && Degree >= StrikeDegree.Success)
+                {
+                    DicDamageByType[string.Empty] = Target.Section.HitPoints + TargetedBarrier.GetHardness(Target.Section);
+                }
             }
             else if (SpellCastContext.Defense == Spell.Defenses.None)
             {

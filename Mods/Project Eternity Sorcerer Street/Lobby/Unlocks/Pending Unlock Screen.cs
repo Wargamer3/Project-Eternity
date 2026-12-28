@@ -14,12 +14,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static List<GameScreen> ListPendingUnlocks = new List<GameScreen>();
         private static DateTime LastUpdate = DateTime.UtcNow;
 
+        // The card beside the message, measured on a screen 2160 pixels high.
+        private const int CardCenterX = 780;
+        private const int CardHeight = 900;
+
         private readonly string Message;
         private readonly DateTime UnlockTime;
         private readonly string UnlockScenePath;
         private readonly Player StoryPlayer;
+        private readonly Card ShownCard;//null for a message without a card.
 
         private LobbyQuestionBox MessageBox;
+        private Texture2D sprShownCard;
 
         public PendingUnlockScreen(string Message)
         {
@@ -32,6 +38,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             this.UnlockScenePath = UnlockScenePath;
             this.StoryPlayer = StoryPlayer;
+        }
+
+        public PendingUnlockScreen(string Message, Card ShownCard)
+            : this(Message)
+        {
+            this.ShownCard = ShownCard;
         }
 
         public static void CheckForUnlocks(GameScreen Owner)
@@ -60,6 +72,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MessageBox = new LobbyQuestionBox(Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Frame Top"), Content.Load<SpriteFont>("Fonts/Oxanium Regular"));
             MessageBox.Ask(Message + "\n" + UnlockTime.ToString("dd/MM/yyyy HH:mm"), 0);
             MessageBox.ListChoice.Add("OK");
+            if (ShownCard != null)
+            {
+                sprShownCard = ShownCard.LoadIllustration(Content);
+            }
 
             if (!string.IsNullOrEmpty(UnlockScenePath))
             {
@@ -79,6 +95,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Draw(CustomSpriteBatch g)
         {
             MessageBox.Draw(g);
+            if (sprShownCard != null)
+            {
+                float Ratio = Constants.Height / 2160f;
+                float CardScale = CardHeight * Ratio / sprShownCard.Height;
+                g.Draw(sprShownCard, new Vector2(CardCenterX * Ratio - sprShownCard.Width * CardScale / 2, Constants.Height / 2 - CardHeight * Ratio / 2), null, Color.White, 0f, Vector2.Zero, CardScale, SpriteEffects.None, 0.5f);
+            }
         }
     }
 }

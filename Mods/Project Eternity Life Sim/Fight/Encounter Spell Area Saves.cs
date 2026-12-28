@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class EncounterSpellAreaSaves : EncounterSequence
     {
-        public enum Stages { StartSave, WaitForSave, OfferDamageReactions, PlayFollowUps }
+        public enum Stages { StartSave, WaitForSave, WaitForLinkedSave, OfferDamageReactions, PlayFollowUps }
 
         private readonly Skirmish Fight;
         private readonly PlayerCharacter SpellUser;
@@ -29,6 +29,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int NextTargetIndex;
         private PlayerCharacter SaveTarget;
         private DefensiveSave SpellSave;
+        // The saves already rolled for the creatures that share their failed saves with one that saved before them.
+        private readonly Dictionary<PlayerCharacter, DefensiveSave> DicLinkedSaveByCreature;
+        private DefensiveSave LinkedSave;
         private int TotalDamage;
         private readonly DamageReactions Reactions;
         private readonly SaveEffect SpellEffect;
@@ -48,17 +51,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Roll = Roll;
             this.DamageArea = DamageArea;
             this.DicDamageByType = DicDamageByType;
-            this.ListAreaTarget = GetSaveOrder(ListAreaTarget);
+            this.ListAreaTarget = GetSaveOrder(ListAreaTarget, Roll.SpellOutcome.StopsAtCriticalSuccess);
             this.Natural = Natural;
             Reactions = new DamageReactions();
             SpellEffect = Fight.Spells.CreateSpellSaveEffect(SpellUser, SpellName, Roll, ListAreaTarget, Reactions);
             ListFollowUpSequence = new List<EncounterSequence>();
+            DicLinkedSaveByCreature = new Dictionary<PlayerCharacter, DefensiveSave>();
             Stage = Stages.StartSave;
         }
 
-        // The creatures whose reaction to their save can help or spare the others save first.
-        private static List<PlayerCharacter> GetSaveOrder(List<PlayerCharacter> ListAreaTarget)
+        // The creatures whose reaction to their save can help or spare the others save first, but for a spell that goes from one creature to the next.
+        private static List<PlayerCharacter> GetSaveOrder(List<PlayerCharacter> ListAreaTarget, bool KeepsOrder)
         {
+            if (KeepsOrder)
+            {
+                return new List<PlayerCharacter>(ListAreaTarget);
+            }
+
             List<PlayerCharacter> ListOrderedTarget = new List<PlayerCharacter>();
             foreach (PlayerCharacter AreaTarget in ListAreaTarget)
             {
@@ -99,6 +108,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         Stage = Stages.StartSave;
                         continue;
+                    }
+
+                    StartLinkedSave();
+                }
+
+                if (Stage == Stages.WaitForLinkedSave)
+                {
+                    if (!LinkedSave.HasResult())
+                    {
+                        return;
+                    }
+
+                    if (!LinkedSave.IsNegated())
+                    {
+                        SpellSave.ShareFailure(LinkedSave);
                     }
 
                     StartDamageReactions();
@@ -188,8 +212,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 // The cast first, each target's save under it.
                 Fight.Report(OpeningLine);
             }
-            // A spell counteracted before a save affects no creature still to save.
-            if (NextTargetIndex >= ListAreaTarget.Count || SpellEffect.Spell.Counteracted)
+            // A spell counteracted before a save affects no creature still to save, and one that jumps from creature to creature can stop at the last one.
+            if (NextTargetIndex >= ListAreaTarget.Count || SpellEffect.Spell.Counteracted || HasStopped())
             {
                 ListFollowUpSequence.AddRange(Reactions.ListFollowUpSequence);
                 Stage = Stages.PlayFollowUps;
@@ -215,9 +239,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            Stage = Stages.WaitForSave;
+            if (DicLinkedSaveByCreature.Remove(SaveTarget, out DefensiveSave RolledSave))
+            {
+                SpellSave = RolledSave;
+                return;
+            }
+
             SpellSave = Fight.Spells.RollSpellSave(SpellEffect, SaveTarget, GetRoll(), Natural);
             Natural = RandomHelper.Next(20) + 1;
-            Stage = Stages.WaitForSave;
+        }
+
+        // A creature still to save that shares its failed saves with this one rolls its save now, before either of them suffers the effect.
+        private void StartLinkedSave()
+        {
+            PlayerCharacter LinkedCreature = SaveTarget.ActiveSpells.GetFailedSavePartner(ListAreaTarget);
+            bool IsStillToSave = LinkedCreature != null && ListAreaTarget.IndexOf(LinkedCreature) >= NextTargetIndex && !SpellEffect.Reactions.SparesCreature(LinkedCreature);
+            if (!IsStillToSave || EffectImmunity.GetIgnoredTraitName(LinkedCreature, GetRoll().ListSpellTraitPath, GetRoll().Packets).Length > 0)
+            {
+                StartDamageReactions();
+                return;
+            }
+
+            LinkedSave = Fight.Spells.RollSpellSave(SpellEffect, LinkedCreature, GetRoll(), Natural);
+            Natural = RandomHelper.Next(20) + 1;
+            DicLinkedSaveByCreature.Add(LinkedCreature, LinkedSave);
+            Stage = Stages.WaitForLinkedSave;
+        }
+
+        private bool HasStopped()
+        {
+            return Roll.SpellOutcome.StopsAtCriticalSuccess && SpellSave != null && SpellSave.HasResult() && !SpellSave.IsNegated()
+                && SpellSave.GetResult().Degree == StrikeDegree.CriticalSuccess;
         }
 
         // The roll and the damage by type of the creature that saves: its own when the spell does something more to it, or those of every creature.

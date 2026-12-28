@@ -53,11 +53,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float CharacterMass = 20f;
         // The most force a character's legs push its body with along the ground, to speed it up or to brake it.
         private const float CharacterHorizontalForce = 3000f;
+        // On a roof most of the usual one only holds the body up on the slope.
+        private const float RoofHorizontalForce = 6500f;
         internal const float CharacterMargin = 1f;
         // How far from the middle of a body the wall beside it is at most.
         public const float WallReach = CharacterRadius + CharacterMargin + 3f;
         private const float CharacterCenter = CharacterLength * 0.5f;
+        // How tall the body is crouched and on its belly: it goes under the lowest ceilings the paths cross that way.
+        private const float CrouchedLength = NavMeshLimits.CrouchHeight - CharacterMargin * 2f;
+        private const float LyingLength = NavMeshLimits.CrawlHeight - CharacterMargin * 2f;
         internal const float CharacterStepHeight = 10f;
+        // Boards with worn edges stand along the ridge of a roof, over the feet of a body that comes up its slope.
+        private const float RoofStepHeight = 13f;
+        private const float RoofStepReach = 2.5f;
+        // The ground of a foot is looked for from this much above the feet, that far down: on a steep roof, one foot is much lower than the other.
+        private const float FootLift = 12f;
+        private const float FootDrop = 44f;
+        private const float DeepestStep = 16f;
+        private const float LevelGround = .87f;
+        // How fast a body goes down on what it lands on when it slides on it, in units a second.
+        private const float SlowestSlide = 6f;
+        // The steepest slope a body stands on.
+        private const float SteepestSlope = MathF.PI * 0.3f;
+        private const float SteepestRoof = MathF.PI * 0.36f;
+        // How much of its normal points up in the steepest surface that carries a foot: the tiles of a roof aren't even.
+        private const float SteepestFoothold = .5f;
         // How far inside the ground the body of a standing creature can be, in world units.
         private const float RestingDepth = 1f;
         private static readonly Vector3[] ArrayWallDirection;
@@ -66,20 +86,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Simulation PhysicSimulation;
         private CharacterControllers Characters;
         private readonly Dictionary<PlayerCharacter, BodyHandle> DicBodyByCharacter;
+        // How tall the body of each of them is now.
+        private readonly Dictionary<PlayerCharacter, float> DicLengthByCharacter;
         // The creature each creature shares its space with, for those that share one.
         private readonly Dictionary<PlayerCharacter, PlayerCharacter> DicSharerByCreature;
         private readonly Dictionary<PlayerCharacter, Vector2> Commanded;
         private readonly HashSet<PlayerCharacter> Steered;
         private StaticHandle[] MapMeshHandles;
         private int MapMeshCount;
-        private StaticHandle[] SolidHandles;
-        private int SolidCount;
+        private List<StaticHandle> ListSolidHandle;
         private int SolidStamp;
         private bool IsActive;
         private bool IsDisposed;
         private readonly Dictionary<MapInfo, List<StaticHandle>> DicTerrainMeshHandleByChunk;
         private readonly Dictionary<MapInfo, List<StaticHandle>> DicScatteredSolidHandleByChunk;
         private readonly Dictionary<TreeTrunkCollider, TrunkHull> DicTrunkHulls;
+        private RoofShapes Roofs;
+        private readonly List<WaitingRoofs> ListWaitingRoofs;
         private readonly Dictionary<MapInfo, int> ChunkSolidStamp;
         private readonly Dictionary<Structure, List<StaticHandle>> DicSolidHandleByStructure;
         private readonly Dictionary<Structure, int> StructureSolidStamp;
@@ -111,12 +134,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             DicForestCells = new Dictionary<MapInfo, HashSet<Microsoft.Xna.Framework.Point>>();
             DicBodyByCharacter = new Dictionary<PlayerCharacter, BodyHandle>();
+            DicLengthByCharacter = new Dictionary<PlayerCharacter, float>();
             DicSharerByCreature = new Dictionary<PlayerCharacter, PlayerCharacter>();
             Commanded = new Dictionary<PlayerCharacter, Vector2>();
             Steered = new HashSet<PlayerCharacter>();
             DicTerrainMeshHandleByChunk = new Dictionary<MapInfo, List<StaticHandle>>();
             DicScatteredSolidHandleByChunk = new Dictionary<MapInfo, List<StaticHandle>>();
             DicTrunkHulls = new Dictionary<TreeTrunkCollider, TrunkHull>();
+            ListWaitingRoofs = new List<WaitingRoofs>();
+            ListSolidHandle = new List<StaticHandle>();
             ChunkSolidStamp = new Dictionary<MapInfo, int>();
             DicSolidHandleByStructure = new Dictionary<Structure, List<StaticHandle>>();
             StructureSolidStamp = new Dictionary<Structure, int>();
@@ -159,11 +185,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             DicBodyByCharacter.Clear();
+            DicLengthByCharacter.Clear();
             Commanded.Clear();
             Steered.Clear();
             DicTerrainMeshHandleByChunk.Clear();
             DicScatteredSolidHandleByChunk.Clear();
             DicForestCells.Clear();
+            ListWaitingRoofs.Clear();
+            Roofs = null;
             ChunkSolidStamp.Clear();
             DicSolidHandleByStructure.Clear();
             StructureSolidStamp.Clear();
@@ -173,8 +202,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BodyFrames.Clear();
             MapMeshHandles = null;
             MapMeshCount = 0;
-            SolidHandles = null;
-            SolidCount = 0;
+            ListSolidHandle = new List<StaticHandle>();
             SolidStamp = 0;
             if (IsActive)
             {
@@ -244,9 +272,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            for (int S = 0; S < SolidCount; S++)
+            foreach (StaticHandle ActiveHandle in ListSolidHandle)
             {
-                Old.Add(SolidHandles[S].Value);
+                Old.Add(ActiveHandle.Value);
             }
 
             for (int S = 0; S < PhysicSimulation.Statics.Count; S++)
@@ -297,11 +325,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Into.Add(Outline);
             }
 
-            foreach (BodyHandle ActiveBody in DicBodyByCharacter.Values)
+            foreach (KeyValuePair<PlayerCharacter, BodyHandle> ActiveBody in DicBodyByCharacter)
             {
-                RigidPose Pose = PhysicSimulation.Bodies[ActiveBody].Pose;
+                RigidPose Pose = PhysicSimulation.Bodies[ActiveBody.Value].Pose;
                 ColliderOutline Outline = new ColliderOutline();
-                Outline.World = Cube(new Vector3(CharacterRadius * 2f, CharacterLength, CharacterRadius * 2f), Pose.Orientation, Pose.Position);
+                Outline.World = Cube(new Vector3(CharacterRadius * 2f, DicLengthByCharacter[ActiveBody.Key], CharacterRadius * 2f), Pose.Orientation, Pose.Position);
                 Outline.Tint = Microsoft.Xna.Framework.Color.Cyan;
                 Into.Add(Outline);
             }
@@ -477,6 +505,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             BodyHandle Handle = AddCharacterBody(ToPhysics(Who));
             DicBodyByCharacter.Add(Who, Handle);
+            DicLengthByCharacter.Add(Who, CharacterLength);
             Who.Movement.BodyPhysics = this;
             NoteBody(Who);
         }
@@ -493,13 +522,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ref CharacterController Character = ref Characters.AllocateCharacter(Handle);
             Character.LocalUp = new Vector3(0f, 1f, 0f);
             Character.ViewDirection = new Vector3(0f, 0f, 1f);
-            Character.CosMaximumSlope = MathF.Cos(MathF.PI * 0.3f);
+            Character.CosMaximumSlope = MathF.Cos(SteepestSlope);
             Character.JumpVelocity = CharacterMotion.JumpVelocity;
             Character.MaximumHorizontalForce = CharacterHorizontalForce;
             Character.MaximumVerticalForce = 8000f;
             Character.MinimumSupportDepth = CharacterRadius * -0.01f;
             Character.MinimumSupportContinuationDepth = -CharacterMargin;
             Character.MaximumStepHeight = CharacterStepHeight;
+            Character.StepReach = 0f;
             Character.FootOffset = CharacterCenter;
             return Handle;
         }
@@ -580,6 +610,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 EndParkour(Who, Handle);
             }
             DicBodyByCharacter.Remove(Who);
+            DicLengthByCharacter.Remove(Who);
             BodyFrames.Remove(Who);
             DicSharerByCreature.Remove(Who);
             Commanded.Remove(Who);
@@ -591,6 +622,76 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PhysicSimulation.Shapes.Remove(Shape);
             PhysicSimulation.Bodies.Remove(Handle);
             Characters.RemoveCharacterByBodyHandle(Handle);
+        }
+
+        // How high the middle of the body is above its feet.
+        private float GetCenterHeight(PlayerCharacter Who)
+        {
+            if (DicLengthByCharacter.TryGetValue(Who, out float Length))
+            {
+                return Length * .5f;
+            }
+
+            return CharacterCenter;
+        }
+
+        private static float GetLength(Pose BodyPose)
+        {
+            if (BodyPose == Pose.Crouch)
+            {
+                return CrouchedLength;
+            }
+
+            if (BodyPose == Pose.Crawl)
+            {
+                return LyingLength;
+            }
+
+            return CharacterLength;
+        }
+
+        // Whether nothing above the body keeps it from taking the pose where it is.
+        public bool HasRoomFor(PlayerCharacter Who, Pose WantedPose)
+        {
+            if (!IsActive || !DicLengthByCharacter.TryGetValue(Who, out float Length))
+            {
+                return true;
+            }
+
+            float Rise = GetLength(WantedPose) - Length;
+            if (Rise <= 0f)
+            {
+                return true;
+            }
+
+            ParkourHit Ceiling = new ParkourHit();
+            Ceiling.Self = DicBodyByCharacter[Who];
+            Ceiling.StaticOnly = true;
+            Cylinder Shape = new Cylinder(CharacterRadius - .5f, Length - 1f);
+            Vector3 Center = PhysicSimulation.Bodies[DicBodyByCharacter[Who]].Pose.Position + Vector3.UnitY * .5f;
+            PhysicSimulation.Sweep(Shape, new RigidPose(Center), new BodyVelocity(Vector3.UnitY * Rise), 1f, Pool, ref Ceiling);
+            return !Ceiling.Hit || Ceiling.Overlap;
+        }
+
+        // The body is as low as its pose, to go under what it has room for. It only gets taller again where there is room.
+        private void FitBodyToPose(PlayerCharacter Who, BodyHandle Handle)
+        {
+            float Length = DicLengthByCharacter[Who];
+            float WantedLength = GetLength(Who.Movement.CurrentPose);
+            if (WantedLength == Length || !HasRoomFor(Who, Who.Movement.CurrentPose))
+            {
+                return;
+            }
+
+            BodyReference Body = PhysicSimulation.Bodies[Handle];
+            TypedIndex PreviousShape = Body.Collidable.Shape;
+            Body.Pose.Position.Y += (WantedLength - Length) * .5f;
+            Body.SetShape(PhysicSimulation.Shapes.Add(new Cylinder(CharacterRadius, WantedLength)));
+            PhysicSimulation.Shapes.Remove(PreviousShape);
+            ref CharacterController Controller = ref Characters.GetCharacterByBodyHandle(Handle);
+            Controller.FootOffset = WantedLength * .5f;
+            DicLengthByCharacter[Who] = WantedLength;
+            PhysicSimulation.Awakener.AwakenBody(Handle);
         }
 
         /// <summary>The body of the creature passes through the other creature's, until it stops passing.</summary>
@@ -746,7 +847,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Who.Movement.Jumping.Airborne && IsActive && DicBodyByCharacter.TryGetValue(Who, out BodyHandle AirHandle))
             {
                 BodyReference Runner = PhysicSimulation.Bodies[AirHandle];
-                if (Who.Movement.WallRun.Advance(Who, this, null, Runner.Velocity.Linear, Vector3.Zero, true, true, 0f, out Vector3 Push))
+                if (Who.Movement.WallRun.Advance(Who, this, Runner.Velocity.Linear, Vector3.Zero, true, true, 0f, out Vector3 Push))
                 {
                     Runner.Velocity.Linear = Push;
                     PhysicSimulation.Awakener.AwakenBody(AirHandle);
@@ -765,7 +866,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             if (Who.Movement.Swimming.Active || Who.Movement.Seating.Active || Who.Movement.BedRest.Active || Who.Movement.Pickup.Active || Who.Movement.HandingItem || Who.Movement.OnBike
                 || Who.Combat.Incapacitated || (Who.Movement.Parkour != null
-                && Who.Movement.Parkour.IsActive) || (Who.Movement.CurrentPose != Pose.Stand && Who.Movement.CurrentPose != Pose.Crouch))
+                && Who.Movement.Parkour.IsActive) || (Who.Movement.CurrentPose != Pose.Stand && Who.Movement.CurrentPose != Pose.Crouch) || !HasRoomFor(Who, Pose.Stand))
             {
                 return false;
             }
@@ -803,15 +904,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        // A hop: the body leaves the ground at that velocity on the map, lower than a jump.
+        public bool Hop(PlayerCharacter Who, Microsoft.Xna.Framework.Vector3 Velocity)
+        {
+            BodyHandle Handle;
+            if (!IsActive || !DicBodyByCharacter.TryGetValue(Who, out Handle))
+            {
+                return false;
+            }
+
+            ref CharacterController Character = ref Characters.GetCharacterByBodyHandle(Handle);
+            PhysicSimulation.Bodies[Handle].Velocity.Linear = new Vector3(Velocity.X, 0f, Velocity.Y);
+            Character.JumpVelocity = Velocity.Z;
+            Character.TryJump = true;
+            PhysicSimulation.Awakener.AwakenBody(Handle);
+            return true;
+        }
+
         // A creature without a body, as one the computer moves, is taken where it stands.
         internal Vector3 GetParkourFeet(PlayerCharacter Who)
         {
             if (!DicBodyByCharacter.ContainsKey(Who))
             {
-                return ToPhysics(Who) - Vector3.UnitY * CharacterCenter;
+                return ToPhysics(Who) - Vector3.UnitY * GetCenterHeight(Who);
             }
 
-            return PhysicSimulation.Bodies[DicBodyByCharacter[Who]].Pose.Position - Vector3.UnitY * CharacterCenter;
+            return PhysicSimulation.Bodies[DicBodyByCharacter[Who]].Pose.Position - Vector3.UnitY * GetCenterHeight(Who);
         }
 
         internal bool HasGroundSupport(PlayerCharacter Who)
@@ -834,16 +952,51 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             Vector3 Feet = GetParkourFeet(Who);
-            Vector3 Start = Feet + new Vector3(MapX - Who.Position.X, 12f, MapY - Who.Position.Y);
+            Vector3 Start = Feet + new Vector3(MapX - Who.Position.X, FootLift, MapY - Who.Position.Y);
             ParkourHit Hit = ProbeFootSupport(Handle, Start);
-            if (!Hit.Hit || Hit.Overlap || Hit.Normal.Y < .6f)
+            if (!Hit.Hit || Hit.Overlap || Hit.Normal.Y < SteepestFoothold)
             {
                 return false;
             }
         
-            float Height = Who.Position.Z + 12f - Hit.Fraction * 28f - .01f / Hit.Normal.Y;
+            float Height = Who.Position.Z + FootLift - Hit.Fraction * FootDrop - .01f / Hit.Normal.Y;
+            // Level ground that far down is another floor, under the edge the body stands at.
+            if (Who.Position.Z - Height > DeepestStep && Hit.Normal.Y > LevelGround)
+            {
+                return false;
+            }
+
             Contact = new GroundContact(Height, -Hit.Normal.X / Hit.Normal.Y, -Hit.Normal.Z / Hit.Normal.Y);
             return true;
+        }
+
+        // How much lower than the feet of the character the ground is there: less than nothing where something stands in the way, and the highest value where it is out of the reach of a foot.
+        public float GetGroundDrop(PlayerCharacter Who, float MapX, float MapY)
+        {
+            return GetGroundDrop(Who, new Microsoft.Xna.Framework.Vector3(MapX, MapY, Who.Position.Z));
+        }
+
+        // The same for feet at that place.
+        public float GetGroundDrop(PlayerCharacter Who, Microsoft.Xna.Framework.Vector3 Place)
+        {
+            BodyHandle Handle;
+            if (!IsActive || !DicBodyByCharacter.TryGetValue(Who, out Handle))
+            {
+                return 0f;
+            }
+
+            ParkourHit Hit = ProbeFootSupport(Handle, GetParkourFeet(Who) + JumpOffset(Who.Position, Place) + Vector3.UnitY * FootLift);
+            if (!Hit.Hit)
+            {
+                return float.MaxValue;
+            }
+
+            if (Hit.Overlap)
+            {
+                return -FootLift;
+            }
+
+            return Hit.Fraction * FootDrop - FootLift;
         }
 
         private ParkourHit ProbeFootSupport(BodyHandle Handle, Vector3 Start)
@@ -851,7 +1004,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ParkourHit Hit = new ParkourHit();
             Hit.Self = Handle;
             Hit.StaticOnly = true;
-            PhysicSimulation.Sweep(new Sphere(.01f), new RigidPose(Start), new BodyVelocity(-Vector3.UnitY * 28f), 1f, Pool, ref Hit);
+            PhysicSimulation.Sweep(new Sphere(.01f), new RigidPose(Start), new BodyVelocity(-Vector3.UnitY * FootDrop), 1f, Pool, ref Hit);
             return Hit;
         }
 
@@ -989,6 +1142,115 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Obstacle.Fraction * LongestWay;
+        }
+
+        // The face of a wall that way, from a point beside the middle of the body and above its feet. Normal: away from it, on the map. False when there is none.
+        public bool GetWallAhead(PlayerCharacter Character, Microsoft.Xna.Framework.Vector3 Aside, float Height, Microsoft.Xna.Framework.Vector3 Direction, float LongestWay,
+            out float Distance, out Microsoft.Xna.Framework.Vector3 Normal)
+        {
+            Distance = LongestWay;
+            Normal = Microsoft.Xna.Framework.Vector3.Zero;
+            if (!IsActive || !DicBodyByCharacter.ContainsKey(Character))
+            {
+                return false;
+            }
+
+            Vector3 Start = GetParkourFeet(Character) + new Vector3(Aside.X, Height, Aside.Y);
+            ParkourHit Wall = ProbeParkour(Character, Start, new Vector3(Direction.X, 0f, Direction.Y) * LongestWay, true);
+            if (!Wall.Hit || Wall.Overlap)
+            {
+                return false;
+            }
+
+            Distance = Wall.Fraction * LongestWay;
+            Normal = Microsoft.Xna.Framework.Vector3.Normalize(new Microsoft.Xna.Framework.Vector3(Wall.Normal.X, Wall.Normal.Z, 0f));
+            return true;
+        }
+
+        // The nearest face of a wall that way, anywhere between two heights above the feet: even the edge of a thin floor. Normal: away from it, on the map. False when there is none.
+        public bool GetFaceAhead(PlayerCharacter Character, Microsoft.Xna.Framework.Vector3 Aside, float LowestHeight, float HighestHeight, Microsoft.Xna.Framework.Vector3 Direction,
+            float LongestWay, out float Distance, out Microsoft.Xna.Framework.Vector3 Normal)
+        {
+            const float PoleRadius = .25f;
+            Distance = LongestWay;
+            Normal = Microsoft.Xna.Framework.Vector3.Zero;
+            if (!IsActive || !DicBodyByCharacter.ContainsKey(Character))
+            {
+                return false;
+            }
+
+            ParkourHit Face = new ParkourHit();
+            Face.Self = DicBodyByCharacter[Character];
+            Face.StaticOnly = true;
+            Face.WallsOnly = true;
+            Vector3 Middle = GetParkourFeet(Character) + new Vector3(Aside.X, (LowestHeight + HighestHeight) * .5f, Aside.Y);
+            Vector3 Way = new Vector3(Direction.X, 0f, Direction.Y) * LongestWay;
+            PhysicSimulation.Sweep(new Cylinder(PoleRadius, HighestHeight - LowestHeight), new RigidPose(Middle), new BodyVelocity(Way), 1f, Pool, ref Face);
+            if (!Face.Hit || Face.Overlap)
+            {
+                return false;
+            }
+
+            Normal = Microsoft.Xna.Framework.Vector3.Normalize(new Microsoft.Xna.Framework.Vector3(Face.Normal.X, Face.Normal.Z, 0f));
+            Distance = Face.Fraction * LongestWay + PoleRadius / Math.Max(.3f, -Microsoft.Xna.Framework.Vector3.Dot(Normal, Direction));
+            return true;
+        }
+
+        // How high what stands at a point beside the body is above its feet, looked for from the highest top down. The highest top itself when it is higher.
+        public float GetTopHeight(PlayerCharacter Character, Microsoft.Xna.Framework.Vector3 Aside, float HighestTop)
+        {
+            if (!IsActive || !DicBodyByCharacter.ContainsKey(Character))
+            {
+                return 0f;
+            }
+
+            Vector3 Start = GetParkourFeet(Character) + new Vector3(Aside.X, HighestTop, Aside.Y);
+            ParkourHit Top = ProbeParkour(Character, Start, -Vector3.UnitY * HighestTop);
+            if (!Top.Hit)
+            {
+                return 0f;
+            }
+
+            if (Top.Overlap)
+            {
+                return HighestTop;
+            }
+
+            // The sphere that looks for it has a radius of one unit.
+            return HighestTop * (1f - Top.Fraction) - 1f;
+        }
+
+        // How high the feet of the character would be above what is under the place. The longest drop when nothing is that close under it.
+        public float GetDropHeight(PlayerCharacter Character, Microsoft.Xna.Framework.Vector3 Place, float LongestDrop)
+        {
+            ParkourHit Ground = SweepParkour(Character, GetParkourFeet(Character) + JumpOffset(Character.Position, Place), -Vector3.UnitY * LongestDrop);
+            if (!Ground.Hit)
+            {
+                return LongestDrop;
+            }
+
+            return Ground.Fraction * LongestDrop;
+        }
+
+        // Whether nothing is where the body of the character would be with its feet at the place.
+        public bool HasRoomAt(PlayerCharacter Character, Microsoft.Xna.Framework.Vector3 Place)
+        {
+            return !SweepParkour(Character, GetParkourFeet(Character) + JumpOffset(Character.Position, Place), Vector3.UnitY * .1f).Hit;
+        }
+
+        // Where the character can stand at the place, up to that much higher or lower. False where it can't.
+        public bool GetStandingPlace(PlayerCharacter Character, Microsoft.Xna.Framework.Vector3 Place, float LongestGap, out Microsoft.Xna.Framework.Vector3 StandingPlace)
+        {
+            StandingPlace = Place;
+            Vector3 Highest = GetParkourFeet(Character) + JumpOffset(Character.Position, Place) + Vector3.UnitY * LongestGap;
+            ParkourHit Ground = SweepParkour(Character, Highest, -Vector3.UnitY * (2f * LongestGap));
+            if (!Ground.Hit || Ground.Overlap || Ground.Normal.Y < MathF.Cos(SteepestSlope))
+            {
+                return false;
+            }
+
+            StandingPlace.Z += LongestGap - 2f * LongestGap * Ground.Fraction;
+            return true;
         }
 
         // True when a wall is within the reach of an arm of the character at the position, on any side.
@@ -1231,7 +1493,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         ParkourMotion DetectParkour(PlayerCharacter Who, Microsoft.Xna.Framework.Vector3 MapDirection)
         {
             BodyHandle Handle;
-            if (!IsActive || Who == null || Who.Movement.Body == null || Who.Movement.OnBike || Who.Movement.DungeonPose || Who.Movement.Seating.Active || Who.Movement.BedRest.Active
+            if (!IsActive || Who == null || Who.Movement.Body == null || Who.Movement.OnBike || Who.Movement.Seating.Active || Who.Movement.BedRest.Active
                 || Who.Movement.Pickup.Active || Who.Movement.HandingItem || Who.Movement.WasInWater
                 || !DicBodyByCharacter.TryGetValue(Who, out Handle) || Who.Movement.TraversalEquipment.Phase == TraversalEquipmentPhases.Drawing || (Who.Movement.Parkour != null && Who.Movement.Parkour.IsActive))
             {
@@ -1402,6 +1664,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Microsoft.Xna.Framework.Vector3 Shift = SimOrigin.Shift(Chunk);
             List<StaticHandle> ListHandles = AddSolids(ListSolids, Shift);
             AddPieceMeshes(Chunk.LooseBuildings, Shift, ListHandles);
+            AddRoofs(Chunk.LooseBuildings, new WaitingRoofs(ListHandles, null, Chunk));
             foreach (TreeTrunk Trunk in ListTrunks)
             {
                 if (!DicTrunkHulls.TryGetValue(Trunk.Collider, out TrunkHull SourceHull))
@@ -1552,6 +1815,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Microsoft.Xna.Framework.Vector3 Shift = SimOrigin.Shift(Owner.OriginX, Owner.OriginY);
             List<StaticHandle> ListHandles = AddSolids(ListSolids, Shift);
             AddPieceMeshes(Owner.Buildings, Shift, ListHandles);
+            AddRoofs(Owner.Buildings, new WaitingRoofs(ListHandles, Owner, null));
             DicSolidHandleByStructure[Owner] = ListHandles;
             NoteStructure(Owner);
         }
@@ -1638,6 +1902,76 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return PhysicSimulation.Statics.Add(new StaticDescription(Vector3.Zero, PhysicSimulation.Shapes.Add(Shape)));
         }
 
+        private void AddRoofs(IList<BuildingItem> Buildings, WaitingRoofs NewRoofs)
+        {
+            if (Buildings == null)
+            {
+                return;
+            }
+
+            foreach (BuildingItem Piece in Buildings)
+            {
+                if (RoofShapes.IsRoof(Piece))
+                {
+                    NewRoofs.ListRoof.Add(Piece);
+                }
+            }
+
+            if (NewRoofs.ListRoof.Count > 0)
+            {
+                ListWaitingRoofs.Add(NewRoofs);
+            }
+        }
+
+        // A body is on the roof, as one whose game was saved there: it would fall through it.
+        private bool IsAnyoneOver(BuildingItem Roof, Microsoft.Xna.Framework.Vector3 Shift)
+        {
+            float Reach = new Vector2(Roof.Width, Roof.Length).Length() * .5f + CharacterRadius;
+            foreach (BodyHandle Handle in DicBodyByCharacter.Values)
+            {
+                Vector3 Center = PhysicSimulation.Bodies[Handle].Pose.Position;
+                Vector2 Offset = new Vector2(Center.X - Shift.X - Roof.Position.X, Center.Z - Shift.Z - Roof.Position.Y);
+                if (Center.Y - Shift.Y > Roof.Position.Z && Offset.LengthSquared() < Reach * Reach)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The roofs whose models have been read get solid. Only one new shape is made at a time: each takes a few milliseconds.
+        private void PlaceRoofs()
+        {
+            bool HasMadeShape = false;
+            for (int W = ListWaitingRoofs.Count - 1; W >= 0; W--)
+            {
+                WaitingRoofs OwnerRoofs = ListWaitingRoofs[W];
+                for (int R = OwnerRoofs.ListRoof.Count - 1; R >= 0; R--)
+                {
+                    BuildingItem Roof = OwnerRoofs.ListRoof[R];
+                    bool CanWait = !IsAnyoneOver(Roof, OwnerRoofs.GetShift());
+                    if (!Roofs.HasShape(Roof))
+                    {
+                        if (CanWait && (HasMadeShape || !ModelFaces.HasRead(Roof.Model)))
+                        {
+                            continue;
+                        }
+
+                        HasMadeShape = true;
+                    }
+
+                    OwnerRoofs.ListHandle.Add(Roofs.Place(Roof, OwnerRoofs.GetShift()));
+                    OwnerRoofs.ListRoof.RemoveAt(R);
+                }
+
+                if (OwnerRoofs.ListRoof.Count == 0)
+                {
+                    ListWaitingRoofs.RemoveAt(W);
+                }
+            }
+        }
+
         void ClearChunkSolids(MapInfo Chunk)
         {
             if (Chunk == null || !DicScatteredSolidHandleByChunk.TryGetValue(Chunk, out List<StaticHandle> ListHandles))
@@ -1665,7 +1999,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 StaticHandle Handle = Handles[H];
                 TypedIndex ShapeIndex = PhysicSimulation.Statics.GetDirectReference(Handle).Shape;
                 PhysicSimulation.Statics.Remove(Handle);
-                PhysicSimulation.Shapes.RemoveAndDispose(ShapeIndex, Pool);
+                if (!Roofs.IsShared(ShapeIndex))
+                {
+                    PhysicSimulation.Shapes.RemoveAndDispose(ShapeIndex, Pool);
+                }
+            }
+
+            for (int W = ListWaitingRoofs.Count - 1; W >= 0; W--)
+            {
+                if (ListWaitingRoofs[W].ListHandle == Handles)
+                {
+                    ListWaitingRoofs.RemoveAt(W);
+                }
             }
         }
 
@@ -1834,6 +2179,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            PlaceRoofs();
             Drive();
             UpdateParkour();
             PhysicSimulation.Timestep(TimeStep);
@@ -1858,6 +2204,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Characters = new CharacterControllers(Pool);
             // Map tiles are about 32 units across, so gravity is scaled up from a meter-sized -10.
             PhysicSimulation = Simulation.Create(Pool, new CharacterNarrowphaseCallbacks(Characters), new GravityIntegrator(new Vector3(0f, -CharacterMotion.Gravity, 0f)), new SolveDescription(8, 1));
+            Roofs = new RoofShapes(PhysicSimulation, Pool);
             IsActive = true;
         }
 
@@ -1927,29 +2274,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void ReplaceSolids(List<BoxVolume> Solids, IList<BuildingItem> Buildings)
         {
-            ClearSolids();
-            List<StaticHandle> ListHandles = AddSolids(Solids, Microsoft.Xna.Framework.Vector3.Zero);
-            AddPieceMeshes(Buildings, Microsoft.Xna.Framework.Vector3.Zero, ListHandles);
-            SolidHandles = ListHandles.ToArray();
-            SolidCount = SolidHandles.Length;
-        }
-
-        private void ClearSolids()
-        {
-            if (!IsActive)
-            {
-                return;
-            }
-
-            for (int S = 0; S < SolidCount; S++)
-            {
-                StaticHandle Handle = SolidHandles[S];
-                TypedIndex ShapeIndex = PhysicSimulation.Statics.GetDirectReference(Handle).Shape;
-                PhysicSimulation.Statics.Remove(Handle);
-                PhysicSimulation.Shapes.RemoveAndDispose(ShapeIndex, Pool);
-            }
-
-            SolidCount = 0;
+            RemoveHandles(ListSolidHandle);
+            ListSolidHandle = AddSolids(Solids, Microsoft.Xna.Framework.Vector3.Zero);
+            AddPieceMeshes(Buildings, Microsoft.Xna.Framework.Vector3.Zero, ListSolidHandle);
+            AddRoofs(Buildings, new WaitingRoofs(ListSolidHandle, null, null));
         }
 
         void Drive()
@@ -1972,11 +2300,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     continue;
                 }
+
+                FitBodyToPose(Who, CharacterBodyEntry.Value);
                 if (Who.Movement.Parkour != null && Who.Movement.Parkour.IsActive)
                 {
                     Who.Movement.WallRun.Reset();
                     Who.Movement.WallBrace.Reset();
                     Characters.GetCharacterByBodyHandle(CharacterBodyEntry.Value).TargetVelocity = Vector2.Zero;
+                    continue;
+                }
+
+                // Its hands hold it on a wall: only its climb moves it.
+                if (Who.Movement.GroundMoves.Climb.IsOnWall())
+                {
+                    Who.Movement.WallRun.Reset();
+                    Who.Movement.WallBrace.Reset();
+                    Characters.GetCharacterByBodyHandle(CharacterBodyEntry.Value).TargetVelocity = Vector2.Zero;
+                    PhysicSimulation.Bodies[CharacterBodyEntry.Value].Velocity.Linear = Vector3.UnitY * (CharacterMotion.Gravity * TimeStep);
+                    PhysicSimulation.Awakener.AwakenBody(CharacterBodyEntry.Value);
                     continue;
                 }
 
@@ -2067,6 +2408,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ref CharacterController Jumper = ref Characters.GetCharacterByBodyHandle(CharacterBodyEntry.Value);
                     if (Jumper.Supported)
                     {
+                        Jumper.JumpVelocity = CharacterMotion.JumpVelocity;
                         Jumper.TryJump = true;
                         PhysicSimulation.Awakener.AwakenBody(CharacterBodyEntry.Value);
                     }
@@ -2086,7 +2428,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Vector3 BraceForward = AirCharacter.ViewDirection;
                 Vector3 BraceRight = new Vector3(BraceForward.Z, 0f, -BraceForward.X);
                 Vector3 Wish = BraceRight * Base.X + BraceForward * Base.Y;
-                if (Who.Movement.WallRun.Advance(Who, this, null, MovingBody.Velocity.Linear, Wish, !AirCharacter.Supported, false, TimeStep, out Vector3 WallVelocity))
+                if (Who.Movement.WallRun.Advance(Who, this, MovingBody.Velocity.Linear, Wish, !AirCharacter.Supported, false, TimeStep, out Vector3 WallVelocity))
                 {
                     MovingBody.Velocity.Linear = WallVelocity;
                     AirCharacter.TargetVelocity = Vector2.Zero;
@@ -2152,7 +2494,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
         
-                if (Who.Movement.Parkour != null && Who.Movement.Parkour.IsActive)
+                if ((Who.Movement.Parkour != null && Who.Movement.Parkour.IsActive) || Who.Movement.GroundMoves.Climb.IsOnWall())
                 {
                     continue;
                 }
@@ -2177,7 +2519,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
                 Microsoft.Xna.Framework.Vector3 Shift = ChunkOrigin.Shift(Map);
-                float Height = Center.Y - CharacterCenter;
+                float Height = Center.Y - GetCenterHeight(Who);
                 Microsoft.Xna.Framework.Vector3 Feet = new Microsoft.Xna.Framework.Vector3(WorldX - Shift.X, WorldZ - Shift.Z, Height);
                 bool Inland = Who.Movement.WasInWater || (Map.Water != null && Map.Water.Count > 0);
                 bool Sea = Ocean.Covers(Map.Heights, Feet.X, Feet.Y);
@@ -2321,7 +2663,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float WorldX;
                 float WorldY;
                 WorldOf(CharacterBodyEntry.Key, Center, out WorldX, out WorldY);
-                float Height = Center.Y - CharacterCenter;
+                float CenterHeight = GetCenterHeight(CharacterBodyEntry.Key);
+                float Height = Center.Y - CenterHeight;
                 MapInfo Under = ChunkCross.At(WorldX, WorldY);
                 if (Under != null && !Under.ViewReady)
                 {
@@ -2349,7 +2692,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         }
 
                         Height = Ground + (HeightAdjustment);
-                        Center.Y = Height + CharacterCenter;
+                        Center.Y = Height + CenterHeight;
                         Body.Pose.Position = Center;
                         Vector3 Velocity = Body.Velocity.Linear;
                         if (Velocity.Y < 0f)
@@ -2368,9 +2711,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ChunkCross.Settle(CharacterBodyEntry.Key, WorldX, WorldY, Height);
                 }
                 ref CharacterController ContactCharacter = ref Characters.GetCharacterByBodyHandle(CharacterBodyEntry.Value);
+                CharacterBodyEntry.Key.Movement.StepFollow.Advance(TimeStep);
+                if (ContactCharacter.StepReach > 0f)
+                {
+                    CharacterBodyEntry.Key.Movement.StepFollow.Add(new Microsoft.Xna.Framework.Vector3(ContactCharacter.Stepped.X, ContactCharacter.Stepped.Y, ContactCharacter.Stepped.Z));
+                    CharacterBodyEntry.Key.Movement.StepFollow.FollowClearance(CharacterBodyEntry.Key.Rendering.GetGroundClearance());
+                }
+                else
+                {
+                    CharacterBodyEntry.Key.Movement.StepFollow.ForgetClearance();
+                }
+
+                FollowRoof(CharacterBodyEntry.Key, ref ContactCharacter);
                 if (!MovingAsPair)
                 {
+                    bool WasAirborne = CharacterBodyEntry.Key.Movement.Jumping.Airborne;
                     CharacterBodyEntry.Key.Movement.Jumping.Observe(CharacterBodyEntry.Key, ContactCharacter.Supported || TerrainSupport || SurfaceStriding, Body.Velocity.Linear.Y, TimeStep);
+                    if (WasAirborne && ContactCharacter.Supported && Body.Velocity.Linear.Y < -SlowestSlide)
+                    {
+                        StopSlide(CharacterBodyEntry.Value);
+                    }
                 }
                 if (CharacterBodyEntry.Key.Combat.CombatEncounter != null)
                 {
@@ -2381,6 +2741,47 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     CharacterBodyEntry.Key.Combat.GetActiveStance();
                 }
             }
+        }
+
+        // The tiles of a steep roof aren't even: a body that stands on it, or lands on it, keeps its feet on their edges too.
+        private void FollowRoof(PlayerCharacter Who, ref CharacterController Character)
+        {
+            CollidableReference Ground = Character.Support;
+            bool HasGround = Character.Supported;
+            if (!HasGround)
+            {
+                ParkourHit Hit = ProbeFootSupport(DicBodyByCharacter[Who], GetParkourFeet(Who) + Vector3.UnitY * FootLift);
+                HasGround = Hit.Hit;
+                Ground = Hit.Collider;
+            }
+
+            Character.CosMaximumSlope = MathF.Cos(SteepestSlope);
+            float HorizontalForce = CharacterHorizontalForce;
+            float StepHeight = CharacterStepHeight;
+            Character.StepReach = 0f;
+            if (HasGround && Ground.Mobility == CollidableMobility.Static && Roofs.IsShared(PhysicSimulation.Statics.GetDirectReference(Ground.StaticHandle).Shape))
+            {
+                Character.CosMaximumSlope = MathF.Cos(SteepestRoof);
+                HorizontalForce = RoofHorizontalForce;
+                StepHeight = RoofStepHeight;
+                Character.StepReach = RoofStepReach;
+            }
+
+            // A body something else moves has none.
+            if (Character.MaximumHorizontalForce > 0f)
+            {
+                Character.MaximumHorizontalForce = HorizontalForce;
+                Character.MaximumStepHeight = StepHeight;
+            }
+        }
+
+        // The slope a body falls on turns its fall into a slide: only the speed the character walks at is left.
+        private void StopSlide(BodyHandle Handle)
+        {
+            ref CharacterController Character = ref Characters.GetCharacterByBodyHandle(Handle);
+            Vector3 Forward = Character.ViewDirection;
+            Vector3 Right = new Vector3(Forward.Z, 0f, -Forward.X);
+            PhysicSimulation.Bodies[Handle].Velocity.Linear = Right * Character.TargetVelocity.X + Forward * Character.TargetVelocity.Y;
         }
 
         private static void ObserveCombatLanding(PlayerCharacter Character, bool Supported)
@@ -2441,7 +2842,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Map = Who.SharedMapContex.CurrentMapInfo;
             }
             Microsoft.Xna.Framework.Vector3 Shift = SimOrigin.Shift(Map);
-            return new Vector3(Feet.X + Shift.X, Feet.Z + CharacterCenter, Feet.Y + Shift.Z);
+            return new Vector3(Feet.X + Shift.X, Feet.Z + GetCenterHeight(Who), Feet.Y + Shift.Z);
         }
 
         void NoteBody(PlayerCharacter Who)

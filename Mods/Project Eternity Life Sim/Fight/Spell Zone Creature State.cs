@@ -12,6 +12,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsBarred;
         // It can't come closer to the user of the spell while it is in the zone.
         public bool IsRepelled;
+        // It failed to get out of the zone: it goes back where it last stood in it, and its move ends.
+        public bool IsHeld;
         // The creature doesn't get what the spell gives in its zone until the end of its turn.
         public bool IsSparedUntilTurnEnd;
         // The round and the turn during which the zone doesn't act on the creature again. -1 for none.

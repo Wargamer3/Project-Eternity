@@ -65,6 +65,12 @@
     <Compile Include="Scene Answer Names.cs" />
     <Compile Include="Scene Answer Picker.cs" />
     <Compile Include="Scene Shown Path.cs" />
+    <Compile Include="Scene Shown Part.cs" />
+    <Compile Include="Scene Group Bracket.cs" />
+    <Compile Include="Scene Under Track.cs" />
+    <Compile Include="Scene Entry Name.cs" />
+    <Compile Include="Scene Start Camera.cs" />
+    <Compile Include="Scene Next Step.cs" />
     <Compile Include="Scene Route Track.cs" />
     <Compile Include="Scene Route Entries.cs" />
     <Compile Include="Scene Track Places.cs" />

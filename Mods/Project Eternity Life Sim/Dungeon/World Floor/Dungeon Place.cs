@@ -31,20 +31,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Vector2 Origin;
         public readonly List<Structure> ListRoom;
         public readonly DungeonDwellers Dwellers;
+        // The land around an open floor. Null for one closed by rock.
+        public readonly OpenLandscape Landscape;
         readonly DungeonFloorLayout Layout;
-        // The open gates on their way up.
-        readonly List<FurnitureItem> ListRisingGate;
+        // How high each of the open gates that are on their way up goes.
+        readonly Dictionary<FurnitureItem, float> DicOpenHeightByGate;
         // OpenLock changes it.
         DungeonRoute Route;
         readonly DungeonSight Sight;
         readonly Vector2 Size;
 
         public DungeonPlace(DungeonFloor Floor, Vector2 Origin)
+            : this(Floor, Origin, null)
+        {
+        }
+
+        public DungeonPlace(DungeonFloor Floor, Vector2 Origin, OpenLandscape Landscape)
         {
             this.Floor = Floor;
             this.Origin = Origin;
+            this.Landscape = Landscape;
             ListRoom = new List<Structure>();
-            ListRisingGate = new List<FurnitureItem>();
+            DicOpenHeightByGate = new Dictionary<FurnitureItem, float>();
             Dwellers = new DungeonDwellers(Floor);
             Layout = new DungeonFloorLayout(Floor);
             Route = new DungeonRoute(Layout.Plan, Layout.Furnishing);
@@ -52,7 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Size = new Vector2(Floor.Width, Floor.Height) * DungeonKit.CellSize;
         }
 
-        // Whether the point stands in the dungeon or in the dark around it.
+        // Whether the point stands in the dungeon, or in the dark or on the land around it.
         public bool Contains(Vector2 WorldPoint)
         {
             return IsNear(WorldPoint, WorldPoint);
@@ -64,15 +72,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return IsNear(ChunkCorner, ChunkCorner + new Vector2(ChunkSize));
         }
 
+        // Gives the chunk its share of the floor's ground.
+        public void LayGround(MapInfo Info, WorldSlot Slot)
+        {
+            if (Landscape != null)
+            {
+                Landscape.LayGround(Info);
+                return;
+            }
+
+            Info.Heights = HeightField.Create(Slot.ChunkSize, Slot.Spacing, GroundLevel);
+        }
+
         // Puts up the rooms, each around its own middle so its light stays precise far from the map.
         public void Build()
         {
+            if (Landscape != null)
+            {
+                Landscape.Show();
+            }
+
             for (int R = 0; R < Layout.ListRoom.Count; R++)
             {
                 DungeonRoomLayout RoomLayout = Layout.ListRoom[R];
                 Vector2 Middle = Floor.Rooms[R].Center.ToVector2() * DungeonKit.CellSize;
                 Vector2 RoomOrigin = Origin + Middle;
-                RoomLayout.Shift(new Vector3(-Middle, GroundLevel));
+                DungeonSounds.GiveSounds(RoomLayout.ListFurniture);
+                foreach (FurnitureItem RoomFurniture in RoomLayout.ListFurniture)
+                {
+                    RoomFurniture.Position += new Vector3(0f, 0f, GetGroundHeight(new Vector2(RoomFurniture.Position.X, RoomFurniture.Position.Y)));
+                }
+
+                foreach (BuildingItem RoomStone in RoomLayout.ListBuilding)
+                {
+                    RoomStone.Position += new Vector3(0f, 0f, GetGroundHeight(new Vector2(RoomStone.Position.X, RoomStone.Position.Y)));
+                }
+
+                RoomLayout.Shift(new Vector3(-Middle, 0f));
                 ListRoom.Add(WorldStream.Structures.AddUnsaved(RoomOrigin.X, RoomOrigin.Y, RoomLayout.ListBuilding, RoomLayout.ListFurniture, RoomLayout.Name));
             }
         }
@@ -80,6 +116,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void Demolish()
         {
             Dwellers.Leave();
+            if (Landscape != null)
+            {
+                Landscape.Release();
+            }
+
             foreach (Structure BuiltRoom in ListRoom)
             {
                 foreach (FurnitureItem RoomFurniture in BuiltRoom.Furniture)
@@ -235,10 +276,56 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return !Floor.IsBarred(new Vector2(ViewerPoint.X, ViewerPoint.Y), new Vector2(SeenPoint.X, SeenPoint.Y)) && Sight.IsOpen(ViewerPoint, SeenPoint);
         }
 
+        // How much rock stands between two points of the world, in units.
+        public float GetRockBetween(Vector3 FirstPoint, Vector3 SecondPoint)
+        {
+            if (Landscape != null)
+            {
+                return 0f;
+            }
+
+            return Sight.GetRockBetween(GetFloorPoint(FirstPoint), GetFloorPoint(SecondPoint));
+        }
+
+        // What the room or the hall around a point of the world is like. Null in the rock.
+        public DungeonTheme GetThemeAt(Vector3 WorldPoint)
+        {
+            Vector3 FloorPoint = GetFloorPoint(WorldPoint);
+            DungeonCell Cell = Layout.Plan.Ground.GetCell(new Vector2(FloorPoint.X, FloorPoint.Y));
+            if (Cell == null || !Cell.Walkable())
+            {
+                return null;
+            }
+
+            return Layout.Plan.GetTheme(Cell);
+        }
+
+        // Every place people can stand at this far from a point of the world.
+        public List<Vector3> GetPointsAround(Vector3 WorldPoint, float NearestDistance, float FarthestDistance)
+        {
+            List<Vector3> ListPoint = new List<Vector3>();
+            foreach (DungeonCell FloorCell in Floor.Cells)
+            {
+                if (!FloorCell.Walkable())
+                {
+                    continue;
+                }
+
+                Vector3 CellPoint = GetWorldPoint(FloorCell);
+                float Distance = Vector3.Distance(CellPoint, WorldPoint);
+                if (Distance >= NearestDistance && Distance <= FarthestDistance)
+                {
+                    ListPoint.Add(CellPoint);
+                }
+            }
+
+            return ListPoint;
+        }
+
         // Whether a wall, a ceiling or the rock stands between two points of the world, the eye of a camera and what it watches.
         public bool IsCutOff(Vector3 Eye, Vector3 Watched)
         {
-            return Sight.IsCutOff(GetFloorPoint(Eye), GetFloorPoint(Watched));
+            return Landscape == null && Sight.IsCutOff(GetFloorPoint(Eye), GetFloorPoint(Watched));
         }
 
         // Whether a stair, a chest or what fills a room stands on the ground at a point of the world.
@@ -261,6 +348,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!IsChestClosed(Chest))
             {
                 DungeonKit.OpenChest(Chest);
+                DungeonSounds.Show(DungeonSounds.ChestOpening, GetWorldPoint(Floor.At(Loot.X, Loot.Y)));
                 if (Loot.HoldsKey)
                 {
                     Floor.KeyCount++;
@@ -306,11 +394,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void OpenLock(DungeonLock GateLock)
         {
             GateLock.IsOpen = true;
+            foreach (DungeonGate OpenedGate in GateLock.ListGate)
+            {
+                DungeonSounds.Show(DungeonSounds.GateRising, GetWorldPoint(new Vector3(OpenedGate.GetMiddle(), 0f)));
+            }
+
             foreach (KeyValuePair<FurnitureItem, DungeonLock> HungGate in Layout.Furnishing.DicLockByGate)
             {
                 if (HungGate.Value == GateLock)
                 {
-                    ListRisingGate.Add(HungGate.Key);
+                    DicOpenHeightByGate.Add(HungGate.Key, HungGate.Key.Position.Z + DungeonKit.GateLift);
                 }
             }
 
@@ -319,16 +412,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void Update(double ElapsedSeconds)
         {
-            const float OpenHeight = GroundLevel + DungeonKit.GateLift;
             float Climb = GateSpeed * Convert.ToSingle(ElapsedSeconds);
-            for (int G = ListRisingGate.Count - 1; G >= 0; G--)
+            foreach (FurnitureItem RisingGate in new List<FurnitureItem>(DicOpenHeightByGate.Keys))
             {
-                FurnitureItem RisingGate = ListRisingGate[G];
+                float OpenHeight = DicOpenHeightByGate[RisingGate];
                 RisingGate.Position = new Vector3(RisingGate.Position.X, RisingGate.Position.Y, MathF.Min(RisingGate.Position.Z + Climb, OpenHeight));
                 if (RisingGate.Position.Z == OpenHeight)
                 {
                     RisingGate.Moved();
-                    ListRisingGate.RemoveAt(G);
+                    DicOpenHeightByGate.Remove(RisingGate);
                 }
             }
         }
@@ -380,16 +472,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         Vector3 GetWorldPoint(Vector3 FloorPoint)
         {
-            return FloorPoint + new Vector3(Origin, GroundLevel);
+            return FloorPoint + new Vector3(Origin, GetGroundHeight(new Vector2(FloorPoint.X, FloorPoint.Y)));
         }
 
         Vector3 GetFloorPoint(Vector3 WorldPoint)
         {
-            return WorldPoint - new Vector3(Origin, GroundLevel);
+            Vector2 GroundPoint = new Vector2(WorldPoint.X, WorldPoint.Y) - Origin;
+            return new Vector3(GroundPoint, WorldPoint.Z - GetGroundHeight(GroundPoint));
+        }
+
+        // At a point of the floor, without its raised rooms.
+        float GetGroundHeight(Vector2 FloorPoint)
+        {
+            if (Landscape == null)
+            {
+                return GroundLevel;
+            }
+
+            return Landscape.Ground.GetHeight(FloorPoint.X, FloorPoint.Y);
         }
 
         bool IsNear(Vector2 Min, Vector2 Max)
         {
+            if (Landscape != null)
+            {
+                return Landscape.IsNear(Min, Max);
+            }
+
             return Max.X >= Origin.X - Surroundings && Max.Y >= Origin.Y - Surroundings && Min.X <= Origin.X + Size.X + Surroundings && Min.Y <= Origin.Y + Size.Y + Surroundings;
         }
     }

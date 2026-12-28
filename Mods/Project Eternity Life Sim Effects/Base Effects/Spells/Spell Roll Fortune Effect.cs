@@ -41,7 +41,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.SpellCastContext.LastingSpell.ListRollFortune.Add(new ActiveSpellRollFortune(_Rolls, _OnlyCancelsMisfortune));
+            Params.SpellCastContext.LastingSpell.ListRollFortune.Add(new ActiveSpellRollFortune(_Rolls, _OnlyCancelsMisfortune, false));
             return "Fortune on " + _Rolls;
         }
 

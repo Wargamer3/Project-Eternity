@@ -30,6 +30,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class FootPlant
     {
         const float PlantFraction = 0.22f;
+        // How long the body of a jumper settles on the slope it lands on, and how fast, in lengths of its legs a second.
+        const float LongestLanding = .3f;
+        const float LandingRate = 3f;
+        // How far under the feet of the body a foot still finds its ground, in lengths of its legs, and how long it keeps the last one where it finds none.
+        const float DeepestGround = 1.4f;
+        const float LongestLoss = .3f;
         // The steepest flight the feet still walk as stairs, in rise per run. The tavern's ship stairs rise 1.39 on average, and two samples
         // on steps can read a whole tread more than the average.
         const float SteepestStairGrade = 2f;
@@ -112,9 +118,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void Apply(PlayerCharacter Who, Xna.Vector3 ChunkShift, GroundSample Sample)
         {
+            if (Who != null && Who.Animation.BodyModel != null && Who.Movement.CurrentPose == Pose.MidAir)
+            {
+                RaiseBody(Who, ChunkShift);
+                return;
+            }
+
             if (Who == null || Who.Animation.BodyModel == null || Who.Movement.Seating.Active || Who.Movement.BedRest.Active || Who.Movement.Pickup.Active || Who.Movement.HandingItem
                 || Who.Movement.Sneak.Active || Who.Movement.Swimming.Active
-                || Who.Movement.Swimming.Blend > .05f || Who.Movement.CurrentPose == Pose.MidAir || Who.Movement.CurrentPose == Pose.Climb || Who.Movement.CurrentPose == Pose.Sit || (Who.Movement.OnBike && !Who.Movement.DungeonPose))
+                || Who.Movement.Swimming.Blend > .05f || Who.Movement.CurrentPose == Pose.MidAir || Who.Movement.CurrentPose == Pose.Climb || Who.Movement.CurrentPose == Pose.Sit || Who.Movement.OnBike)
             {
                 return;
             }
@@ -166,6 +178,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SettleChildren(Armature, ListNodes, ArrayPosed);
         }
 
+        // A body that jumps off a slope was lowered for its feet to reach the ground: it gets back to its height in the air.
+        static void RaiseBody(PlayerCharacter Who, Xna.Vector3 ChunkShift)
+        {
+            ArmatureInstance Armature = Who.Animation.BodyModel.Armature;
+            if (Armature == null)
+            {
+                return;
+            }
+
+            RigSoles Rig = SolesOf(Who, Armature);
+            if (!Rig.Ready)
+            {
+                return;
+            }
+
+            if (Rig.TerrainTracking)
+            {
+                Rig.TerrainTracking = false;
+                Rig.IsInAir = true;
+            }
+
+            if (!Rig.IsInAir)
+            {
+                return;
+            }
+
+            Rig.PelvisOffset *= MathF.Exp(-Who.Movement.Locomotion.GroundingSeconds * 10f);
+            if (MathF.Abs(Rig.PelvisOffset) < .05f || !Matrix4x4.Invert(ToNumerics(Who.Rendering.GetBodyWorld(ChunkShift)), out Matrix4x4 Inverse))
+            {
+                Rig.PelvisOffset = 0f;
+                return;
+            }
+
+            IReadOnlyList<NodeInstance> ListNodes = Armature.LogicalNodes;
+            Matrix4x4 Pelvis = ListNodes[Rig.Hips].ModelMatrix;
+            Pelvis.Translation += Vector3.TransformNormal(Vector3.UnitY * Rig.PelvisOffset, Inverse);
+            ListNodes[Rig.Hips].ModelMatrix = Pelvis;
+            bool[] ArrayPosed = new bool[ListNodes.Count];
+            ArrayPosed[Rig.Hips] = true;
+            SettleChildren(Armature, ListNodes, ArrayPosed);
+        }
+
         static void PrepareTerrain(PlayerCharacter Who, ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes, Leg Left, Leg Right, RigSoles Rig, Matrix4x4 World, Matrix4x4 Inverse,
             Xna.Vector3 Shift, GroundSample Ground)
         {
@@ -193,6 +247,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Rig.LeftTerrain.Swinging = false;
                 Rig.RightTerrain.Swinging = false;
+                // Another motion moved the feet since: the height they were placed at then has nothing to do with this step.
+                Rig.LeftTerrain.Placed = false;
+                Rig.RightTerrain.Placed = false;
+                Rig.LeftTerrain.ChangeHeight = 0f;
+                Rig.RightTerrain.ChangeHeight = 0f;
+                Rig.LeftTerrain.LostSeconds = LongestLoss;
+                Rig.RightTerrain.LostSeconds = LongestLoss;
                 Rig.TerrainSeconds = 0f;
                 Rig.StairBlend = 0f;
                 Rig.StairGrade = 0f;
@@ -220,7 +281,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Uneven |= MathF.Abs(Rig.RightTerrain.Contact.SlopeX) + MathF.Abs(Rig.RightTerrain.Contact.SlopeY) > .02f;
             if (!Rig.TerrainTracking)
             {
-                Rig.PelvisOffset = 0f;
+                Rig.LandingSeconds = 0f;
+                if (Rig.IsInAir)
+                {
+                    Rig.LandingSeconds = LongestLanding;
+                }
+                else
+                {
+                    Rig.PelvisOffset = 0f;
+                }
+
+                Rig.IsInAir = false;
                 Rig.OriginHeight = World.Translation.Y;
                 Rig.TerrainTracking = true;
             }
@@ -247,6 +318,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             Rig.PelvisOffset += (Goal - Rig.PelvisOffset) * (1f - MathF.Exp(-Seconds * 12f));
             // Lower the body smoothly; only actual leg reach can require immediate correction.
+            if (Rig.LandingSeconds > 0f)
+            {
+                // The fall goes on for a moment, down to what its feet can reach on the slope.
+                Rig.LandingSeconds -= Seconds;
+                ReachLimit = MathF.Max(ReachLimit, Rig.PelvisOffset - Length * LandingRate * Seconds);
+            }
+
             if (ReachLimit < Rig.PelvisOffset)
             {
                 Rig.PelvisOffset = ReachLimit;
@@ -447,7 +525,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Foot.Roll = 0f;
             Vector3 Offset = Vector3.TransformNormal(Vector3.Transform(Sole.Down * Sole.Clearance, Rotation), World);
             float AnimatedLift = MathF.Max(0f, Ankle.Y + Offset.Y - World.Translation.Y);
-            Foot.Contact = FootGround(Who, Ground, Ankle.X - Shift.X, Ankle.Z - Shift.Z);
+            FindGround(Foot, FootGround(Who, Ground, Ankle.X - Shift.X, Ankle.Z - Shift.Z), World.Translation.Y - Shift.Y - Length * DeepestGround, Who.Movement.Locomotion.GroundingSeconds);
             Foot.Sampled = true;
             float Phase = (Who.Movement.Locomotion.Phase + PhaseOffset) % 1f;
             Foot.Phase = Phase;
@@ -603,12 +681,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A foot set down in the sea throws spray; a sprinting foot on dry outdoor ground kicks up dust. Landing is where the foot touches, in scene space.
         static void StartFootfallBurst(PlayerCharacter Who, Xna.Vector3 Landing)
         {
-            if (Who.Movement.DungeonPose)
-            {
-                return;
-            }
-
             Xna.Vector3 WorldLanding = WorldAnchor.Absolute(Landing);
+            Footfalls.Add(Who, WorldLanding);
             if (WorldLanding.Y < Ocean.Level)
             {
                 WorldBursts.Add(WorldBursts.WaterSplash, new Xna.Vector3(WorldLanding.X, Ocean.Level, WorldLanding.Z));
@@ -625,10 +699,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return FootGround(Who, Who.Movement.TownGround, MapX, MapY);
         }
 
+        // Over a worn edge, or between two tiles of a roof, a foot finds nothing for a few frames: it keeps the ground it had.
+        static void FindGround(TerrainFoot Foot, GroundContact SeenGround, float LowestHeight, float Seconds)
+        {
+            if (SeenGround.Height < LowestHeight && Foot.LostSeconds < LongestLoss)
+            {
+                Foot.LostSeconds += Seconds;
+                return;
+            }
+
+            Foot.Contact = SeenGround;
+            if (SeenGround.Height >= LowestHeight)
+            {
+                Foot.LostSeconds = 0f;
+            }
+        }
+
         static GroundContact FootGround(PlayerCharacter Who, GroundSample Ground, float MapX, float MapY)
         {
             GroundContact Contact = Ground(MapX, MapY);
-            if (!Who.Movement.DungeonPose && Who.SharedMapContex != null && Who.SharedMapContex.CurrentMapInfo != null)
+            if (Who.SharedMapContex != null && Who.SharedMapContex.CurrentMapInfo != null)
             {
                 Contact = GroundFootprints.Surface(Who.SharedMapContex.CurrentMapInfo, MapX, MapY, Contact);
             }
@@ -1074,7 +1164,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Returns the number of disks written, starting at Count.
         public static int CollectSoles(PlayerCharacter Who, Xna.Vector3 ChunkShift, Xna.Vector4[] Dest, int Count, int Capacity)
         {
-            if (Who == null || Dest == null || Count >= Capacity || Who.Movement.CurrentPose == Pose.MidAir || Who.Movement.DungeonPose)
+            if (Who == null || Dest == null || Count >= Capacity || Who.Movement.CurrentPose == Pose.MidAir)
             {
                 return Count;
             }
@@ -1374,6 +1464,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public bool TerrainTracking;
             public int TerrainRevision;
             public float PelvisOffset;
+            // It jumped off the ground its feet were on, and how long its body still has to settle on the one it landed on.
+            public bool IsInAir;
+            public float LandingSeconds;
             public float OriginHeight;
             public float TerrainSeconds;
             public float StairBlend;
@@ -1429,6 +1522,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public float PlacedHeight;
             public float ChangeHeight;
             public GroundContact Contact;
+            // How long it has kept that ground without finding it.
+            public float LostSeconds;
             public float Height;
             public float Weight;
             public float Phase;

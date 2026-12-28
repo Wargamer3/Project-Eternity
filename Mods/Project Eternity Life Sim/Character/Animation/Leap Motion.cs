@@ -6,11 +6,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // The seconds are the ones the clips are authored with, in Tools/Blender/create_leap_and_flight.py.
     public sealed class LeapMotion
     {
-        private enum Stages { Grounded, Crouching, Flying, Landing }
+        private enum Stages { Grounded, Crouching, Flying, Striking, Landing }
 
         // The feet leave the ground and come back to it then.
         public const float TakeoffSeconds = .28f;
         private const float LandingSeconds = .78f;
+        // A weapon is raised by then in the clip of a leap that ends with its blow (Tools/Blender/create_reaching_strikes.py), which waits there for its target.
+        public const float RaisedSeconds = .66f;
+        private const string LeapClipPrefix = "Leap ";
+        private const string StrikeClipPrefix = "Leaping Strike ";
         // A body that walks away this fast leaves its landing, once it has touched the ground for a moment.
         private const float WalkingSpeed = 1f * PracticeMath.UnitsPerMeter;
         private const float TouchdownSeconds = .1f;
@@ -19,6 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Stages Stage;
         private string Clip;
         private float FlightProgress;
+        // The body raises its weapon in the air, for the blow at the end of the leap.
+        public bool RaisesWeapon { get; private set; }
 
         public LeapMotion(PlayerCharacter Character)
         {
@@ -28,27 +34,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Starts reading the clip in the background.
         public void PrepareClips()
         {
-            Character.Animation.BodyModel.PrepareAnimation(GetClip());
+            Character.Animation.BodyModel.PrepareAnimation(GetClip(LeapClipPrefix));
+            Character.Animation.BodyModel.PrepareAnimation(GetClip(StrikeClipPrefix));
         }
 
         // The body is in the air, or touches the ground and hasn't risen from it yet.
         public bool IsLeaping()
         {
-            return Stage == Stages.Flying || Stage == Stages.Landing;
+            return Stage == Stages.Flying || Stage == Stages.Striking || Stage == Stages.Landing;
         }
 
-        public void Crouch()
+        // EndsWithStrike: the leap is made to Strike where it ends.
+        public void Crouch(bool EndsWithStrike)
         {
             Stage = Stages.Crouching;
-            StartClip();
+            StartClip(EndsWithStrike);
         }
 
         // A jump at the end of a run leaves the ground without a crouch.
-        public void TakeOff()
+        public void TakeOff(bool EndsWithStrike)
         {
             if (Stage != Stages.Crouching || !Character.Animation.IsPlayingCombatClip(Clip))
             {
-                StartClip();
+                StartClip(EndsWithStrike);
             }
 
             Stage = Stages.Flying;
@@ -61,11 +69,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FlightProgress = Progress;
         }
 
+        // The weapon the body raised comes down: its Strike plays the clip on.
+        public void BringDownWeapon()
+        {
+            Stage = Stages.Striking;
+        }
+
         public void Land()
         {
-            if (Stage == Stages.Flying)
+            if (Stage != Stages.Flying)
             {
-                Stage = Stages.Landing;
+                return;
+            }
+
+            Stage = Stages.Landing;
+            if (RaisesWeapon && Character.Animation.IsPlayingCombatClip(Clip))
+            {
+                // Nobody to strike there: the body only lands.
+                StartClip(false);
+                Character.Animation.BodyModel.SetAnimationSeconds(LandingSeconds);
             }
         }
 
@@ -89,7 +111,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (!Character.Animation.IsPlayingCombatClip(Clip))
             {
-                if (Stage == Stages.Landing)
+                if (Stage == Stages.Landing || Stage == Stages.Striking)
                 {
                     Stage = Stages.Grounded;
                 }
@@ -99,7 +121,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Stage == Stages.Flying)
             {
-                Character.Animation.BodyModel.SetAnimationSeconds(MathHelper.Lerp(TakeoffSeconds, LandingSeconds, FlightProgress));
+                float EndSeconds = LandingSeconds;
+                if (RaisesWeapon)
+                {
+                    EndSeconds = RaisedSeconds;
+                }
+
+                Character.Animation.BodyModel.SetAnimationSeconds(MathHelper.Lerp(TakeoffSeconds, EndSeconds, FlightProgress));
             }
             else if (Stage == Stages.Landing && Character.Animation.GroundSpeed > WalkingSpeed
                 && Character.Animation.BodyModel.AnimationSeconds > LandingSeconds + TouchdownSeconds)
@@ -108,18 +136,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        private void StartClip()
+        private void StartClip(bool EndsWithStrike)
         {
-            Clip = GetClip();
+            RaisesWeapon = EndsWithStrike && MeleeStrikeMotion.IsRaisedInLeap(Character.Combat.CurrentWeapon()) && GetClip(StrikeClipPrefix) != null;
+            Clip = GetClip(LeapClipPrefix);
+            if (RaisesWeapon)
+            {
+                Clip = GetClip(StrikeClipPrefix);
+            }
+
             if (Clip != null)
             {
                 Character.Animation.PlayCombatMotion(Clip);
             }
         }
 
-        private string GetClip()
+        private string GetClip(string ClipPrefix)
         {
-            return CharacterAnimation.FindClip(Character.Animation.BodyModel, "Leap " + Character.Animation.GetHandsName());
+            return CharacterAnimation.FindClip(Character.Animation.BodyModel, ClipPrefix + Character.Animation.GetHandsName());
         }
     }
 }

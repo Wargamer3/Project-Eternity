@@ -6,11 +6,13 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Snow flakes and distant rain streaks drawn on the GPU from one buffer of seeded quads. The shader places each particle from
+    // Snow flakes, trails of rain and the drops on the lens drawn on the GPU from one buffer of seeded quads. The shader places each particle from
     // the time, its velocity and the eye, so nothing is simulated on the CPU.
     public static class PrecipitationParticles
     {
-        public const int Count = 32000;
+        public const int SnowCount = 32000;
+        public const int RainCount = 48000;
+        const int LensDropCount = 22;
         // The shader's clock wraps after this many seconds, which keeps the particle places precise.
         const float ClockPeriod = 4096f;
 
@@ -18,9 +20,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static IndexBuffer Indices;
         static Effect ParticleEffect;
 
-        // Draws the share Amount of the particles with the technique Snow or Rain. Velocity is the fall in units per second; snow
-        // only reads its sideways part and falls at each flake's own pace.
-        public static void Draw(GraphicsDevice Device, Camera3D Camera, string Technique, float Amount, Vector3 Velocity)
+        // Velocity only has a sideways part: each flake falls at its own pace.
+        public static void DrawSnow(GraphicsDevice Device, Camera3D Camera, float Amount, Vector3 Velocity)
+        {
+            Draw(Device, Camera, "Snow", SnowCount, Amount, Velocity, DepthStencilState.DepthRead);
+        }
+
+        // Velocity is the fall in units per second.
+        public static void DrawRain(GraphicsDevice Device, Camera3D Camera, float Amount, Vector3 Velocity)
+        {
+            Draw(Device, Camera, "Rain", RainCount, Amount, Velocity, DepthStencilState.DepthRead);
+        }
+
+        public static void DrawLensDrops(GraphicsDevice Device, Camera3D Camera, float Amount)
+        {
+            Draw(Device, Camera, "Lens", LensDropCount, Amount, Vector3.Down, DepthStencilState.None);
+        }
+
+        // The water that runs down the faces of the walls. Their texture coordinates are along the wall and down it, in units.
+        public static void DrawWallWater(GraphicsDevice Device, Camera3D Camera, float Amount, VertexPositionColorTexture[] ArrayFaceVertex)
+        {
+            if (Amount <= 0f || !PrecipitationShelter.Ready)
+            {
+                return;
+            }
+
+            BindFrame(Device, Camera, "Wall", Amount, Vector3.Down);
+            Device.BlendState = BlendState.AlphaBlend;
+            foreach (EffectPass ActivePass in ParticleEffect.CurrentTechnique.Passes)
+            {
+                ActivePass.Apply();
+                Device.DrawUserPrimitives(PrimitiveType.TriangleList, ArrayFaceVertex, 0, ArrayFaceVertex.Length / 3);
+            }
+        }
+
+        static void Draw(GraphicsDevice Device, Camera3D Camera, string Technique, int ParticleCount, float Amount, Vector3 Velocity, DepthStencilState Depth)
         {
             // The shelter is prepared before the scene; without it the particles would fall through every roof.
             if (Amount <= 0f || !PrecipitationShelter.Ready)
@@ -28,6 +62,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            BindFrame(Device, Camera, Technique, Amount, Velocity);
+            BlendState PreviousBlend = Device.BlendState;
+            DepthStencilState PreviousDepth = Device.DepthStencilState;
+            RasterizerState PreviousRaster = Device.RasterizerState;
+            Device.BlendState = BlendState.AlphaBlend;
+            Device.DepthStencilState = Depth;
+            Device.RasterizerState = RasterizerState.CullNone;
+            Device.SetVertexBuffer(Vertices);
+            Device.Indices = Indices;
+            foreach (EffectPass ActivePass in ParticleEffect.CurrentTechnique.Passes)
+            {
+                ActivePass.Apply();
+                Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, ParticleCount * 2);
+            }
+
+            Device.BlendState = PreviousBlend;
+            Device.DepthStencilState = PreviousDepth;
+            Device.RasterizerState = PreviousRaster;
+        }
+
+        static void BindFrame(GraphicsDevice Device, Camera3D Camera, string Technique, float Amount, Vector3 Velocity)
+        {
             Ensure(Device);
             Viewport Pane = Device.Viewport;
             float Aspect = Pane.Width / (float)Math.Max(1, Pane.Height);
@@ -40,6 +96,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ParticleEffect.Parameters["Anchor"].SetValue(new Vector2(Convert.ToSingle(WorldAnchor.X), Convert.ToSingle(WorldAnchor.Z)));
             ParticleEffect.Parameters["CameraRight"].SetValue(CameraWorld.Right);
             ParticleEffect.Parameters["CameraUp"].SetValue(CameraWorld.Up);
+            ParticleEffect.Parameters["CameraAhead"].SetValue(CameraWorld.Forward);
+            ParticleEffect.Parameters["Aspect"].SetValue(Aspect);
             ParticleEffect.Parameters["Time"].SetValue(SkyDraw.CloudClock % ClockPeriod);
             ParticleEffect.Parameters["Velocity"].SetValue(Velocity);
             ParticleEffect.Parameters["Amount"].SetValue(MathHelper.Clamp(Amount, 0f, 1f));
@@ -57,23 +115,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ParticleEffect.Parameters["CrownMap"].SetValue(PrecipitationShelter.Crowns);
             ParticleEffect.Parameters["ShelterOrigin"].SetValue(PrecipitationShelter.Origin);
             ParticleEffect.Parameters["ShelterSpan"].SetValue(PrecipitationShelter.Span);
-            BlendState PreviousBlend = Device.BlendState;
-            DepthStencilState PreviousDepth = Device.DepthStencilState;
-            RasterizerState PreviousRaster = Device.RasterizerState;
-            Device.BlendState = BlendState.AlphaBlend;
-            Device.DepthStencilState = DepthStencilState.DepthRead;
-            Device.RasterizerState = RasterizerState.CullNone;
-            Device.SetVertexBuffer(Vertices);
-            Device.Indices = Indices;
-            foreach (EffectPass ActivePass in ParticleEffect.CurrentTechnique.Passes)
-            {
-                ActivePass.Apply();
-                Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, Count * 2);
-            }
-
-            Device.BlendState = PreviousBlend;
-            Device.DepthStencilState = PreviousDepth;
-            Device.RasterizerState = PreviousRaster;
         }
 
         static void Ensure(GraphicsDevice Device)
@@ -92,7 +133,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             string ShaderPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Content", "Life Sim", "Shaders", "Precipitation.mgfx");
             ParticleEffect = new Effect(Device, File.ReadAllBytes(ShaderPath));
-            CreateQuads(Device, Count, out Vertices, out Indices);
+            CreateQuads(Device, RainCount, out Vertices, out Indices);
         }
 
         // Makes the buffers of ParticleCount quads, whose corners all hold their particle's random seed.

@@ -47,7 +47,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             PlayerOverseer FightingPlayer = GetFreePlayer();
             PlayerCharacter Resident = Logic.FindLoadedPerson(_Person);
             WorldArea NestArea = Logic.GetArea(_Nest);
-            if (FightingPlayer == null || Resident == null || NestArea == null || Logic.Manager.Encounters.Current != null)
+            if (FightingPlayer == null || Resident == null || NestArea == null || Logic.EventCharacter.Combat.CombatEncounter != null)
             {
                 Logic.ExecuteRefusedScripts(this, RefusedOutput, "The player is busy, or the person or the nest is missing.");
                 return;

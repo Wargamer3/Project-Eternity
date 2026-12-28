@@ -13,6 +13,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly string FollowedActionName;
         // The creature a spell with a range starts from instead of its user, as an animal it casts through. Null for its user.
         public readonly PlayerCharacter Conduit;
+        // The being that takes the action for its user, from where it stands. Null for an action its user takes.
+        public readonly PlayerCharacter Being;
         // The rank of the slot the spell is cast from whatever it holds, and how many ranks lower than it the spell is cast. 0 for a spell cast from its own slot.
         public readonly int SpentSlotRank;
         public readonly int SpentSlotLoss;
@@ -59,12 +61,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LastCastRecord = Source.LastCastRecord;
             FollowedActionName = Source.FollowedActionName;
             Conduit = Source.Conduit;
+            Being = Source.Being;
             this.Spellshape = Spellshape;
             this.JoinedSpell = JoinedSpell;
             this.JoinedActions = JoinedActions;
             SpentSlotRank = Source.SpentSlotRank;
             SpentSlotLoss = Source.SpentSlotLoss;
             OwnSpell = Source.OwnSpell;
+        }
+
+        // The same opening for an action a being takes.
+        public SpellOpening(SpellOpening Source, PlayerCharacter Being)
+            : this(Source, Source.Spellshape, Source.JoinedSpell, Source.JoinedActions)
+        {
+            this.Being = Being;
         }
 
         // The same opening for a spell its user chose to cast in another of the ways it knows it.

@@ -11,6 +11,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class BoardWeatherParticles
     {
         private const int MaxParticleCount = 24000;
+        // The threads of the rain are so faint that it takes more of them.
+        private const int MaxRainThreadCount = 40000;
         private const int ParticlesPerSquare = 14;
         private const float LongestTimeInSeconds = 4096f;
 
@@ -46,7 +48,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             Shader.WeatherEffect.Parameters["Traveled"].SetValue(Movement.Traveled * Shader.SquareSize);
             Shader.WeatherEffect.Parameters["Velocity"].SetValue(Movement.Velocity);
-            AirQuads.Draw(g, Shader.WeatherEffect, Technique, Convert.ToInt32(AirQuads.Count * MathHelper.Clamp(Share, 0f, 1f)));
+            AirQuads.Draw(g, Shader.WeatherEffect, Technique, Convert.ToInt32(MaxParticleCount * MathHelper.Clamp(Share, 0f, 1f)));
+        }
+
+        public void DrawRain(GraphicsDevice g, BoardWeatherShader Shader, float Share, BoardWeatherMovement Movement)
+        {
+            Shader.WeatherEffect.Parameters["Traveled"].SetValue(Movement.Traveled * Shader.SquareSize);
+            Shader.WeatherEffect.Parameters["Velocity"].SetValue(Movement.Velocity);
+            AirQuads.Draw(g, Shader.WeatherEffect, "Rain", Convert.ToInt32(MaxRainThreadCount * MathHelper.Clamp(Share, 0f, 1f)));
         }
 
         public void DrawOnSquares(GraphicsDevice g, BoardWeatherShader Shader, string Technique, float Strength, BoardWeatherMovement Movement)
@@ -58,8 +67,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void CreateQuads(GraphicsDevice g, BoardWeatherSquares Squares)
         {
-            List<Vector4> ListAirSeed = new List<Vector4>(MaxParticleCount);
-            for (int P = 0; P < MaxParticleCount; P++)
+            List<Vector4> ListAirSeed = new List<Vector4>(MaxRainThreadCount);
+            for (int P = 0; P < MaxRainThreadCount; P++)
             {
                 ListAirSeed.Add(new Vector4(GetRandomSeed(), GetRandomSeed(), GetRandomSeed(), GetRandomSeed()));
             }

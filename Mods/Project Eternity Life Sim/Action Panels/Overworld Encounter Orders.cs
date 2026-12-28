@@ -34,7 +34,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             KeepCursorReadable();
         }
 
-        // The character of the panel, then the characters assigned to the player, while they stand in the fight.
+        // The character of the panel, then the others the player gives orders to, while they stand in the fight.
         private List<PlayerCharacter> GetOrderedAllies()
         {
             List<PlayerCharacter> ListAlly = new List<PlayerCharacter>();
@@ -44,11 +44,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListAlly;
             }
 
-            foreach (PlayerCharacter AssignedCharacter in Owner.Session.Assigned)
+            foreach (PlayerCharacter OrderedMember in Owner.Session.GetOrderedGroup())
             {
-                if (AssignedCharacter != Character && AssignedCharacter.CurrentHP > 0 && Encounter.Fight.Bodies.Contains(AssignedCharacter))
+                if (OrderedMember != Character && OrderedMember.CurrentHP > 0 && Encounter.Fight.Bodies.Contains(OrderedMember))
                 {
-                    ListAlly.Add(AssignedCharacter);
+                    ListAlly.Add(OrderedMember);
                 }
             }
 

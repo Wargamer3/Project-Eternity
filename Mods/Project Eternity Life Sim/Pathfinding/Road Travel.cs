@@ -70,7 +70,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static float MovementMultiplier(PlayerCharacter Who)
         {
-            if (Who == null || Who.Movement.DungeonPose)
+            if (Who == null)
             {
                 return 1f;
             }

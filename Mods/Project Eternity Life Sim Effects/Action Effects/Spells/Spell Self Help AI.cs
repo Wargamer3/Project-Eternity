@@ -66,9 +66,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 IncomingDamage += HostileDamage;
                 MissedDamage += HostileDamage * Math.Max(0, Difficulty - 1) / FlatCheckFaces;
+                MissedDamage += GetAIResistedDamage(PreviewSpell, OverworldEncounter.GetEncounterStrikeWeapon(Hostile).DamageType, HostileDamage);
             }
 
             return Math.Min(IncomingDamage, MissedDamage + AddedHitPoints);
+        }
+
+        // The part of the damage of the Strikes that the immunities or the best resistance of the spell keep away.
+        private static int GetAIResistedDamage(ActiveSpell PreviewSpell, string DamageType, int HostileDamage)
+        {
+            foreach (string GivenImmunity in PreviewSpell.ListImmunity)
+            {
+                if (DamageTypeGroups.CoversAny(GivenImmunity, DamageType))
+                {
+                    return HostileDamage;
+                }
+            }
+
+            int BestResistance = 0;
+            foreach (ActiveSpellResistance GivenResistance in PreviewSpell.ListResistance)
+            {
+                foreach (string ResistedType in GivenResistance.ListDamageType)
+                {
+                    if (DamageTypeGroups.CoversAny(ResistedType, DamageType))
+                    {
+                        BestResistance = Math.Max(BestResistance, GivenResistance.Amount);
+                    }
+                }
+            }
+
+            return Math.Min(HostileDamage, BestResistance * StrikesPerTurn);
         }
 
         // What the action adds to the Strikes of its user this turn and the next while it lasts: the attacks of the form it takes, a bonus to hit, or a condition that hinders

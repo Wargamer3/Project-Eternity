@@ -31,10 +31,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivatePassive()
         {
-            Spell CastSpell = Params.SpellCastContext.CastingSpellContext.CastSpell;
+            LifeSimSpellCastContext CastingSpellContext = Params.SpellCastContext.CastingSpellContext;
             foreach (string TraitPath in _TraitPaths.Split('|'))
             {
-                if (TraitPath.Trim().Length > 0 && CastSpell.HasTrait(TraitPath.Trim()))
+                // The choice of a spell can give it its trait, as the element of a blast.
+                if (TraitPath.Trim().Length > 0
+                    && (CastingSpellContext.CastSpell.HasTrait(TraitPath.Trim()) || CastingSpellContext.ListEffectTraitPath.Contains(TraitPath.Trim())))
                 {
                     return true;
                 }

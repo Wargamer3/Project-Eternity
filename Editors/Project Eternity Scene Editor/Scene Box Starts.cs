@@ -23,8 +23,9 @@ namespace ProjectEternity.Editors.SceneEditor
             Motion = new SceneMotion(Route);
             DicStartByBox = new Dictionary<SceneBox, Dictionary<string, Dictionary<string, SceneTrackStart>>>();
             SetNewShotBox = new HashSet<SceneBox>();
-            foreach (SceneRoutePart BoxPart in Route.GetRouteParts())
+            foreach (SceneShownPart ShownPart in SceneShownPath.GetParts(Route))
             {
+                SceneRoutePart BoxPart = ShownPart.Part;
                 SceneBox StartedBox = ShownPath.GetBox(BoxPart.Timeline);
                 if (DicStartByBox.ContainsKey(StartedBox))
                 {

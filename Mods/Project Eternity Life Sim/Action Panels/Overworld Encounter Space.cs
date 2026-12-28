@@ -50,6 +50,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     EncounterSpellZoneOutlines.AddMoved(Choice.MovedSpell, GetCursorGroundForCharacter(), MapManager);
                 }
 
+                if (HasSpace && Choice.PointedAction != null)
+                {
+                    EncounterSpellZoneOutlines.AddAimed(Choice.PointedAction.GetArea(GetCursorGroundForCharacter()), MapManager);
+                }
+
                 if (HasSpace && Choice.MovedCreature != null)
                 {
                     EncounterSpellZoneOutlines.AddMovement(Choice, GetCursorGroundForCharacter(), MapManager);

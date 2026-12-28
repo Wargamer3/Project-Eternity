@@ -32,6 +32,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<SpellZone> ListKnownBarringZone;
         // Where the walker last stood outside each zone, in the world. A zone it walked in from the start of its move has none.
         private readonly Dictionary<SpellZone, Vector3> DicOutsidePositionByZone;
+        private readonly Dictionary<SpellZone, Vector3> DicInsidePositionByZone;
         // What the move passes through, as the space of an enemy.
         public readonly SpaceCrossing Crossing;
         // How much of the distance of the move the path spends, with what the terrain adds, in world units.
@@ -74,9 +75,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     ListKnownBarringZone.Add(ActiveZone);
                 }
+
+                // Something else than a walk took it out of the zone, as a push.
+                if (ActiveZone.Holds(Owner))
+                {
+                    ActiveZone.GetCreatureState(Owner).IsHeld = false;
+                }
             }
 
             DicOutsidePositionByZone = new Dictionary<SpellZone, Vector3>();
+            DicInsidePositionByZone = new Dictionary<SpellZone, Vector3>();
             ListPlannedSegment = new List<PathSegment>();
             foreach (PathSegment PlannedSegment in Segments)
             {
@@ -133,11 +141,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (SegmentIndex < Segments.Count)
             {
                 KeepFrame();
-                NoteOutsidePositions();
+                NotePositions();
                 SpellZone NewBarringZone = GetNewBarringZone();
+                SpellZone HoldingZone = GetHoldingZone();
                 if (NewBarringZone != null)
                 {
                     StopAtEdge(NewBarringZone);
+                }
+                else if (HoldingZone != null)
+                {
+                    GoBackInside(HoldingZone);
                 }
                 else if (Owner.CurrentHP <= 0 || (Owner.Combat.Prone && !IsCrawl) || Owner.Combat.Immobilized || Crossing.IsBarred())
                 {
@@ -163,15 +176,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return IsGoingOn;
         }
 
-        private void NoteOutsidePositions()
+        // Where the mover last stood out of each zone, and in it.
+        private void NotePositions()
+        {
+            Vector3 WorldPosition = ChunkOrigin.ModelWorld(Owner.Position, ChunkOrigin.Shift(Frame));
+            foreach (SpellZone ActiveZone in Fight.GetSpellZones())
+            {
+                if (ActiveZone.ContainsSpaceAt(Owner.Position, Frame, SpellDamageArea.GetLargerSpaceUnits(Owner)))
+                {
+                    DicInsidePositionByZone[ActiveZone] = WorldPosition;
+                }
+                else
+                {
+                    DicOutsidePositionByZone[ActiveZone] = WorldPosition;
+                }
+            }
+        }
+
+        // The zone the mover fails to leave. Null when there is none.
+        private SpellZone GetHoldingZone()
         {
             foreach (SpellZone ActiveZone in Fight.GetSpellZones())
             {
-                if (!ActiveZone.ContainsPoint(Owner.Position, Frame))
+                if (ActiveZone.Holds(Owner))
                 {
-                    DicOutsidePositionByZone[ActiveZone] = ChunkOrigin.ModelWorld(Owner.Position, ChunkOrigin.Shift(Frame));
+                    return ActiveZone;
                 }
             }
+
+            return null;
+        }
+
+        // Ends the walk of a creature that fails to leave a zone, where it last stood in it.
+        private void GoBackInside(SpellZone HoldingZone)
+        {
+            bool WalkedOut = IsWalking() && DicInsidePositionByZone.ContainsKey(HoldingZone);
+            StopWalking();
+            if (WalkedOut)
+            {
+                Vector3 InsidePosition = DicInsidePositionByZone[HoldingZone];
+                ChunkCross.Settle(Owner, InsidePosition.X, InsidePosition.Z, InsidePosition.Y);
+                Owner.Movement.SetPosition(Owner.Position);
+            }
+
+            HoldingZone.KeepInside(Owner);
         }
 
         // The zone that keeps the mover out since it set off. Null when there is none.
@@ -192,7 +240,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // other side. One that was in the zone from the start stops where it is.
         private void StopAtEdge(SpellZone BarringZone)
         {
-            bool WalkedIn = IsWalking() && DicOutsidePositionByZone.ContainsKey(BarringZone) && BarringZone.ContainsPoint(Owner.Position, Frame);
+            bool WalkedIn = IsWalking() && DicOutsidePositionByZone.ContainsKey(BarringZone) && BarringZone.ContainsSpaceAt(Owner.Position, Frame, SpellDamageArea.GetLargerSpaceUnits(Owner));
             StopWalking();
             if (WalkedIn)
             {

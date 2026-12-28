@@ -9,22 +9,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // preserves authored/generated layouts across future generator changes.
     public static class DungeonSnapshot
     {
-        const int Format = 5;
+        const int Format = 6;
         // The first one with what each room is like.
         const int RoomKindFormat = 2;
-        // The first one with the theme of the dungeon.
-        const int ThemeFormat = 3;
+        // The first one with the style of the dungeon.
+        const int StyleFormat = 3;
         // The first one with the gates and their keys.
         const int GateFormat = 4;
         // The first one with the fountains.
         const int FountainFormat = 5;
+        // The first one without what only the floors that did not stand in the world needed: the tiles, the models, and where everyone was.
+        const int WorldFormat = 6;
 
-        public static byte[] Write(DungeonRun Run, bool IncludeOccupants = true)
+        public static byte[] Write(DungeonRun Run)
         {
             using MemoryStream Stream = new MemoryStream();
             using BinaryWriter W = new BinaryWriter(Stream);
             W.Write(Format);
-            W.Write(Run.Theme.Name);
+            W.Write(Run.Style.Name);
             W.Write(Run.GenerationVersion);
             W.Write(Run.Width);
             W.Write(Run.Height);
@@ -77,28 +79,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         W.Write((byte)C.Role);
                         W.Write(C.Height);
-                        string Model2 = C.Model;
-
-                        string ModelOrDefault;
-
-                        if (Model2 != null)
-                        {
-                            ModelOrDefault = Model2;
-                        }
-                        else
-                        {
-                            ModelOrDefault = "";
-                        }
-
-                        W.Write(ModelOrDefault);
-                        W.Write(C.ModuleId);
-                        W.Write(C.Rotation);
                         W.Write(C.RoomId);
                         W.Write(C.Reserved);
-                        W.Write(C.North);
-                        W.Write(C.East);
-                        W.Write(C.South);
-                        W.Write(C.West);
                     }
                 }
         
@@ -187,20 +169,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     W.Write(NameOrDefault);
-                    string Model3 = S.Model;
-
-                    string ModelOrDefault2;
-
-                    if (Model3 != null)
-                    {
-                        ModelOrDefault2 = Model3;
-                    }
-                    else
-                    {
-                        ModelOrDefault2 = "";
-                    }
-
-                    W.Write(ModelOrDefault2);
                     PlayerCharacter Body2 = S.Body;
 
                     int? CurrentHP2 = null;
@@ -265,67 +233,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     W.Write(S.Paid);
                     W.Write(S.Freed);
                     W.Write((int)S.Trade);
-                    Vector3 P;
-
-                    PlayerCharacter Body4 = S.Body;
-
-                    Vector3? Position2 = null;
-
-                    if (Body4 != null)
-                    {
-                        Position2 = Body4.Position;
-                    }
-
-                    Vector3? Position3 = Position2;
-
-                    if (Position3 != null)
-                    {
-                        P = Position3.Value;
-                    }
-                    else
-                    {
-                        P = new Vector3((S.X + 0.5f) * DungeonView.Cell, (S.Y + 0.5f) * DungeonView.Cell, 0);
-                    }
-                    W.Write(P.X);
-                    W.Write(P.Y);
-                    W.Write(P.Z);
                 }
 
                 WriteLocks(F, W);
                 WriteFountains(F, W);
             }
         
-            List<string> ListCharacterId = new List<string>();
-            if (IncludeOccupants)
-            {
-                ListCharacterId.AddRange(Run.FloorOf.Keys);
-            }
-            W.Write(ListCharacterId.Count);
-            ListCharacterId.Sort(StringComparer.Ordinal);
-            foreach (string Id in ListCharacterId)
-            {
-                W.Write(Id);
-                W.Write(Run.FloorOf[Id]);
-                Run.CellX.TryGetValue(Id, out int CellX);
-                Run.CellY.TryGetValue(Id, out int CellY);
-                W.Write(CellX);
-                W.Write(CellY);
-                if (!Run.PosX.TryGetValue(Id, out float PositionX))
-                {
-                    PositionX = (CellX + 0.5f) * DungeonView.Cell;
-                }
-                if (!Run.PosY.TryGetValue(Id, out float PositionY))
-                {
-                    PositionY = (CellY + 0.5f) * DungeonView.Cell;
-                }
-                W.Write(PositionX);
-                W.Write(PositionY);
-                Run.Altitude.TryGetValue(Id, out float Altitude);
-                Run.Facing.TryGetValue(Id, out float Facing);
-                W.Write(Altitude);
-                W.Write(Facing);
-            }
-
             W.Flush();
             return Stream.ToArray();
         }
@@ -388,14 +301,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Each room is like what stands in it, or like it was drawn. A room whose file is gone becomes another one with the same use.
+        static void GiveThemes(DungeonRun Run, DungeonFloor Floor, List<string> ListRoomKindPath)
+        {
+            for (int R = 0; R < Floor.RoomDetails.Count; R++)
+            {
+                DungeonRoom Room = Floor.RoomDetails[R];
+                if (Run.Drawing != null)
+                {
+                    Room.Theme = Run.Drawing.ListFloor[Floor.Index].ListRoom[R].Theme;
+                }
+                else if (R < ListRoomKindPath.Count)
+                {
+                    Room.Theme = DungeonTheme.GetThemeOf(ListRoomKindPath[R]);
+                }
+                else
+                {
+                    Room.Theme = Run.Style.GetFloorThemes(Run.Seed, Floor.Index)[0];
+                }
+
+                if (R < ListRoomKindPath.Count)
+                {
+                    Room.Kind = Room.Theme.GetNamedRoomKind(ListRoomKindPath[R]);
+                }
+            }
+        }
+
         public static void Read(byte[] Data, DungeonRun Run)
         {
             using BinaryReader R = new BinaryReader(new MemoryStream(Data, false));
             int SnapshotFormat = R.ReadInt32();
-            Run.Theme = DungeonTheme.GetFormerTheme(Run.Seed);
-            if (SnapshotFormat >= ThemeFormat)
+            Run.Style = DungeonStyle.GetNamedStyle(DungeonTheme.GetFormerTheme(Run.Seed).Name);
+            if (SnapshotFormat >= StyleFormat)
             {
-                Run.Theme = DungeonTheme.GetNamedTheme(R.ReadString());
+                Run.Style = DungeonStyle.GetNamedStyle(R.ReadString());
             }
 
             Run.GenerationVersion = R.ReadInt32();
@@ -423,12 +362,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     F.Cells = new DungeonCell[Cells];
                     for (int I = 0; I < Cells; I++)
                     {
-                        DungeonCell C = new DungeonCell
-                        { X = I % F.Width, Y = I / F.Width, Role = (DungeonRole)R.ReadByte(), Height = R.ReadInt32(), Model = R.ReadString(), ModuleId = R.ReadInt32(), Rotation = R.ReadInt32(), RoomId = R.ReadInt32(), Reserved = R.ReadBoolean() };
-                        C.North = R.ReadInt32();
-                        C.East = R.ReadInt32();
-                        C.South = R.ReadInt32();
-                        C.West = R.ReadInt32();
+                        DungeonCell C = new DungeonCell { X = I % F.Width, Y = I / F.Width, Role = (DungeonRole)R.ReadByte(), Height = R.ReadInt32() };
+                        if (SnapshotFormat < WorldFormat)
+                        {
+                            // The model, the module and the turn of its tile.
+                            R.ReadString();
+                            R.ReadBytes(2 * sizeof(int));
+                        }
+
+                        C.RoomId = R.ReadInt32();
+                        C.Reserved = R.ReadBoolean();
+                        if (SnapshotFormat < WorldFormat)
+                        {
+                            // What its four sides joined.
+                            R.ReadBytes(4 * sizeof(int));
+                        }
+
                         F.Cells[I] = C;
                     }
                 }
@@ -461,8 +410,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int Spawns = R.ReadInt32();
                 for (int I = 0; I < Spawns; I++)
                 {
-                    DungeonSpawn S = new DungeonSpawn
-                    { X = R.ReadInt32(), Y = R.ReadInt32(), Kind = (DungeonPersonKind)R.ReadByte(), Name = R.ReadString(), Model = R.ReadString(), HP = R.ReadInt32() };
+                    DungeonSpawn S = new DungeonSpawn { X = R.ReadInt32(), Y = R.ReadInt32(), Kind = (DungeonPersonKind)R.ReadByte(), Name = R.ReadString() };
+                    if (SnapshotFormat < WorldFormat)
+                    {
+                        R.ReadString();
+                    }
+
+                    S.HP = R.ReadInt32();
                     int MaxHP = R.ReadInt32();
                     S.Purse = R.ReadInt32();
                     S.Drop = R.ReadString();
@@ -472,7 +426,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     S.Body = Spellcast.Unlisted(S.Name);
                     S.Body.MaxHP = MaxHP;
                     S.Body.CurrentHP = S.HP;
-                    S.Body.Position = new Vector3(R.ReadSingle(), R.ReadSingle(), R.ReadSingle());
+                    if (SnapshotFormat < WorldFormat)
+                    {
+                        R.ReadBytes(3 * sizeof(float));
+                    }
+
                     F.Spawns.Add(S);
                 }
         
@@ -486,28 +444,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ReadFountains(R, F);
                 }
 
-                Run.GiveThemes(F);
-                // A room whose file is gone becomes another one with the same use.
-                for (int K = 0; K < ListRoomKindPath.Count; K++)
-                {
-                    F.RoomDetails[K].Kind = F.RoomDetails[K].Theme.GetNamedRoomKind(ListRoomKindPath[K]);
-                }
-
+                GiveThemes(Run, F, ListRoomKindPath);
                 F.ChooseRoomKinds();
                 Run.Floors.Add(F.Index, F);
-            }
-        
-            int Standing = R.ReadInt32();
-            for (int I = 0; I < Standing; I++)
-            {
-                string Id = R.ReadString();
-                Run.FloorOf[Id] = R.ReadInt32();
-                Run.CellX[Id] = R.ReadInt32();
-                Run.CellY[Id] = R.ReadInt32();
-                Run.PosX[Id] = R.ReadSingle();
-                Run.PosY[Id] = R.ReadSingle();
-                Run.Altitude[Id] = R.ReadSingle();
-                Run.Facing[Id] = R.ReadSingle();
             }
         
         }

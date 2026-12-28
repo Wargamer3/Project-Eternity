@@ -38,7 +38,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override bool CanSelect(Skirmish Fight, PlayerCharacter Character, EncounterWeaponTarget Selection)
         {
             PlayerCharacter Target = Selection.Holder;
-            if (!AthleticsManeuverRules.IsWithinDisarmSizeLimit(Character, Target))
+            // What an image holds is part of the image.
+            if (Target.Combat.IsImage || !AthleticsManeuverRules.IsWithinDisarmSizeLimit(Character, Target))
             {
                 return false;
             }

@@ -21,7 +21,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool IsDisposed;
         public readonly ContentManager Content;
         public readonly CharacterShadow Shadows;
-        public readonly DungeonLightVolume DungeonLight;
         public readonly HouseLightAtlas HouseLight;
         public readonly GroundMaps GroundMaps;
         internal readonly TavernEffects TavernEffects;
@@ -73,7 +72,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicSurfaceTexture = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
             ListFallbackTexture = new List<Texture2D>();
             Shadows = new CharacterShadow(Content);
-            DungeonLight = new DungeonLightVolume();
             HouseLight = new HouseLightAtlas();
             GroundMaps = new GroundMaps();
             TavernEffects = new TavernEffects(Content);
@@ -323,7 +321,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             TavernEffects.Dispose();
             Shadows.Dispose();
-            DungeonLight.Dispose();
             HouseLight.Dispose();
             GroundMaps.Dispose();
             if (ForestEffect != null)

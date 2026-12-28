@@ -9,6 +9,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Stages Stage;
         private string GuardClip;
         private string RiseClip;
+        // The clip that turned the body over last.
+        private string TurnClip;
+        private bool IsOnBelly;
 
         public ProneMotion(PlayerCharacter Character)
         {
@@ -33,7 +36,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Follows the prone condition of the creature. True while this motion picks the clip of the body.
-        public bool PlayClip(string HandsName)
+        public bool PlayClip(string HandsName, bool IsMoving)
         {
             if (Stage == Stages.Rising)
             {
@@ -47,7 +50,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Character.Combat.Prone)
             {
-                return PlayGroundClip(HandsName);
+                return PlayGroundClip(HandsName, IsMoving);
             }
 
             if (Stage == Stages.OnGround)
@@ -58,7 +61,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        private bool PlayGroundClip(string HandsName)
+        private bool PlayGroundClip(string HandsName, bool IsMoving)
         {
             string FoundGuardClip = CharacterAnimation.FindClip(Character.Animation.BodyModel, "Prone " + HandsName);
             if (FoundGuardClip == null)
@@ -74,9 +77,53 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else if (!Character.Animation.CombatMotionPlaying)
             {
-                Character.Animation.HoldFightClip(GuardClip);
+                HoldGroundClip(HandsName, IsMoving);
+            }
+            else if (!Character.Animation.IsPlayingCombatClip(TurnClip))
+            {
+                // It strikes and flinches from its guard.
+                IsOnBelly = false;
             }
 
+            return true;
+        }
+
+        // It guards sitting on the ground, and turns over to its belly to crawl.
+        private void HoldGroundClip(string HandsName, bool IsMoving)
+        {
+            if (IsMoving != IsOnBelly && TurnOver(HandsName, IsMoving))
+            {
+                return;
+            }
+
+            if (IsOnBelly)
+            {
+                Character.Animation.Crawl.HoldClip(HandsName, true);
+            }
+            else
+            {
+                Character.Animation.HoldFightClip(GuardClip);
+            }
+        }
+
+        // False for a body without the clip, which keeps its guard.
+        private bool TurnOver(string HandsName, bool GoesOnBelly)
+        {
+            string ClipName = "Turn Back ";
+            if (GoesOnBelly)
+            {
+                ClipName = "Turn Over ";
+            }
+
+            string FoundClip = CharacterAnimation.FindClip(Character.Animation.BodyModel, ClipName + HandsName);
+            if (FoundClip == null)
+            {
+                return false;
+            }
+
+            TurnClip = FoundClip;
+            IsOnBelly = GoesOnBelly;
+            Character.Animation.PlayCombatMotion(TurnClip);
             return true;
         }
 
@@ -84,6 +131,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool Rise(string HandsName)
         {
             RiseClip = CharacterAnimation.FindClip(Character.Animation.BodyModel, "Stand Up " + HandsName);
+            if (IsOnBelly)
+            {
+                RiseClip = CharacterAnimation.FindClip(Character.Animation.BodyModel, "Get Up From Belly " + HandsName);
+            }
+
+            IsOnBelly = false;
             if (RiseClip == null)
             {
                 Stage = Stages.Standing;
@@ -95,10 +148,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        // The body already lies on its belly: it turns over to its guard.
+        public void LieOnBelly()
+        {
+            Stage = Stages.OnGround;
+            IsOnBelly = true;
+        }
+
         // The body dropped to the ground another way, as when it falls unconscious.
         public void LieDown()
         {
             Stage = Stages.OnGround;
+            IsOnBelly = false;
         }
     }
 }

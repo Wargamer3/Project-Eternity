@@ -64,7 +64,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.ListTarget = ListTarget;
             this.ListPlace = ListPlace;
             this.ReleaseSeconds = ReleaseSeconds;
-            SpellUser = ShownSpell.SpellUser;
+            SpellUser = ShownSpell.GetPerformer();
             ListGlow = new List<BodyBurst>();
             ListImpact = new List<BodyBurst>();
             ListFlight = new List<SpellFlight>();
@@ -79,7 +79,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Null when nothing of the spell is seen, or when its user is in no place of the world. Motion: null for a user that keeps its own.
         public static SpellEffect Start(CastableSpell CastSpell, List<PlayerCharacter> ListTarget, LifeSimSpellCastContext SpellCastContext, SpellCastMotion Motion, float ReleaseSeconds)
         {
-            PlayerCharacter SpellUser = CastSpell.SpellUser;
+            PlayerCharacter SpellUser = CastSpell.GetPerformer();
             SpellLook Look = SpellLook.GetLook(SpellCastContext);
             if (Look == null || SpellUser.SharedMapContex == null || SpellUser.SharedMapContex.CurrentMapInfo == null)
             {

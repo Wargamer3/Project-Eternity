@@ -25,6 +25,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int RankOffset;
         // The check is rolled twice, and the better result counts.
         public bool RollsTwice;
+        // It needs no check, and ends an effect of a lower rank than its own: what a failed check does.
+        public bool EndsLowerRanks;
 
         public SpellCounteract()
         {

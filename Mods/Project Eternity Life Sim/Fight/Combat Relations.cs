@@ -181,6 +181,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            if (First.Combat.HasFlag(ConditionRules.TurnedToStoneFlag) || Second.Combat.HasFlag(ConditionRules.TurnedToStoneFlag))
+            {
+                return false;
+            }
+
             return IsEnemy(First, Second);
         }
 
@@ -190,6 +195,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (First == null || Second == null || First == Second)
             {
                 return false;
+            }
+
+            // An image is nothing to one that sees through it.
+            if (IllusionExamination.IsNothingTo(First, Second) || IllusionExamination.IsNothingTo(Second, First))
+            {
+                return false;
+            }
+
+            if (SpellDeceit.TakesForFriend(First, Second))
+            {
+                return false;
+            }
+
+            if (SpellDeceit.TakesForFoe(First, Second))
+            {
+                return true;
             }
 
             // A creature that treats no one as its ally, such as a confused one, is hostile to every other creature it acts against.
@@ -213,6 +234,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GetFactionDisposition(FactionOf(First), FactionOf(Second)) == CombatDisposition.Hostile;
         }
 
+        // True when the creatures come from opposing sides, whoever controls them now.
+        public bool AreSidesHostile(PlayerCharacter First, PlayerCharacter Second)
+        {
+            return GetFactionDisposition(OwnFactionOf(First), OwnFactionOf(Second)) == CombatDisposition.Hostile;
+        }
+
         public bool IsAllied(PlayerCharacter First, PlayerCharacter Second)
         {
             if (First == null || Second == null || First.CurrentHP <= 0 || Second.CurrentHP <= 0)
@@ -227,6 +254,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsAlly(PlayerCharacter First, PlayerCharacter Second)
         {
             if (First == null || Second == null || First == Second || ConditionRules.TreatsNoneAsAlly(First) || ConditionRules.DistrustsAsSharer(First, Second))
+            {
+                return false;
+            }
+
+            if (SpellDeceit.TakesForFoe(First, Second))
             {
                 return false;
             }
@@ -286,6 +318,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Character.Combat.Owner != null)
             {
                 return FactionOf(Character.Combat.Owner);
+            }
+
+            // A creature under control sides with the one that controls it.
+            PlayerCharacter Leader = ControlledCreature.GetLeader(Character);
+            if (Leader != null)
+            {
+                return OwnFactionOf(Leader);
+            }
+
+            return OwnFactionOf(Character);
+        }
+
+        // The side of the creature, whoever controls it.
+        private static string OwnFactionOf(PlayerCharacter Character)
+        {
+            if (Character.Combat.Owner != null)
+            {
+                return OwnFactionOf(Character.Combat.Owner);
             }
 
             if (string.IsNullOrWhiteSpace(Character.Combat.CombatFactionId))

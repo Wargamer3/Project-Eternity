@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public enum WaterLook { Tropical, Northern, Cave, }
+    public enum WaterLook { Tropical, Northern, Cave, Clear }
 
     // The presets the sea colors start from in the Environment tab.
     public enum SeaLooks { Northern, Tropical }
@@ -16,6 +16,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public Vector4 Shallow;
         public Vector4 Deep;
+        // The froth along the banks, how much the light breaks over the surface, and the froth where the water falls. A vertex keeps its share of the fall in W.
         public Vector4 Strengths;
         public float Specular;
 
@@ -28,7 +29,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Style.Shallow = new Vector4(0.62f, 0.74f, 0.82f, 1f);
                 Style.Deep = new Vector4(0.02f, 0.08f, 0.22f, 1f);
-                Style.Strengths = new Vector4(0.25f, 0.8f, 1f, 0f);
                 Style.Specular = 0.7f;
                 return Style;
             }
@@ -37,14 +37,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Style.Shallow = new Vector4(0.05f, 0.08f, 0.06f, 1f);
                 Style.Deep = new Vector4(0.01f, 0.02f, 0.02f, 1f);
-                Style.Strengths = new Vector4(0.15f, 0.35f, 0f, 0f);
                 Style.Specular = 0.15f;
+                return Style;
+            }
+
+            if (Look == WaterLook.Clear)
+            {
+                Style.Shallow = new Vector4(0.45f, 0.82f, 0.88f, 1f);
+                Style.Deep = new Vector4(0.03f, 0.3f, 0.4f, 1f);
+                Style.Strengths = new Vector4(0.6f, 0.2f, 0.55f, 0f);
+                Style.Specular = 0.8f;
                 return Style;
             }
 
             Style.Shallow = new Vector4(0.18f, 0.72f, 0.48f, 1f);
             Style.Deep = new Vector4(0.02f, 0.35f, 0.38f, 1f);
-            Style.Strengths = new Vector4(0.8f, 1f, 0.5f, 1f);
             Style.Specular = 0.85f;
             return Style;
         }

@@ -6,28 +6,32 @@ using ProjectEternity.GameScreens.SorcererStreetScreen;
 
 namespace ProjectEternity.GameScreens.SorcererSimScreen
 {
-    // Seats the sorcerer who set off the event at a board, over the world. The opponents come with the board. Continues through Won, Lost, or Left when the
+    // Seats the sorcerer who set off the event at a board, over the world. The opponents come with the board, or the one chosen here does. Continues through Won, Lost, or Left when the
     // player gave the match up, for the same character. Continues through Refused when nobody can sit down, such as with a book that isn't complete.
     public class PlayMatchTrigger : WorldTrigger
     {
         private const int RefusedOutput = 3;
 
         private string _Board;
+        private string _Opponent;
 
         public PlayMatchTrigger(WorldLogic Logic)
             : base(Logic, "Play match", new string[] { "Run" }, new string[] { "Won", "Lost", "Left", "Refused" })
         {
             _Board = string.Empty;
+            _Opponent = string.Empty;
         }
 
         public override void Save(BinaryWriter BW)
         {
             BW.Write(_Board);
+            BW.Write(_Opponent);
         }
 
         public override void Load(BinaryReader BR)
         {
             _Board = BR.ReadString();
+            _Opponent = BR.ReadString();
         }
 
         public override void Update(int Index)
@@ -54,7 +58,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             }
 
             LogicMatchRun Run = new LogicMatchRun(Logic, this);
-            MatchPlayer.ActionHolder.AddToPanelListAndSelect(new ActionPanelPlayMatch(MatchPlayer, Logic.Manager, MatchPlayer.ActionHolder, MatchSorcerer, _Board, Run));
+            MatchPlayer.ActionHolder.AddToPanelListAndSelect(new ActionPanelPlayMatch(MatchPlayer, Logic.Manager, MatchPlayer.ActionHolder, MatchSorcerer, new MatchSetup(_Board, _Opponent), Run));
         }
 
         // The player who controls the character who set off the event and has no menu open, or null.
@@ -75,6 +79,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         {
             PlayMatchTrigger NewTrigger = new PlayMatchTrigger(Logic);
             NewTrigger._Board = _Board;
+            NewTrigger._Opponent = _Opponent;
             return NewTrigger;
         }
 
@@ -92,6 +97,21 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             set
             {
                 _Board = value;
+            }
+        }
+
+        [CategoryAttribute("Match"),
+        DescriptionAttribute("The opponent, relative to Content/Sorcerer Street/Story AI without its extension, such as Rilara/Fierce. Empty for the opponents who come with the board."),
+        DefaultValueAttribute("")]
+        public string Opponent
+        {
+            get
+            {
+                return _Opponent;
+            }
+            set
+            {
+                _Opponent = value;
             }
         }
 

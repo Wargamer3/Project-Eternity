@@ -295,7 +295,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             bool IsHidden = false;
             foreach (SceneOpacity ActiveCue in ListMapCue)
             {
-                if (ActiveCue.ObjectName == CueName && ActiveCue.Frame <= Playback.Frame)
+                if (ActiveCue.ObjectName == CueName && ActiveCue.IsPlaying(Playback.Frame))
                 {
                     IsHidden = ActiveCue.Percent <= 0;
                 }
@@ -448,7 +448,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 SceneShadow ActiveCue = null;
                 foreach (SceneShadow ShadowCue in ListShadowCue)
                 {
-                    if (ShadowCue.ModelName == ActiveCharacter.Key && ShadowCue.Frame <= Playback.Frame && (ActiveCue == null || ShadowCue.Frame >= ActiveCue.Frame))
+                    if (ShadowCue.ModelName == ActiveCharacter.Key && ShadowCue.IsPlaying(Playback.Frame) && ShadowCue.TakesOver(ActiveCue))
                     {
                         ActiveCue = ShadowCue;
                     }

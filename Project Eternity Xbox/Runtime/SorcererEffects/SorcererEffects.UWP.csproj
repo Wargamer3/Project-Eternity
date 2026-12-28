@@ -428,6 +428,7 @@
     <Compile Include="$(RuntimeSource)Effects\Evolve Paid Creature.cs"><Link>Shared\Effects\Evolve Paid Creature.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Become Discarded Creature.cs"><Link>Shared\Effects\Become Discarded Creature.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Draw Cards With Synthesis.cs"><Link>Shared\Effects\Draw Cards With Synthesis.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Draw Raised Creature.cs"><Link>Shared\Effects\Draw Raised Creature.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Fatigue Creature.cs"><Link>Shared\Effects\Fatigue Creature.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\End Fatigue.cs"><Link>Shared\Effects\End Fatigue.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Spread Enchantment.cs"><Link>Shared\Effects\Spread Enchantment.cs</Link></Compile>
@@ -501,7 +502,9 @@
     <Compile Include="$(RuntimeSource)Requirements\On Discard Requirement.cs"><Link>Shared\Requirements\On Discard Requirement.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Requirements\Discarded Card Requirement.cs"><Link>Shared\Requirements\Discarded Card Requirement.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Requirements\Highest Territory Requirement.cs"><Link>Shared\Requirements\Highest Territory Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Requirements\Creature Ability Requirement.cs"><Link>Shared\Requirements\Creature Ability Requirement.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Requirements\Fatigued Requirement.cs"><Link>Shared\Requirements\Fatigued Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Requirements\Raised Creature Requirement.cs"><Link>Shared\Requirements\Raised Creature Requirement.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Requirements\On Enchanted Requirement.cs"><Link>Shared\Requirements\On Enchanted Requirement.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Requirements\World Enchanted Requirement.cs"><Link>Shared\Requirements\World Enchanted Requirement.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Requirements\Copies In Play Requirement.cs"><Link>Shared\Requirements\Copies In Play Requirement.cs</Link></Compile>

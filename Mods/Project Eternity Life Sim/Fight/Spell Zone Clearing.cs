@@ -63,6 +63,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SquaredZone.Squares.ClearSquare(EnteredSquare);
             }
 
+            if (SquaredZone.Squares.Rules.ClearsWholeArea)
+            {
+                SquaredZone.Squares.ClearAreaAt(SquaredZone.GetPlacedArea(), EnteredSquare);
+            }
+
             SourceCastableSpell.ApplyZoneMoment(Fight, SquaredZone, Creature, LifeSimRequirement.SpellZoneSquareEnterRequirementName);
         }
 

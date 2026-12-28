@@ -76,6 +76,7 @@
     <Compile Include="Acion Panels\Dialog Phase Page.cs" />
     <Compile Include="Acion Panels\Book Cover Acquisition Phase.cs" />
     <Compile Include="Acion Panels\Card Prize Phase.cs" />
+    <Compile Include="Acion Panels\Raised Creature Growth Phase.cs" />
     <Compile Include="Acion Panels\Match Analysis Phase.cs" />
     <Compile Include="Acion Panels\Match End Phase.cs" />
     <Compile Include="Acion Panels\Match Over Phase.cs" />
@@ -321,6 +322,8 @@
     <Compile Include="Lobby\Options\Memory Options.cs" />
     <Compile Include="Lobby\Options\Options File.cs" />
     <Compile Include="Lobby\Options\Screen Size.cs" />
+    <Compile Include="Lobby\Shop\Raising Part Pack.cs" />
+    <Compile Include="Lobby\Shop\Shop Part Screen.cs" />
     <Compile Include="Lobby\Shop\Shop Screen.cs" />
     <Compile Include="Lobby\Shop\Shop Money.cs" />
     <Compile Include="Lobby\Shop\Shop Stock.cs" />
@@ -370,6 +373,7 @@
     <Compile Include="Lobby\Unlocks\Card Collection.cs" />
     <Compile Include="Lobby\Unlocks\Item Unlock Conditions.cs" />
     <Compile Include="Lobby\Unlocks\Pending Unlock Screen.cs" />
+    <Compile Include="Lobby\Unlocks\Raised Creature Unlocks.cs" />
     <Compile Include="Lobby\Unlocks\Unlockable Character.cs" />
     <Compile Include="Lobby\Unlocks\Unlockable Item.cs" />
     <Compile Include="Lobby\Unlocks\Unlockable Mission.cs" />
@@ -392,6 +396,10 @@
     <Compile Include="Menu Helper.cs" />
     <Compile Include="Camera 3D.cs" />
     <Compile Include="Cards\Card.cs" />
+    <Compile Include="Cards\Raised Creature.cs" />
+    <Compile Include="Cards\Raised Creature Species.cs" />
+    <Compile Include="Cards\Raising Part.cs" />
+    <Compile Include="Cards\Raising Slot.cs" />
     <Compile Include="Cards\Damage Neutralization.cs" />
     <Compile Include="Cards\Damage Reflection.cs" />
     <Compile Include="Cards\Creature Card.cs" />
@@ -412,6 +420,12 @@
     <Compile Include="Lobby\Lobby Keyboard.cs" />
     <Compile Include="Lobby\Lobby Name Prompt.cs" />
     <Compile Include="Lobby\Create Book Screen.cs" />
+    <Compile Include="Lobby\Raising\Choose Raised Creature Screen.cs" />
+    <Compile Include="Lobby\Raising\Choose Raising Part Screen.cs" />
+    <Compile Include="Lobby\Raising\Raise Creature Screen.cs" />
+    <Compile Include="Lobby\Raising\Raised Creature View.cs" />
+    <Compile Include="Lobby\Raising\Raising Refusal Text.cs" />
+    <Compile Include="Lobby\Raising\Rename Raised Creature Screen.cs" />
     <Compile Include="Lobby\Rename Book Screen.cs" />
     <Compile Include="Lobby\Edit Book Profile Screen.cs" />
     <Compile Include="Lobby\Copy Book Screen.cs" />

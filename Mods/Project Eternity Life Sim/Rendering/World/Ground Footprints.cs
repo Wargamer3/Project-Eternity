@@ -123,7 +123,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float GroundHeight)
         {
             Feet State;
-            if (Owner.Movement.DungeonPose || Owner.SharedMapContex == null || Owner.SharedMapContex.CurrentMapInfo == null || !DicFeet.TryGetValue(Owner.Animation.BodyModel, out State))
+            if (Owner.SharedMapContex == null || Owner.SharedMapContex.CurrentMapInfo == null || !DicFeet.TryGetValue(Owner.Animation.BodyModel, out State))
             {
                 return;
             }

@@ -132,7 +132,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Stage == Stages.RollAttack)
             {
-                if (FightRoll.FailsAttackFlatCheck(Fight, SpellUser, Target, Roll, IsRanged))
+                if (!Reactions.IgnoresHindrances() && FightRoll.FailsAttackFlatCheck(Fight, SpellUser, Target, Roll, IsRanged))
                 {
                     // A creature at a guessed space also asks the flat check, which a miss doesn't tell.
                     ConditionRules.EndOnHostileAction(Target);
@@ -306,7 +306,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int StatusPenalty = Math.Max(Math.Max(SpellUser.Combat.StatusPenalty("Attack"), SpellUser.Combat.StatusPenalty("Spell")), ConditionRules.GetStatusPenaltyAgainst(SpellUser, Target, "Attack"));
             StatusPenalty = Math.Max(StatusPenalty, ConditionRules.GetSameAttackPenalty(SpellUser, AttackSource));
             int CircumstancePenalty = Math.Max(SpellUser.Combat.CircumstancePenalty("Attack"), ConditionRules.GetCircumstancePenaltyAgainst(SpellUser, Target, "Attack"));
-            if (SpellUser.ActiveSpells.IgnoresAttackHindrances())
+            if (IsRanged)
+            {
+                CircumstancePenalty = Math.Max(CircumstancePenalty, Fight.GetRangedCover(Roll.SpellOutcome.GetOrigin(SpellUser), Target, AttackingBarrier).ShotPenalty);
+            }
+
+            if (SpellUser.ActiveSpells.IgnoresAttackHindrances() || Reactions.IgnoresHindrances())
             {
                 CircumstancePenalty = 0;
             }
@@ -331,7 +336,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 HasMisfortune = true;
             }
 
-            UsesFortune = SpellUser.ActiveSpells.UseRollFortune(RollNames.SpellAttack, HasMisfortune);
+            UsesFortune = Reactions.GivesFortune() || SpellUser.ActiveSpells.UseRollFortune(RollNames.SpellAttack, HasMisfortune);
             bool IsDisrupted = false;
             if (HasMisfortune != UsesFortune)
             {
@@ -365,6 +370,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     UsesFortune = true;
                 }
             }
+
+            Natural = SpellUser.ActiveSpells.LimitNatural(RollNames.SpellAttack, Natural);
 
             ConditionRules.EndConditionsAfterAttackRoll(SpellUser);
             SpellUser.ActiveSpells.EndSpellsForAttack(AttackSource);
@@ -623,6 +630,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FightRoll.ApplyConditions(HitTaker, Roll, Degree, SpellUser);
             Roll.SpellOutcome.GrantImmunity(SpellUser, Target, Degree);
             Roll.SpellOutcome.RememberCreature(SpellUser, Target);
+            if (Roll.SpellOutcome.SourceSpell != null)
+            {
+                Roll.SpellOutcome.SourceSpell.RememberSaveDegree(Target, Degree);
+            }
+
             CountAttack();
             Fight.LastDamage = Damage;
             if (AtGuessedSpace && !Roll.Hit)

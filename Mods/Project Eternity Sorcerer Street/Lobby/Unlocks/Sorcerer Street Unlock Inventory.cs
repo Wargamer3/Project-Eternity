@@ -740,6 +740,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     BookCoverUnlocks.ReadUnlockHeader(ItemPath, DicHeaderValue);
                     break;
 
+                case RaisedCreatureUnlocks.RaisedCreatureType:
+                    RaisedCreatureUnlocks.ReadUnlockHeader(ItemPath, DicHeaderValue);
+                    break;
+
                 case "Consumable":
                     break;
             }

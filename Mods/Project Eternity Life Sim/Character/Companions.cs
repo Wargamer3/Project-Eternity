@@ -256,6 +256,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
+        // Null for a creature that isn't one of the master's companions.
+        public CharacterCompanion GetCompanionOfCreature(PlayerCharacter Creature)
+        {
+            foreach (CharacterCompanion LiveCompanion in ListCompanion)
+            {
+                if (LiveCompanion.Creature == Creature)
+                {
+                    return LiveCompanion;
+                }
+            }
+
+            return null;
+        }
+
         public CharacterCompanion GetCompanion(string CompanionName)
         {
             foreach (CharacterCompanion LiveCompanion in ListCompanion)

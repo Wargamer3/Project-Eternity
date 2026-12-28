@@ -180,6 +180,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (Scope == Scopes.Whole)
                 {
                     ActingCreature.Combat.ActionInProgress = this;
+                    ActingCreature.Combat.ListTurnAction.Add(NamedAction.CreateFrom(this));
+                    if (ActingCreature.Combat.Locked != null)
+                    {
+                        ActingCreature.Combat.Locked.NoteAction();
+                    }
                 }
                 else if (Scope == Scopes.Part && ActingCreature.Combat.ActionInProgress != null)
                 {

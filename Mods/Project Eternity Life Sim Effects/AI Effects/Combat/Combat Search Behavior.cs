@@ -13,6 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // The farthest the owner Seeks from: farther, it walks closer first.
         private const float SeekDistanceFeet = 30f;
+        private const int ScannedFeet = 15;
 
         public CombatSearchBehavior()
             : base("Combat Search", 20)
@@ -36,8 +37,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             PlayerCharacter Owner = Params.Owner;
             OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
-            if (!Encounter.CanAct(Owner) || Owner.Combat.Tactics.Posture == CombatTactics.Postures.Retreat || GetAITarget() != null)
+            if (!Encounter.CanAct(Owner) || Owner.Combat.Tactics.Posture == CombatTactics.Postures.Retreat)
             {
+                return ListSteps;
+            }
+
+            PlayerCharacter AITarget = GetAITarget();
+            if (AITarget != null)
+            {
+                // It has an action to spare once it has nothing better to strike, or when it can't strike at all.
+                bool HasSpareAction = IsInStrikeRange(AITarget) || !Owner.Combat.AllowsStrike(OverworldEncounter.GetEncounterStrikeWeapon(Owner));
+                CombatSeekStep ExaminationStep = null;
+                if (HasSpareAction)
+                {
+                    ExaminationStep = PlanAIExamination();
+                }
+
+                if (ExaminationStep != null)
+                {
+                    ListSteps.Add(ExaminationStep);
+                }
+
                 return ListSteps;
             }
 
@@ -78,6 +98,47 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return ListSteps;
+        }
+
+        // With an action to spare, the owner looks closer at what an illusion shows it. Null when it believes in none within its reach.
+        private CombatSeekStep PlanAIExamination()
+        {
+            PlayerCharacter Owner = Params.Owner;
+            OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
+            CharacterCapability SeekCapability = GetAICapability(EncounterSeekEffect.Name);
+            if (SeekCapability == null)
+            {
+                return null;
+            }
+
+            int ActionCost = Owner.Combat.GetDiscountedActionCost(SeekCapability);
+            if (Owner.Combat.ActionsLeft < ActionCost)
+            {
+                return null;
+            }
+
+            foreach (ActiveSpell Illusion in IllusionExamination.GetIllusions(Encounter.Fight))
+            {
+                Vector3 IllusionPlace;
+                if (!IllusionExamination.CanExamine(Encounter.Fight, Owner, Illusion))
+                {
+                    continue;
+                }
+
+                if (!SpellPlaces.GetPlace(Illusion, Owner, out IllusionPlace) || Illusion.ListAffected.Contains(Owner))
+                {
+                    IllusionPlace = Owner.Position;
+                }
+
+                bool IsNear = Vector3.Distance(IllusionPlace, Owner.Position) <= PracticeMath.ToUnits(SeekDistanceFeet);
+                if (IsNear && (IllusionPlace == Owner.Position || EncounterSeek.CanScan(Owner, EncounterSeek.Areas.Burst, IllusionPlace)))
+                {
+                    SpellDamageArea ScannedArea = EncounterSeek.CreateScannedArea(Owner, EncounterSeek.Areas.Burst, ScannedFeet, IllusionPlace);
+                    return new CombatSeekStep(Owner, Encounter, SeekCapability, ActionCost, ScannedArea);
+                }
+            }
+
+            return null;
         }
 
         // The living hostile the owner can't detect whose last known space is the nearest to it, or null.

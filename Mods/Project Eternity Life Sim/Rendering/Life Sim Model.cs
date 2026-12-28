@@ -73,16 +73,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        internal void PlayCandleFlames()
+        // A placed model repeats its own motion: the turning sails of a mill, or the flames of a candle, which also glow. The motion starts where
+        // the clock of the placed models has it, like its copy drawn from afar.
+        internal void PlayPlacedMotion(double Seconds)
         {
-            foreach (string Animation in AnimationNames)
+            foreach (string PlacedMotion in AnimationNames)
             {
-                if (Animation != "Candle Flicker")
+                if (PlacedMotion == TurningSurface.MotionName)
+                {
+                    PlayAnimation(PlacedMotion);
+                    SetAnimationSeconds(Seconds % AnimationDuration(PlacedMotion));
+                    return;
+                }
+
+                if (PlacedMotion != "Candle Flicker")
                 {
                     continue;
                 }
 
-                PlayAnimation(Animation);
+                PlayAnimation(PlacedMotion);
                 foreach (DrawableGroup Group in Groups)
                 {
                     foreach (MeshPart Part in Group.Parts)
@@ -212,16 +221,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AppliedLightingEffect = MaterialEffect;
                 RenderResources.Shadows.Apply(MaterialEffect);
                 LampGlow.Apply(MaterialEffect);
-                DungeonGlow.Apply(MaterialEffect, !RenderResources.DungeonLight.HasBakedLight());
-                if (RenderResources.DungeonLight.IsShown())
-                {
-                    RenderResources.DungeonLight.Apply(MaterialEffect);
-                }
-                else
-                {
-                    RenderResources.HouseLight.Apply(MaterialEffect);
-                }
-
+                MaterialEffect.Parameters["FogEnabled"].SetValue(1f);
+                RenderResources.HouseLight.Apply(MaterialEffect);
                 if (RenderResources.SceneLight.IsShown)
                 {
                     RenderResources.SceneLight.Apply(MaterialEffect);
@@ -239,12 +240,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override void ApplyPartLightmap(Effect MaterialEffect, int TriangleStart)
         {
-            if (RenderResources.DungeonLight.IsShown())
-            {
-                RenderResources.DungeonLight.ApplyLightmap(MaterialEffect, TriangleStart);
-                return;
-            }
-
             RenderResources.HouseLight.ApplyLightmap(MaterialEffect, TriangleStart);
         }
 

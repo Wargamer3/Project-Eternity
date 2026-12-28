@@ -99,6 +99,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Box;
         }
 
+        // The middle of its base.
+        public Vector3 GetFoot()
+        {
+            Vector3 Middle = (Start + End) * .5f;
+            Middle.Z = Math.Min(Start.Z, End.Z);
+            return Middle;
+        }
+
         // The middle of the section: halfway up an upright one, the middle of the top of a flat one. Where an attack against it aims.
         public Vector3 GetCenter()
         {

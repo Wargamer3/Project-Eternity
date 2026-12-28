@@ -161,7 +161,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static bool IsInSight(PlayerCharacter Combatant, PlayerCharacter Target)
         {
             return !WorldStream.DungeonPlaces.IsHidden(Target, CombatFrame.FrameOf(Combatant), Combatant.Position)
-                && RangedCover.HasClearSight(Combatant, CombatFrame.PointForCreature(Combatant, Target.Position, CombatFrame.FrameOf(Target)));
+                && RangedCover.HasSightOf(Combatant, Target);
         }
 
         // The point of the leash around the held place nearest to Destination.

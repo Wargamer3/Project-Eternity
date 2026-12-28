@@ -694,6 +694,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
             float[] ArrayWater = new float[ArrayHeights.Length];
+            byte[] ArrayLook = new byte[ArrayHeights.Length];
             int LastChunk = MinChunk + Chunks - 1;
             for (int Z = 0; Z < Count; Z++)
             {
@@ -705,11 +706,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     int ChunkX = Math.Clamp(Convert.ToInt32(Math.Floor(WorldX / Slot.ChunkSize)), MinChunk, LastChunk);
                     List<WaterVolume> ListWater = ChunkWater[(ChunkZ - MinChunk) * Chunks + ChunkX - MinChunk];
                     int Sample = Z * Count + X;
-                    ArrayWater[Sample] = HorizonSheet.WaterLevelAt(ListWater, WorldX - ChunkX * Slot.ChunkSize, WorldZ - ChunkZ * Slot.ChunkSize, ArrayHeights[Sample]);
+                    Vector2 Local = new Vector2(WorldX - ChunkX * Slot.ChunkSize, WorldZ - ChunkZ * Slot.ChunkSize);
+                    ArrayWater[Sample] = HorizonSheet.WaterLevelAt(ListWater, Local.X, Local.Y, ArrayHeights[Sample]);
+                    ArrayLook[Sample] = Convert.ToByte(HorizonSheet.WaterLookAt(ListWater, Local.X, Local.Y, ArrayHeights[Sample]));
                 }
             }
 
-            HorizonSheet.Save(Slot, Count, Count, Origin, Origin, Step, Step, ArrayHeights, ArrayPaint, ArrayWater);
+            HorizonSheet.Save(Slot, Count, Count, Origin, Origin, Step, Step, ArrayHeights, ArrayPaint, ArrayWater, ArrayLook, new List<FinerGround>());
         }
 
         Vector4 GroundPaint(int X, int Z)

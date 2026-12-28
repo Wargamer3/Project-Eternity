@@ -93,10 +93,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             RefreshSpellUser(AddedSpell);
             // A spell that grants an action gives its user the capability that casts it while it lasts (PlayerCharacter.GetEncounterCapabilities).
-            if (AddedSpell.GrantedCapabilityPath.Length > 0)
+            foreach (GrantedSpellAction GivenAction in AddedSpell.ListGrantedAction)
             {
-                AddedSpell.GrantedCapability = new CharacterCapability(AddedSpell.GrantedCapabilityPath, null);
-                Character.EquipCapability(AddedSpell.GrantedCapability);
+                if (GivenAction.CapabilityPath.Length > 0)
+                {
+                    GivenAction.Capability = new CharacterCapability(GivenAction.CapabilityPath, null);
+                    Character.EquipCapability(GivenAction.Capability);
+                }
             }
         }
 
@@ -119,7 +122,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (ActiveSpell OwnSpell in ListCastSpell)
             {
-                if (OwnSpell.EndsWithTurnInProgress && OwnSpell.GrantedCapability == Capability && Capability.ActionCost == 0)
+                if (OwnSpell.EndsWithTurnInProgress && OwnSpell.GetGrantedCapabilities().Contains(Capability) && Capability.ActionCost == 0)
                 {
                     return true;
                 }
@@ -190,9 +193,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private static void ApplyEndMoment(ActiveSpell EndedSpell, PlayerCharacter AffectedCreature)
         {
             OverworldEncounter Encounter = AffectedCreature.Combat.CombatEncounter;
-            if (EndedSpell.ActsOnEnd && Encounter != null && (AffectedCreature.CurrentHP > 0 || AffectedCreature == EndedSpell.SpellUser))
+            if (!EndedSpell.ActsOnEnd || (AffectedCreature.CurrentHP <= 0 && AffectedCreature != EndedSpell.SpellUser))
+            {
+                return;
+            }
+
+            if (Encounter != null)
             {
                 EndedSpell.SourceCastableSpell.ApplyMoment(Encounter.Fight, EndedSpell, AffectedCreature, LifeSimRequirement.SpellEndRequirementName, true);
+            }
+            else
+            {
+                EndedSpell.SourceCastableSpell.HealAtWorldEnd(EndedSpell, AffectedCreature);
             }
         }
 
@@ -246,6 +258,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 AffectedCreature.BattleForm.Start(AffectingSpell);
             }
+            foreach (string ConditionName in AffectingSpell.ListConditionAside)
+            {
+                AffectedCreature.Combat.PutConditionAside(ConditionName, int.MaxValue);
+            }
+
+            if (AffectingSpell.KeepsCompanionAway && AffectedCreature.Combat.CombatEncounter != null)
+            {
+                AffectedCreature.Combat.CombatEncounter.Banish(AffectedCreature);
+            }
+
+            if (AffectingSpell.HoldsCreatureInside && AffectedCreature != AffectingSpell.SpellUser)
+            {
+                AffectedCreature.Combat.HiddenFromBattle = true;
+            }
+
+            if (AffectingSpell.Deceit != null)
+            {
+                AffectingSpell.Deceit.Start(AffectedCreature);
+                AffectedCreature.Combat.DeceivingSpell = AffectingSpell;
+            }
+
+            if (AffectingSpell.TakesMinion && AffectedCreature != AffectingSpell.SpellUser && AffectedCreature.Combat.Owner == null)
+            {
+                AffectedCreature.Combat.Owner = AffectingSpell.SpellUser;
+            }
+
             if (AffectingSpell.AttackTraitPath.Length > 0)
             {
                 AffectedCreature.UnarmedAttacks.AddTraitToSpellAttacks(AffectingSpell.AttackTraitSpellPath, AffectingSpell.AttackTraitPath);
@@ -403,6 +441,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (PlayerCharacter SummonedCreature in EndedSpell.ListSummoned)
             {
+                if (Character.Combat.CastingImage == SummonedCreature)
+                {
+                    Character.Combat.CastingImage = null;
+                }
+
                 if (SummonedCreature.Combat.CombatEncounter != null)
                 {
                     SummonedCreature.Combat.CombatEncounter.Banish(SummonedCreature);
@@ -560,6 +603,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         ListDamageResistance.Add(new DamageResistance(DamageType, SpellResistance.Amount, string.Empty, false));
                     }
+                }
+            }
+
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.TakesGreatestResistance)
+                {
+                    DamageResistance.RemoveGreatest(ListDamageResistance);
                 }
             }
         }
@@ -845,7 +896,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (ActiveSpell OwnSpell in ListCastSpell)
             {
-                if (OwnSpell.GrantedSpellPath == SpellPath)
+                if (OwnSpell.GetGrantedAction(SpellPath) != null)
                 {
                     return OwnSpell;
                 }
@@ -853,7 +904,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (ActiveSpell AffectingSpell in GetAffectingSpells())
             {
-                if (AffectingSpell.SharedGrant != null && AffectingSpell.GrantedSpellPath == SpellPath)
+                if (AffectingSpell.SharedGrant != null && AffectingSpell.GetGrantedAction(SpellPath) != null)
                 {
                     return AffectingSpell;
                 }
@@ -868,21 +919,65 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<CharacterCapability> ListGrantedCapability = new List<CharacterCapability>();
             foreach (ActiveSpell OwnSpell in ListCastSpell)
             {
-                if (OwnSpell.GrantedCapability != null)
-                {
-                    ListGrantedCapability.Add(OwnSpell.GrantedCapability);
-                }
+                ListGrantedCapability.AddRange(OwnSpell.GetGrantedCapabilities());
             }
 
             foreach (ActiveSpell AffectingSpell in GetAffectingSpells())
             {
-                if (AffectingSpell.SharedGrant != null && AffectingSpell.SpellUser != Character && AffectingSpell.GrantedCapability != null)
+                if (AffectingSpell.SharedGrant != null && AffectingSpell.SpellUser != Character)
                 {
-                    ListGrantedCapability.Add(AffectingSpell.GrantedCapability);
+                    ListGrantedCapability.AddRange(AffectingSpell.GetGrantedCapabilities());
                 }
             }
 
             return ListGrantedCapability;
+        }
+
+        // True when a shield of a spell stands before the character by itself.
+        public bool HasStandingShield()
+        {
+            ActiveSpell ShieldSpell = GetSpellShieldSpell();
+            return ShieldSpell != null && ShieldSpell.Shield.StandsByItself;
+        }
+
+        // The creature that shares its failed saves with the character, among those that save against the same effect. Null for none.
+        public PlayerCharacter GetFailedSavePartner(List<PlayerCharacter> ListSavingCreature)
+        {
+            foreach (PlayerCharacter SavingCreature in ListSavingCreature)
+            {
+                if (SharesFailedSavesWith(SavingCreature) || SavingCreature.ActiveSpells.SharesFailedSavesWith(Character))
+                {
+                    return SavingCreature;
+                }
+            }
+
+            return null;
+        }
+
+        // True for a creature the character cast such a spell on.
+        private bool SharesFailedSavesWith(PlayerCharacter BoundCreature)
+        {
+            foreach (ActiveSpell OwnSpell in ListCastSpell)
+            {
+                if (OwnSpell.SharesFailedSaves && BoundCreature != Character && OwnSpell.ListAffected.Contains(BoundCreature))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // A melee attack against the character was lost to its flat check: the spells on it act on the attacker, as scarves that hold its weapon.
+        public void PlayStoppedAttackMoments(Skirmish Fight, PlayerCharacter Attacker)
+        {
+            foreach (ActiveSpell AffectingSpell in new List<ActiveSpell>(ListAffectingSpell))
+            {
+                if (AffectingSpell.SourceCastableSpell.HasSkillsForMoment(LifeSimRequirement.SpellStopsAttackRequirementName))
+                {
+                    AffectingSpell.SourceCastableSpell.ApplyMoment(Fight, AffectingSpell, Attacker, LifeSimRequirement.SpellStopsAttackRequirementName, true);
+                }
+            }
         }
 
         // True when a spell on the character makes it seem dead to its enemies.
@@ -987,6 +1082,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // True when a lasting spell of this path, by its user or on both, binds the character and the other creature.
+        public bool IsBoundWith(PlayerCharacter OtherCreature, string SpellPath)
+        {
+            List<ActiveSpell> ListBindingSpell = new List<ActiveSpell>(ListCastSpell);
+            ListBindingSpell.AddRange(ListAffectingSpell);
+            foreach (ActiveSpell BindingSpell in ListBindingSpell)
+            {
+                bool BindsOther = BindingSpell.SpellUser == OtherCreature || BindingSpell.ListAffected.Contains(OtherCreature);
+                if (BindsOther && BindingSpell.CastSpell.RelativePath == SpellPath)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // True when a spell on the character shows it clearly to the observer, whatever the light and what conceals it, as to the hunter that marked it.
         public bool IsShownTo(PlayerCharacter Observer)
         {
@@ -1011,6 +1123,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return DegreesRemoved;
+        }
+
+        // How much lower the DC of the flat check the condition asks to cast a spell is.
+        public int GetCastCheckReduction(string ConditionName)
+        {
+            int HighestReduction = 0;
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.EasedCastCondition == ConditionName)
+                {
+                    HighestReduction = Math.Max(HighestReduction, AffectingSpell.CastCheckReduction);
+                }
+            }
+
+            return HighestReduction;
         }
 
         // True when a spell of the same name already acts on the character's Strikes with the weapon.
@@ -1340,6 +1467,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     LifeSimSpellCastContext MomentContext = PlayNestedMoment(Fight, OwnSpell, CastingSpellContext.Target, LifeSimRequirement.SpellUserCastsSpellRequirementName,
                         CastingSpellContext);
                     MomentContext.Outcome.GiveTimedOutcome(Character, StrikeDegree.Success, Fight);
+                    string EndsSpellWhen = MomentContext.Outcome.EndsSpellWhen;
+                    if (EndsSpellWhen.Length > 0 && FightRoll.ConditionMatches(EndsSpellWhen, StrikeDegree.Success))
+                    {
+                        EndSpell(OwnSpell);
+                    }
                 }
             }
         }
@@ -1388,6 +1520,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return ListEndingSpell;
+        }
+
+        // The spells whose being departs as the turn of the character ends.
+        public List<ActiveSpell> GetDepartingSpells()
+        {
+            List<ActiveSpell> ListDepartingSpell = new List<ActiveSpell>();
+            foreach (ActiveSpell OwnSpell in ListCastSpell)
+            {
+                if (OwnSpell.IsBeingDeparting() && !OwnSpell.Being.HasStartedDeparture)
+                {
+                    ListDepartingSpell.Add(OwnSpell);
+                }
+            }
+
+            return ListDepartingSpell;
         }
 
         // Ends the spells the character cast that end once it falls unconscious, as fire it ate.
@@ -1450,6 +1597,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             AffectedCreature.Afflictions.ReleaseSpell(AffectingSpell);
             GrantEndImmunity(AffectingSpell, AffectedCreature);
+            foreach (string ConditionName in AffectingSpell.ListConditionAside)
+            {
+                AffectedCreature.Combat.ReturnConditionAside(ConditionName);
+            }
+
+            if (AffectedCreature.Combat.DeceivingSpell == AffectingSpell)
+            {
+                AffectedCreature.Combat.DeceivingSpell = null;
+            }
+
+            if (AffectingSpell.TakesMinion && AffectedCreature.Combat.Owner == AffectingSpell.SpellUser)
+            {
+                AffectingSpell.SpellUser.Companions.ForgetOrdersOf(AffectedCreature);
+                AffectedCreature.Combat.Owner = null;
+            }
+
+            if (AffectingSpell.KeepsCompanionAway || AffectingSpell.HoldsCreatureInside)
+            {
+                BringBack(AffectingSpell, AffectedCreature);
+            }
+        }
+
+        // A creature the spell kept out of the way comes back beside the spell user: a companion joins the fight of its master again.
+        private static void BringBack(ActiveSpell EndedSpell, PlayerCharacter ReturningCreature)
+        {
+            PlayerCharacter SpellUser = EndedSpell.SpellUser;
+            OverworldEncounter Encounter = SpellUser.Combat.CombatEncounter;
+            if (EndedSpell.HoldsCreatureInside)
+            {
+                ReturningCreature.Combat.HiddenFromBattle = false;
+                if (Encounter != null && ReturningCreature != SpellUser && ReturningCreature.Combat.CombatEncounter == Encounter)
+                {
+                    Encounter.Fight.Spells.BringBeside(SpellUser, ReturningCreature);
+                }
+
+                return;
+            }
+
+            // Outside a fight, a companion comes back by itself (CharacterCompanions.UpdatePresence).
+            CharacterCompanion ReturningCompanion = SpellUser.Companions.GetCompanionOfCreature(ReturningCreature);
+            if (Encounter != null && ReturningCompanion != null && ReturningCreature.Combat.CombatEncounter == null)
+            {
+                Encounter.BringCompanion(ReturningCompanion, 0, string.Empty);
+            }
         }
 
         // The immunity a creature the spell affected has to it once it ends.
@@ -1555,18 +1746,54 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The character starts its turn: a round of each spell it cast passes, and of each spell on it whose user takes no turns. A spell without rounds left ends.
         public void AdvanceRound()
         {
+            if (Character.Combat.HasFlag(ConditionRules.OutOfTimeFlag))
+            {
+                return;
+            }
+
             for (int S = ListCastSpell.Count - 1; S >= 0; S--)
             {
-                PassRound(ListCastSpell[S]);
+                if (!IsDurationKept(ListCastSpell[S]))
+                {
+                    PassRound(ListCastSpell[S]);
+                }
             }
 
             foreach (ActiveSpell AffectingSpell in new List<ActiveSpell>(ListAffectingSpell))
             {
-                if (AffectingSpell.SpellUser != Character && AffectingSpell.GetTurnKeeper() == Character)
+                if (AffectingSpell.SpellUser != Character && AffectingSpell.GetTurnKeeper() == Character && !IsDurationKept(AffectingSpell))
                 {
                     PassRound(AffectingSpell);
                 }
             }
+        }
+
+        // True while another spell of the fight feeds this one, whose round doesn't pass.
+        private bool IsDurationKept(ActiveSpell PassingSpell)
+        {
+            // The departure of its being ends it, which takes longer than a round in a real-time fight.
+            if (PassingSpell.IsBeingDeparting())
+            {
+                return true;
+            }
+
+            if (Character.Combat.CombatEncounter == null)
+            {
+                return false;
+            }
+
+            foreach (PlayerCharacter Combatant in Character.Combat.CombatEncounter.Fight.Bodies)
+            {
+                foreach (ActiveSpell FeedingSpell in Combatant.ActiveSpells.ListCastSpell)
+                {
+                    if (FeedingSpell.DurationKeeping != null && FeedingSpell.DurationKeeping.Keeps(FeedingSpell, PassingSpell))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         private static void PassRound(ActiveSpell PassingSpell)
@@ -1746,6 +1973,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The best bonus of the kind the spells affecting the character give to the roll against the opponent, for one of its traits. 0 when none does.
         public int GetBonusAgainst(string Kind, string Roll, PlayerCharacter Opponent)
         {
+            if (ConditionRules.IgnoresBonuses(Character, Kind))
+            {
+                return 0;
+            }
+
             int Best = 0;
             foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
             {
@@ -2092,13 +2324,65 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     if (RollNames.Includes(RollFortune.Rolls, RollName) && (HasMisfortune || !RollFortune.OnlyCancelsMisfortune))
                     {
-                        AffectingSpell.SpellUser.ActiveSpells.EndForCreature(AffectingSpell, Character);
+                        if (!RollFortune.Lasts)
+                        {
+                            AffectingSpell.SpellUser.ActiveSpells.EndForCreature(AffectingSpell, Character);
+                        }
+
                         return true;
                     }
                 }
             }
 
             return false;
+        }
+
+        // What the d20 of a roll counts for under the spells that limit it, once its fortune and its misfortune are settled.
+        public int LimitNatural(string RollName, int Natural)
+        {
+            int LimitedNatural = Natural;
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                foreach (SpellRollLimit RollLimit in AffectingSpell.ListRollLimit)
+                {
+                    if (RollNames.Includes(RollLimit.Rolls, RollName))
+                    {
+                        LimitedNatural = RollLimit.GetNatural(LimitedNatural);
+                    }
+                }
+            }
+
+            if (LimitedNatural != Natural)
+            {
+                FightRoll.ReportFortune(Character, new CombatLogLine().AddText("Fate: the ").AddNumber(Natural).AddText(" of ").AddCombatant(Character).AddText(" counts as ")
+                    .AddNumber(LimitedNatural).AddText("."));
+            }
+
+            return LimitedNatural;
+        }
+
+        // Whether the character rolls its damage dice twice, and which roll it keeps. A fortune and a misfortune cancel each other.
+        public SpellDamageLuck GetDamageLuck()
+        {
+            bool IsBetter = false;
+            bool IsWorse = false;
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                IsBetter |= AffectingSpell.DamageLuck == SpellDamageLuck.Better;
+                IsWorse |= AffectingSpell.DamageLuck == SpellDamageLuck.Worse;
+            }
+
+            if (IsBetter == IsWorse)
+            {
+                return SpellDamageLuck.None;
+            }
+
+            if (IsBetter)
+            {
+                return SpellDamageLuck.Better;
+            }
+
+            return SpellDamageLuck.Worse;
         }
 
         // The status bonus a spell adds to a roll the character failed, beyond the one the roll already has. 0 when no spell nudges it.
@@ -2226,8 +2510,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (AffectingSpell.EndsAfterRolls.Length > 0 && RollNames.Includes(AffectingSpell.EndsAfterRolls, RollName) && ListAffectingSpell.Contains(AffectingSpell))
                 {
-                    AffectingSpell.SpellUser.ActiveSpells.EndForCreature(AffectingSpell, Character);
+                    CountRoll(AffectingSpell);
                 }
+            }
+        }
+
+        // The character made one of the rolls the spell lasts for, which ends it for the character after the last one.
+        private void CountRoll(ActiveSpell AffectingSpell)
+        {
+            AffectingSpell.RollsLeft--;
+            if (AffectingSpell.RollsLeft <= 0)
+            {
+                AffectingSpell.SpellUser.ActiveSpells.EndForCreature(AffectingSpell, Character);
             }
         }
 
@@ -2238,7 +2532,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (BattleCondition.Listed(AffectingSpell.EndsAfterRolls, ActionName) && ListAffectingSpell.Contains(AffectingSpell))
                 {
-                    AffectingSpell.SpellUser.ActiveSpells.EndForCreature(AffectingSpell, Character);
+                    CountRoll(AffectingSpell);
                 }
             }
         }
@@ -2290,6 +2584,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The best bonus of the kind, such as Status, that the spells affecting the character give to the roll. 0 when none does.
         public int GetBonus(string Kind, string Roll)
         {
+            if (ConditionRules.IgnoresBonuses(Character, Kind))
+            {
+                return 0;
+            }
+
             int Best = Math.Max(GetTimedBonus(Kind, Roll, null), Character.Combat.GetPassiveRollBonus(Kind, Roll));
             foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
             {
@@ -2315,6 +2614,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // attack, and those of a spell for the one attack with that source, as an ally's next Strike with the weapon a spell reloaded.
         public int GetAttackBonus(string Kind, string AttackSource)
         {
+            if (ConditionRules.IgnoresBonuses(Character, Kind))
+            {
+                return 0;
+            }
+
             int Best = GetBonus(Kind, "Attack");
             foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
             {
@@ -2381,18 +2685,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 + GetRaisedRankBonus(SkillName);
         }
 
-        // The rank the character has with the skill once the spells on it count: one more than its own while it remembers another life.
+        // The rank the character has with the skill once the spells on it count: one more than its own while it remembers another life, or the one a spell gives.
         public Proficiency.ProficiencyRanks GetRaisedSkillRank(string SkillPath, Proficiency.ProficiencyRanks OwnRank)
         {
+            Proficiency.ProficiencyRanks BestRank = OwnRank;
             foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
             {
-                if (AffectingSpell.RaisedSkillPath.Length > 0 && AffectingSpell.RaisedSkillPath == SkillPath && OwnRank < AffectingSpell.RaisedSkillMaximumRank)
+                bool RaisesRank = AffectingSpell.RaisedSkillPath.Length > 0 && AffectingSpell.RaisedSkillPath == SkillPath && OwnRank < AffectingSpell.RaisedSkillMaximumRank;
+                if (RaisesRank && OwnRank + 1 > BestRank)
                 {
-                    return OwnRank + 1;
+                    BestRank = OwnRank + 1;
+                }
+
+                Proficiency.ProficiencyRanks GivenRank;
+                if (AffectingSpell.DicGivenRankBySkillPath.TryGetValue(SkillPath, out GivenRank) && GivenRank > BestRank)
+                {
+                    BestRank = GivenRank;
                 }
             }
 
-            return OwnRank;
+            return BestRank;
         }
 
         // What that rank adds to the modifier the character has with the skill.
@@ -2758,9 +3070,64 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     BestVision = AffectingSpell.Vision;
                 }
+
+                if (AffectingSpell.SharesVision && AffectingSpell.GetSharedVision() > BestVision)
+                {
+                    BestVision = AffectingSpell.GetSharedVision();
+                }
+            }
+
+            // Its user sees through the eyes of the others too.
+            foreach (ActiveSpell OwnSpell in ListCastSpell)
+            {
+                if (OwnSpell.SharesVision && OwnSpell.GetSharedVision() > BestVision)
+                {
+                    BestVision = OwnSpell.GetSharedVision();
+                }
             }
 
             return BestVision;
+        }
+
+        // The vision the character has without what others share with it: that of its own eyes, or a better one a spell gives them.
+        public CreatureVision.Visions GetOwnVision()
+        {
+            CreatureVision.Visions BestVision = Character.Combat.Vision;
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.Vision > BestVision)
+                {
+                    BestVision = AffectingSpell.Vision;
+                }
+            }
+
+            return BestVision;
+        }
+
+        // The skills and the Lores the spells on the character give it a rank in.
+        public List<string> GetGivenSkillPaths()
+        {
+            List<string> ListSkillPath = new List<string>();
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                ListSkillPath.AddRange(AffectingSpell.DicGivenRankBySkillPath.Keys);
+            }
+
+            return ListSkillPath;
+        }
+
+        // True for a companion a spell keeps out of the world.
+        public bool IsKeptAway()
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.KeepsCompanionAway)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // True when a spell that affects the character lets it see invisible creatures, as concealed.
@@ -2806,13 +3173,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // Adds the zones of the spells the character cast that still last.
         // True when a zone of a spell the character cast conceals the creature standing in it, such as smoke.
-        public bool HasConcealingZoneCovering(PlayerCharacter Creature)
+        public bool HasConcealingZoneCovering(PlayerCharacter Creature, PlayerCharacter Observer)
         {
             foreach (ActiveSpell OwnSpell in ListCastSpell)
             {
                 foreach (SpellZone OwnZone in OwnSpell.ListZone)
                 {
-                    if (OwnZone.Conceals && OwnZone.Covers(Creature))
+                    if (OwnZone.Conceals && OwnZone.Covers(Creature) && !IllusionExamination.IsDisbelieved(OwnSpell, Observer))
                     {
                         return true;
                     }

@@ -443,6 +443,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 }
 
                 VfxPainter.Draw(Fog, Distances);
+                VfxPainter.ApplyFilter(Finish);
             }
 
             if (Place != null && Place.Weather != null)
@@ -596,7 +597,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             SceneObjectFog ActiveFog = null;
             foreach (SceneObjectFog ObjectFogCue in Route.ListObjectFog)
             {
-                if (ObjectFogCue.ModelName == ModelName && ObjectFogCue.Frame <= Playback.Frame && (ActiveFog == null || ObjectFogCue.Frame >= ActiveFog.Frame))
+                if (ObjectFogCue.ModelName == ModelName && ObjectFogCue.IsPlaying(Playback.Frame) && ObjectFogCue.TakesOver(ActiveFog))
                 {
                     ActiveFog = ObjectFogCue;
                 }

@@ -10,6 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float RangeFeet = 60f;
         const float EyeHeight = 1.5f * PracticeMath.UnitsPerMeter;
         const float LookStep = 4f;
+        const float SoundStep = 8f;
         // How many cells around the stairs a group stands on when it arrives.
         const int ArrivalSpread = 3;
         // How near the middle of a pillar a look may pass and still see the whole width of a body.
@@ -66,6 +67,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return true;
+        }
+
+        // How much rock a sound goes through on its way from one point to the other, in units. The pillars and the furniture let it by.
+        public float GetRockBetween(Vector3 From, Vector3 To)
+        {
+            Vector3 Ear = From + new Vector3(0f, 0f, EyeHeight);
+            Vector3 Way = To - From;
+            float Length = Way.Length();
+            int StepCount = Convert.ToInt32(MathF.Ceiling(Length / SoundStep));
+            int BlockedCount = 0;
+            for (int S = 1; S <= StepCount; S++)
+            {
+                if (IsBlocked(Ear + Way * S / StepCount))
+                {
+                    BlockedCount++;
+                }
+            }
+
+            return BlockedCount * Length / Math.Max(1, StepCount);
         }
 
         // Whether the point is between the floor and the ceiling of a room or a hall.

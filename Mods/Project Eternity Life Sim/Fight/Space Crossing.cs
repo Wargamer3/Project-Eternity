@@ -34,6 +34,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The first creature that stood its ground against the check, which stops the move. Null when none did.
         private PlayerCharacter BarringCreature;
         private bool IsOpen;
+        // The mover already rolled past the creature it tumbles through.
+        private bool HasRolled;
         private bool HasOutsidePosition;
         // In the world.
         private Vector3 OutsidePosition;
@@ -59,6 +61,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListCrossedBarrier = new List<SpellBarrier>();
             DicDegreeByCreature = new Dictionary<PlayerCharacter, StrikeDegree>();
             ListEnteredCreature = new List<PlayerCharacter>();
+            if (Mover.Combat.CombatEncounter != null)
+            {
+                AddDisbelievedBarriers(Mover.Combat.CombatEncounter.Fight);
+            }
         }
 
         // What a Stride or a Fly of the mover toward the destination would pass through, with the move it was granted or with a spell that lasts on it.
@@ -130,13 +136,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Crossing;
         }
 
+        // The illusory walls the mover knows aren't there.
+        private void AddDisbelievedBarriers(Skirmish Fight)
+        {
+            foreach (SpellBarrier StandingBarrier in Fight.GetSpellBarriers())
+            {
+                if (IllusionExamination.IsDisbelieved(StandingBarrier.SourceSpell, Mover))
+                {
+                    ListCrossedBarrier.Add(StandingBarrier);
+                }
+            }
+        }
+
         // The upright barriers that stop creatures and that the mover sees through. The ground of a laid one, as a bridge, still carries it.
         private void AddClearBarriers(Skirmish Fight)
         {
             foreach (SpellBarrier StandingBarrier in Fight.GetSpellBarriers())
             {
                 bool IsOpaque = StandingBarrier.Form.GetSight(CreatureVision.GetVision(Mover)) == SpellBarrierForm.Sights.Opaque;
-                if (StandingBarrier.Form.BlocksMovement && !StandingBarrier.IsLaid && !IsOpaque)
+                if (StandingBarrier.Form.BlocksMovement && !StandingBarrier.IsLaid && !IsOpaque && !ListCrossedBarrier.Contains(StandingBarrier))
                 {
                     ListCrossedBarrier.Add(StandingBarrier);
                 }
@@ -270,6 +288,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             IsOpen = true;
+            if (IsTumbling)
+            {
+                Mover.Animation.Roll.PrepareClips();
+            }
+
             if (Mover.Movement.PhysicsDriven)
             {
                 OpenPassage();
@@ -307,6 +330,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (PlayerCharacter CrossedCreature in ListCrossedCreature)
             {
+                RollPast(CrossedCreature);
                 if (IsInMiddleOf(Mover, Mover.Position, CrossedCreature) && !ListEnteredCreature.Contains(CrossedCreature))
                 {
                     ListEnteredCreature.Add(CrossedCreature);
@@ -318,6 +342,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 HasPassed = ListEnteredCreature.Count > 0;
                 HasOutsidePosition = true;
                 OutsidePosition = ChunkOrigin.ModelWorld(Mover.Position, ChunkOrigin.Shift(CombatFrame.FrameOf(Mover)));
+            }
+        }
+
+        // One that tumbles through the space of a foe rolls there, low as it goes by it.
+        private void RollPast(PlayerCharacter CrossedCreature)
+        {
+            Vector3 Way = CombatFrame.PositionSeenBy(Mover, CrossedCreature) - Mover.Position;
+            if (IsTumbling && !HasRolled && new Vector2(Way.X, Way.Y).Length() <= Mover.Animation.Roll.GetLeadUnits())
+            {
+                HasRolled = true;
+                Mover.Animation.Roll.Begin();
             }
         }
 
@@ -342,7 +377,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (SpellBarrier CrossedBarrier in ListCrossedBarrier)
             {
                 Vector3 BarrierPoint = ChunkOrigin.Rebase(Point, CombatFrame.FrameOf(Mover), CrossedBarrier.Frame);
-                if (CrossedBarrier.OverlapsSpace(BarrierPoint, PhysicsManager.CharacterRadius))
+                bool IsThere = !IllusionExamination.IsDisbelieved(CrossedBarrier.SourceSpell, Mover);
+                if (IsThere && CrossedBarrier.OverlapsSpace(BarrierPoint, PhysicsManager.CharacterRadius))
                 {
                     return true;
                 }

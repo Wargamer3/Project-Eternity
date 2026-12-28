@@ -195,7 +195,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DungeonCell CellBehind = Plan.Floor.At(Behind.X, Behind.Y);
             if (CellBehind != null && (CellBehind.Walkable() || Plan.Ground.ListPillar.Contains(Behind)))
             {
-                return false;
+                // In the open, ornaments also stand along the edge of a place that has no walls, out of the trails.
+                return Plan.Floor.GetLand() != null && CellBehind.RoomId < 0 && !CellBehind.Reserved;
             }
 
             Vector2 WallPoint = DungeonFloorLayout.GetCenter(Cell) + Outward.ToVector2() * DungeonKit.CellSize * 0.5f;

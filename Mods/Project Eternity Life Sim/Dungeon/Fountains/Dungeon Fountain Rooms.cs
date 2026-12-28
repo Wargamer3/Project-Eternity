@@ -8,7 +8,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class DungeonFountainRooms
     {
         public const int MostFountains = 2;
-        // Three floors out of four have a fountain, and one of these out of three has another.
+        // Three floors out of four have a fountain, and one of these out of three has another. Those of several themes, where more creatures wait, always have both.
         const int DryFloorEvery = 4;
         const int SecondFountainEvery = 3;
         // How many cells it keeps away from whoever waits and from the chests.
@@ -38,6 +38,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         int GetFountainCount()
         {
+            if (HasSeveralThemes())
+            {
+                return MostFountains;
+            }
+
             // The last floor always has one: the strongest creature of the dungeon lives there.
             if (Floor.DownX >= 0 && Dice.Next(DryFloorEvery) == 0)
             {
@@ -50,6 +55,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return 1;
+        }
+
+        bool HasSeveralThemes()
+        {
+            foreach (DungeonRoom Room in Floor.RoomDetails)
+            {
+                if (Room.Theme != Floor.RoomDetails[0].Theme)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // Those without stairs, without the chief of the dungeon and without a fountain, in the order they are tried: the ones where no creature waits first.

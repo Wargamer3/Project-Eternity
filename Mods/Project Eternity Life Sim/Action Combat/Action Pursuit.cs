@@ -90,7 +90,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             DicNextSearchByCreature[Creature] = ElapsedSeconds + SearchSeconds;
             Vector3 Refuge;
-            if (!WorldStream.DungeonPlaces.FindRefuge(Creature, Encounter.Action.GetStandingFoes(Creature), out Refuge))
+            if (!FindRefuge(Creature, out Refuge))
             {
                 return false;
             }
@@ -99,6 +99,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicRunSecondsByRunaway[Creature] = 0d;
             Encounter.Fight.Report(new CombatLogLine().AddCombatant(Creature).AddText(" runs away."));
             return true;
+        }
+
+        // Another room of the dungeon, or open ground far from its foes.
+        private bool FindRefuge(PlayerCharacter Creature, out Vector3 Refuge)
+        {
+            List<PlayerCharacter> ListFoe = Encounter.Action.GetStandingFoes(Creature);
+            if (WorldStream.DungeonPlaces.GetPlaceOf(Creature) != null)
+            {
+                return WorldStream.DungeonPlaces.FindRefuge(Creature, ListFoe, out Refuge);
+            }
+
+            return OpenRefuge.Find(Creature, ListFoe, out Refuge);
         }
 
         // How fast the creature still runs after its foe.
@@ -209,6 +221,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             DicRunSecondsByRunaway[Creature] += LookSeconds;
+            RunFarther(Creature);
             PlayerCharacter NearestHostile = Encounter.Fight.NearestHostile(Creature);
             if (DicRunSecondsByRunaway[Creature] >= LongestRunSeconds && NearestHostile != null
                 && ActionArc.GetDistance(Creature, NearestHostile) <= CaughtMeters * PracticeMath.UnitsPerMeter)
@@ -216,6 +229,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DicRefugeByRunaway.Remove(Creature);
                 DicRunSecondsByRunaway.Remove(Creature);
                 ListCornered.Add(Creature);
+            }
+        }
+
+        // Nothing hides it in the open: it goes on until its foes lose sight of it.
+        private void RunFarther(PlayerCharacter Runaway)
+        {
+            if (WorldStream.DungeonPlaces.GetPlaceOf(Runaway) != null
+                || Vector3.Distance(ArenaGround.GetWorldPosition(Runaway), DicRefugeByRunaway[Runaway]) > OpenRefuge.ReachedMeters * PracticeMath.UnitsPerMeter)
+            {
+                return;
+            }
+
+            Vector3 Refuge;
+            if (OpenRefuge.Find(Runaway, Encounter.Action.GetStandingFoes(Runaway), out Refuge))
+            {
+                DicRefugeByRunaway[Runaway] = Refuge;
             }
         }
 

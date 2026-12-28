@@ -10,6 +10,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         const float EdgeDistance = 4096f;
         const float PlaceSpacing = 16384f;
+        // From the map to the land of an open floor, and from one land to the next.
+        const float LandDistance = 131072f;
 
         readonly List<DungeonPlace> ListPlace;
         readonly List<DungeonGroup> ListGroup;
@@ -176,7 +178,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public DungeonPlace Build(DungeonFloor Floor)
         {
-            DungeonPlace BuiltPlace = new DungeonPlace(Floor, GetFreeOrigin());
+            LandShape Land = Floor.GetLand();
+            DungeonPlace BuiltPlace;
+            if (Land == null)
+            {
+                BuiltPlace = new DungeonPlace(Floor, GetFreeOrigin());
+            }
+            else
+            {
+                Vector2 Corner = GetFreeCorner();
+                BuiltPlace = new DungeonPlace(Floor, OpenLandscape.GetFloorOrigin(Floor, Corner), new OpenLandscape(Floor, Land, Corner, WorldStream.Slot.ChunkSize));
+            }
+
             // The place comes first: the chunks its rooms load take their ground from it.
             ListPlace.Add(BuiltPlace);
             BuiltPlace.Build();
@@ -195,6 +208,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return null;
+        }
+
+        // The dungeon at a point of the world when it is closed by rock, or null.
+        public DungeonPlace GetHallsAt(Vector2 WorldPoint)
+        {
+            DungeonPlace PointPlace = GetPlaceAt(WorldPoint);
+            if (PointPlace != null && PointPlace.Landscape != null)
+            {
+                return null;
+            }
+
+            return PointPlace;
+        }
+
+        // The dungeon the character stands in when it is closed by rock, or null.
+        public DungeonPlace GetHallsOf(PlayerCharacter Visitor)
+        {
+            DungeonPlace VisitedPlace = GetPlaceOf(Visitor);
+            if (VisitedPlace != null && VisitedPlace.Landscape != null)
+            {
+                return null;
+            }
+
+            return VisitedPlace;
         }
 
         // The dungeon the character stands in, or null.
@@ -259,18 +296,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListSegment;
         }
 
-        // Whether a dungeon, or the dark around it, reaches into the chunk.
-        public bool StandsOn(int ChunkX, int ChunkZ, float ChunkSize)
+        // The dungeon that reaches into the chunk, or the dark or the land around it. Null when there is none.
+        public DungeonPlace GetPlaceOn(int ChunkX, int ChunkZ, float ChunkSize)
         {
             foreach (DungeonPlace BuiltPlace in ListPlace)
             {
                 if (BuiltPlace.Touches(ChunkX, ChunkZ, ChunkSize))
                 {
-                    return true;
+                    return BuiltPlace;
                 }
             }
 
-            return false;
+            return null;
         }
 
         // The weapons left on the floor go with the group that leaves it: each to the one who let go of it, or else to the leader.
@@ -340,6 +377,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return FreeOrigin;
+        }
+
+        // The first corner of the next open floor's land, far enough for nobody to see it from the map or from another land.
+        Vector2 GetFreeCorner()
+        {
+            WorldSlot Slot = WorldStream.Slot;
+            // On a whole chunk and on a whole tile of the forests.
+            float Grid = MathF.Max(Slot.ChunkSize, ForestCanopy.TileSize);
+            float FirstX = MathF.Ceiling(((Slot.ChunkMaxX + 1) * Slot.ChunkSize + LandDistance) / Grid) * Grid;
+            Vector2 FreeCorner = new Vector2(FirstX, MathF.Floor(Slot.ChunkMinZ * Slot.ChunkSize / Grid) * Grid);
+            while (GetPlaceAt(FreeCorner + new Vector2(OpenLandscape.Size * 0.5f)) != null)
+            {
+                FreeCorner.X += LandDistance;
+            }
+
+            return FreeCorner;
         }
     }
 }

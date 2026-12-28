@@ -134,6 +134,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void DrawBattleBackground(CustomSpriteBatch g, SorcererStreetBattleContext Context)
         {
+            // The frame opens sorted by depth. A battle keeps the order in which it is drawn.
+            g.End();
+            g.Begin();
             Context.Background.Draw(g, Constants.Width, Constants.Height);
         }
 
@@ -403,74 +406,78 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             g.GraphicsDevice.Clear(ClearOptions.DepthBuffer, Color.Black, 1, 0);
             DrawBattleBackground(g, Context);
-            if (Context.InvaderCreature.Animation != null && Context.DefenderCreature.Animation != null)
+            bool HasBattleCards = Context.InvaderCreature.Animation != null && Context.DefenderCreature.Animation != null;
+            if (HasBattleCards)
             {
-                bool DefenderAnimated = Context.DefenderCreature.EffectAnimation != null || (Context.DefenderCreature.Animation != null && Context.DefenderCreature.Animation.IsAnimated);
-                bool InvaderAnimated = Context.InvaderCreature.EffectAnimation != null || (Context.InvaderCreature.Animation != null && Context.InvaderCreature.Animation.IsAnimated);
-                if (DefenderAnimated && !InvaderAnimated)
-                {
-                    DrawDefenderBattle(g, BattleAssets, Context);
-                    DrawInvaderBattle(g, BattleAssets, Context);
-                }
-                else
-                {
-                    DrawInvaderBattle(g, BattleAssets, Context);
-                    DrawDefenderBattle(g, BattleAssets, Context);
-                }
+                DrawBattleCards(g, Context);
             }
 
             Context.AbilityPlayback.DrawAnimation(g);
-            RedrawCardCoveredByAbility(g, Context);
+            if (HasBattleCards)
+            {
+                DrawInvaderBars(g, BattleAssets, Context);
+                DrawDefenderBars(g, BattleAssets, Context);
+            }
+
             Context.AbilityActivationDisplay.Draw(g, fntAbility);
         }
 
-        private static void RedrawCardCoveredByAbility(CustomSpriteBatch g, SorcererStreetBattleContext Context)
+        /// <summary>
+        /// An attack passes in front of both cards, even when it plays on the card of its target.
+        /// </summary>
+        private static void DrawBattleCards(CustomSpriteBatch g, SorcererStreetBattleContext Context)
         {
-            BattleCreatureInfo EffectCreature = Context.AbilityPlayback.PlayingAnimationCreature;
-            if (EffectCreature == null)
+            if (Context.InvaderCreature.Animation.IsAnimated && !Context.DefenderCreature.Animation.IsAnimated)
             {
-                return;
+                DrawDefenderCard(g, Context);
+                DrawInvaderCard(g, Context);
+            }
+            else
+            {
+                DrawInvaderCard(g, Context);
+                DrawDefenderCard(g, Context);
             }
 
-            if (EffectCreature != Context.InvaderCreature)
-            {
-                DrawStandingBattleCard(g, Context.InvaderCreature);
-            }
+            DrawAttackEffect(g, Context.InvaderCreature);
+            DrawAttackEffect(g, Context.DefenderCreature);
+        }
 
-            if (EffectCreature != Context.DefenderCreature)
+        private static void DrawAttackEffect(CustomSpriteBatch g, BattleCreatureInfo TargetCreature)
+        {
+            if (!TargetCreature.HideBattleCard && TargetCreature.EffectAnimation != null)
             {
-                DrawStandingBattleCard(g, Context.DefenderCreature);
+                TargetCreature.EffectAnimation.Draw(g);
             }
         }
 
-        private static void DrawStandingBattleCard(CustomSpriteBatch g, BattleCreatureInfo Creature)
+        private static void DrawInvaderCard(CustomSpriteBatch g, SorcererStreetBattleContext Battle)
         {
-            if (Creature.HideBattleCard || Creature.Animation == null || Creature.Animation.IsAnimated)
-            {
-                return;
-            }
-
-            Creature.Animation.Draw(g);
-        }
-
-        public static void DrawInvaderBattle(CustomSpriteBatch g, BattleContent BattleAssets, SorcererStreetBattleContext Battle)
-        {
-            //Left Card
-            if (!Battle.InvaderCreature.HideBattleCard && Battle.InvaderCreature.Animation != null)
+            if (!Battle.InvaderCreature.HideBattleCard)
             {
                 Battle.InvaderCreature.Animation.Draw(g);
-                if (Battle.InvaderCreature.EffectAnimation != null)
-                {
-                    Battle.InvaderCreature.EffectAnimation.Draw(g);
-                }
             }
 
-            //Item Card
             if (Battle.InvaderCreature.Item != null)
             {
                 Card.DrawCardMiniature(g, Battle.InvaderCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Constants.Width / 8, Constants.Height / 16, -ItemCardScale, ItemCardScale, false);
             }
+        }
 
+        private static void DrawDefenderCard(CustomSpriteBatch g, SorcererStreetBattleContext Battle)
+        {
+            if (!Battle.DefenderCreature.HideBattleCard)
+            {
+                Battle.DefenderCreature.Animation.Draw(g);
+            }
+
+            if (Battle.DefenderCreature.Item != null)
+            {
+                Card.DrawCardMiniature(g, Battle.DefenderCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Constants.Width - Constants.Width / 8, Constants.Height / 16, -ItemCardScale, ItemCardScale, false);
+            }
+        }
+
+        private static void DrawInvaderBars(CustomSpriteBatch g, BattleContent BattleAssets, SorcererStreetBattleContext Battle)
+        {
             float Ratio = Constants.Height / 720f;
             //ST Bar
             float CurrentY = Convert.ToInt32(Math.Truncate((580 * Ratio)));
@@ -490,24 +497,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Convert.ToInt32(Math.Truncate((20 * Ratio)))), Color.White);
         }
 
-        public static void DrawDefenderBattle(CustomSpriteBatch g, BattleContent BattleAssets, SorcererStreetBattleContext Battle)
+        private static void DrawDefenderBars(CustomSpriteBatch g, BattleContent BattleAssets, SorcererStreetBattleContext Battle)
         {
-            //Right Card
-            if (!Battle.DefenderCreature.HideBattleCard && Battle.DefenderCreature.Animation != null)
-            {
-                Battle.DefenderCreature.Animation.Draw(g);
-                if (Battle.DefenderCreature.EffectAnimation != null)
-                {
-                    Battle.DefenderCreature.EffectAnimation.Draw(g);
-                }
-            }
-
-            //Item Card
-            if (Battle.DefenderCreature.Item != null)
-            {
-                Card.DrawCardMiniature(g, Battle.DefenderCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Constants.Width - Constants.Width / 8, Constants.Height / 16, -ItemCardScale, ItemCardScale, false);
-            }
-
             float Ratio = Constants.Height / 720f;
             //ST Bar
             float CurrentY = Convert.ToInt32(Math.Truncate((580 * Ratio)));

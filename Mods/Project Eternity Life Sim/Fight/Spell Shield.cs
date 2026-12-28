@@ -35,6 +35,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The spell ends once the shield blocks, and its user can't cast it again for this many rounds, as a shield of force.
         public bool EndsSpellOnBlock;
         public int RecastDelayRounds;
+        // It stands before each creature the spell affects: it stays raised without an action, and a block that ends the spell only ends it for the creature it protected.
+        public bool StandsByItself;
         // What a block does to the attacker: the damage, the save against it (empty for none), and when: only against a melee attack that is unarmed or made by
         // an adjacent attacker, as a shield of fire, or only against an attacker within this distance, as a shield of glass that shatters. 0 for any distance.
         public readonly List<DamagePacket> ListRetaliation;
@@ -70,6 +72,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RecreatedOnSustain = false;
             EndsSpellOnBlock = false;
             RecastDelayRounds = 0;
+            StandsByItself = false;
             ListRetaliation.Clear();
             RetaliationSave = string.Empty;
             RetaliatesOnlyAdjacentOrUnarmed = false;
@@ -104,6 +107,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewShield.RecreatedOnSustain = RecreatedOnSustain;
             NewShield.EndsSpellOnBlock = EndsSpellOnBlock;
             NewShield.RecastDelayRounds = RecastDelayRounds;
+            NewShield.StandsByItself = StandsByItself;
             NewShield.ListRetaliation.AddRange(ListRetaliation);
             NewShield.RetaliationSave = RetaliationSave;
             NewShield.RetaliatesOnlyAdjacentOrUnarmed = RetaliatesOnlyAdjacentOrUnarmed;

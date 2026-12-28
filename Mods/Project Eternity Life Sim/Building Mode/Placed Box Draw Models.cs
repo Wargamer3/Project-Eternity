@@ -361,7 +361,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     };
                 }
                 LifeSimModel Placed = new LifeSimModel(Resources.Device, Resources.Content, ModelPath, Options);
-                Placed.PlayCandleFlames();
+                Placed.PlayPlacedMotion(Resources.TavernEffects.Seconds);
                 if (BuildCatalog.HasGlazedFurniture(ModelPath))
                 {
                     Placed.UseMaterialSidedness();
@@ -417,11 +417,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
             ModelLight Light = LifeSimModelLighting.World;
-            if (DungeonGlow.Indoor)
-            {
-                Light = SkyDraw.CharacterLight(World);
-            }
-
             if (Soak > 0.04f)
             {
                 Vector3 Dim = Vector3.Lerp(Vector3.One, new Vector3(0.42f, 0.48f, 0.52f), Soak);

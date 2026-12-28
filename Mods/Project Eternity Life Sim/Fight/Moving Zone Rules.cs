@@ -72,6 +72,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GetActedArea(MovedSpell, MovedSpell.ListZone[0].GetArea(CombatFrame.FrameOf(MovedSpell.SpellUser)), Center);
         }
 
+        // The zones of the spell that drift go away from its user, as a poisonous cloud. What they come over didn't enter them.
+        public static void DriftZones(Skirmish Fight, ActiveSpell DriftingSpell)
+        {
+            foreach (SpellZone OwnZone in DriftingSpell.ListZone)
+            {
+                if (OwnZone.DriftFeet == 0 || !OwnZone.IsPlaced())
+                {
+                    continue;
+                }
+
+                Vector3 Away = OwnZone.GetArea(CombatFrame.FrameOf(DriftingSpell.SpellUser)).Origin - DriftingSpell.SpellUser.Position;
+                Away.Z = 0f;
+                if (Away.LengthSquared() > .01f)
+                {
+                    OwnZone.MoveBy(Vector3.Normalize(Away) * PracticeMath.ToUnits(OwnZone.DriftFeet));
+                    OwnZone.TakeCreaturesInside(Fight);
+                }
+            }
+        }
+
         // The area a move that ends at the area acts on, from where its center was.
         private static SpellDamageArea GetActedArea(ActiveSpell MovedSpell, SpellDamageArea ReachedArea, Vector3 PreviousCenter)
         {

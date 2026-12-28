@@ -434,32 +434,73 @@ namespace ProjectEternity.Core.Rendering
             }
 
             int[] ArrayFirstCorner = ShareVertices(Part, Count);
+            if (Gpu.SkinWeights == null)
+            {
+                Gpu.Buffer = CreateRigidBuffer(Device, Part, ArrayFirstCorner, ArrayBaseNormals);
+            }
+            else
+            {
+                Gpu.Buffer = CreateSkinnedBuffer(Device, Part, ArrayFirstCorner, ArrayBaseNormals);
+            }
+
+            Gpu.Indices = new IndexBuffer(Device, IndexElementSize.ThirtyTwoBits, Gpu.ArrayCornerVertex.Length, BufferUsage.WriteOnly);
+            Gpu.Indices.SetData(Gpu.ArrayCornerVertex);
+            SetFixedParameters(Part);
+        }
+
+        private static VertexBuffer CreateRigidBuffer(GraphicsDevice Device, AnimatedPart Part, int[] ArrayFirstCorner, Vector3[] ArrayBaseNormals)
+        {
+            RigidVertex[] ArrayVertices = new RigidVertex[ArrayFirstCorner.Length];
+            for (int V = 0; V < ArrayVertices.Length; V++)
+            {
+                int Corner = ArrayFirstCorner[V];
+                int SourceVertex = Part.Indices[Corner];
+                System.Numerics.Vector4 SourceColor = Part.SourceColors[Corner];
+                Color VertexColor = new Color(GetColorLevel(SourceColor.X), GetColorLevel(SourceColor.Y), GetColorLevel(SourceColor.Z), GetColorLevel(SourceColor.W));
+                ArrayVertices[V] = new RigidVertex(Part.Gpu.BasePositions[SourceVertex], ArrayBaseNormals[SourceVertex], GetVertexUv(Part, Corner), SourceVertex, VertexColor);
+            }
+
+            VertexBuffer RigidBuffer = new VertexBuffer(Device, RigidVertex.Declaration, ArrayVertices.Length, BufferUsage.WriteOnly);
+            RigidBuffer.SetData(ArrayVertices);
+            return RigidBuffer;
+        }
+
+        // The shader leaves out what is between two levels as well. The margin keeps the level of the colors a file stores with 8 bits.
+        private static int GetColorLevel(float ColorPart)
+        {
+            return Convert.ToInt32(MathF.Floor(MathHelper.Clamp(ColorPart, 0, 1) * 255 + 0.004f));
+        }
+
+        private static Vector2 GetVertexUv(AnimatedPart Part, int Corner)
+        {
+            Vector2 Uv;
+            if (Part.SourceUV == null)
+            {
+                Uv = Part.Vertices[Corner].TextureCoordinate;
+            }
+            else
+            {
+                Uv = Part.SourceUV[Corner] * Part.UVScale;
+            }
+
+            float Cos = MathF.Cos(Part.UVRotation);
+            float Sin = MathF.Sin(Part.UVRotation);
+            return new Vector2(Cos * Uv.X + Sin * Uv.Y, -Sin * Uv.X + Cos * Uv.Y);
+        }
+
+        private static VertexBuffer CreateSkinnedBuffer(GraphicsDevice Device, AnimatedPart Part, int[] ArrayFirstCorner, Vector3[] ArrayBaseNormals)
+        {
             GpuVertex[] ArrayVertices = new GpuVertex[ArrayFirstCorner.Length];
-            SparseWeight8 OneBoneWeights = SparseWeight8.Create((0, 1f));
-            float Cos = MathF.Cos(Part.UVRotation), Sin = MathF.Sin(Part.UVRotation);
             for (int S = 0; S < ArrayVertices.Length; S++)
             {
                 int I = ArrayFirstCorner[S];
                 int V = Part.Indices[I];
-                SparseWeight8 Weights = OneBoneWeights;
-                if (Gpu.SkinWeights != null)
-                {
-                    Weights = Gpu.SkinWeights[V];
-                }
-                Vector2 Uv;
-                if (Part.SourceUV == null)
-                {
-                    Uv = Part.Vertices[I].TextureCoordinate;
-                }
-                else
-                {
-                    Uv = Part.SourceUV[I] * Part.UVScale;
-                }
+                SparseWeight8 Weights = Part.Gpu.SkinWeights[V];
                 System.Numerics.Vector4 Color = Part.SourceColors[I];
                 ArrayVertices[S] = new GpuVertex
                 {
-                    Position = Gpu.BasePositions[V], Normal = ArrayBaseNormals[V],
-                    Uv = new Vector2(Cos * Uv.X + Sin * Uv.Y, -Sin * Uv.X + Cos * Uv.Y), VertexIndex = V,
+                    Position = Part.Gpu.BasePositions[V], Normal = ArrayBaseNormals[V],
+                    Uv = GetVertexUv(Part, I), VertexIndex = V,
                     Color = new Vector4(Color.X, Color.Y, Color.Z, Color.W),
                     Indices0 = new Byte4(SafeIndex(Weights.Index0, Weights.Weight0), SafeIndex(Weights.Index1, Weights.Weight1), SafeIndex(Weights.Index2, Weights.Weight2), SafeIndex(Weights.Index3, Weights.Weight3)),
                     Indices1 = new Byte4(SafeIndex(Weights.Index4, Weights.Weight4), SafeIndex(Weights.Index5, Weights.Weight5), SafeIndex(Weights.Index6, Weights.Weight6), SafeIndex(Weights.Index7, Weights.Weight7)),
@@ -468,11 +509,9 @@ namespace ProjectEternity.Core.Rendering
                 };
             }
 
-            Gpu.Buffer = new VertexBuffer(Device, GpuVertex.Declaration, ArrayVertices.Length, BufferUsage.WriteOnly);
-            Gpu.Buffer.SetData(ArrayVertices);
-            Gpu.Indices = new IndexBuffer(Device, IndexElementSize.ThirtyTwoBits, Gpu.ArrayCornerVertex.Length, BufferUsage.WriteOnly);
-            Gpu.Indices.SetData(Gpu.ArrayCornerVertex);
-            SetFixedParameters(Part);
+            VertexBuffer SkinnedBuffer = new VertexBuffer(Device, GpuVertex.Declaration, ArrayVertices.Length, BufferUsage.WriteOnly);
+            SkinnedBuffer.SetData(ArrayVertices);
+            return SkinnedBuffer;
         }
 
         // The triangles around a vertex share it. The buffer only has the vertices that this part uses, each with the first corner that shows it.

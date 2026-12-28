@@ -116,7 +116,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             SorcererStreetBattleParams Params = Map.SorcererStreetParams;
             string CreaturePath = BR.ReadString();
-            CreatureCard StationedCreature = new CreatureCard(CreaturePath, Map.Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+            CreatureCard StationedCreature = (CreatureCard)Card.FromType(CreatureCard.CreatureCardType, CreaturePath, Map.Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
             StationedCreature.MaxHP = BR.ReadInt32();
             StationedCreature.CurrentHP = BR.ReadInt32();
             StationedCreature.CurrentST = BR.ReadInt32();

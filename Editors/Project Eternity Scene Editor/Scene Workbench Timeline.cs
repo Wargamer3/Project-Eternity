@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using ProjectEternity.Core.Scene;
 
@@ -138,6 +139,40 @@ namespace ProjectEternity.Editors.SceneEditor
         public virtual int GetFrame(object Entry)
         {
             return ((SceneEvent)Entry).Frame;
+        }
+
+        /// <summary>
+        /// The sound, the animation, the camera or the QTE of an entry; empty for one that has no name of its own.
+        /// </summary>
+        public static string GetEntryName(object Entry)
+        {
+            switch (Entry)
+            {
+                case SceneAudio Audio:
+                    if (Audio.SoundPath.Length == 0)
+                    {
+                        return Audio.InstanceName;
+                    }
+
+                    return Path.GetFileNameWithoutExtension(Audio.SoundPath);
+
+                case SceneModelClip ModelClip:
+                    return ModelClip.Clip;
+
+                case SceneGesture Gesture:
+                    return Gesture.Clip;
+
+                case SceneCameraCut CameraCut:
+                    return CameraCut.CameraName;
+
+                case SceneButtonPrompt Prompt:
+                    return SceneBoxLayout.GetPromptName(Prompt);
+
+                case SceneVideo Video:
+                    return Path.GetFileNameWithoutExtension(Video.VideoPath);
+            }
+
+            return string.Empty;
         }
 
         public int GetDialogueNumber(object Entry)
@@ -369,11 +404,15 @@ namespace ProjectEternity.Editors.SceneEditor
         private const int RulerHeight = 26;
         private const int LaneHeight = 25;
         private const int ShortestView = 20;
+        private static readonly Color UnderColor = Color.FromArgb(86, 102, 106);
+        private static readonly Color UnderNameColor = Color.FromArgb(172, 184, 188);
         // The end of a bar the mouse can pull, unless the bar is too short to leave it that much.
         private const int EndWidth = 6;
         private const double ZoomStep = 1.5;
         private readonly List<SceneWorkbenchTrack> ListTrack;
         private readonly List<SceneWorkbenchTrack> ListVisibleTrack;
+        // What the scene plays meanwhile, drawn in gray behind the entries of a box.
+        private readonly List<SceneUnderTrack> ListUnderTrack;
         private readonly HashSet<string> SetExpandedCamera;
         private readonly HashSet<string> SetExpandedStageObject;
         private readonly object VisibleEntry;
@@ -418,6 +457,15 @@ namespace ProjectEternity.Editors.SceneEditor
         public event EventHandler TimelineEdited;
         public event MouseEventHandler CameraMenuRequested;
 
+        // Whether some of what the scene plays meanwhile is shown in gray.
+        public bool ShowsUnder
+        {
+            get
+            {
+                return ListUnderTrack.Count > 0;
+            }
+        }
+
         public SceneWorkbenchTrack SelectedTrack
         {
             get
@@ -450,6 +498,7 @@ namespace ProjectEternity.Editors.SceneEditor
             this.VisibleEntry = VisibleEntry;
             this.ScrollPanel = ScrollPanel;
             ListVisibleTrack = new List<SceneWorkbenchTrack>();
+            ListUnderTrack = new List<SceneUnderTrack>();
             Selection = new SceneTimelineSelection();
             SetExpandedCamera = new HashSet<string>(StringComparer.Ordinal);
             SetExpandedStageObject = new HashSet<string>(StringComparer.Ordinal);
@@ -574,6 +623,13 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             Selection.Select(null, null);
+            Invalidate();
+        }
+
+        public void ShowUnder(List<SceneUnderTrack> ListSceneTrack)
+        {
+            ListUnderTrack.Clear();
+            ListUnderTrack.AddRange(ListSceneTrack);
             Invalidate();
         }
 
@@ -751,6 +807,8 @@ namespace ProjectEternity.Editors.SceneEditor
                     DrawMovements(Canvas, VisibleTrack, Y);
                 }
 
+                List<SceneEntryName> ListName = new List<SceneEntryName>();
+                DrawUnderEntries(Canvas, VisibleTrack, Y, ListName);
                 foreach (object Entry in VisibleTrack.ListEntry)
                 {
                     if (!IsShown(Entry))
@@ -759,6 +817,7 @@ namespace ProjectEternity.Editors.SceneEditor
                     }
 
                     Rectangle Bounds = GetEntryBounds(VisibleTrack, Entry, Y);
+                    AddEntryName(ListName, Entry, Bounds, false);
                     Canvas.FillRectangle(EntryBrush, Bounds);
                     SceneDialogue Dialogue = Entry as SceneDialogue;
                     if (Dialogue != null && Dialogue.ListAnswer.Count > 0)
@@ -789,6 +848,7 @@ namespace ProjectEternity.Editors.SceneEditor
                     }
                 }
 
+                DrawEntryNames(Canvas, ListName);
                 Canvas.ResetClip();
                 EntryBrush.Dispose();
             }
@@ -812,6 +872,75 @@ namespace ProjectEternity.Editors.SceneEditor
             }
         }
 
+        private void DrawUnderEntries(Graphics Canvas, SceneWorkbenchTrack VisibleTrack, int LaneY, List<SceneEntryName> ListName)
+        {
+            foreach (SceneUnderTrack UnderTrack in ListUnderTrack)
+            {
+                if (!UnderTrack.IsSameTrack(VisibleTrack))
+                {
+                    continue;
+                }
+
+                SolidBrush UnderBrush = new SolidBrush(UnderColor);
+                foreach (object Entry in UnderTrack.ListUnderEntry)
+                {
+                    Rectangle Bounds = GetEntryBounds(UnderTrack, Entry, LaneY);
+                    AddEntryName(ListName, Entry, Bounds, true);
+                    Canvas.FillRectangle(UnderBrush, Bounds);
+                }
+
+                UnderBrush.Dispose();
+            }
+        }
+
+        private void AddEntryName(List<SceneEntryName> ListName, object Entry, Rectangle Bounds, bool IsUnder)
+        {
+            string EntryName = SceneWorkbenchTrack.GetEntryName(Entry);
+            if (EntryName.Length > 0 && Bounds.Right > LabelWidth && Bounds.X < Width && !IsStretched(Entry))
+            {
+                ListName.Add(new SceneEntryName(EntryName, Bounds, IsUnder));
+            }
+        }
+
+        /// <summary>
+        /// Writes the names of the entries of a track, each on its entry or up to the next one. One without enough room isn't written.
+        /// </summary>
+        private void DrawEntryNames(Graphics Canvas, List<SceneEntryName> ListName)
+        {
+            const int ShortestName = 44;
+            const TextFormatFlags NameFormat = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
+            ListName.Sort(SceneEntryName.CompareStarts);
+            for (int N = 0; N < ListName.Count; N++)
+            {
+                SceneEntryName EntryName = ListName[N];
+                int NextX = Width;
+                if (N + 1 < ListName.Count)
+                {
+                    NextX = ListName[N + 1].EntryBounds.X;
+                }
+
+                int NameX = Math.Max(LabelWidth, EntryName.EntryBounds.X);
+                int NameEnd = Math.Min(NextX, EntryName.EntryBounds.Right);
+                Color NameColor = Color.Black;
+                if (EntryName.EntryBounds.Right - NameX < ShortestName)
+                {
+                    NameX = EntryName.EntryBounds.Right;
+                    NameEnd = NextX;
+                    NameColor = ForeColor;
+                }
+
+                if (EntryName.IsUnder)
+                {
+                    NameColor = UnderNameColor;
+                }
+
+                if (NameEnd - NameX >= ShortestName)
+                {
+                    TextRenderer.DrawText(Canvas, EntryName.Name, Font, new Rectangle(NameX, EntryName.EntryBounds.Y, NameEnd - NameX, EntryName.EntryBounds.Height), NameColor, NameFormat);
+                }
+            }
+        }
+
         /// <summary>
         /// Marks where each box starts, and tints the frames of the answers the scene is shown through, under their text.
         /// </summary>
@@ -822,33 +951,40 @@ namespace ProjectEternity.Editors.SceneEditor
                 return;
             }
 
-            List<SceneRoutePart> ListPart = ShownPath.Route.GetRouteParts();
+            List<SceneShownPart> ListPart = SceneShownPath.GetParts(ShownPath.Route);
             for (int P = 0; P < ListPart.Count; P++)
             {
-                int BorderX = GetX(ListPart[P].Frame);
+                SceneRoutePart ShownPart = ListPart[P].Part;
+                int BorderX = GetX(ShownPart.Frame);
                 if (P > 0 && BorderX >= LabelWidth)
                 {
                     Canvas.DrawLine(Pens.SlateGray, BorderX, RulerHeight, BorderX, Height);
                 }
 
-                SceneAnswer PartAnswer = ShownPath.GetAnswer(ListPart[P].Timeline);
+                SceneAnswer PartAnswer = ShownPath.GetAnswer(ShownPart.Timeline);
                 if (PartAnswer == null)
                 {
                     continue;
                 }
 
                 int StartX = Math.Max(LabelWidth, BorderX);
-                int PartWidth = Math.Min(Width, GetX(ShownPath.GetPartEnd(P))) - StartX;
+                int PartWidth = Math.Min(Width, GetX(ListPart[P].EndFrame)) - StartX;
                 if (PartWidth <= 0)
                 {
                     continue;
                 }
 
-                SolidBrush RulerBrush = new SolidBrush(SceneBoxLayout.AnswerColor);
+                Color PartColor = SceneBoxLayout.AnswerColor;
+                if (PartAnswer.PlaysWithScene())
+                {
+                    PartColor = SceneBoxLayout.LayerColor;
+                }
+
+                SolidBrush RulerBrush = new SolidBrush(PartColor);
                 Canvas.FillRectangle(RulerBrush, StartX, 0, PartWidth, RulerHeight);
                 RulerBrush.Dispose();
                 TextRenderer.DrawText(Canvas, PartAnswer.Text, Font, new Rectangle(StartX, 4, PartWidth, 18), Color.White, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-                SolidBrush PartBrush = new SolidBrush(Color.FromArgb(45, SceneBoxLayout.AnswerColor));
+                SolidBrush PartBrush = new SolidBrush(Color.FromArgb(45, PartColor));
                 Canvas.FillRectangle(PartBrush, StartX, RulerHeight, PartWidth, Height);
                 PartBrush.Dispose();
             }
@@ -856,7 +992,20 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private bool IsInAnswer(int TimelineFrame)
         {
-            return ShownPath != null && ShownPath.GetAnswer(ShownPath.Route.GetRoutePart(TimelineFrame).Timeline) != null;
+            if (ShownPath == null)
+            {
+                return false;
+            }
+
+            foreach (SceneShownPart ShownPart in SceneShownPath.GetParts(ShownPath.Route))
+            {
+                if (TimelineFrame >= ShownPart.Part.Frame && TimelineFrame < ShownPart.EndFrame && ShownPath.GetAnswer(ShownPart.Part.Timeline) != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

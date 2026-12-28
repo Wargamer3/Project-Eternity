@@ -181,8 +181,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             GroundingEnabled = false;
             GroundingSeconds = Seconds;
             if (Owner.Animation.BodyModel == null || Seconds <= 0f || Owner.Movement.Seating.Active || Owner.Movement.BedRest.Active || Owner.Movement.Pickup.Active
-                || Owner.Movement.HandingItem || Owner.Movement.Swimming.Active || (Owner.Movement.OnBike
-                && !Owner.Movement.DungeonPose) || Owner.Combat.KnockedOut || Owner.Combat.Dying || Owner.Movement.CurrentPose != Pose.Stand || (Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive) || Owner.RealTimeAction.StrikeAnimationPlaying)
+                || Owner.Movement.HandingItem || Owner.Movement.Swimming.Active || Owner.Movement.OnBike || Owner.Combat.KnockedOut || Owner.Combat.Dying || Owner.Movement.CurrentPose != Pose.Stand || (Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive) || Owner.RealTimeAction.StrikeAnimationPlaying)
             {
                 Reset();
                 Owner.Movement.Turning.Reset();

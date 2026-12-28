@@ -45,6 +45,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly DungeonPiece Steps;
 
         public FortressMasonry()
+            : base(true)
         {
             FirstWall = AddPiece(new DungeonPiece(ModelRoot + "Fortress Wall 1.glb", CellMeters, HallMeters, WallMeters));
             SecondWall = AddPiece(new DungeonPiece(ModelRoot + "Fortress Wall 2.glb", CellMeters, HallMeters, WallMeters));

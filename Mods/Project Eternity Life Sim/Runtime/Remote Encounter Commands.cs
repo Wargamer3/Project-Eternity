@@ -25,9 +25,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Called every update while the server runs.
         public void WatchEncounter(NavMapGameManager Manager)
         {
-            if (Manager.Encounters.Current != null)
+            if (Manager.Encounters.ListEncounter.Count > 0)
             {
-                WatchedEncounter = Manager.Encounters.Current;
+                WatchedEncounter = Manager.Encounters.ListEncounter[Manager.Encounters.ListEncounter.Count - 1];
             }
         }
 
@@ -40,10 +40,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Report.ToString();
             }
 
-            if (Manager.Encounters.Current != WatchedEncounter)
+            if (!Manager.Encounters.ListEncounter.Contains(WatchedEncounter))
             {
                 Report.AppendLine("The last encounter ended.");
             }
+
+            Report.AppendLine("Encounters under way: " + Manager.Encounters.ListEncounter.Count + ". The latest one:");
 
             Skirmish Fight = WatchedEncounter.Fight;
             if (Fight.Acting == null)
@@ -208,14 +210,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return "Spawned " + ListPlaced.Count + " " + ListPlaced[0].Name + " at " + RemoteControlServer.FormatVector(Center) + ".";
         }
 
-        // Ends the encounter first, so no turn is left with a combatant that is gone.
+        // Ends the encounters first, so no turn is left with a combatant that is gone.
         public string ClearSpawned(NavMapGameManager Manager)
         {
-            if (Manager.Encounters.Current != null)
-            {
-                Manager.Encounters.End(Manager);
-            }
-
+            EndEveryEncounter(Manager);
             // Leaving the chunk is not enough: a body still in the physics world keeps moving, gets adopted again and goes on seeing and fighting.
             int Removed = 0;
             foreach (PlayerCharacter SpawnedCharacter in ListSpawned)
@@ -248,15 +246,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string StartEncounter(NavMapGameManager Manager, NameValueCollection Query, out int StatusCode)
         {
             StatusCode = 400;
-            if (Manager.Encounters.Current != null)
-            {
-                return "An encounter is already running.";
-            }
-
             List<PlayerCharacter> ListParticipant = new List<PlayerCharacter>();
             foreach (PlayerCharacter SpawnedCharacter in ListSpawned)
             {
-                if (SpawnedCharacter.CurrentHP > 0 && SpawnedCharacter.SharedMapContex != null && SpawnedCharacter.SharedMapContex.CurrentMapInfo != null)
+                if (SpawnedCharacter.CurrentHP > 0 && SpawnedCharacter.Combat.CombatEncounter == null && SpawnedCharacter.SharedMapContex != null
+                    && SpawnedCharacter.SharedMapContex.CurrentMapInfo != null)
                 {
                     ListParticipant.Add(SpawnedCharacter);
                 }
@@ -264,35 +258,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (ListParticipant.Count < 2)
             {
-                return "Spawn at least two living characters first.";
+                return "Spawn at least two living characters that don't fight yet first.";
             }
 
             bool RealTime = Manager.Encounters.RealTimeEncounters || Query["realtime"] == "1";
-            Manager.Encounters.StartEncounter(new OverworldEncounter(ListParticipant, Manager.Encounters.Relations, RealTime));
+            if (Manager.Encounters.ListEncounter.Count > 0 && !RealTime)
+            {
+                return "An encounter is already running, and one in turns has the world for itself.";
+            }
+
+            OverworldEncounter StartedEncounter = new OverworldEncounter(ListParticipant, Manager.Encounters.Relations, RealTime);
+            Manager.Encounters.StartEncounter(StartedEncounter);
             if (Query["watch"] != "0")
             {
                 foreach (PlayerOverseer ActivePlayer in Manager.ListLocalPlayer)
                 {
-                    if (ActivePlayer != null && !Manager.Encounters.ListSpectator.Contains(ActivePlayer))
+                    if (ActivePlayer != null)
                     {
-                        Manager.Encounters.ListSpectator.Add(ActivePlayer);
+                        StartedEncounter.ListSpectator.Add(ActivePlayer);
                     }
                 }
             }
 
             StatusCode = 200;
-            return "Encounter started with " + ListParticipant.Count + " characters. " + Manager.Encounters.Current.Fight.LastResult;
+            return "Encounter started with " + ListParticipant.Count + " characters. " + StartedEncounter.Fight.LastResult;
         }
 
         public string EndEncounter(NavMapGameManager Manager)
         {
-            if (Manager.Encounters.Current == null)
+            int EndedCount = Manager.Encounters.ListEncounter.Count;
+            if (EndedCount == 0)
             {
                 return "No encounter.";
             }
 
-            Manager.Encounters.End(Manager);
-            return "Encounter ended.";
+            EndEveryEncounter(Manager);
+            return EndedCount + " encounters ended.";
+        }
+
+        static void EndEveryEncounter(NavMapGameManager Manager)
+        {
+            foreach (OverworldEncounter ActiveEncounter in new List<OverworldEncounter>(Manager.Encounters.ListEncounter))
+            {
+                Manager.Encounters.End(Manager, ActiveEncounter);
+            }
         }
     }
 }

@@ -95,6 +95,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DamageDealt = StrikeDamage.DamageDealt;
             if (StrikeDamage.IsComplete)
             {
+                if (Context.Roll.Hit)
+                {
+                    BlowEffects.ShowHit(Context);
+                }
+
                 if (TargetReactsToHit && Context.Roll.Hit)
                 {
                     Context.Target.Animation.ReactToCombatHit();

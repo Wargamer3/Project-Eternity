@@ -1,23 +1,5 @@
-using System.Collections.Generic;
-using Microsoft.Xna.Framework;
-using ProjectEternity.Core;
-
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public static class DungeonCombat
-    {
-        public static bool BeginStrike(PlayerCharacter Attacker, PlayerCharacter Target, double Seconds)
-        {
-            if ((Attacker != null && Attacker.DungeonMind != null))
-            {
-                return Attacker.DungeonMind.BeginStrike(Target, Seconds);
-            }
-
-            string Result;
-            return LifeSimCombatOperations.TryBeginRealTimeStrike(Attacker, Target, Seconds, out Result);
-        }
-    }
-
     public static class Social
     {
         public const float FriendlyAt = 40f;

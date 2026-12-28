@@ -24,6 +24,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int BaseEncumbranceLimit = DefaultEncumbranceLimit;
         public int BaseMaximumBulk = DefaultMaximumBulk;
         public int BulkLimitBonus;
+        // Added to the most it can carry only.
+        public int MaximumBulkBonus;
 
         public CharacterInventory(PlayerCharacter Character)
         {
@@ -80,7 +82,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public int GetMaximumBulk()
         {
-            return Math.Max(0, BaseMaximumBulk + Character.STR + BulkLimitBonus);
+            return Math.Max(0, BaseMaximumBulk + Character.STR + BulkLimitBonus + MaximumBulkBonus);
         }
 
         public bool IsEncumbered()
@@ -145,6 +147,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BaseEncumbranceLimit = DefaultEncumbranceLimit;
             BaseMaximumBulk = DefaultMaximumBulk;
             BulkLimitBonus = 0;
+            MaximumBulkBonus = 0;
         }
 
         public bool IsWorn(Item Item)

@@ -61,6 +61,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public int Triangles;
             public HeightField Surface;
             public int SurfaceRevision;
+            public int MeadowRevision;
             public uint LastDraw;
             public int Grass;
 
@@ -641,7 +642,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Field = new Patch();
                 DicTiles.Add(Tile, Field);
             }
-            else if (Field.Surface == Info.Heights && Field.SurfaceRevision == Info.Heights.SurfaceRevision && Field.Grass == PictureOptions.Grass)
+            else if (Field.Surface == Info.Heights && Field.SurfaceRevision == Info.Heights.SurfaceRevision && Field.MeadowRevision == GetMeadowRevision()
+                && Field.Grass == PictureOptions.Grass)
             {
                 Field.LastDraw = DrawNumber;
                 return Field;
@@ -651,6 +653,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Field.LastDraw = DrawNumber;
             Field.Surface = Info.Heights;
             Field.SurfaceRevision = Info.Heights.SurfaceRevision;
+            Field.MeadowRevision = GetMeadowRevision();
             Field.Grass = PictureOptions.Grass;
             Fill(Info, Min, Max, Meadow);
             if (Meadow)
@@ -675,6 +678,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Field;
         }
 
+        static int GetMeadowRevision()
+        {
+            if (WorldStream.Slot == null)
+            {
+                return 0;
+            }
+
+            return WorldStream.Slot.Meadows.Revision;
+        }
+
         static void Fill(MapInfo Info, Vector2 Min, Vector2 Max, bool MeadowLayer)
         {
             ListMeadowClumps.Clear();
@@ -697,6 +710,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Place = TileSize / Convert.ToSingle(Rows);
             int SeedX = Info.ChunkX * 13 + 3;
             int SeedZ = Info.ChunkZ * 29 + 7;
+            List<MeadowZone> ListNearZone = new List<MeadowZone>();
+            if (WorldStream.Slot != null)
+            {
+                Vector2 WorldCorner = new Vector2(ChunkCorner.X, ChunkCorner.Z);
+                ListNearZone = WorldStream.Slot.Meadows.GetZonesIn(WorldCorner + Min, WorldCorner + Max);
+            }
+
             for (float Z = Min.Y + Place * 0.5f; Z < Max.Y; Z += Place)
             {
                 for (float X = Min.X + Place * 0.5f; X < Max.X; X += Place)
@@ -729,6 +749,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         continue;
                     }
+                    MeadowLook Look = WorldMeadows.GetLook(ListNearZone, new Vector2(ChunkCorner.X + LocalX, ChunkCorner.Z + LocalZ));
+                    if (Look.BladeHeight < WorldMeadows.SmallestBladeHeight || Hash(CellX - SeedZ + 31, CellZ + SeedX + 67) < Look.BareShare * 1.4f - 0.2f)
+                    {
+                        continue;
+                    }
+
                     float Height;
                     float SlopeX;
                     float SlopeY;
@@ -748,6 +774,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                     Vector4 Blend = Field.ReadBlend(LocalX, LocalZ);
                     if (Blend.W > 0.42f || Blend.Z > 0.75f)
+                    {
+                        continue;
+                    }
+
+                    // The trails of an open dungeon floor.
+                    if (Info.Landscape != null && Hash(CellX - SeedZ + 31, CellZ + SeedX + 67) < Blend.Y * 1.5f - 0.2f)
                     {
                         continue;
                     }
@@ -774,12 +806,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     float Variation = Hash(CellX * 3 + 1, CellZ * 5 + 2);
-                    float TuftHeight = (0.14f + Cover * 0.14f + Variation * 0.04f) * PracticeMath.UnitsPerMeter;
+                    float TuftHeight = (0.14f + Cover * 0.14f + Variation * 0.04f) * PracticeMath.UnitsPerMeter * Look.BladeHeight;
                     float Yaw = Hash(CellZ + 11, CellX + 19) * 6.2831853f;
                     float Phase = Hash(CellX + 41, CellZ + 17) * 6.2831853f;
                     Vector3 Feet = new Vector3(LocalX, Height - 0.35f, LocalZ);
                     Color GroundColor = TerrainMaterials.GrassGroundColor(ChunkCorner.X + LocalX, ChunkCorner.Z + LocalZ, ArrayGroundColors, Blend, Soil, Meadow);
-                    GroundColor *= CanopyShade;
+                    GroundColor = new Color(GroundColor.ToVector3() * Look.Tint * CanopyShade);
+                    GroundColor.A = GetLeafColorShare(Look.Tint);
                     if (MeadowLayer)
                     {
                         ListMeadowClumps.Add(new MeadowBlades.Clump(Feet, TuftHeight, Place * 1.22f, Yaw, new Vector2(SlopeX, SlopeY), GroundColor));
@@ -791,6 +824,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
             }
+        }
+
+        // A leaf keeps its own color in the common grass, and follows the ground where a zone changes it.
+        static byte GetLeafColorShare(Vector3 Tint)
+        {
+            Vector3 Change = Tint - Vector3.One;
+            float Largest = Math.Max(Math.Abs(Change.X), Math.Max(Math.Abs(Change.Y), Math.Abs(Change.Z)));
+            return Convert.ToByte(255f * MathHelper.Clamp(1f - Largest * 2f, 0.12f, 1f));
         }
 
         static void Plant(Tuft Mesh, Vector3 Feet, float WidthScale, float TuftHeight, float Yaw, float Phase, Color GroundColor, Vector2 GroundSlope)
@@ -903,7 +944,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 // Nothing grows on the steps of a dungeon's entrance.
                 foreach (FurnitureItem NearbyFurniture in ActiveGroup.Furniture)
                 {
-                    if (NearbyFurniture.Interaction == "Dungeon Gate" && NearbyFurniture.FootprintContains(X - ActiveGroup.Shift.X, Z - ActiveGroup.Shift.Y))
+                    bool IsEntrance = NearbyFurniture.Interaction == "Dungeon Gate" || DungeonStairs.IsDoorway(NearbyFurniture.Interaction);
+                    if (IsEntrance && NearbyFurniture.FootprintContains(X - ActiveGroup.Shift.X, Z - ActiveGroup.Shift.Y))
                     {
                         return true;
                     }

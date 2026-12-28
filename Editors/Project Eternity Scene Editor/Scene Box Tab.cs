@@ -13,6 +13,7 @@ namespace ProjectEternity.Editors.SceneEditor
     {
         private const int PanelWidth = 400;
         private const int CaptionWidth = 74;
+        private const int LongestReturn = 600;
         private readonly SceneShownPath ShownPath;
         private readonly SceneBoxView BoxView;
         private readonly SceneAnswerNames OtherSceneNames;
@@ -45,6 +46,10 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly Label TextCaption;
         private readonly Label ConditionCaption;
         private readonly TextBox AnswerText;
+        private readonly ComboBox AnswerMoment;
+        private readonly NumericUpDown AnswerReturn;
+        private readonly FlowLayoutPanel ReturnSetting;
+        private readonly Label ReturnCaption;
         private readonly ComboBox AnswerDestination;
         private readonly Button ChooseSceneButton;
         private readonly ComboBox AnswerCondition;
@@ -63,7 +68,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly Label StartWarning;
         private readonly Button MoveUpButton;
         private readonly Button MoveDownButton;
-        // The answer the text box writes to; null while it is being filled.
+        // The answer the text and the number boxes write to; null while they are being filled.
         private SceneAnswer TypedAnswer;
 
         public event EventHandler SelectionChanged;
@@ -217,7 +222,7 @@ namespace ProjectEternity.Editors.SceneEditor
             SceneWorkbenchControls.AddButton(BoxCommands, "Add box", AddBox);
             SceneWorkbenchControls.AddButton(BoxCommands, "Add dialogue", AddDialogue);
             AddLineButton = SceneWorkbenchControls.AddButton(BoxCommands, "Add line here", RequestLine);
-            AddPromptButton = SceneWorkbenchControls.AddButton(BoxCommands, "Add button here", RequestPrompt);
+            AddPromptButton = SceneWorkbenchControls.AddButton(BoxCommands, "Add QTE here", RequestPrompt);
             AddAnswerButton = SceneWorkbenchControls.AddButton(BoxCommands, "Add answer", RequestAnswer);
             FixStartButton = SceneWorkbenchControls.AddButton(BoxCommands, "Fix starting places", RequestStartFix);
             CopyButton = SceneWorkbenchControls.AddButton(BoxCommands, "Copy", RequestCopy);
@@ -243,6 +248,19 @@ namespace ProjectEternity.Editors.SceneEditor
             AnswerText = new TextBox();
             AnswerText.TextChanged += TypeText;
             TextCaption = AddRow("Text shown", AnswerText);
+            AnswerMoment = CreateList(new string[] { "Before the scene goes on", "While the scene goes on" }, ChangeMoment);
+            AddRow("Plays", AnswerMoment);
+            AnswerReturn = new NumericUpDown();
+            AnswerReturn.Width = 60;
+            AnswerReturn.Maximum = LongestReturn;
+            AnswerReturn.ValueChanged += ChangeReturn;
+            ReturnSetting = new FlowLayoutPanel();
+            ReturnSetting.AutoSize = true;
+            ReturnSetting.WrapContents = false;
+            ReturnSetting.Controls.Add(SceneWorkbenchControls.CreateBarLabel("over", 0));
+            ReturnSetting.Controls.Add(AnswerReturn);
+            ReturnSetting.Controls.Add(SceneWorkbenchControls.CreateBarLabel("frames (0: at once)", 0));
+            ReturnCaption = AddRow("Goes back", ReturnSetting);
             AnswerDestination = CreateList(new string[] { "The rest of the scene", "Another scene", "The end" }, ChangeDestination);
             AddRow("Leads to", AnswerDestination);
             ChooseSceneButton = new Button();
@@ -495,12 +513,19 @@ namespace ProjectEternity.Editors.SceneEditor
             List<SceneAnswer> ListQuestionAnswer = ShownPath.GetQuestion(ShownAnswer).ListAnswer;
             MoveUpButton.Enabled = ListQuestionAnswer.IndexOf(ShownAnswer) > 0;
             MoveDownButton.Enabled = ListQuestionAnswer.IndexOf(ShownAnswer) < ListQuestionAnswer.Count - 1;
+            TypedAnswer = null;
             if (AnswerText.Text != ShownAnswer.Text)
             {
-                TypedAnswer = null;
                 AnswerText.Text = ShownAnswer.Text;
             }
 
+            bool PlaysWithScene = ShownAnswer.PlaysWithScene();
+            // An answer that leaves the scene has nothing to play over.
+            AnswerMoment.Enabled = ShownAnswer.Destination == SceneAnswer.Destinations.ContinueScene;
+            AnswerMoment.SelectedIndex = Convert.ToInt32(PlaysWithScene);
+            ReturnCaption.Visible = PlaysWithScene;
+            ReturnSetting.Visible = PlaysWithScene;
+            AnswerReturn.Value = Math.Min(ShownAnswer.ReturnFrames, LongestReturn);
             TypedAnswer = ShownAnswer;
             AnswerDestination.SelectedIndex = Convert.ToInt32(ShownAnswer.Destination);
             ChooseSceneButton.Visible = ShownAnswer.Destination == SceneAnswer.Destinations.AnotherScene;
@@ -589,7 +614,7 @@ namespace ProjectEternity.Editors.SceneEditor
             AddLineMenuItem.Visible = PlaysBox && BoxView.IsSelectedBoxShown;
             AddLineMenuItem.Text = "Add line at frame " + BoxView.Frame;
             AddPromptMenuItem.Visible = PlaysBox && BoxView.IsSelectedBoxShown;
-            AddPromptMenuItem.Text = "Add button to press at frame " + BoxView.Frame;
+            AddPromptMenuItem.Text = "Add QTE at frame " + BoxView.Frame;
             FixStartMenuItem.Visible = Box != null;
             AddAnswerMenuItem.Visible = CanAnswer;
             DeleteMenuItem.Visible = Box != null || ChangesAnswer;
@@ -849,6 +874,26 @@ namespace ProjectEternity.Editors.SceneEditor
             }
         }
 
+        private void ChangeMoment(object sender, EventArgs e)
+        {
+            SelectedAnswer.Moment = SceneAnswer.Moments.BeforeSceneGoesOn;
+            if (AnswerMoment.SelectedIndex > 0)
+            {
+                SelectedAnswer.Moment = SceneAnswer.Moments.WhileSceneGoesOn;
+            }
+
+            SelectAgain();
+        }
+
+        private void ChangeReturn(object sender, EventArgs e)
+        {
+            if (TypedAnswer != null)
+            {
+                TypedAnswer.ReturnFrames = Convert.ToInt32(AnswerReturn.Value);
+                AnswersEdited(this, e);
+            }
+        }
+
         private void ChangeDestination(object sender, EventArgs e)
         {
             switch (AnswerDestination.SelectedIndex)
@@ -897,7 +942,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 AskForAnswer(ListConditionAnswer[ListConditionAnswer.Count - 1]);
             }
 
-            ShowChangedCondition();
+            SelectAgain();
             if (SelectedAnswer.Condition != SceneAnswer.Conditions.Always && SelectedAnswer.ConditionAnswer.Length == 0)
             {
                 // Nothing comes before it in this scene.
@@ -911,7 +956,7 @@ namespace ProjectEternity.Editors.SceneEditor
             if (StoryIndex < 0)
             {
                 AskForAnswer(ListConditionAnswer[ConditionAnswer.SelectedIndex]);
-                ShowChangedCondition();
+                SelectAgain();
             }
             else if (StoryIndex < ListStoryCondition.Count)
             {
@@ -939,19 +984,19 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             SelectedAnswer.ConditionAnswer = AnswerName;
             SelectedAnswer.ConditionScene = ScenePath;
-            ShowChangedCondition();
+            SelectAgain();
         }
 
         private void ChangeAutomatic(object sender, EventArgs e)
         {
             SelectedAnswer.Automatic = AutomaticAnswer.Checked;
-            ShowChangedCondition();
+            SelectAgain();
         }
 
         /// <summary>
-        /// Selects the answer again, for the path to go through the answers its condition asks for.
+        /// Selects the answer again, for the path to go through it as it is now, and through the answers its condition asks for.
         /// </summary>
-        private void ShowChangedCondition()
+        private void SelectAgain()
         {
             AnswersEdited(this, EventArgs.Empty);
             SelectionChanged(this, EventArgs.Empty);

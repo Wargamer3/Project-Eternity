@@ -202,6 +202,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             MapRecord FoundMapRecord = GetMapRecord(MapName);
 
             FoundMapRecord.TotalDamageGiven += Damage;
+            DicMapRecord[MapName] = FoundMapRecord;
         }
 
         public void AddUnitDamageReceived(uint Damage)
@@ -217,6 +218,36 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             MapRecord FoundMapRecord = GetMapRecord(MapName);
 
             FoundMapRecord.TotalUnitsKilled++;
+            DicMapRecord[MapName] = FoundMapRecord;
+        }
+
+        public void AddMatchResult(string MapName, bool HasWon)
+        {
+            MapRecord PlayedMapRecord = GetMapRecord(MapName);
+            ++PlayedMapRecord.TotalTimesPlayed;
+            if (HasWon)
+            {
+                ++PlayedMapRecord.TotalVictories;
+            }
+
+            DicMapRecord[MapName] = PlayedMapRecord;
+        }
+
+        /// <summary>
+        /// The victories on all the maps of a folder.
+        /// </summary>
+        public int GetVictoryCount(string MapFolder)
+        {
+            int VictoryCount = 0;
+            foreach (MapRecord PlayedMapRecord in DicMapRecord.Values)
+            {
+                if (PlayedMapRecord.Name.StartsWith(MapFolder, StringComparison.Ordinal))
+                {
+                    VictoryCount += PlayedMapRecord.TotalVictories;
+                }
+            }
+
+            return VictoryCount;
         }
 
         public void AddUnitDeath(string ID)

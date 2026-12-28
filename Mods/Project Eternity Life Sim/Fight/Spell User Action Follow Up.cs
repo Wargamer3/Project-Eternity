@@ -15,7 +15,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override EncounterSequence Create(Skirmish Fight, LifeSimSpellCastContext SpellCastContext, List<PlayerCharacter> ListReachedCreature)
         {
             PlayerCharacter SpellUser = SpellCastContext.LastingSpell.SpellUser;
-            return new EncounterFollowUpAction(Fight, new CastableSpell(SpellUser, new Spell(ActionPath), string.Empty, null, SpellCastContext.CastRank, false), SpellUser);
+            CastableSpell UserAction = new CastableSpell(SpellUser, new Spell(ActionPath), string.Empty, null, SpellCastContext.CastRank, false);
+            UserAction.FollowedSpell = SpellCastContext.LastingSpell;
+            return new EncounterFollowUpAction(Fight, UserAction, SpellUser);
         }
     }
 }

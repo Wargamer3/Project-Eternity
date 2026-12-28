@@ -308,36 +308,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListCue;
         }
 
-        public static string CardFolder(string CardType)
-        {
-            if (CardType == CreatureCard.CreatureCardType)
-            {
-                return "Creature Cards";
-            }
-            if (CardType == SpellCard.SpellCardType)
-            {
-                return "Spell Cards";
-            }
-            if (CardType == ItemCard.ItemCardType)
-            {
-                return "Item Cards";
-            }
-            return "";
-        }
-
         public static string CardVoiceRelativePath(Card Card)
         {
             if (Card == null || string.IsNullOrEmpty(Card.Path))
             {
                 return "";
             }
-            string Folder = CardFolder(Card.CardType);
-            if (Folder.Length == 0)
-            {
-                return "";
-            }
-            string CardPath = Card.Path.Replace('/', Path.DirectorySeparatorChar);
-            return Path.Combine("Content", "Sorcerer Street", Folder, CardPath + ".mp3");
+            return Path.Combine("Content", Card.AssetPath.Replace('/', Path.DirectorySeparatorChar) + ".mp3");
         }
 
         public static string CardVoicePath(Card Card)

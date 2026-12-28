@@ -5,68 +5,85 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The ground past the loaded chunks, drawn from the horizon sheet's samples. A quadtree of square patches covers the sheet. Every
+    // The ground of a landscape past the loaded chunks, drawn from its samples: those of the horizon sheet for the map. A quadtree of square patches covers the sheet. Every
     // patch is the same grid of cells and the patches nearer the eye are smaller, so the ground keeps about the same detail on screen at
     // any distance. Near the end of its level's range, a patch's vertices slide onto the next coarser grid, so patches of two levels meet
     // without cracks. Height Triplanar.fx places the vertices from the samples' texture. The water over the samples is drawn on the same
     // patches, at its own level, and ends where it falls under the ground.
-    public static class FarGround
+    public sealed class FarGround
     {
+        // How many looks of water Height Triplanar.fx has room for.
+        const int LookCount = 8;
+        // How many samples past its shore a water's surface is carried on, so four levels of the sheet read it flat.
+        const int ShoreReach = 12;
         const int PatchCells = 32;
         const int MaximumLevels = 16;
-        // How far a level reaches, in its own patch sides, before the next level, twice as coarse, takes over. Four sides keep a patch
+        // The shortest a level reaches, in its own patch sides, before the next level, twice as coarse, takes over. Four sides keep a patch
         // from touching a patch more than one level apart.
-        const float RangeSides = 4f;
+        const float ShortestRangeSides = 4f;
         // Where in its band of range a level's vertices start to slide onto the coarser grid.
         const float MorphStart = 0.7f;
         // A morph that never starts, for the top level, which has no coarser grid.
         const float NeverMorph = 1e30f;
 
-        static readonly VertexDeclaration GridDeclaration;
-        static readonly VertexDeclaration PatchDeclaration;
-        static readonly VertexBufferBinding[] ArrayBindings;
-        static readonly Vector2[] ArrayMorph;
-        static readonly float[] ArrayRange;
+        static readonly VertexDeclaration GridDeclaration = new VertexDeclaration(new VertexElement(0, VertexElementFormat.Vector2, VertexElementUsage.TextureCoordinate, 0));
+        static readonly VertexDeclaration PatchDeclaration = new VertexDeclaration(new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.TextureCoordinate, 1));
+        // How far a level of this sheet reaches, in its own patch sides.
+        readonly float RangeSides;
+        readonly VertexBufferBinding[] ArrayBindings;
+        readonly Vector2[] ArrayMorph;
+        readonly float[] ArrayRange;
         // Each level's patches across and deep.
-        static readonly int[] ArrayPatchesAcross;
-        static readonly int[] ArrayPatchesDeep;
+        readonly int[] ArrayPatchesAcross;
+        readonly int[] ArrayPatchesDeep;
         // Each level's lowest and highest sample under each patch, row by row.
-        static readonly List<float[]> ListLowest;
-        static readonly List<float[]> ListHighest;
-        static int CountX;
-        static int CountZ;
-        static float OriginX;
-        static float OriginZ;
-        static float StepX;
-        static float StepZ;
-        static float[] ArrayHeights;
-        static Color[] ArrayPaint;
-        static float[] ArrayWaterLevel;
+        readonly List<float[]> ListLowest;
+        readonly List<float[]> ListHighest;
+        int CountX;
+        int CountZ;
+        float OriginX;
+        float OriginZ;
+        float StepX;
+        float StepZ;
+        float[] ArrayHeights;
+        Color[] ArrayPaint;
+        float[] ArrayWaterLevel;
+        // The look of the water at each sample, by its number. Null for a sheet whose water has none of its own.
+        byte[] ArrayWaterLook;
+        readonly Vector4[] ArrayShallowByLook;
+        readonly Vector4[] ArrayDeepByLook;
         // Whether any sample has water over its ground.
-        static bool HasWater;
-        static int LevelCount;
-        static bool Held;
-        static bool TexturesStale;
-        static VertexBuffer GridVertices;
-        static IndexBuffer GridIndices;
-        static DynamicVertexBuffer PatchBuffer;
-        static Texture2D HeightTexture;
-        static Texture2D PaintTexture;
-        static Texture2D WaterTexture;
+        bool HasWater;
+        int LevelCount;
+        bool Held;
+        bool TexturesStale;
+        VertexBuffer GridVertices;
+        IndexBuffer GridIndices;
+        DynamicVertexBuffer PatchBuffer;
+        Texture2D HeightTexture;
+        Texture2D PaintTexture;
+        Texture2D WaterTexture;
+        Texture2D WaterLookTexture;
         // The canopy's shade when the canopy has none: open ground everywhere.
-        static Texture2D OpenShade;
+        Texture2D OpenShade;
         // The patches chosen for this frame: the lowest corner across the ground, and the level.
-        static Vector3[] ArrayPatches;
-        static int PatchCount;
+        Vector3[] ArrayPatches;
+        int PatchCount;
+        // The parts of the sheet, in smallest patches, that a finer ground draws this frame.
+        readonly List<Rectangle> ListLeftOut;
         // The eye and the view the patches are chosen for, across the ground's absolute frame.
-        static Vector3 SelectionEye;
-        static BoundingFrustum SelectionSight;
-        static Vector3 SelectionShift;
+        Vector3 SelectionEye;
+        BoundingFrustum SelectionSight;
+        Vector3 SelectionShift;
 
-        static FarGround()
+        public FarGround()
+            : this(ShortestRangeSides)
         {
-            GridDeclaration = new VertexDeclaration(new VertexElement(0, VertexElementFormat.Vector2, VertexElementUsage.TextureCoordinate, 0));
-            PatchDeclaration = new VertexDeclaration(new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.TextureCoordinate, 1));
+        }
+
+        public FarGround(float RangeSides)
+        {
+            this.RangeSides = RangeSides;
             ArrayBindings = new VertexBufferBinding[2];
             ArrayMorph = new Vector2[MaximumLevels];
             ArrayRange = new float[MaximumLevels];
@@ -75,10 +92,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListLowest = new List<float[]>();
             ListHighest = new List<float[]>();
             ArrayPatches = new Vector3[256];
+            ListLeftOut = new List<Rectangle>();
+            ArrayShallowByLook = new Vector4[LookCount];
+            ArrayDeepByLook = new Vector4[LookCount];
+            foreach (WaterLook Look in Enum.GetValues<WaterLook>())
+            {
+                WaterLookStyle Style = WaterLookStyle.Of(Look);
+                ArrayShallowByLook[Convert.ToInt32(Look)] = new Vector4(Style.Shallow.X, Style.Shallow.Y, Style.Shallow.Z, Style.Strengths.X);
+                ArrayDeepByLook[Convert.ToInt32(Look)] = new Vector4(Style.Deep.X, Style.Deep.Y, Style.Deep.Z, Style.Strengths.Y);
+            }
+        }
+
+        // Takes the look of the water at each sample, before Hold takes the samples.
+        public void HoldWaterLooks(byte[] WaterLooks)
+        {
+            ArrayWaterLook = WaterLooks;
         }
 
         // Takes the sheet's samples: Wide by Deep, from AtX and AtZ, Across and Along apart. The textures follow at the next draw.
-        public static void Hold(int Wide, int Deep, float AtX, float AtZ, float Across, float Along, float[] Heights, Color[] Paint, float[] WaterLevels)
+        public void Hold(int Wide, int Deep, float AtX, float AtZ, float Across, float Along, float[] Heights, Color[] Paint, float[] WaterLevels)
         {
             CountX = Wide;
             CountZ = Deep;
@@ -96,7 +128,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The sheet changed some of its samples in place. The patches' bounds follow now, and the textures at the next draw.
-        public static void MarkSamplesChanged()
+        public void MarkSamplesChanged()
         {
             if (!Held)
             {
@@ -108,7 +140,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TexturesStale = true;
         }
 
-        static void FindWater()
+        void FindWater()
         {
             HasWater = false;
             for (int S = 0; S < ArrayHeights.Length; S++)
@@ -121,7 +153,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public static void Release()
+        public void Release()
         {
             Held = false;
             ReleaseTextures();
@@ -150,8 +182,60 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The sheet draws everything again.
+        public void ClearLeftOut()
+        {
+            ListLeftOut.Clear();
+        }
+
+        // Leaves the ground between two corners to a finer ground, until ClearLeftOut. Returns false when its patches do not end there.
+        public bool LeaveOut(Vector2 Low, Vector2 High)
+        {
+            float SideX = StepX * PatchCells;
+            float SideZ = StepZ * PatchCells;
+            float FirstX = (Low.X - OriginX) / SideX;
+            float FirstZ = (Low.Y - OriginZ) / SideZ;
+            float EndX = (High.X - OriginX) / SideX;
+            float EndZ = (High.Y - OriginZ) / SideZ;
+            if (!IsWhole(FirstX) || !IsWhole(FirstZ) || !IsWhole(EndX) || !IsWhole(EndZ))
+            {
+                return false;
+            }
+
+            int Column = Convert.ToInt32(FirstX);
+            int Row = Convert.ToInt32(FirstZ);
+            ListLeftOut.Add(new Rectangle(Column, Row, Convert.ToInt32(EndX) - Column, Convert.ToInt32(EndZ) - Row));
+            return true;
+        }
+
+        static bool IsWhole(float Patches)
+        {
+            return Math.Abs(Patches - MathF.Round(Patches)) < 0.001f;
+        }
+
+        // Whether a patch covers ground left to a finer sheet.
+        bool HoldsLeftOut(int Level, int X, int Z)
+        {
+            Rectangle Covered = new Rectangle(X << Level, Z << Level, 1 << Level, 1 << Level);
+            foreach (Rectangle LeftOut in ListLeftOut)
+            {
+                if (LeftOut.Intersects(Covered))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // How far it goes along its longest side.
+        public float GetSpan()
+        {
+            return Math.Max(StepX * Math.Max(1, CountX - 1), StepZ * Math.Max(1, CountZ - 1));
+        }
+
         // Draws the far ground with the sheet's plain shading. Origin is the render frame's offset from the ground's absolute frame.
-        public static void Draw(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Origin, float FogStart, float FogSpan, Vector3 FogTint)
+        public void Draw(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Origin, float FogStart, float FogSpan, Vector3 FogTint)
         {
             if (!Held)
             {
@@ -194,6 +278,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SheetEffect.Parameters["FarMorph"].SetValue(ArrayMorph);
             // The ground reads the water's level too, to soak what lies under it.
             SheetEffect.Parameters["FarWater"].SetValue(WaterTexture);
+            SheetEffect.Parameters["FarWaterLook"].SetValue(WaterLookTexture);
+            SheetEffect.Parameters["FarWaterShallow"].SetValue(ArrayShallowByLook);
+            SheetEffect.Parameters["FarWaterDeep"].SetValue(ArrayDeepByLook);
+            SheetEffect.Parameters["FarWaterTime"].SetValue(WaterDraw.Time);
+            SheetEffect.Parameters["RainWet"].SetValue(Climate.Now.WetGround);
             SheetEffect.CurrentTechnique = SheetEffect.Techniques["FarGround"];
             ArrayBindings[0] = new VertexBufferBinding(GridVertices, 0, 0);
             ArrayBindings[1] = new VertexBufferBinding(PatchBuffer, 0, 1);
@@ -220,7 +309,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // Gives the sea's horizon mesh the far ground's heights, so the sea past the loaded chunks knows its depth. FarBed stays 0
         // before the far ground holds its samples.
-        public static void BindSeaBed(Effect OceanEffect)
+        public void BindSeaBed(Effect OceanEffect)
         {
             if (!Held || HeightTexture == null)
             {
@@ -236,7 +325,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The patch levels, from the smallest patches up to one patch over the whole sheet, and each level's range and morph.
-        static void BuildLevels()
+        void BuildLevels()
         {
             int LeafAcross = Math.Max(1, (CountX - 2) / PatchCells + 1);
             int LeafDeep = Math.Max(1, (CountZ - 2) / PatchCells + 1);
@@ -276,7 +365,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Each patch's lowest and highest sample, the smallest patches from the samples and the others from their four children.
-        static void BuildBounds()
+        void BuildBounds()
         {
             ListLowest.Clear();
             ListHighest.Clear();
@@ -351,7 +440,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        static void SelectPatches(Matrix View, Matrix Projection, Vector3 Origin)
+        void SelectPatches(Matrix View, Matrix Projection, Vector3 Origin)
         {
             PatchCount = 0;
             SelectionShift = Origin;
@@ -369,7 +458,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // Keeps the patch whole when it is the smallest, or when it lies beyond the next finer level's range. Otherwise its children
         // take its place.
-        static void SelectPatch(int Level, int X, int Z)
+        void SelectPatch(int Level, int X, int Z)
         {
             float SideX = StepX * PatchCells * (1 << Level);
             float SideZ = StepZ * PatchCells * (1 << Level);
@@ -381,7 +470,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (Level == 0 || Vector3.Distance(SelectionEye, Vector3.Clamp(SelectionEye, Lowest, Highest)) > ArrayRange[Level - 1])
+            // A patch over left out ground gives way to its children, down to the smallest ones, which are left out whole.
+            bool LeavesOut = HoldsLeftOut(Level, X, Z);
+            if (Level == 0 && LeavesOut)
+            {
+                return;
+            }
+
+            if (Level == 0 || (!LeavesOut && Vector3.Distance(SelectionEye, Vector3.Clamp(SelectionEye, Lowest, Highest)) > ArrayRange[Level - 1]))
             {
                 AddPatch(new Vector3(Lowest.X, Lowest.Z, Level));
                 return;
@@ -396,7 +492,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        static void AddPatch(Vector3 Patch)
+        void AddPatch(Vector3 Patch)
         {
             if (PatchCount == ArrayPatches.Length)
             {
@@ -407,7 +503,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PatchCount++;
         }
 
-        static void UploadPatches(GraphicsDevice Device)
+        void UploadPatches(GraphicsDevice Device)
         {
             if (PatchBuffer == null || PatchBuffer.VertexCount < PatchCount)
             {
@@ -422,7 +518,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PatchBuffer.SetData(ArrayPatches, 0, PatchCount, SetDataOptions.Discard);
         }
 
-        static void EnsureResources(GraphicsDevice Device)
+        void EnsureResources(GraphicsDevice Device)
         {
             if (GridVertices != null && GridVertices.GraphicsDevice != Device)
             {
@@ -448,7 +544,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        static void BuildGrid(GraphicsDevice Device)
+        void BuildGrid(GraphicsDevice Device)
         {
             int Side = PatchCells + 1;
             Vector2[] ArrayGrid = new Vector2[Side * Side];
@@ -483,7 +579,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The samples' textures, each mip the average of four texels of the one before.
-        static void BuildTextures(GraphicsDevice Device)
+        void BuildTextures(GraphicsDevice Device)
         {
             TexturesStale = false;
             ReleaseTextures();
@@ -492,7 +588,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WaterTexture = new Texture2D(Device, CountX, CountZ, true, SurfaceFormat.Single);
             float[] ArrayLevelHeights = ArrayHeights;
             Color[] ArrayLevelPaint = ArrayPaint;
-            float[] ArrayLevelWater = ArrayWaterLevel;
+            float[] ArrayLevelWater = CreateFlatWater();
             int Width = CountX;
             int Height = CountZ;
             for (int L = 0; L < HeightTexture.LevelCount; L++)
@@ -512,6 +608,73 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PaintTexture.SetData(L, null, ArrayLevelPaint, 0, Width * Height);
                 WaterTexture.SetData(L, null, ArrayLevelWater, 0, Width * Height);
             }
+
+            if (ArrayWaterLook == null)
+            {
+                WaterLookTexture = new Texture2D(Device, 1, 1, false, SurfaceFormat.Alpha8);
+                WaterLookTexture.SetData(new byte[] { Convert.ToByte(WaterLook.Northern) });
+            }
+            else
+            {
+                WaterLookTexture = new Texture2D(Device, CountX, CountZ, false, SurfaceFormat.Alpha8);
+                WaterLookTexture.SetData(ArrayWaterLook);
+            }
+        }
+
+        // The levels of the water, with each surface carried on flat under its shores, as far as the coarser levels of the sheet read. Between a wet
+        // sample and a dry one, the water would otherwise climb the bank to the dry sample's own level.
+        float[] CreateFlatWater()
+        {
+            float[] ArrayFlat = new float[ArrayWaterLevel.Length];
+            Array.Copy(ArrayWaterLevel, ArrayFlat, ArrayFlat.Length);
+            if (!HasWater)
+            {
+                return ArrayFlat;
+            }
+
+            // The surface each reached sample carries on, whatever its own ground lets it show.
+            float[] ArraySurface = new float[ArrayWaterLevel.Length];
+            bool[] ArrayReached = new bool[ArrayWaterLevel.Length];
+            List<int> ListFrontier = new List<int>();
+            for (int S = 0; S < ArrayFlat.Length; S++)
+            {
+                if (ArrayWaterLevel[S] > ArrayHeights[S])
+                {
+                    ArraySurface[S] = ArrayWaterLevel[S];
+                    ArrayReached[S] = true;
+                    ListFrontier.Add(S);
+                }
+            }
+
+            for (int R = 0; R < ShoreReach; R++)
+            {
+                List<int> ListNext = new List<int>();
+                foreach (int Shore in ListFrontier)
+                {
+                    int Column = Shore % CountX;
+                    int Row = Shore / CountX;
+                    for (int Z = Math.Max(0, Row - 1); Z <= Math.Min(CountZ - 1, Row + 1); Z++)
+                    {
+                        for (int X = Math.Max(0, Column - 1); X <= Math.Min(CountX - 1, Column + 1); X++)
+                        {
+                            int Dry = Z * CountX + X;
+                            if (ArrayReached[Dry])
+                            {
+                                continue;
+                            }
+
+                            ArrayReached[Dry] = true;
+                            ArraySurface[Dry] = ArraySurface[Shore];
+                            ArrayFlat[Dry] = Math.Min(ArraySurface[Dry], ArrayHeights[Dry] - HorizonSheet.DryDepth);
+                            ListNext.Add(Dry);
+                        }
+                    }
+                }
+
+                ListFrontier = ListNext;
+            }
+
+            return ArrayFlat;
         }
 
         static float[] HalveHeights(float[] ArraySource, int Width, int Height, int Narrower, int Shorter)
@@ -551,7 +714,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ArrayHalf;
         }
 
-        static void ReleaseTextures()
+        void ReleaseTextures()
         {
             if (HeightTexture != null)
             {
@@ -569,6 +732,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 WaterTexture.Dispose();
                 WaterTexture = null;
+            }
+
+            if (WaterLookTexture != null)
+            {
+                WaterLookTexture.Dispose();
+                WaterLookTexture = null;
             }
         }
     }

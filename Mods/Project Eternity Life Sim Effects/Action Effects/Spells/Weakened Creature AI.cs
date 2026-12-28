@@ -19,11 +19,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // As much as standing up takes.
         private const int WalkBackPercent = 10;
 
+        // A creature under control only for its first action.
+        private const int FirstActionPercent = 35;
+        private const int WholeTurnPercent = 100;
+
         private readonly PlayerCharacter Creature;
         private readonly Weapon StrikeWeapon;
         private readonly int CreatureDamage;
         private readonly int FoeDamage;
         private readonly int ExpectedTurns;
+        // True when it has a friend its foes could have it strike.
+        private readonly bool HasFriend;
         private readonly HinderedTurnAI[] ArrayTurn;
         private int LostHitPoints;
         // In hundredths of a point of damage, for each natural roll.
@@ -48,6 +54,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (Combatant.CurrentHP > 0 && Fight.Relations.IsHostile(Combatant, Creature))
                 {
                     FoeCount++;
+                }
+                else if (Combatant.CurrentHP > 0 && Combatant != Creature && Fight.Relations.IsAlly(Creature, Combatant))
+                {
+                    HasFriend = true;
                 }
             }
 
@@ -78,9 +88,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void AddCondition(RollCondition GivenCondition)
         {
             BattleCondition.Ensure(GivenCondition);
+            int ControlledPercent = GetControlledPercent(GivenCondition);
             for (int T = 0; T < ForeseenTurns; T++)
             {
-                ArrayTurn[T].AddCondition(GivenCondition, GetValueOnTurn(GivenCondition, T));
+                int TurnValue = GetValueOnTurn(GivenCondition, T);
+                ArrayTurn[T].AddCondition(GivenCondition, TurnValue);
+                if (TurnValue > 0 && ControlledPercent > 0)
+                {
+                    AddTurnForFoes(T, ControlledPercent);
+                }
             }
 
             if (GivenCondition.Asset != null)
@@ -94,6 +110,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 // The Hit Points a condition takes at once, as drained.
                 LostHitPoints += GivenCondition.Asset.HitPointsLostPerLevel * Math.Max(0, Creature.Level) * Math.Max(0, GivenCondition.Value - HeldValue);
+            }
+        }
+
+        // The creature serves its foes from now on.
+        public void AddServitude()
+        {
+            for (int T = 0; T < ForeseenTurns; T++)
+            {
+                AddTurnForFoes(T, WholeTurnPercent);
+            }
+        }
+
+        public void AddTurnForFoes(int TurnIndex, int TurnPercentage)
+        {
+            ArrayTurn[TurnIndex].AddLostShare(TurnPercentage);
+            if (HasFriend && TurnIndex < ExpectedTurns)
+            {
+                LostHitPoints += CreatureDamage * TurnPercentage / WholeTurnPercent;
+            }
+        }
+
+        public void AddLostShare(int LostPercent)
+        {
+            for (int T = 0; T < ForeseenTurns; T++)
+            {
+                ArrayTurn[T].AddLostShare(LostPercent);
             }
         }
 
@@ -155,6 +197,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ArrayTurn[T] = new HinderedTurnAI(Creature, StrikeWeapon);
             }
+        }
+
+        // The share of a turn the condition leaves to the one that gives it. 0 for one that controls nothing, or a creature already under control.
+        private int GetControlledPercent(RollCondition GivenCondition)
+        {
+            if (!BattleCondition.Listed(GivenCondition.Flag, ConditionRules.ControlledBySourceFlag) || Creature.Combat.FindCondition(GivenCondition.Name) != null)
+            {
+                return 0;
+            }
+
+            if (BattleCondition.Listed(GivenCondition.Flag, ConditionRules.EndsAfterOwnActionFlag))
+            {
+                return FirstActionPercent;
+            }
+
+            return WholeTurnPercent;
         }
 
         // The value the condition still has on the first or the second turn of the creature that follows.

@@ -15,6 +15,10 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
     {
         // Opens the cards of the sorcerer, and closes them.
         public const Keys BookKey = Keys.K;
+        // Opens what the level of the sorcerer lets them learn.
+        public const Keys GrowthKey = Keys.N;
+        // Throws a blank card in a fight.
+        private const Keys CaptureKey = Keys.G;
 
         private const string StartAreaName = "Start";
         // Where the introduction shows people far from the start. A world without it has nobody to show.
@@ -40,15 +44,26 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private readonly bool HadBakedLight;
         private readonly bool HadMsaa;
         private readonly bool HadSoftShade;
+        private readonly bool HadLamps;
         // The favorite creature that walks with them. Null when they are alone. It isn't always in the world.
         private WalkingFavorite Companion;
         // Set by a fight: the weapon then goes back in its place with a gesture. Otherwise it is already there.
         private bool HasDrawnWeapon;
         private double BeatenSeconds;
+        private bool IsAsleep;
+        private readonly WindmillSails Sails;
+        // Where they stood before they went to bed.
+        private Vector3 WakePoint;
+        // The fight against wild creatures under way. Null without one.
+        private WildFight CurrentFight;
+        private bool WantsToCapture;
+        // The clock of the world when it was last updated.
+        private double LivedHour;
 
         public SorcererSimWorld(WorldSlot SelectedWorld, Sorcerer PlayedSorcerer)
             : base(SelectedWorld)
         {
+            Sails = new WindmillSails();
             this.PlayedSorcerer = PlayedSorcerer;
             // The light Life Sim bakes on its own is made for the rooms of a house. On a castle, its edge shows across the walls.
             HadBakedLight = PictureOptions.BakedLight;
@@ -59,6 +74,9 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             // The city is all stone and corners, and its shaded side looks flat without it.
             HadSoftShade = PictureOptions.Shade;
             PictureOptions.Shade = true;
+            // The lanterns of the stalls light the shade under their awnings.
+            HadLamps = PictureOptions.Lamps;
+            PictureOptions.Lamps = true;
             TownTexture.Size = FarTextureSize;
             ForestCanopy.RoofStart = FarRoofStart;
             ForestCanopy.RoofEnd = FarRoofEnd;
@@ -103,8 +121,13 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             RenderResources.Shadows.SkyBlock = StoneSkyBlock;
             // The city is seen whole from the castle and in the scenes that fly over it.
             RenderResources.Shadows.CoversCity = true;
-            if (LastBody == null)
+            if (LastBody != null)
             {
+                PlayedSorcerer.GiveLevelToBody();
+            }
+            else
+            {
+                PlayedSorcerer.StartAtLevelOfBody();
                 FaceNearestBoard();
                 // The camera stood behind the body as it was when they took control of it.
                 SorcererPlayer.ActionHolder.Remove(SorcererPlayer.ActionHolder.Last());
@@ -147,7 +170,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             string NearestBoardPath = BoardPlace.GetNearestBoardPath(BoardPlace.ReadPlaces(WorldStream.Slot.Folder), ArenaGround.GetWorldPosition(PlayedSorcerer.Body));
             if (NearestBoardPath != string.Empty)
             {
-                PlayedSorcerer.PrepareMatch(NearestBoardPath);
+                PlayedSorcerer.PrepareMatch(new MatchSetup(NearestBoardPath, string.Empty));
             }
         }
 
@@ -165,16 +188,110 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             {
                 PushScreen(new BookScreen(PlayedSorcerer, SorcererPlayer));
             }
+            else if (SorcererPlayer.IsPlayingInWorld() && SorcererPlayer.KeyPressed(GrowthKey))
+            {
+                PushScreen(new GrowthScreen(PlayedSorcerer, SorcererPlayer));
+            }
 
+            // The world puts the keys of the frame away once it read them.
+            WantsToCapture = IsCapturePressed(SorcererPlayer);
             base.Update(gameTime);
             CarryWeapon(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+            RememberRest();
+            Sails.Update(gameTime.ElapsedGameTime.TotalSeconds);
             BringCompanion(gameTime.ElapsedGameTime.TotalSeconds);
             RemoveBeatenCreature(gameTime.ElapsedGameTime.TotalSeconds);
+            double ElapsedHours = Clock.HoursPassed - LivedHour;
+            LivedHour = Clock.HoursPassed;
+            PlayedSorcerer.PlayedHours += ElapsedHours;
+            LetWildlifeLive(gameTime.ElapsedGameTime.TotalSeconds, ElapsedHours);
+            MeetCepters(gameTime.ElapsedGameTime.TotalSeconds, ElapsedHours);
+            PostKeepers.WelcomeVisitor(this, PlayedSorcerer.Body, gameTime.ElapsedGameTime.TotalSeconds);
             if (PlayedSorcerer.HasReadyMatch())
             {
                 // The match shows the world from its first frame.
                 TownMass.PrepareViewDepth(GraphicsDevice, null);
             }
+        }
+
+        // The creatures of the habitats around the sorcerer. One of them can open a fight, and so can the sorcerer.
+        private void LetWildlifeLive(double ElapsedSeconds, double ElapsedHours)
+        {
+            PlayedSorcerer.Wildlife.Update(this, PlayedSorcerer.Body, PlayedSorcerer.GetRank(), ElapsedSeconds, ElapsedHours);
+            PlayerOverseer SorcererPlayer = ListLocalPlayer[0];
+            if (CurrentFight != null)
+            {
+                FollowFight();
+                return;
+            }
+
+            if (!IsSorcererFree())
+            {
+                return;
+            }
+
+            WildCreature Opponent = PlayedSorcerer.Wildlife.GetAttackingCreature();
+            if (Opponent == null && SorcererPlayer.AttackPressed())
+            {
+                Opponent = PlayedSorcerer.Wildlife.GetCreatureInReach(PlayedSorcerer.Body);
+            }
+
+            if (Opponent != null)
+            {
+                WildHabitat Habitat = PlayedSorcerer.Wildlife.GetHabitat(Opponent);
+                CurrentFight = new WildFight(this, PlayedSorcerer, Habitat, Wildlife.GetPack(Habitat, Opponent));
+                ForgetMissedInteraction();
+                SorcererPlayer.ActionHolder.AddToPanelListAndSelect(new ActionPanelFightWildCreatures(SorcererPlayer, this, SorcererPlayer.ActionHolder, CurrentFight));
+            }
+        }
+
+        // A click also uses what is near in Life Sim, which says so when it finds nothing.
+        private void ForgetMissedInteraction()
+        {
+            ListLocalPlayer[0].Session.PracticeNote = string.Empty;
+        }
+
+        // The other sorcerers around. One of them can come to talk, and the sorcerer can talk to them.
+        private void MeetCepters(double ElapsedSeconds, double ElapsedHours)
+        {
+            PlayedSorcerer.Cepters.Update(this, PlayedSorcerer.Body, ElapsedSeconds, ElapsedHours);
+            if (CurrentFight != null || !IsSorcererFree())
+            {
+                return;
+            }
+
+            MetCepter Opponent = PlayedSorcerer.Cepters.GetSpeakingCepter(PlayedSorcerer.Body);
+            if (Opponent == null && ListLocalPlayer[0].AttackPressed())
+            {
+                Opponent = PlayedSorcerer.Cepters.GetCepterInReach(PlayedSorcerer.Body);
+            }
+
+            if (Opponent != null)
+            {
+                ForgetMissedInteraction();
+                PushScreen(new DuelOfferScreen(new Duel(this, ListLocalPlayer[0], PlayedSorcerer, Opponent), ListLocalPlayer[0]));
+            }
+        }
+
+        // Neither in a menu, nor in a scene, nor in a fight.
+        private bool IsSorcererFree()
+        {
+            return ListLocalPlayer[0].IsPlayingInWorld() && PlayedSorcerer.Body.SceneHold == null && PlayedSorcerer.Body.Combat.CombatEncounter == null;
+        }
+
+        private void FollowFight()
+        {
+            CurrentFight.Update(WantsToCapture);
+            if (CurrentFight.IsOver())
+            {
+                CurrentFight = null;
+            }
+        }
+
+        // Not from the menus of the fight. On the keyboard, the key that jumps dodges in a fight: only the button of the gamepad counts.
+        private static bool IsCapturePressed(PlayerOverseer SorcererPlayer)
+        {
+            return SorcererPlayer.ActionHolder.Last() is ActionPanelOverworldEncounterAction && (SorcererPlayer.KeyPressed(CaptureKey) || SorcererPlayer.JumpPressed(new KeyboardState()));
         }
 
         // The weapon is in hand for a fight and on the back the rest of the time, where it is out of the way of the cards.
@@ -201,6 +318,24 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             }
         }
 
+        // Their creatures rest with them, and that bed is where they wake up after a defeat.
+        private void RememberRest()
+        {
+            if (!PlayedSorcerer.Body.Movement.BedRest.Active)
+            {
+                IsAsleep = false;
+                WakePoint = ArenaGround.GetWorldPosition(PlayedSorcerer.Body);
+            }
+            else if (!IsAsleep)
+            {
+                IsAsleep = true;
+                PlayedSorcerer.RestPoint = WakePoint;
+                PlayedSorcerer.RestFavorites();
+                PlayedSorcerer.Save();
+                PlayedSorcerer.Body.Logs.AddLog("Your creatures are rested. You will wake up here if you fall.");
+            }
+        }
+
         private void BringCompanion(double ElapsedSeconds)
         {
             if (Companion != null && Companion.IsFighting())
@@ -212,12 +347,6 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             {
                 PlayedSorcerer.TireCompanion();
                 PlayedSorcerer.Body.Logs.AddLog(Companion.Body.Name + " is worn out and rests in its card until your next match.");
-            }
-
-            if (PlayedSorcerer.Body.Movement.BedRest.Active && PlayedSorcerer.HasTiredFavorite())
-            {
-                PlayedSorcerer.RestFavorites();
-                PlayedSorcerer.Save();
             }
 
             FavoriteCreature CalledFavorite = PlayedSorcerer.Companion;
@@ -250,6 +379,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             {
                 Companion.EnterWorld();
                 PlayedSorcerer.CompanionBody = Companion.Body;
+                ListLocalPlayer[0].Session.ListFollower.Add(Companion.Body);
             }
             else
             {
@@ -263,6 +393,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             {
                 Companion.LeaveWorld();
                 PlayedSorcerer.CompanionBody = null;
+                ListLocalPlayer[0].Session.ListFollower.Remove(Companion.Body);
             }
         }
 
@@ -301,20 +432,60 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         public override void Draw(CustomSpriteBatch g)
         {
             base.Draw(g);
+            if (IsOnTop && CurrentFight != null)
+            {
+                WorldAnchor.Push(ViewChunk(ListLocalPlayer[0]));
+                CurrentFight.Draw(g, ListLocalPlayer[0].Camera);
+                WorldAnchor.Pop();
+            }
+
             if (IsOnTop && ListLocalPlayer[0].IsPlayingInWorld())
             {
                 // Under the lines Life Sim writes there.
                 TextHelper.DrawText(g, BookKey + " shows your cards", new Vector2(40, 96), Color.LightGray);
+                string LevelText = GrowthKey + " shows your level: " + PlayedSorcerer.Level + ", " + PlayedSorcerer.GetRank();
+                Color LevelColor = Color.LightGray;
+                if (PlayedSorcerer.HasNewLevel)
+                {
+                    LevelText = GrowthKey + ": choose what you learn at level " + PlayedSorcerer.Level;
+                    LevelColor = Color.Gold;
+                }
+
+                TextHelper.DrawText(g, LevelText, new Vector2(40, 116), LevelColor);
+                DrawPrompt(g);
             }
+        }
+
+        // What the attack button does now. The sorcerer never strikes a Cepter.
+        private void DrawPrompt(CustomSpriteBatch g)
+        {
+            string Prompt = string.Empty;
+            WildCreature CreatureInReach = PlayedSorcerer.Wildlife.GetCreatureInReach(PlayedSorcerer.Body);
+            MetCepter CepterInReach = PlayedSorcerer.Cepters.GetCepterInReach(PlayedSorcerer.Body);
+            if (CreatureInReach != null)
+            {
+                Prompt = "Left click / X fights the " + CreatureInReach.Body.Name;
+            }
+            else if (CepterInReach != null)
+            {
+                Prompt = "Left click / X talks to " + CepterInReach.Person.Name;
+            }
+
+            TextHelper.DrawTextMiddleAligned(g, Prompt, new Vector2(g.GraphicsDevice.Viewport.Width / 2, 130), Color.LightGreen);
         }
 
         public override void Unload()
         {
             PlayedSorcerer.DropReadyMatch();
+            // What is left of the time the beaten creatures are missed for.
+            PlayedSorcerer.Save();
+            PlayedSorcerer.Wildlife.Leave();
+            PlayedSorcerer.Cepters.Leave();
             PlayingSorcerers.Remove(PlayedSorcerer);
             PictureOptions.BakedLight = HadBakedLight;
             PictureOptions.Msaa = HadMsaa;
             PictureOptions.Shade = HadSoftShade;
+            PictureOptions.Lamps = HadLamps;
             TownTexture.Size = TownTexture.DefaultSize;
             ForestCanopy.RoofStart = ForestCanopy.DefaultRoofStart;
             ForestCanopy.RoofEnd = ForestCanopy.DefaultRoofEnd;

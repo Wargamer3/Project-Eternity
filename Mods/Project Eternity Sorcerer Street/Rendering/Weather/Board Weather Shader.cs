@@ -36,6 +36,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             WeatherEffect.Parameters["CameraRight"].SetValue(CameraWorld.Right);
             WeatherEffect.Parameters["CameraUp"].SetValue(CameraWorld.Up);
             WeatherEffect.Parameters["CameraForward"].SetValue(CameraWorld.Forward);
+            WeatherEffect.Parameters["CameraPlace"].SetValue(CameraWorld.Translation);
+            WeatherEffect.Parameters["LensSize"].SetValue(new Vector2(1f / BoardCamera.Projection.M11, 1f / BoardCamera.Projection.M22));
             WeatherEffect.Parameters["PixelSize"].SetValue(2f / (BoardCamera.Projection.M22 * g.Viewport.Height));
             WeatherEffect.Parameters["SquareSize"].SetValue(SquareSize);
             WeatherEffect.Parameters["Light"].SetValue(Light);

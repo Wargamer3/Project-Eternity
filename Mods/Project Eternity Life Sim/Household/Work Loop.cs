@@ -37,28 +37,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public static void Sweep(DungeonRun Run, HouseholdState Home)
-        {
-            if (Run == null || Home == null)
-            {
-                return;
-            }
-
-            foreach (KeyValuePair<int, DungeonFloor> DungeonFloorEntry in Run.Floors)
-            {
-                DungeonFloor Floor = DungeonFloorEntry.Value;
-                if (Floor == null)
-                {
-                    continue;
-                }
-
-                for (int S = 0; S < Floor.Spawns.Count; S++)
-                {
-                    Claim(Home, Floor.Spawns[S]);
-                }
-            }
-        }
-
         public static void CashOut(HouseholdState Home)
         {
             if (Home == null)

@@ -39,11 +39,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             LifeSimSpellCastContext SpellCastContext = Params.SpellCastContext;
-            ActiveSpell LastingSpell = SpellCastContext.LastingSpell;
             // The cast is checked before its target is chosen.
-            if (SpellCastContext.Target != null && LastingSpell.ListZone.Count > 0)
+            SpellZone FollowingZone = SpellCastContext.GetChangedZone();
+            if (SpellCastContext.Target != null && FollowingZone != null)
             {
-                SpellZone FollowingZone = LastingSpell.ListZone[LastingSpell.ListZone.Count - 1];
                 FollowingZone.CenterCreature = SpellCastContext.Target;
                 FollowingZone.IncludesCenter = _IncludesTarget;
             }

@@ -24,6 +24,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const double ChainedRecoveryShare = .4d;
         // How long the body keeps its footing after a blow shook it.
         private const double SteadySeconds = 1.2d;
+        // How long the body holds after a heavy blow threw it off its balance: the next ones don't, so that it gets to answer.
+        private const double FootingSeconds = 2.5d;
+        // It fights back against the one that struck it this short a time ago.
+        private const double PressedSeconds = 4d;
         // An attack this close to its contact goes on to it, in seconds of its clip.
         private const double CommittedSeconds = .12d;
         // What is performed has this long to start: past it, it did nothing.
@@ -58,6 +62,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The body stands still for this long yet, as its blow meets another body.
         private double ImpactRemaining;
         private double SecondsSinceShake;
+        private double SecondsSinceHeavyBlow;
+        // The one whose blow it took last. Null before the first one.
+        private PlayerCharacter LastStriker;
+        private double SecondsSinceStruck;
         private double GuardSeconds;
         private float SecondsOnTheMove;
         // What is left of the last blow it dealt or took, from 0 to 1.
@@ -81,6 +89,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private double ReleaseLength;
         private double ReleaseRemaining;
         private bool _IsReleaseLost;
+        // It holds a gesture that is nothing of the rules, until its release.
+        private bool IsConcentrating;
         // Why what its player asked for didn't happen.
         private string _Notice;
         private double NoticeRemaining;
@@ -100,11 +110,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Combatant = Combatant;
             SecondsSinceAttack = ChainSeconds;
             SecondsSinceShake = SteadySeconds;
+            SecondsSinceHeavyBlow = FootingSeconds;
             Cooldowns = new ActionCooldowns();
             Charge = new ActionCharge(Combatant);
             PerformedKey = string.Empty;
             _ReleaseName = string.Empty;
             _Notice = string.Empty;
+        }
+
+        // The same body, in the fight it comes from: what it can't use yet, and who it fought.
+        public void TakeOver(ActionFighter FormerFighter)
+        {
+            Cooldowns.TakeOver(FormerFighter.Cooldowns);
+            LastFoe = FormerFighter.LastFoe;
+            LastStriker = FormerFighter.LastStriker;
+            SecondsSinceStruck = FormerFighter.SecondsSinceStruck;
         }
 
         // False for a combatant that fell, or that a condition keeps from acting.
@@ -195,8 +215,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PerformedKey = string.Empty;
         }
 
+        // It stands in the open for that long, turned to its target, for something the rules of the encounter know nothing about. A heavy blow breaks it, as a spell.
+        public void Concentrate(string Name, double Seconds, PlayerCharacter Target)
+        {
+            StartPerforming(Target);
+            PerformedKey = string.Empty;
+            ShowRelease(Name, Seconds);
+            IsConcentrating = true;
+        }
+
         private void StartPerforming(PlayerCharacter Target)
         {
+            IsConcentrating = false;
             LowerGuard();
             IsAttackQueued = false;
             IsDodgeQueued = false;
@@ -314,7 +344,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
-                Enter(Stages.Strike, 0d);
+                Strike();
             }
         }
 
@@ -344,6 +374,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             IsDodgeQueued = false;
             FacingYaw = DodgeYaw;
             Combatant.Animation.PlayActionMotion(ActionDodge.GetClipName(DodgeDirection, DodgeYaw, Combatant.Animation.GetHandsName()));
+            BlowEffects.ShowDodge(Combatant);
             Enter(Stages.Dodge, DodgeSeconds);
         }
 
@@ -406,6 +437,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combatant.Animation.EndActionMotion();
             Combatant.Animation.Stagger();
             Enter(Stages.Stagger, Seconds);
+        }
+
+        // The same for a heavy blow, unless another one did it a moment ago.
+        public void TakeHeavyBlow(double Seconds)
+        {
+            if (SecondsSinceHeavyBlow >= FootingSeconds)
+            {
+                SecondsSinceHeavyBlow = 0d;
+                Stagger(Seconds);
+            }
+        }
+
+        public void NoteStriker(PlayerCharacter Striker)
+        {
+            LastStriker = Striker;
+            SecondsSinceStruck = 0d;
+        }
+
+        // True for the one whose blow it took last, for a while.
+        public bool IsPressedBy(PlayerCharacter Hostile)
+        {
+            return LastStriker == Hostile && SecondsSinceStruck < PressedSeconds;
         }
 
         // A blow stops the steps of the body for a moment, not an attack it already started. The blows that follow don't hold it there.
@@ -478,6 +531,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StageSeconds += Seconds;
             SecondsSinceAttack += Seconds;
             SecondsSinceShake += Seconds;
+            SecondsSinceHeavyBlow += Seconds;
+            SecondsSinceStruck += Seconds;
             GuardSeconds += Seconds;
             switch (_Stage)
             {
@@ -537,7 +592,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combatant.Animation.SetActionClipSeconds(ClipSeconds);
             if (StageSeconds >= StageLength)
             {
-                Enter(Stages.Strike, 0d);
+                Strike();
             }
         }
 
@@ -598,7 +653,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ActionStep.Turn(Combatant, ActionArc.GetYawTo(Combatant, PerformTarget), StrikingTurnRate, Seconds);
             }
 
-            if (StageSeconds < PerformStartSeconds || Combatant.Combat.CombatEncounter.IsPerforming(Combatant))
+            if (StageSeconds < PerformStartSeconds || Combatant.Combat.CombatEncounter.IsPerforming(Combatant) || (IsConcentrating && IsReleasing()))
             {
                 return;
             }
@@ -651,6 +706,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Combatant.Animation.EndActionMotion();
             }
+        }
+
+        // The attack leaves for its target.
+        private void Strike()
+        {
+            Enter(Stages.Strike, 0d);
+            BlowEffects.ShowSwing(Combatant, AttackWeapon, Convert.ToSingle(CurrentAttack.ContactSeconds - ClipSeconds) / ActionMoveset.GetSpeed(AttackWeapon));
         }
 
         private void Enter(Stages NewStage, double Length)

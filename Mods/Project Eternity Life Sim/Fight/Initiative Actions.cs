@@ -53,7 +53,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<Spell> ListSkillAction = LifeSimCharacterParams.GlobalParams.InitiativeContext.ListFreeAction;
             ListSkillAction.Clear();
             TraitMoment.Play(Fight, Combatant, OtherCombatant, LifeSimRequirement.RollsInitiativeRequirementName);
-            return new List<Spell>(ListSkillAction);
+            List<Spell> ListOfferedAction = new List<Spell>(ListSkillAction);
+            // A reaction spell for that moment is cast at another combatant, as two allies that charge together.
+            if (OtherCombatant != null)
+            {
+                foreach (Spell ReactionSpell in Combatant.GetReactionSpells())
+                {
+                    if (new CastableSpell(Combatant, ReactionSpell).HasSkillsForMoment(LifeSimRequirement.RollsInitiativeRequirementName))
+                    {
+                        ListOfferedAction.Add(ReactionSpell);
+                    }
+                }
+            }
+
+            return ListOfferedAction;
         }
 
         private List<PlayerCharacter> GetOthersNearestFirst(PlayerCharacter Combatant)

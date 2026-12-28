@@ -149,7 +149,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int P = 0; P < Players.Count && SeatCount < Seats.Length; P++)
             {
                 PlayerOverseer Player = Players[P];
-                if (Player == null || Player.Session == null || Player.Session.InDungeon)
+                if (Player == null || Player.Session == null)
                 {
                     continue;
                 }

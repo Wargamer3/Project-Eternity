@@ -58,7 +58,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (SpellZone PlacedZone in Fight.GetSpellZones())
             {
                 bool IsHarmful = PlacedZone.Squares != null || Fight.Relations.IsHostile(PlacedZone.SourceSpell.SpellUser, Mover);
-                if (IsHarmful && PlacedZone.ContainsPoint(End, CombatFrame.FrameOf(Mover)) && PlacedZone.SourceSpell.SourceCastableSpell.CanAffect(Fight, Mover))
+                bool HoldsMover = PlacedZone.ContainsSpaceAt(End, CombatFrame.FrameOf(Mover), SpellDamageArea.GetLargerSpaceUnits(Mover));
+                if (IsHarmful && HoldsMover && PlacedZone.SourceSpell.SourceCastableSpell.CanAffect(Fight, Mover))
                 {
                     return true;
                 }

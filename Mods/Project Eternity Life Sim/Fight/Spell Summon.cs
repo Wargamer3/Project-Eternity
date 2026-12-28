@@ -12,6 +12,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The Hit Points of the double of its target it makes. 0 for none.
         public int DuplicateHitPoints;
         public bool DuplicateDealsHalfDamage;
+        // The double has the Hit Points of its target instead.
+        public bool DuplicateKeepsHitPoints;
         public int MaxLevel;
         public readonly List<string> ListTraitPath;
         public readonly List<string> ListExcludedTraitPath;
@@ -68,6 +70,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LeavesDecoy = false;
             DuplicateHitPoints = 0;
             DuplicateDealsHalfDamage = false;
+            DuplicateKeepsHitPoints = false;
             MaxLevel = 0;
             ListTraitPath.Clear();
             ListExcludedTraitPath.Clear();

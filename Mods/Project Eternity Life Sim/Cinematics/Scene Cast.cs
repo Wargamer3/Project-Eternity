@@ -143,7 +143,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             CharacterMovement Movement = Character.Movement;
             bool InFight = Character.Combat.CombatEncounter != null || Character.Combat.InPractice || Character.Combat.Incapacitated;
-            bool Elsewhere = Character.SceneHold != null || Character.DungeonMind != null || Character.Life.Away.Busy;
+            bool Elsewhere = Character.SceneHold != null || Character.Life.Away.Busy;
             return !InFight && !Elsewhere && !Movement.BedRest.Active && !Movement.Swimming.Active && Movement.CurrentPose != Pose.Climb;
         }
 

@@ -23,6 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<string> ListWarning;
         // The maneuver was used on its target and hasn't reached it yet, or waits for an answer.
         private bool WaitsForResult;
+        // The panel that aims at the ground is open over this one.
+        private bool IsAimingAtPoint;
 
         public ActionPanelOverworldEncounterManeuver(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter,
             PlayerCharacter Character, CharacterCapability Capability, EncounterManeuver Maneuver, int ActionCost)
@@ -44,6 +46,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
+            if (IsAimingAtPoint)
+            {
+                // The maneuver went to the point: there is nothing left to choose here.
+                ReturnToEncounterMenu();
+                return;
+            }
+
             if (!Maneuver.NeedsTarget)
             {
                 Encounter.UseManeuver(Character, Capability, Maneuver, null, ActionCost);
@@ -75,6 +84,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
+            IsAimingAtPoint = false;
             if (!IsCurrent() || (!WaitsForResult && (Owner.KeyPressed(Keys.Escape) || ActiveInputManager.InputCancelPressed())))
             {
                 RemoveFromPanelList(this);
@@ -108,6 +118,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
+                    IsAimingAtPoint = true;
                     AddToPanelListAndSelect(PointPanel);
                 }
             }

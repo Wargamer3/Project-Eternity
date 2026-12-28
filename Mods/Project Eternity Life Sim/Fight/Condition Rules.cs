@@ -72,6 +72,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string EndsAfterOtherAttackFlag = "EndsAfterOtherAttack";
         // The condition ends after the next attack of its bearer, if its own duration didn't end it before.
         public const string EndsAfterOwnAttackFlag = "EndsAfterOwnAttack";
+        // The condition lasts for one action of the creature, the first of its turn, as a moment of confusion.
+        public const string EndsAfterOwnActionFlag = "EndsAfterOwnAction";
+        // Time doesn't pass for the creature: its other conditions, its afflictions, its persistent damage and its own spells wait.
+        public const string OutOfTimeFlag = "OutOfTime";
+        // The creature is a statue for good: nobody fights it anymore, and it is lost with its side.
+        public const string TurnedToStoneFlag = "TurnedToStone";
+        // No status or circumstance bonus counts for the creature, as one lost in its grief.
+        public const string NoBonusesFlag = "NoBonuses";
+        // The allies of the creature don't see it, as one a spell isolates, or don't perceive it at all.
+        public const string UnseenByAlliesFlag = "UnseenByAllies";
+        public const string UnknownToAlliesFlag = "UnknownToAllies";
         // A creature that succeeds at a check to Seek critically succeeds.
         public const string SeeksCriticallyFlag = "SeeksCritically";
         // The creature uses martial weapons with its proficiency in simple ones, when it is better.
@@ -96,6 +107,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string EndsWithConcentrationFlag = "EndsWithConcentration";
         // The creature doesn't treat the other creatures under the same condition from the same spell as allies.
         public const string DistrustsSharersFlag = "DistrustsSharers";
+        // The creature that gave the condition makes the decisions of this one (ControlledCreature).
+        public const string ControlledBySourceFlag = "ControlledBySource";
 
         private static readonly PlayerCharacter.CharacterStats[] ArrayAttribute = { PlayerCharacter.CharacterStats.STR, PlayerCharacter.CharacterStats.DEX, PlayerCharacter.CharacterStats.CON,
             PlayerCharacter.CharacterStats.INT, PlayerCharacter.CharacterStats.WIS, PlayerCharacter.CharacterStats.CHA };
@@ -150,9 +163,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (ActiveCondition HeldCondition in CheckedAction.ActingCreature.Combat.Conditions)
             {
                 int Difficulty = 0;
-                if (CheckedAction.Kind == CreatureAction.Kinds.Spell)
+                if (CheckedAction.Kind == CreatureAction.Kinds.Spell && HeldCondition.CastCheck > 0)
                 {
-                    Difficulty = HeldCondition.CastCheck;
+                    Difficulty = HeldCondition.CastCheck - CheckedAction.ActingCreature.ActiveSpells.GetCastCheckReduction(HeldCondition.Name);
                 }
 
                 if (HeldCondition.Asset != null)
@@ -487,7 +500,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int C = Creature.Combat.Conditions.Count - 1; C >= 0; C--)
             {
                 ActiveCondition HeldCondition = Creature.Combat.Conditions[C];
-                if (HeldCondition.RecoverySave.Length == 0 || (Fight != null && HeldCondition.RecoveryAtSourceTurnStart && IsInFight(Fight, HeldCondition.OriginCreature)))
+                bool WaitsForSourceTurn = Fight != null && HeldCondition.RecoveryAtSourceTurnStart && IsInFight(Fight, HeldCondition.OriginCreature);
+                if (HeldCondition.RecoverySave.Length == 0 || WaitsForSourceTurn || !IsTimePassing(Creature.Combat, HeldCondition))
                 {
                     continue;
                 }
@@ -553,7 +567,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<ActiveCondition> ListRecoveryCondition = new List<ActiveCondition>();
             foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
             {
-                if (HeldCondition.RecoverySave.Length > 0 && !(HeldCondition.RecoveryAtSourceTurnStart && IsInFight(Fight, HeldCondition.OriginCreature)))
+                bool IsDueNow = !(HeldCondition.RecoveryAtSourceTurnStart && IsInFight(Fight, HeldCondition.OriginCreature)) && IsTimePassing(Creature.Combat, HeldCondition);
+                if (HeldCondition.RecoverySave.Length > 0 && IsDueNow)
                 {
                     ListRecoveryCondition.Add(HeldCondition);
                 }
@@ -848,7 +863,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (!RangedCover.HasClearSight(Observer, CombatFrame.PositionSeenBy(Observer, Creature)))
+            if (!RangedCover.HasSightOf(Observer, Creature))
             {
                 return false;
             }
@@ -977,6 +992,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Attacker.Combat.EndCondition(Attacker.Combat.Conditions[C]);
                 }
             }
+        }
+
+        // The creature completed an action of its turn: the conditions that last for one action end.
+        public static void EndConditionsAfterOwnAction(PlayerCharacter Creature)
+        {
+            for (int C = Creature.Combat.Conditions.Count - 1; C >= 0; C--)
+            {
+                if (BattleCondition.Listed(Creature.Combat.Conditions[C].Flag, EndsAfterOwnActionFlag))
+                {
+                    Creature.Combat.EndCondition(Creature.Combat.Conditions[C]);
+                }
+            }
+        }
+
+        // False for a condition of a creature out of time, unless it is the one that holds the creature so.
+        public static bool IsTimePassing(CharacterCombat Combat, ActiveCondition HeldCondition)
+        {
+            return !Combat.HasFlag(OutOfTimeFlag) || BattleCondition.Listed(HeldCondition.Flag, OutOfTimeFlag);
+        }
+
+        // True when the creature gets nothing from its bonuses of the kind.
+        public static bool IgnoresBonuses(PlayerCharacter Creature, string Kind)
+        {
+            return (Kind == "Status" || Kind == "Circumstance") && Creature.Combat.HasFlag(NoBonusesFlag);
+        }
+
+        // True when a condition with the flag keeps the creature from the senses of the observer, one of its allies.
+        public static bool IsHiddenFromAlly(PlayerCharacter Creature, PlayerCharacter Observer, string HidingFlag)
+        {
+            if (!Creature.Combat.HasFlag(HidingFlag) || Creature.Combat.CombatEncounter == null)
+            {
+                return false;
+            }
+
+            return Creature.Combat.CombatEncounter.Fight.Relations.IsAllied(Creature, Observer);
         }
 
         // The conditions under the Attacked clock last for the next attack against the creature and end once that attack is resolved, as off-guard against

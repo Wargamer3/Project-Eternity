@@ -107,6 +107,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FallingWeapon.Frame.AddDroppedWeapon(FallingWeapon.Weapon, FallingWeapon.Position, FallingWeapon.Wielder);
         }
 
+        // Their wielders go on in this fight, and so do they.
+        public void TakeOver(EncounterFreedWeapons MetWeapons)
+        {
+            ListFreedWeapon.AddRange(MetWeapons.ListFreedWeapon);
+            MetWeapons.ListFreedWeapon.Clear();
+            foreach (KeyValuePair<Weapon, int> WaitEntry in MetWeapons.DicWaitEndRoundByWeapon)
+            {
+                DicWaitEndRoundByWeapon[WaitEntry.Key] = WaitEntry.Value;
+            }
+        }
+
         // The fight is over: each weapon comes back to the hand of its wielder, or lies at its feet when it can't take it.
         public void ReturnAll()
         {

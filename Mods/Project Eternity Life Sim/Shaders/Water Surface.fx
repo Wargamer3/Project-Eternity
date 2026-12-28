@@ -85,6 +85,7 @@ float RippleShare;
 #include "Wave Cascades.fxh"
 #include "Water Wakes.fxh"
 #include "Caustics.fxh"
+#include "Broken Light.fxh"
 
 struct WaterInput
 {
@@ -310,6 +311,7 @@ float4 WaterPixel(WaterOutput Input) : SV_Target0
     Body *= SkyLight * Open + SunLight * Shade * WaterScatter;
     float Ripple = saturate(0.5 + Windy.x * 5.0);
     Body *= lerp(lerp(0.94, 1.05, Ripple), 1.0, Fresnel);
+    Body *= 1.0 + BrokenLight(Input.Plane, Time) * Input.Strengths.y * (1.0 - Fresnel);
     float Spark = AnimatedCaustic(Broad, CausticLevel(Broad), Time * 12) * 0.75 * lift * NormalFade * (1 - saturate(Input.Shallow.w)) * Sunlit;
     Body += saturate(Spark) * float3(0.08, 0.10, 0.09) * (1.0 - Fresnel);
     Body = lerp(Body, Shore, Edge * 0.55);
@@ -320,6 +322,8 @@ float4 WaterPixel(WaterOutput Input) : SV_Target0
     Color += Specular * SunColor * Input.Deep.w * 0.1 * lift * Sunlit;
     Color = lerp(Color, float3(0.55, 0.58, 0.60) * BankLight, saturate(Foam) * 0.35);
     float Wash = ReadWakeFroth(Input.WorldXZ, WakeLevel(Input.WorldXZ, WakeTexels, max(WakeSpan, 1.0))).y;
+    // A clear river froths where it meets its banks, and where it falls.
+    Wash = max(Wash, max(Input.Strengths.x, Input.Strengths.w * Input.Strengths.z));
     float WashMip = WakeLevel(Input.Plane, WashTexels, WashWidth);
     [branch]
     if (Wash > 0.004)

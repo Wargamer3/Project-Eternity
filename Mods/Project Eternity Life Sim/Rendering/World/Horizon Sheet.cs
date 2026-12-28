@@ -12,17 +12,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // Each sample keeps the ground's height, its paint, and the level of the water over it, so the far ground shows the lakes and
         // rivers of the chunks past the loaded ones.
-        const int Format = 4;
+        const int Format = 5;
         // Where no water covers a sample, its water level sits this far under the ground. The far water's shore then falls between a wet
         // sample and a dry one.
-        const float DryDepth = 8f;
+        public const float DryDepth = 8f;
         // The most samples along a side. The generators' grids stay within it, so the sheet keeps their spacing.
         const int MaximumSamples = 4097;
 
+        // The ground of the whole map, which this sheet holds the samples of.
+        public static readonly FarGround MapGround = new FarGround();
+        // The parts of the map with a finer ground than its samples, and how close the eye comes before they are drawn.
+        static readonly List<FinerGround> ListFinerGround = new List<FinerGround>();
+        const float FinerReach = 24000f;
         static WorldSlot LoadedSlot;
         static float[] Samples;
         static Color[] ArrayGroundPaint;
         static float[] ArrayWaterLevel;
+        // The number of the look of the water over each sample.
+        static byte[] ArrayWaterLook;
         static int CountX;
         static int CountZ;
         static float OriginX;
@@ -115,6 +122,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SavePending = false;
             Ready = false;
             Release();
+            foreach (FinerGround LastGround in ListFinerGround)
+            {
+                LastGround.Ground.Release();
+            }
+
+            ListFinerGround.Clear();
             if (Slot == null || string.IsNullOrEmpty(Slot.Folder))
             {
                 return;
@@ -138,12 +151,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal static void Draw(GraphicsDevice Device, Camera3D Camera, WorldClock Clock, NavMapGameManager World, PlayerCharacter Who,
             HashSet<Structure> Detailed, SceneVisibility Visibility)
         {
-            if (!Ready || Device == null || Camera == null)
+            if (!LandscapeView.HasHorizon() || Device == null || Camera == null)
             {
                 return;
             }
 
-            float Span = Math.Max(StepX * Math.Max(1, CountX - 1), StepZ * Math.Max(1, CountZ - 1));
+            FarGround SeenGround = LandscapeView.GetFarGround();
+            float Span = SeenGround.GetSpan();
             float Near = 800f;
             float Far = Math.Max(20000f, Span * 2f);
             float Scale = Far * 0.92f / 8000f;
@@ -173,10 +187,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!UndergroundView.IsEnclosed)
             {
                 PassTimings.BeginPass(LifeSimPassTimings.Passes.HorizonGround);
-                FarGround.Draw(Device, Camera.View, Projection, Origin, SkyDraw.FogStart, Haze, SkyDraw.FogColor);
+                if (SeenGround == MapGround)
+                {
+                    DrawMapGround(Device, Camera.View, Projection, Origin, Haze);
+                }
+                else
+                {
+                    SeenGround.Draw(Device, Camera.View, Projection, Origin, SkyDraw.FogStart, Haze, SkyDraw.FogColor);
+                }
+
                 PassTimings.EndPass();
                 PassTimings.BeginPass(LifeSimPassTimings.Passes.Roofs);
-                if (ForestCanopy.RoofEnd > ForestCanopy.SceneDepth)
+                if (ForestCanopy.GetRoofRange().Y > ForestCanopy.SceneDepth)
                 {
                     ForestDraw Forest = LifeSimRenderResources.Get(Device).Forest;
                     Forest.DrawHorizon(Device, Camera.View, Projection, false);
@@ -202,9 +224,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TownMass.DrawMovingWater(Device, Camera.View, Projection, SkyDraw.FogStart, Haze, SkyDraw.FogColor);
         }
 
+        // Draws the map's ground, with each finer ground near the eye in its place.
+        static void DrawMapGround(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Origin, float Haze)
+        {
+            Vector3 Eye = Matrix.Invert(View).Translation - Origin;
+            List<FinerGround> ListShown = new List<FinerGround>();
+            MapGround.ClearLeftOut();
+            foreach (FinerGround Finer in ListFinerGround)
+            {
+                if (Finer.GetDistance(new Vector2(Eye.X, Eye.Z)) < FinerReach && MapGround.LeaveOut(Finer.GetCorner(), Finer.GetOppositeCorner()))
+                {
+                    ListShown.Add(Finer);
+                }
+            }
+
+            MapGround.Draw(Device, View, Projection, Origin, SkyDraw.FogStart, Haze, SkyDraw.FogColor);
+            foreach (FinerGround Shown in ListShown)
+            {
+                Shown.Ground.Draw(Device, View, Projection, Origin, SkyDraw.FogStart, Haze, SkyDraw.FogColor);
+            }
+        }
+
         public static int DrawReflection(GraphicsDevice Device, Matrix View, Matrix Projection)
         {
-            if (!Ready)
+            // Only the map has lakes and rivers.
+            if (!Ready || LandscapeView.Landscape != null)
             {
                 return 0;
             }
@@ -335,7 +379,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
                     int Count = Wide * Deep;
-                    if (Stream.Length - Stream.Position != 12L * Count)
+                    if (Stream.Length - Stream.Position < 13L * Count + 4L)
                     {
                         return;
                     }
@@ -357,7 +401,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         ArrayWater[W] = BR.ReadSingle();
                     }
-                    Hold(Wide, Deep, AtX, AtZ, Across, Along, ArrayDown, ArrayPaint, ArrayWater);
+
+                    byte[] ArrayLook = BR.ReadBytes(Count);
+                    Hold(Wide, Deep, AtX, AtZ, Across, Along, ArrayDown, ArrayPaint, ArrayWater, ArrayLook);
+                    int FinerCount = BR.ReadInt32();
+                    for (int F = 0; F < FinerCount; F++)
+                    {
+                        ListFinerGround.Add(new FinerGround(BR, LoadedSlot.ChunkSize));
+                    }
                 }
             }
         }
@@ -386,6 +437,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MapInfo Chunk = new MapInfo(new MapContainer("Horizon", null), null, null);
             Color[] ArrayPaint = new Color[ArrayDown.Length];
             float[] ArrayWater = new float[ArrayDown.Length];
+            byte[] ArrayLook = new byte[ArrayDown.Length];
+            List<Rectangle> ListFinerChunks = new List<Rectangle>();
+            float FinestSpacing = Slot.Spacing;
             bool Found = false;
             for (int Z = Slot.ChunkMinZ; Z <= Slot.ChunkMaxZ; Z++)
             {
@@ -413,19 +467,74 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
                     Found = true;
+                    if (Chunk.Heights.Spacing < Slot.Spacing)
+                    {
+                        ListFinerChunks.Add(new Rectangle(X, Z, 1, 1));
+                        FinestSpacing = Math.Min(FinestSpacing, Chunk.Heights.Spacing);
+                    }
+
                     Rectangle Region = new Rectangle(FirstX, FirstZ, EndX - FirstX, EndZ - FirstZ);
-                    SampleGround(Chunk, Region, AtX - X * Slot.ChunkSize, AtZ - Z * Slot.ChunkSize, Across, Along, Wide, ArrayDown, ArrayPaint, ArrayWater);
+                    SampleGround(Chunk, Region, AtX - X * Slot.ChunkSize, AtZ - Z * Slot.ChunkSize, Across, Along, Wide, ArrayDown, ArrayPaint, ArrayWater, ArrayLook);
                 }
             }
             if (Found)
             {
-                Save(Slot, Wide, Deep, AtX, AtZ, Across, Along, ArrayDown, ArrayPaint, ArrayWater);
+                List<FinerGround> ListFiner = CreateFinerGrounds(Slot, Chunk, ListFinerChunks, FinestSpacing);
+                Save(Slot, Wide, Deep, AtX, AtZ, Across, Along, ArrayDown, ArrayPaint, ArrayWater, ArrayLook, ListFiner);
             }
             return Found;
         }
 
-        static bool SampleGround(MapInfo Chunk, Rectangle Region, float OffsetX, float OffsetZ, float Across, float Along, int Wide, float[] ArrayHeights, Color[] ArrayPaint,
-            float[] ArrayWater)
+        // Gathers the chunks that touch each other into rectangles, and samples each as one finer ground. Reader takes the content of each chunk's file.
+        static List<FinerGround> CreateFinerGrounds(WorldSlot Slot, MapInfo Reader, List<Rectangle> ListFinerChunks, float FinestSpacing)
+        {
+            bool Joined = true;
+            while (Joined)
+            {
+                Joined = false;
+                for (int F = 0; F < ListFinerChunks.Count && !Joined; F++)
+                {
+                    for (int S = F + 1; S < ListFinerChunks.Count && !Joined; S++)
+                    {
+                        Rectangle Reach = ListFinerChunks[F];
+                        Reach.Inflate(1, 1);
+                        if (Reach.Intersects(ListFinerChunks[S]))
+                        {
+                            ListFinerChunks[F] = Rectangle.Union(ListFinerChunks[F], ListFinerChunks[S]);
+                            ListFinerChunks.RemoveAt(S);
+                            Joined = true;
+                        }
+                    }
+                }
+            }
+
+            List<FinerGround> ListFiner = new List<FinerGround>();
+            foreach (Rectangle FinerChunks in ListFinerChunks)
+            {
+                FinerGround Finer = new FinerGround(FinerChunks, FinestSpacing, Slot.ChunkSize);
+                for (int Z = FinerChunks.Top; Z < FinerChunks.Bottom; Z++)
+                {
+                    for (int X = FinerChunks.Left; X < FinerChunks.Right; X++)
+                    {
+                        Reader.ChunkX = X;
+                        Reader.ChunkZ = Z;
+                        Reader.Heights = null;
+                        Reader.Structures = new StructureWorld();
+                        if (ChunkFile.Read(Slot, Reader, true, false) && Reader.Heights != null)
+                        {
+                            Finer.SampleChunk(Reader);
+                        }
+                    }
+                }
+
+                ListFiner.Add(Finer);
+            }
+
+            return ListFiner;
+        }
+
+        internal static bool SampleGround(MapInfo Chunk, Rectangle Region, float OffsetX, float OffsetZ, float Across, float Along, int Wide, float[] ArrayHeights, Color[] ArrayPaint,
+            float[] ArrayWater, byte[] ArrayLook)
         {
             HeightField Field = Chunk.Heights;
             bool Changed = false;
@@ -439,11 +548,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Field.Sample(X, Z, out float Height, out _, out _);
                     Color Paint = new Color(Field.ReadBlend(X, Z));
                     float Water = WaterLevelAt(Chunk.Water, X, Z, Height);
-                    if (Height != ArrayHeights[Index] || Paint != ArrayPaint[Index] || Water != ArrayWater[Index])
+                    byte Look = Convert.ToByte(WaterLookAt(Chunk.Water, X, Z, Height));
+                    if (Height != ArrayHeights[Index] || Paint != ArrayPaint[Index] || Water != ArrayWater[Index] || Look != ArrayLook[Index])
                     {
                         ArrayHeights[Index] = Height;
                         ArrayPaint[Index] = Paint;
                         ArrayWater[Index] = Water;
+                        ArrayLook[Index] = Look;
                         Changed = true;
                     }
                 }
@@ -471,6 +582,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Level;
         }
 
+        // The look of the highest water over a point of a chunk. A dry point takes the look of the chunk's first water, which the shore beside it shows.
+        public static WaterLook WaterLookAt(List<WaterVolume> ListWater, float X, float Z, float Ground)
+        {
+            WaterLook Look = WaterLook.Northern;
+            if (ListWater.Count > 0)
+            {
+                Look = ListWater[0].Look;
+            }
+
+            float Level = Ground;
+            foreach (WaterVolume CoveringWater in ListWater)
+            {
+                if (CoveringWater.Kind != WaterKind.Waterfall && CoveringWater.Footprint(X, Z, out float Surface, out _) && Surface > Level)
+                {
+                    Level = Surface;
+                    Look = CoveringWater.Look;
+                }
+            }
+
+            return Look;
+        }
+
         public static void UpdateSavedGround(WorldSlot Slot, MapInfo Chunk)
         {
             if (!Ready || Slot == null || Slot != LoadedSlot || Chunk.Heights == null)
@@ -484,11 +617,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int EndX = SampleEnd(Chunk.ChunkX, Slot.ChunkMaxX, Slot.ChunkSize, OriginX, StepX, CountX);
             int EndZ = SampleEnd(Chunk.ChunkZ, Slot.ChunkMaxZ, Slot.ChunkSize, OriginZ, StepZ, CountZ);
             Rectangle Region = new Rectangle(FirstX, FirstZ, EndX - FirstX, EndZ - FirstZ);
-            if (SampleGround(Chunk, Region, OffsetX, OffsetZ, StepX, StepZ, CountX, Samples, ArrayGroundPaint, ArrayWaterLevel))
+            if (SampleGround(Chunk, Region, OffsetX, OffsetZ, StepX, StepZ, CountX, Samples, ArrayGroundPaint, ArrayWaterLevel, ArrayWaterLook))
             {
                 SavePending = true;
                 ReleaseReflection();
-                FarGround.MarkSamplesChanged();
+                MapGround.MarkSamplesChanged();
+            }
+
+            UpdateFinerGround(Slot, Chunk);
+        }
+
+        static void UpdateFinerGround(WorldSlot Slot, MapInfo Chunk)
+        {
+            FinerGround Covering = null;
+            foreach (FinerGround Finer in ListFinerGround)
+            {
+                if (Finer.Chunks.Contains(Chunk.ChunkX, Chunk.ChunkZ))
+                {
+                    Covering = Finer;
+                    break;
+                }
+            }
+
+            if (Covering == null)
+            {
+                if (Chunk.Heights.Spacing >= Slot.Spacing)
+                {
+                    return;
+                }
+
+                Covering = new FinerGround(new Rectangle(Chunk.ChunkX, Chunk.ChunkZ, 1, 1), Chunk.Heights.Spacing, Slot.ChunkSize);
+                ListFinerGround.Add(Covering);
+            }
+
+            if (Covering.SampleChunk(Chunk))
+            {
+                SavePending = true;
+                Covering.HoldSamples();
             }
         }
 
@@ -497,7 +662,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (SavePending && LoadedSlot == WorldStream.Slot)
             {
-                Save(Destination, CountX, CountZ, OriginX, OriginZ, StepX, StepZ, Samples, ArrayGroundPaint, ArrayWaterLevel);
+                Save(Destination, CountX, CountZ, OriginX, OriginZ, StepX, StepZ, Samples, ArrayGroundPaint, ArrayWaterLevel, ArrayWaterLook, ListFinerGround);
             }
         }
 
@@ -508,7 +673,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Save(Slot, CountX, CountZ, OriginX, OriginZ, StepX, StepZ, Samples, ArrayGroundPaint, ArrayWaterLevel);
+            Save(Slot, CountX, CountZ, OriginX, OriginZ, StepX, StepZ, Samples, ArrayGroundPaint, ArrayWaterLevel, ArrayWaterLook, ListFinerGround);
             SavePending = false;
         }
 
@@ -521,7 +686,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Math.Min(Count, Convert.ToInt32(Math.Ceiling(((Chunk + 1) * Size - Origin) / Step)));
         }
 
-        internal static void Save(WorldSlot Slot, int Wide, int Deep, float AtX, float AtZ, float Across, float Along, float[] Down, Color[] ArrayPaint, float[] ArrayWater)
+        internal static void Save(WorldSlot Slot, int Wide, int Deep, float AtX, float AtZ, float Across, float Along, float[] Down, Color[] ArrayPaint, float[] ArrayWater,
+            byte[] ArrayLook, List<FinerGround> ListFiner)
         {
             Directory.CreateDirectory(Slot.Folder);
             string Temporary = Slot.HorizonPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -554,6 +720,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         {
                             BW.Write(WaterLevel);
                         }
+
+                        BW.Write(ArrayLook);
+                        BW.Write(ListFiner.Count);
+                        foreach (FinerGround Finer in ListFiner)
+                        {
+                            Finer.Write(BW);
+                        }
                     }
                 }
                 File.Move(Temporary, Slot.HorizonPath, true);
@@ -564,7 +737,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        static void Hold(int Wide, int Deep, float AtX, float AtZ, float Across, float Along, float[] Down, Color[] ArrayPaint, float[] ArrayWater)
+        static void Hold(int Wide, int Deep, float AtX, float AtZ, float Across, float Along, float[] Down, Color[] ArrayPaint, float[] ArrayWater,
+            byte[] ArrayLook)
         {
             CountX = Wide;
             CountZ = Deep;
@@ -575,11 +749,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Samples = Down;
             ArrayGroundPaint = ArrayPaint;
             ArrayWaterLevel = ArrayWater;
+            ArrayWaterLook = ArrayLook;
             Ready = Down != null && Down.Length == Wide * Deep;
             Release();
             if (Ready)
             {
-                FarGround.Hold(Wide, Deep, AtX, AtZ, Across, Along, Down, ArrayPaint, ArrayWater);
+                MapGround.HoldWaterLooks(ArrayLook);
+                MapGround.Hold(Wide, Deep, AtX, AtZ, Across, Along, Down, ArrayPaint, ArrayWater);
             }
         }
 
@@ -732,7 +908,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static void Release()
         {
             ReleaseReflection();
-            FarGround.Release();
+            MapGround.Release();
         }
 
         static void ReleaseReflection()

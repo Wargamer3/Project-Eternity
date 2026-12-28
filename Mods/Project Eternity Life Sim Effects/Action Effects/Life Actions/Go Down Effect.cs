@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string GoDownEffectName = "Go Down";
 
         public GoDownEffect()
-            : base(GoDownEffectName, DungeonStairs.DownName)
+            : base(GoDownEffectName, DungeonStairs.DownName, DungeonStairs.DownDoorwayName)
         {
         }
 

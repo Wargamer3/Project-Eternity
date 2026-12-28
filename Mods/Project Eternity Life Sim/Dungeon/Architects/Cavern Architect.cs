@@ -69,6 +69,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Point Start = GetHallEnd(Floor, Hall.A, Floor.Rooms[Hall.B].Center);
             Point End = GetHallEnd(Floor, Hall.B, Floor.Rooms[Hall.A].Center);
             CavernHallRoute Route = new CavernHallRoute(Floor, Hall.A, Hall.B, Start, End, Dice.Next());
+            DigRoute(Floor, Route);
+            OpenWayIn(Floor, Hall.A, Route.GetCells());
+            OpenWayIn(Floor, Hall.B, Route.GetCells());
+        }
+
+        public override void DigWayOut(DungeonFloor Floor, int RoomId, Point End, Point Outward, Random Dice)
+        {
+            CavernHallRoute Route = new CavernHallRoute(Floor, RoomId, RoomId, GetHallEnd(Floor, RoomId, End), End, Dice.Next());
+            DigRoute(Floor, Route);
+            OpenWayIn(Floor, RoomId, Route.GetCells());
+        }
+
+        static void DigRoute(DungeonFloor Floor, CavernHallRoute Route)
+        {
             foreach (Point WayCell in Route.GetCells())
             {
                 DigHallCell(Floor, WayCell.X, WayCell.Y);
@@ -81,9 +95,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     DigHallCell(Floor, WideCell.X, WideCell.Y);
                 }
             }
-
-            OpenWayIn(Floor, Hall.A, Route.GetCells());
-            OpenWayIn(Floor, Hall.B, Route.GetCells());
         }
 
         // A group arrives in the first cave.

@@ -197,6 +197,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             CardInfo BookCard = WorkingBook.GetCard(ChosenCard);
+            if (BookCard == null && !WorkingBook.HasRoomForCard(ChosenCard))
+            {
+                QuestionBox.Ask("A book holds up to " + CardBook.MaximumRaisedCreatureCount + "\ncreatures that you raised.", 0);
+                QuestionBox.ListChoice.Add("Return");
+                ShowsMessage = true;
+                return;
+            }
+
             if (BookCard == null)
             {
                 BookCard = new CardInfo(OwnedCard.Card.Copy(PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget), 0);

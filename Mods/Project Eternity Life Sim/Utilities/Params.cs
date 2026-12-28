@@ -86,6 +86,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public PlayerCharacter Source;
         public DamageKinds Kind;
+        // The name of the Strike, the spell or the other effect that deals it.
+        public string EffectName;
         public Dictionary<string, int> DicDamageByType;
         // Empty while the creature would take the damage.
         public Dictionary<string, int> DicDamageTakenByType;
@@ -230,6 +232,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How many areas the cast places, as two bursts, and how many more when they are all under water.
         public int AreaCount;
         public int UnderwaterAreaCount;
+        // How far around the middle of an area of the cast no other middle can come: the areas can overlap farther. 0 for areas that don't overlap.
+        public int AreaCenterFeet;
+        // The width of a line. 0 for 5 feet.
+        public int LineWidthFeet;
         // How many lines the cast draws from creature to creature, and how long each can be. 0 for a spell that draws none.
         public int AnchorLineCount;
         public int AnchorLineFeet;
@@ -239,6 +245,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool AreaFromTarget;
         // The line of the cast ends at the point or the creature it is aimed at when that is closer than its length.
         public bool AreaEndsAtPoint;
+        // The cone or the line of the cast starts at the barrier of this spell of its user, by its path, as the breath of a dragon on its tower. Empty for the usual start.
+        public string AreaBarrierSpellPath;
         // How high the spell user stood as it started the cast, before the moves that are part of the spell.
         public float StartHeight;
         // Set by an effect at the Spell Cast Check moment. A spell with skills for that moment is cast only once one of them allows it.
@@ -342,6 +350,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The spell is cast at a corpse up to this size, as a ghost raised from a fallen foe.
         public bool TargetsCorpse;
         public CharacterAncestry.CharacterSizes LargestCorpseSize;
+        // How the dead creatures the spell reaches come back to life, before the rest of what it does. Null for a spell that raises nobody.
+        public SpellDeadRaise DeadRaise;
         // What the spell attempts to counteract on its target. Nothing when no effect asks for it.
         public readonly SpellCounteract Counteract;
         // What the spell teleports in an encounter, and how far it travels outside one.
@@ -350,6 +360,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly SpellBarrierForm Barrier;
         // The spell can be cast at a section of a spell's barrier instead of a creature, as one that disintegrates a wall of force (BarrierSpellCast).
         public bool CanTargetBarrierSection;
+        // A section it hits is destroyed, whatever its Hardness and its Hit Points.
+        public bool DestroysBarrierSection;
+        // What a later moment of the spell does to a creature, with a save, it does to all those within this distance of it too, as a mine it steps on. 0 for it alone.
+        public int AroundCreatureFeet;
+        // The zone the skills of the spell made last, placed or waiting for a result. Null when they made none.
+        public SpellZone LatestZone;
         // The only look of the barriers it can be cast at, as Stone, empty for any, and the Hardness it takes from the section.
         public string SectionLook;
         public int SectionHardnessReduction;
@@ -357,6 +373,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly SpellShield Shield;
         public readonly SpellTravel Travel;
         public readonly SpellSummon Summon;
+        // The being the spell calls for a moment. Null for a spell that calls none.
+        public IncarnateRules Incarnate;
+        // The images the spell makes. Null for a spell that makes none.
+        public SpellImageRules Images;
         // What the spell detects around its user. Nothing when no effect asks for it.
         public readonly SpellDetection Detection;
         // The light the spell gives one item its user carries. Nothing when no effect asks for it.
@@ -384,6 +404,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Outcome = new SpellOutcomeRules();
             SourceName = string.Empty;
             SectionLook = string.Empty;
+            AreaBarrierSpellPath = string.Empty;
             ListDamage = new List<DamagePacket>();
             ListCondition = new List<RollCondition>();
             ListHealing = new List<DamageExpression>();
@@ -427,6 +448,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // The zone the next effects of the skills change: the last one they made, or else the last one of the spell. Null for none.
+        public SpellZone GetChangedZone()
+        {
+            if (LatestZone != null || LastingSpell.ListZone.Count == 0)
+            {
+                return LatestZone;
+            }
+
+            return LastingSpell.ListZone[LastingSpell.ListZone.Count - 1];
+        }
+
+        // The spell the action being cast goes on with, or else the one that grants it. Null for neither.
+        public ActiveSpell GetGivingSpell()
+        {
+            ActiveSpell FollowedSpell = LastingSpell.SourceCastableSpell.FollowedSpell;
+            if (FollowedSpell != null)
+            {
+                return FollowedSpell;
+            }
+
+            return GrantingSpell;
         }
 
         // True when the spell user strikes or raises its shield as part of the spell, before what the spell does besides (EncounterSpellStrikes).
@@ -628,6 +672,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (Owner != null && Owner.Combat.Owner != null)
                 {
                     return Owner.Combat.Owner.SharedMapContex.User;
+                }
+
+                if (Owner != null)
+                {
+                    // A creature a player's character controls is played by that player.
+                    PlayerCharacter Controller = ControlledCreature.GetController(Owner);
+                    if (Controller != null && Controller.SharedMapContex.AssignedUser != null)
+                    {
+                        return Controller.SharedMapContex.AssignedUser;
+                    }
                 }
 
                 return AssignedUser;

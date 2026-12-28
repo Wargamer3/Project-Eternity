@@ -12,6 +12,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly bool TargetsCorpse;
         // The maneuver helps a friend that fell too, as a healing or first aid.
         public readonly bool HelpsFallen;
+        // The maneuver can target a friend that died too, as a spell that brings it back to life.
+        public readonly bool RaisesDead;
         // Its start doesn't tell the other creatures where its user is: each Strike and each move it makes does, but for those that keep it unseen, as a Step.
         public readonly bool IsRevealedByItsParts;
         // What the body does when it makes the maneuver, null for one that has its own motion, as a Strike or a spell, or none.
@@ -36,12 +38,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         protected EncounterManeuver(bool NeedsTarget, bool CanTargetNonHostile, bool CastsSpell, bool CanTargetSelf, bool TargetsCorpse, bool HelpsFallen,
-            bool IsRevealedByItsParts)
+            bool RaisesDead, bool IsRevealedByItsParts)
             : this(NeedsTarget, CanTargetNonHostile, false, CanTargetSelf)
         {
             this.CastsSpell = CastsSpell;
             this.TargetsCorpse = TargetsCorpse;
             this.HelpsFallen = HelpsFallen;
+            this.RaisesDead = RaisesDead;
             this.IsRevealedByItsParts = IsRevealedByItsParts;
         }
 

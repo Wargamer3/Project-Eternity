@@ -7,6 +7,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class WaterMesh
     {
+        // How far up the river a fall still whitens the water, and the fall over that length that whitens it whole.
+        const float FallReach = 150f;
+        const float WhiteFall = 28f;
+        // How far from its widest line a river's froth starts, and over how much it thickens.
+        const float BankReach = 95f;
+        const float BankFade = 60f;
         // The vertex opacity of water at a dry shore and over the depth that hides its bed; the shader reads it as the depth.
         const float ShoreShare = 0.15f;
         const float DeepShare = 0.85f;
@@ -119,7 +125,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Sheet.Vertices[V].Shallow.W = .9f;
                 Sheet.Vertices[V].Deep = Style.Deep;
                 Sheet.Vertices[V].Deep.W = Style.Specular;
-                Sheet.Vertices[V].Strengths = Style.Strengths;
+                Sheet.Vertices[V].Strengths = new Vector4(0f, Style.Strengths.Y, Style.Strengths.Z, 1f);
             }
             Sheet.Indices = new int[] { 0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0 };
             return Sheet;
@@ -134,7 +140,14 @@ static WaterSheet BrushSurface(WaterVolume Volume, HeightField Ground, IList<Wat
                 Low = Volume.Course.Minimum;
                 High = Volume.Course.Maximum;
             }
-            float Step = Math.Min(4f, Ground.Spacing);
+            // A wide river takes larger cells: the small ones would make millions of them over a whole chunk.
+            float Step = 4f;
+            while (Step < Volume.Width / 32f)
+            {
+                Step *= 2f;
+            }
+
+            Step = Math.Min(Step, Ground.Spacing);
             float SizeX = (Ground.SamplesX - 1) * Ground.Spacing;
             float SizeY = (Ground.SamplesZ - 1) * Ground.Spacing;
             Low = Vector2.Clamp(Low, Vector2.Zero, new Vector2(SizeX, SizeY));
@@ -178,9 +191,34 @@ static WaterSheet BrushSurface(WaterVolume Volume, HeightField Ground, IList<Wat
                     }
                 }
             }
-            return Pack(Sheet.ListVertices, Sheet.ListIndices);
+
+            WaterSheet Surface = Pack(Sheet.ListVertices, Sheet.ListIndices);
+            if (Volume.Course != null)
+            {
+                MarkFroth(Surface, Volume);
+            }
+
+            return Surface;
         }
 
+        // Each vertex of a river keeps how much the river falls just before it, for the froth of the fall and of its foot, and how close it lies to
+        // the banks. A steep bank leaves no shallows for the froth to show in.
+        static void MarkFroth(WaterSheet Sheet, WaterVolume River)
+        {
+            float BankFroth = WaterLookStyle.Of(River.Look).Strengths.X;
+            for (int V = 0; V < Sheet.Vertices.Length; V++)
+            {
+                Vector2 Place = Sheet.Vertices[V].WorldXZ;
+                float Level;
+                Vector2 Direction;
+                float Away = River.Course.Distance(Place, out Level, out Direction);
+                float UpperLevel;
+                River.Course.Distance(Place - Direction * FallReach, out UpperLevel, out _);
+                float BankShare = MathHelper.Clamp((Away - River.Width * 0.5f + BankReach) / BankFade, 0f, 1f);
+                Sheet.Vertices[V].Strengths.X = Math.Max(Sheet.Vertices[V].Strengths.X, BankFroth * BankShare);
+                Sheet.Vertices[V].Strengths.W = MathHelper.Clamp((UpperLevel - Level) / WhiteFall, 0f, 1f);
+            }
+        }
 
         static WaterSheet Lake(WaterVolume Volume, HeightField Ground, IList<WaterVolume> Volumes)
         {
@@ -910,7 +948,9 @@ static WaterSheet BrushSurface(WaterVolume Volume, HeightField Ground, IList<Wat
             Vertex.Shallow.W = Alpha;
             Vertex.Deep = Style.Deep;
             Vertex.Deep.W = Style.Specular;
+            // The froth of the banks thickens over the last shallows.
             Vertex.Strengths = Style.Strengths;
+            Vertex.Strengths.X *= MathHelper.Clamp((0.55f - Alpha) / 0.25f, 0f, 1f);
             return Vertex;
         }
 

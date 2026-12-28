@@ -12,12 +12,14 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
     public sealed class BoardPlace
     {
         private const string PlacesFileName = "Boards.ini";
+        // Someone this close to a board would show through its edge.
+        private const float CoveredMargin = 0.6f * PracticeMath.UnitsPerMeter;
 
         // In the space of the world: X and Y on the ground, then the height. The corner of the first tile of the board.
         public readonly Vector3 Position;
         // The length of a tile in the world.
         public readonly float TileLength;
-        // The name of the building that shows the board in the world.
+        // The name of the building that shows the board in the world. Empty for a board that is only there during its duels.
         private readonly string StructureName;
 
         // Has a header for each board of the world, named after its path.
@@ -32,6 +34,13 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         public Vector3 GetDrawnCorner()
         {
             return WorldAnchor.Render(new Vector3(Position.X, Position.Z, Position.Y));
+        }
+
+        // Point: in the world. BoardSize: in tiles.
+        public bool Covers(Vector3 Point, Point BoardSize)
+        {
+            return Point.X >= Position.X - CoveredMargin && Point.X <= Position.X + BoardSize.X * TileLength + CoveredMargin && Point.Y >= Position.Y - CoveredMargin
+                && Point.Y <= Position.Y + BoardSize.Y * TileLength + CoveredMargin;
         }
 
         public Structure GetStructure()
@@ -52,15 +61,16 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             return float.Parse(IniPlaces.ReadField(BoardPath, Field), CultureInfo.InvariantCulture);
         }
 
-        // Empty when no board stands in the world.
+        // Only the boards that stand there to be seen. Empty when there is none.
         public static string GetNearestBoardPath(IniFile IniPlaces, Vector3 Position)
         {
             string NearestBoardPath = string.Empty;
             float NearestDistance = float.MaxValue;
             foreach (string PlacedBoardPath in IniPlaces.ReadAllKeys())
             {
-                float Distance = Vector3.Distance(new BoardPlace(IniPlaces, PlacedBoardPath).Position, Position);
-                if (Distance < NearestDistance)
+                BoardPlace PlacedBoard = new BoardPlace(IniPlaces, PlacedBoardPath);
+                float Distance = Vector3.Distance(PlacedBoard.Position, Position);
+                if (PlacedBoard.StructureName.Length > 0 && Distance < NearestDistance)
                 {
                     NearestDistance = Distance;
                     NearestBoardPath = PlacedBoardPath;

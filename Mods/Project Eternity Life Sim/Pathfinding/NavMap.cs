@@ -133,6 +133,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal bool HasStoredExcavation;
         internal long PreparationStarted;
         public HeightField Heights;
+        // The land this chunk is a share of, when it is not of the map.
+        public OpenLandscape Landscape;
         public string GridPath = string.Empty;
         public string MeshPath = string.Empty;
         public List<MeshBand> Bands;

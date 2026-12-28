@@ -29,6 +29,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool ReloadsWeapon;
         // The attacker rolls the attack twice and keeps the worse result, as fate twisted against it.
         public bool ImposesMisfortune;
+        // The attacker rolls the attack twice and keeps the better result, and can ignore its circumstance penalties and the flat check against its target.
+        public bool GivesFortune;
+        public bool IgnoresHindrances;
         // What the attacker takes when its attack roll ends at a degree or worse.
         public readonly List<AttackBacklash> ListBacklash;
         // The spell that delays the hit's consequence until it ends, as a moment moved later in the target's timestream. Null for none.

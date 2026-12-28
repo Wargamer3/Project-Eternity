@@ -72,7 +72,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     AddIssue("Nobody can walk here", FloorCell);
                 }
-                else if (FloorCell.Role == DungeonRole.Step && !DungeonRun.StairAim(Floor, FloorCell, true, out _, out _, out _, out _))
+                else if (FloorCell.Role == DungeonRole.Step && !Floor.ClimbsSomewhere(FloorCell))
                 {
                     AddIssue("This step leads nowhere", FloorCell);
                 }

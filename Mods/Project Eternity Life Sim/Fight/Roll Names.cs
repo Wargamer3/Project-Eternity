@@ -32,6 +32,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SkillName + " DC";
         }
 
+        // The checks to Recall Knowledge with one skill, as Arcana Recall Knowledge.
+        public static string GetRecallKnowledge(string SkillName)
+        {
+            return SkillName + " " + RecallKnowledge;
+        }
+
         // True for a check or a DC of what a creature does, not for what it defends with nor for an attribute, whose penalty also lowers damage.
         public static bool IsOfAction(string RollName)
         {

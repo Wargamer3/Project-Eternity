@@ -1,3 +1,4 @@
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core.ControlHelper;
 using ProjectEternity.Core.Scene;
@@ -15,6 +16,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public PlayerSceneButtons(PlayerOverseer Owner)
         {
             this.Owner = Owner;
+        }
+
+        protected override Vector2 GetStick()
+        {
+            ControllerHelper Pad = Owner.GetEditorPad();
+            if (Pad == null)
+            {
+                return Vector2.Zero;
+            }
+
+            return Pad.LeftStickPosition();
         }
 
         protected override bool IsHeld(SceneButtonPrompt.Buttons Button)

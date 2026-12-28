@@ -191,6 +191,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            // One under control that has nobody to be sent against does nothing.
+            if (ControlledCreature.WaitsForOrders(Character))
+            {
+                ListConsideredBehavior.Clear();
+            }
+
             KeptSurroundings Surroundings = Character.Combat.CombatEncounter.Fight.AISurroundings;
             Surroundings.StartKeeping();
             AIDecisionTrace Decision = ScoreAIBehaviors(ListConsideredBehavior, "Combat action", ListForbidden);
@@ -553,23 +559,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
-        }
-
-        internal AIBehavior PickAIDungeonBehavior()
-        {
-            List<AIBehavior> ListForbidden;
-            List<AIBehavior> ListConsideredBehavior = AutonomousBehaviors(out ListForbidden);
-            ListConsideredBehavior.RemoveAll(ActiveBehavior => !(ActiveBehavior is DungeonBehavior));
-            ListForbidden.RemoveAll(ActiveBehavior => !(ActiveBehavior is DungeonBehavior));
-            AIDecisionTrace Decision = ScoreAIBehaviors(ListConsideredBehavior, "Dungeon action", ListForbidden);
-            LastAIDecision = Decision;
-            return SelectBestAIBehavior(ListConsideredBehavior, Decision);
-        }
-
-        internal bool CanUseDungeonCombatBehavior(AIBehavior Behavior)
-        {
-            List<AIBehavior> ListForbidden;
-            return AutonomousBehaviors(out ListForbidden).Contains(Behavior);
         }
     }
 }

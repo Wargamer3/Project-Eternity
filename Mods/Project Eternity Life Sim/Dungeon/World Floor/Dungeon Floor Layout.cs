@@ -25,7 +25,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListRoom.Add(new DungeonRoomLayout("Dungeon Floor " + (Floor.Index + 1) + " Room " + (R + 1)));
             }
 
-            foreach (DungeonCell OpenCell in Floor.Cells)
+            if (Floor.GetLand() == null)
+            {
+                LayHalls();
+            }
+            else
+            {
+                LayRuins();
+            }
+
+            LayFurniture();
+        }
+
+        // Under the open sky, the land closes the floor. Walls only stand around some of its places.
+        void LayRuins()
+        {
+            for (int R = 0; R < Plan.Floor.Rooms.Count; R++)
+            {
+                new RuinLayout(Plan, R, ListRoom[R]).LayWalls();
+            }
+        }
+
+        // What closes the rooms and the halls.
+        void LayHalls()
+        {
+            foreach (DungeonCell OpenCell in Plan.Floor.Cells)
             {
                 if (OpenCell.Walkable())
                 {
@@ -45,7 +69,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             LayRaisedGround();
             LayWalls();
-            LayFurniture();
         }
 
         // The middle of a cell, in the floor's units.
@@ -258,6 +281,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (DungeonWallRun MouthRun in new DungeonOutline(Plan, Plan.GetMouthSides()).GetRuns())
             {
                 Plan.GetTheme(MouthRun.GroupIndex).Masonry.LayMouth(Plan.Ground.GetWidened(MouthRun), Plan.Floor, ListRoom[MouthRun.GroupIndex].ListBuilding);
+            }
+
+            foreach (DungeonWallRun ThresholdRun in new DungeonOutline(Plan, Plan.GetThresholdSides()).GetRuns())
+            {
+                Plan.GetTheme(ThresholdRun.GroupIndex).Masonry.LayMouth(Plan.Ground.GetWidened(ThresholdRun), Plan.Floor, ListRoom[ThresholdRun.GroupIndex].ListBuilding);
             }
 
             foreach (DungeonWallRun LedgeRun in new DungeonOutline(Plan, Plan.GetLedgeSides()).GetRuns())

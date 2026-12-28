@@ -3,8 +3,8 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Plays the closest furniture sounds around the listener as loops. Each one fades with distance to silence at the piece's
-    // radius, and is quieter when one of the two stands under a roof and the other in the open.
+    // Plays the closest furniture sounds around the listener as loops, each on its own side. Each one fades with distance to silence at the piece's
+    // radius, and is quieter when one of the two stands under a roof and the other in the open, or when the walls of a dungeon stand between them.
     public class SoundEmitterAmbience
     {
         // FMOD plays 16 channels in all, shared with the rain, thunder and menus, and a voice leaving range holds one while it fades.
@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Without maps, every voice fades out.
-        public void Advance(AmbienceSoundCache SoundCache, IList<MapInfo> ListMaps, Vector3 ListenerPosition, bool IsListenerSheltered, float Seconds)
+        public void Advance(AmbienceSoundCache SoundCache, IList<MapInfo> ListMaps, Vector3 ListenerPosition, bool IsListenerSheltered, SoundSurroundings Around, float Seconds)
         {
             GatherClosestEmitters(SoundCache, ListMaps, ListenerPosition);
             foreach (SoundEmitterVoice ActiveVoice in ListVoice)
@@ -47,13 +47,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ListVoice.Add(HeardVoice);
                 }
 
-                HeardVoice.Loop.TargetGain = GetEmitterGain(ClosestEmitter, IsListenerSheltered);
+                float Muffling = Around.GetMuffling(ClosestEmitter.WorldPosition);
+                HeardVoice.Loop.TargetGain = GetEmitterGain(ClosestEmitter, IsListenerSheltered) * WorldSound.GetMuffledVolume(Muffling);
+                HeardVoice.Loop.SetPlace(WorldSounds.GetPan(ClosestEmitter.WorldPosition), WorldSound.GetMuffledTone(Muffling), Around.GetEcho());
             }
 
             for (int V = ListVoice.Count - 1; V >= 0; V--)
             {
                 AmbienceLoop VoiceLoop = ListVoice[V].Loop;
-                VoiceLoop.Advance(Seconds, FadeSeconds, 1f);
+                VoiceLoop.Advance(Seconds, FadeSeconds, SoundOptions.AmbiencePercent / 100f);
                 if (VoiceLoop.IsSilent())
                 {
                     VoiceLoop.Stop();

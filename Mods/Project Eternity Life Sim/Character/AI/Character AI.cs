@@ -306,11 +306,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListPartyPersonality.Clear();
         }
 
-        internal void AdvanceDungeonNeeds(GameTime Time)
-        {
-            AdvanceNeeds(Time, true);
-        }
-
         internal void InitAI()
         {
             // A character with no profile of its own lives by the default profile.
@@ -352,10 +347,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void RemoveControl()
         {
-            if (Character.DungeonMind != null)
-            {
-                Character.DungeonMind.ChangeControl();
-            }
             if (Character.Movement.Physics != null)
             {
                 Character.Movement.Physics.Release(Character);
@@ -373,15 +364,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void TakeControl(PlayerOverseer NewUser)
         {
-            if (Character.DungeonMind != null)
-            {
-                Character.DungeonMind.ChangeControl();
-            }
             Character.Orders.ReleaseFurnitureReservations();
             Character.SharedMapContex.User = NewUser;
             AIControlled = false;
             Character.Orders.ListCurrentAIObjectiveStep = new List<AutomatedAction>();
-            if (Character.Movement.Physics != null && Character.DungeonMind == null)
+            if (Character.Movement.Physics != null)
             {
                 Character.Movement.Physics.Adopt(Character);
             }

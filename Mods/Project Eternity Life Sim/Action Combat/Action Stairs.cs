@@ -35,7 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DungeonGroup Group = WorldStream.DungeonPlaces.GetGroupOf(Character);
             DungeonStairs.Destinations Destination = Group.Place.GetStairsNear(WorldPoint);
             Character.Logs.AddLog("The group flees by the stairs.");
-            MapManager.Encounters.End(MapManager);
+            MapManager.Encounters.End(MapManager, Character.Combat.CombatEncounter);
             Group.TakeStairs(Destination);
         }
 

@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string LeaveDungeonEffectName = "Leave Dungeon";
 
         public LeaveDungeonEffect()
-            : base(LeaveDungeonEffectName, DungeonStairs.ExitName)
+            : base(LeaveDungeonEffectName, DungeonStairs.ExitName, DungeonStairs.ExitDoorwayName)
         {
         }
 

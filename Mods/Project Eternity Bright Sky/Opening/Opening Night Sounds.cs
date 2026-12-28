@@ -14,14 +14,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int CrashKey = 67;
 
         /// <summary>
-        /// The key then its tick.
+        /// The key then its tick. The first beam on the village and its blast (61 and 64) come 21 ticks later on the disc, half a second after the
+        /// blast is seen; here they fall with it, as those of the other beams do.
         /// </summary>
         private static readonly Point[] ArraySound =
         {
             new Point(50, 893), new Point(55, 1100), new Point(52, 1100), new Point(52, 1292), new Point(56, 1292), new Point(57, 1292), new Point(52, 1554),
             new Point(57, 1554), new Point(53, 1585), new Point(55, 1585), new Point(52, 1863), new Point(57, 1863), new Point(52, 2033), new Point(57, 2033),
             new Point(52, 2115), new Point(57, 2115), new Point(53, 2156), new Point(55, 2156), new Point(53, 2217), new Point(57, 2217), new Point(53, 2275),
-            new Point(55, 2275), new Point(59, 2349), new Point(71, 2441), new Point(61, 2445), new Point(62, 2469), new Point(64, 2503), new Point(65, 2528),
+            new Point(55, 2275), new Point(59, 2349), new Point(71, 2441), new Point(61, 2424), new Point(62, 2469), new Point(64, 2482), new Point(65, 2528),
             new Point(62, 2528), new Point(66, 2586), new Point(61, 2588), new Point(67, 2642), new Point(61, 2686), new Point(69, 2740), new Point(62, 2756),
             new Point(69, 2810), new Point(72, 3006), new Point(67, 3307), new Point(74, 3339), new Point(74, 3572), new Point(75, 4255), new Point(77, 4305)
         };

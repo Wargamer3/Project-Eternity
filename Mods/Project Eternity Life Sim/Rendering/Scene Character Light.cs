@@ -83,8 +83,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Shade.Parameters["Cloud"].SetValue(0f);
                 Shade.Parameters["SkyCast"].SetValue(0f);
                 Shade.Parameters["BakedCount"].SetValue(0f);
-                Shade.Parameters["CandleCount"].SetValue(0f);
-                Shade.Parameters["ShadowCandlePos"].SetValue(Vector4.Zero);
                 Shade.Parameters["LampCount"].SetValue(0);
             }
 

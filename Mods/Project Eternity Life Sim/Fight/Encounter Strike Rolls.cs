@@ -12,6 +12,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public enum Stages
         {
             StartAction,
+            ActInZones,
             OfferWatcherReactions,
             OfferBeforeRollReactions,
             RollAttack,
@@ -34,6 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private EncounterAttackReactionOffer HitReactionOffer;
         private EncounterAttackReactionOffer AfterRollReactionOffer;
         private Stages Stage;
+        private EncounterZoneActStart ZoneActStart;
         // Null when the attack doesn't fail, or when the attacker has no reaction for it.
         private DefensiveRollChoice OwnReroll;
         private DefensiveRollChoice DefensiveRoll;
@@ -74,6 +76,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 if (StrikeAction.IsWasted)
+                {
+                    IsStrikeLost = true;
+                    IsComplete = true;
+                    return;
+                }
+
+                ZoneActStart = new EncounterZoneActStart(Fight, Context.Attacker, LifeSimRequirement.SpellZoneStrikeStartRequirementName);
+                Stage = Stages.ActInZones;
+            }
+
+            if (Stage == Stages.ActInZones)
+            {
+                ZoneActStart.PlayStages();
+                if (!ZoneActStart.IsComplete)
+                {
+                    return;
+                }
+
+                if (ZoneActStart.StopsAct())
                 {
                     IsStrikeLost = true;
                     IsComplete = true;

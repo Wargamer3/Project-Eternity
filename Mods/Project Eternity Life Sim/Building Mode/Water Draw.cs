@@ -15,6 +15,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static GraphicsDevice WaterDevice;
         static Effect Effect;
         static bool Failed;
+        // The surface keeps its place on the screen but its depth is taken at this share of its distance, so what lies level with it does not flicker
+        // through, and what stands in front of it still hides it however far they are.
+        const float DepthShare = 0.998f;
         static DepthStencilState CoverDepth;
         static RasterizerState CoverRaster;
         static readonly Vector4[] RingUpload;
@@ -95,7 +98,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Effect.Parameters["World"].SetValue(World);
-            Effect.Parameters["WorldViewProj"].SetValue(World * View * Projection);
+            Effect.Parameters["WorldViewProj"].SetValue(World * View * Matrix.CreateScale(DepthShare) * Projection);
             Effect.Parameters["EyePosition"].SetValue(Matrix.Invert(View).Translation);
             if (Effect.Parameters["PatternOrigin"] != null)
             {
@@ -354,7 +357,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CoverDepth.DepthBufferFunction = CompareFunction.Less;
             CoverRaster = new RasterizerState();
             CoverRaster.CullMode = CullMode.None;
-            CoverRaster.DepthBias = -0.0002f;
         }
 
         public static void Warm(GraphicsDevice Device, ContentManager Content)

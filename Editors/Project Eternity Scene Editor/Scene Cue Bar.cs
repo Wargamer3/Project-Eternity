@@ -8,7 +8,7 @@ namespace ProjectEternity.Editors.SceneEditor
     public sealed class SceneCueBar
     {
         public readonly SceneLastingCue Cue;
-        public readonly Rectangle Bounds;
+        public Rectangle Bounds;
         // Whether the cue starts on this row, and not on one before.
         public readonly bool HoldsStart;
         // Whether it stands above boxes the shown path can't go through.

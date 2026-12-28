@@ -152,11 +152,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public readonly GltfAuthoredLod Detail;
             public readonly Matrix NodePose;
             public readonly SurfaceLevel[] ArrayLevels;
+            // How the group turns. Null for a group that stays still, which is nearly all of them.
+            public readonly TurningSurface Turning;
 
-            public SurfaceGroup(GltfAuthoredLod Detail, Matrix NodePose)
+            public SurfaceGroup(GltfAuthoredLod Detail, Matrix NodePose, TurningSurface Turning)
             {
                 this.Detail = Detail;
                 this.NodePose = NodePose;
+                this.Turning = Turning;
                 int Count = 1;
                 if (Detail != null)
                 {
@@ -589,6 +592,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                         continue;
                     }
+
+                    if (Group.Turning != null)
+                    {
+                        SetSurfacePose(Group.Turning.GetTurn(GetMotionSeconds(Device)) * SurfaceWorld);
+                    }
+
                     for (int M = Level.FirstMaterial; M < Level.FirstMaterial + Level.MaterialCount; M++)
                     {
                         MaterialRange SurfaceMaterial = Part.Mesh.ListMaterials[M];
@@ -623,8 +632,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             FarCounts.Triangles += SurfaceMaterial.Count;
                         }
                     }
+
+                    if (Group.Turning != null)
+                    {
+                        SetSurfacePose(SurfaceWorld);
+                    }
                 }
             }
+        }
+
+        // The clock of the placed models near the eye, so a mill does not jump when its own model replaces its distant copy.
+        static double GetMotionSeconds(GraphicsDevice Device)
+        {
+            return LifeSimRenderResources.Get(Device).TavernEffects.Seconds;
         }
 
 
@@ -962,7 +982,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         foreach (SurfaceGroup Group in Part.ListDrawnGroups)
                         {
                             SurfaceLevel Level = Group.GetLevel(SurfaceWorld, View, Projection);
-                            if (Level == null || Level.Triangles == 0)
+                            if (Level == null || Level.Triangles == 0 || Group.Turning != null)
                             {
                                 continue;
                             }
@@ -998,10 +1018,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, FirstIndex, Triangles);
                         }
                     }
+
+                    DrawTurningDepth(Device, Depth, Part, SurfaceWorld * View * Projection);
                 }
                 else
                 {
                     DrawBuffer(Device, Depth, Part.Mesh.Vertices);
+                }
+            }
+        }
+
+        // Draws the turning groups of the model whose buffers are bound, each in its own place of the moment.
+        static void DrawTurningDepth(GraphicsDevice Device, Effect Depth, ModelDraw Part, Matrix SurfaceWorldViewProjection)
+        {
+            foreach (SurfaceGroup Group in Part.ListDrawnGroups)
+            {
+                if (Group.Turning == null)
+                {
+                    continue;
+                }
+
+                Depth.Parameters["WorldViewProj"].SetValue(Group.Turning.GetTurn(GetMotionSeconds(Device)) * SurfaceWorldViewProjection);
+                foreach (EffectPass DepthPass in Depth.CurrentTechnique.Passes)
+                {
+                    DepthPass.Apply();
+                    Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, Group.ArrayLevels[0].FirstIndex, Group.ArrayLevels[0].Triangles);
                 }
             }
         }
@@ -1059,6 +1100,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Whether one of the proxy's merged meshes holds the group's opaque surfaces.
         static bool IsMergedPart(ModelDraw Part, SurfaceGroup Group)
         {
+            if (Group.Turning != null)
+            {
+                return false;
+            }
+
             if (Group.Detail == null)
             {
                 return Part.Merged;
@@ -1092,7 +1138,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Merges the opaque surfaces of the proxy's models without detail levels into one mesh in the structure's space. The roads follow
-        // the ground and the surfaces with detail levels change with distance, so they keep their own draws.
+        // the ground, the surfaces with detail levels change with distance, and the turning ones move, so they keep their own draws.
         static void BuildMergedSurface(GraphicsDevice Device, Proxy Made)
         {
             List<TownMergedVertex> ListMergedVertex = new List<TownMergedVertex>();
@@ -1115,7 +1161,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 foreach (SurfaceGroup Group in Part.Mesh.ListGroups)
                 {
                     SurfaceLevel Level = Group.ArrayLevels[0];
-                    if (Group.Detail != null || Level == null)
+                    if (Group.Detail != null || Group.Turning != null || Level == null)
                     {
                         continue;
                     }
@@ -1644,13 +1690,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Detail = null;
                 }
+                SharpGLTF.Schema2.AnimationChannel TurningChannel = TurningSurface.GetChannel(Root, BaseNode);
+                if (Detail == null && TurningChannel != null)
+                {
+                    ListGroups.Add(ReadTurningGroup(BaseNode, TurningChannel, DicWorldTextures, DicFlowByMaterial, ListSurface, ListIndices, ListMaterials,
+                        ref Minimum, ref Maximum));
+                    continue;
+                }
                 if (Detail == null)
                 {
                     AppendGltfNode(BaseNode, BaseNode.WorldMatrix, DicWorldTextures, DicFlowByMaterial, ListSurface, ListFixedIndices, ListFixedMaterials, true, ref Minimum, ref Maximum);
                     continue;
                 }
 
-                SurfaceGroup Group = new SurfaceGroup(Detail, BaseNode.WorldMatrix);
+                SurfaceGroup Group = new SurfaceGroup(Detail, BaseNode.WorldMatrix, null);
                 ListGroups.Add(Group);
                 for (int L = 0; L < Group.ArrayLevels.Length; L++)
                 {
@@ -1676,7 +1729,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<MaterialRange> ListFlowingMaterials = TakeFlowingMaterials(ListFixedMaterials);
             if (ListFixedMaterials.Count > 0)
             {
-                SurfaceGroup FixedGroup = new SurfaceGroup(null, Matrix.Identity);
+                SurfaceGroup FixedGroup = new SurfaceGroup(null, Matrix.Identity, null);
                 FixedGroup.ArrayLevels[0] = AppendMergedMaterials(ListFixedIndices, ListFixedMaterials, ListIndices, ListMaterials);
                 ListGroups.Add(FixedGroup);
             }
@@ -1691,6 +1744,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             return new ModelMesh { ArraySurface = ListSurface.ToArray(), Indices = ListIndices.ToArray(), ListMaterials = ListMaterials, ListFlowingMaterials = ListFlowingMaterials, ListGroups = ListGroups,
                 Bounds = new BoundingBox(Minimum, Maximum) };
+        }
+
+        // Reads the mesh of a turning node as a group of its own. The bounds hold it whichever way it has turned.
+        static SurfaceGroup ReadTurningGroup(SharpGLTF.Schema2.Node TurningNode, SharpGLTF.Schema2.AnimationChannel TurningChannel,
+            Dictionary<string, TownTexture> DicWorldTextures, Dictionary<int, GltfUvAnimation> DicFlowByMaterial,
+            List<VertexPositionColorNormalTexture> ListSurface, List<int> ListIndices, List<MaterialRange> ListMaterials, ref Vector3 Minimum, ref Vector3 Maximum)
+        {
+            double Duration = TurningChannel.LogicalParent.Duration;
+            SurfaceGroup Group = new SurfaceGroup(null, TurningNode.WorldMatrix, new TurningSurface(TurningNode, TurningChannel, Duration));
+            SurfaceLevel Level = new SurfaceLevel { FirstIndex = ListIndices.Count, FirstMaterial = ListMaterials.Count };
+            int FirstPoint = ListSurface.Count;
+            AppendGltfNode(TurningNode, TurningNode.WorldMatrix, DicWorldTextures, DicFlowByMaterial, ListSurface, ListIndices, ListMaterials, true, ref Minimum, ref Maximum);
+            Level.MaterialCount = ListMaterials.Count - Level.FirstMaterial;
+            Level.Triangles = (ListIndices.Count - Level.FirstIndex) / 3;
+            Group.ArrayLevels[0] = Level;
+
+            Vector3 Pivot = TurningNode.WorldMatrix.Translation;
+            float Reach = 0f;
+            for (int P = FirstPoint; P < ListSurface.Count; P++)
+            {
+                Reach = Math.Max(Reach, Vector3.Distance(ListSurface[P].Position, Pivot));
+            }
+
+            Minimum = Vector3.Min(Minimum, Pivot - new Vector3(Reach));
+            Maximum = Vector3.Max(Maximum, Pivot + new Vector3(Reach));
+            return Group;
         }
 
         // Removes the surfaces with a moving texture from the list and returns them.

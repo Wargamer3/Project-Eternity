@@ -382,23 +382,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The character lamp reads the normal before the world rotation, and its W keeps the texture from blowing out.
         public static ModelLight CharacterLight(Matrix World)
         {
-            if (DungeonGlow.Indoor)
-            {
-                Vector3 Ambient = new Vector3(0.3f);
-                Vector3 Color = new Vector3(0.75f);
-                if (DungeonGlow.Dark)
-                {
-                    Ambient = new Vector3(0.055f, 0.048f, 0.04f);
-                    Color = Vector3.Zero;
-                }
-                return new ModelLight
-                {
-                    Ambient = Ambient,
-                    Direction = new Vector4(0, 1, 0, 1),
-                    Color = Color,
-                };
-            }
-        
             Vector3 Toward = KeyDirection;
             if (World.Determinant() != 0f)
             {

@@ -73,7 +73,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void ReadWorld(float WorldX, float WorldZ, float FeetHeight)
         {
-            if (WorldStream.DungeonPlaces.GetPlaceAt(new Vector2(WorldX, WorldZ)) != null)
+            if (WorldStream.DungeonPlaces.GetHallsAt(new Vector2(WorldX, WorldZ)) != null)
             {
                 ListGroundTerrain.Add(Terrains.Underground);
                 return;

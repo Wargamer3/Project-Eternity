@@ -194,7 +194,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private bool IsInDungeon()
         {
-            return WorldStream.DungeonPlaces.GetPlaceOf(Character) != null;
+            return WorldStream.DungeonPlaces.GetHallsOf(Character) != null;
         }
 
         // How far the view can go back from what it looks at, that much higher than the player asks.

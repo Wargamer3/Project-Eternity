@@ -214,6 +214,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ReplacementArmor;
         }
 
+        // True when a reaction has the attacker roll the attack twice and keep the better result.
+        public bool GivesFortune()
+        {
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                if (UsedReaction.GivesFortune)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when a reaction has the attack ignore its circumstance penalties and the flat check against its target.
+        public bool IgnoresHindrances()
+        {
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                if (UsedReaction.IgnoresHindrances)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // True when a reaction has the attacker roll the attack twice and keep the worse result.
         public bool ImposesMisfortune()
         {

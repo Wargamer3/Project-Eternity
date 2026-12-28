@@ -93,9 +93,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Weapon FormWeapon = FormAttack.CreateWeapon();
-            FormWeapon.Damage = DiceCount + "d" + Dice.Faces + "+" + (Dice.Bonus + Form.DamageBonus);
-            FormWeapon.FarRange = Math.Max(FormWeapon.FarRange, Form.ReachFeet * PracticeMath.FeetToMeters);
-            FormWeapon.NearRange = FormWeapon.FarRange;
+            int DamageBonus = Form.DamageBonus;
+            if (FormAttack.RangeFeet > 0)
+            {
+                DamageBonus = FormAttack.RangedDamageBonus;
+            }
+            else
+            {
+                FormWeapon.FarRange = Math.Max(FormWeapon.FarRange, Form.ReachFeet * PracticeMath.FeetToMeters);
+                FormWeapon.NearRange = FormWeapon.FarRange;
+            }
+
+            FormWeapon.Damage = DiceCount + "d" + Dice.Faces + "+" + (Dice.Bonus + DamageBonus);
             FormWeapon.HasPrintedAttackBonus = true;
             FormWeapon.PrintedAttackBonus = AttackModifier;
             return FormWeapon;

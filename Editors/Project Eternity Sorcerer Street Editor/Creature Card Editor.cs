@@ -45,7 +45,8 @@ namespace ProjectEternity.Editors.CardEditor
             this.FilePath = FilePath;
             if (!File.Exists(FilePath))
             {
-                string CardPath = FilePath.Substring(0, FilePath.Length - 4).Substring(39);
+                string AssetPath = GetAssetPath(FilePath);
+                string CardPath = AssetPath.Substring(AssetPath.IndexOf('/', "Sorcerer Street/".Length) + 1);
                 txtBoardModel.Text = "Sorcerer Street/Models/Creatures/" + CardPath + "/" + Path.GetFileName(CardPath);
                 FileStream fs = File.Create(FilePath);
                 fs.Close();
@@ -60,9 +61,15 @@ namespace ProjectEternity.Editors.CardEditor
             EditorInfo[] Info = new EditorInfo[]
             {
                 new EditorInfo(new string[] { EditorHelper.GUIRootPathSorcererStreetCardsCreatures, EditorHelper.GUIRootPathSorcererStreetCards }, "Sorcerer Street/Creature Cards/", new string[] { ".pec" }, typeof(CreatureCardEditor)),
+                new EditorInfo(new string[] { EditorHelper.GUIRootPathSorcererStreetCardsRaisedCreatures }, "Sorcerer Street/Raised Creatures/", new string[] { ".pec" }, typeof(CreatureCardEditor)),
             };
 
             return Info;
+        }
+
+        private static string GetAssetPath(string CardFilePath)
+        {
+            return Path.ChangeExtension(Path.GetRelativePath("Content", CardFilePath), null).Replace('\\', '/');
         }
 
         public void SaveItem(string ItemPath, string ItemName, bool ForceOverwrite = false)
@@ -245,8 +252,9 @@ namespace ProjectEternity.Editors.CardEditor
 
         private void LoadCard(string UnitPath)
         {
-            Name = UnitPath.Substring(0, UnitPath.Length - 4).Substring(39);
-            CreatureCard LoadedCard = new CreatureCard(Name, null, BaseSkillRequirement.DicDefaultRequirement, BaseEffect.DicDefaultEffect, AutomaticSkillTargetType.DicDefaultTarget, Core.Skill.ManualSkillTarget.DicDefaultTarget);
+            string AssetPath = GetAssetPath(UnitPath);
+            Name = AssetPath.Substring(AssetPath.IndexOf('/', "Sorcerer Street/".Length) + 1);
+            CreatureCard LoadedCard = new CreatureCard(Name, AssetPath, null, BaseSkillRequirement.DicDefaultRequirement, BaseEffect.DicDefaultEffect, AutomaticSkillTargetType.DicDefaultTarget, Core.Skill.ManualSkillTarget.DicDefaultTarget);
             TerritoryAnimationSettings = LoadedCard.TerritoryAnimationSettings;
             AdditionalSpells.Clear();
             AdditionalSpellAnimations.Clear();

@@ -5,8 +5,8 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Chooses how the houses near the camera and the shown dungeon floor bake their light: the fast bake that runs on its own,
-    // the traced ones with soft shadows and bounced light, or Max, which adds path-traced lightmaps to the models of the houses and the dungeon,
+    // Chooses how the houses near the camera, the rooms of a dungeon included, bake their light: the fast bake that runs on its own,
+    // the traced ones with soft shadows and bounced light, or Max, which adds path-traced lightmaps to the models of the houses,
     // and ground maps to the loaded chunks.
     public class ActionPanelBakeLighting : ActionPanelLifeSimPlayer
     {
@@ -49,7 +49,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override string ToString()
         {
             LifeSimRenderResources Resources = LifeSimRenderResources.Get(GameScreen.GraphicsDevice);
-            if (Resources.HouseLight.IsTracing() || Resources.DungeonLight.IsTracing() || Resources.GroundMaps.IsTracing())
+            if (Resources.HouseLight.IsTracing() || Resources.GroundMaps.IsTracing())
             {
                 return "Bake Lighting (tracing)";
             }
@@ -86,7 +86,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Settings != null)
             {
                 Resources.HouseLight.RequestQuality(Settings);
-                Resources.DungeonLight.RequestQuality(Settings);
                 if (Settings == LightTraceSettings.Max)
                 {
                     Resources.GroundMaps.Request();
@@ -95,7 +94,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else
             {
                 Resources.HouseLight.RequestFast();
-                Resources.DungeonLight.RequestFast();
                 Resources.GroundMaps.RequestFast();
             }
 
@@ -123,7 +121,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Settings == LightTraceSettings.Max)
             {
-                return "Max: Ultra, plus path-traced lightmaps on house and dungeon models and the ground";
+                return "Max: Ultra, plus path-traced lightmaps on house models and the ground";
             }
 
             if (Settings == LightTraceSettings.Ultra)

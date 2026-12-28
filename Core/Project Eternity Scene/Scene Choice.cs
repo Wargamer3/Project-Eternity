@@ -26,12 +26,25 @@ namespace ProjectEternity.Core.Scene
             ListAnswer = Dialogue.ListAnswer;
         }
 
+        /// <summary>
+        /// A QTE that another one of its group comes after: it only counts for that one, and shows nothing itself.
+        /// </summary>
+        public static SceneChoice CreateUndecided(SceneButtonPrompt Prompt, int SceneLength)
+        {
+            return new SceneChoice(Prompt, SceneLength, new List<SceneAnswer>());
+        }
+
         public SceneChoice(SceneButtonPrompt Prompt, int SceneLength)
+            : this(Prompt, SceneLength, Prompt.ListAnswer)
+        {
+        }
+
+        private SceneChoice(SceneButtonPrompt Prompt, int SceneLength, List<SceneAnswer> ListAnswer)
         {
             this.Prompt = Prompt;
             Frame = Math.Min(Prompt.Frame + Math.Max(1, Prompt.Duration), SceneLength) - 1;
             AskedFrame = Prompt.Frame;
-            ListAnswer = Prompt.ListAnswer;
+            this.ListAnswer = ListAnswer;
         }
 
         /// <summary>

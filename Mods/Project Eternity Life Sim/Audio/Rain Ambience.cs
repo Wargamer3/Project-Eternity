@@ -54,7 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListRainLoop.Add(new AmbienceLoop(WantedPath, SoundCache.TakeSound(WantedPath)));
             }
 
-            float Level = RainVolume * Math.Min(1f, Strength / FadeInStrength) * Openness;
+            float Level = RainVolume * Math.Min(1f, Strength / FadeInStrength) * Openness * SoundOptions.AmbiencePercent / 100f;
             for (int R = ListRainLoop.Count - 1; R >= 0; R--)
             {
                 AmbienceLoop RainLoop = ListRainLoop[R];
