@@ -33,7 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal bool Build()
         {
-            if (!Room.BuildStructure(false)
+            if (!Room.BuildStructure()
                 || !Room.AddFurniture("Tavern Barrel", 2.28f, -1.72f, 0f)
                 || !Room.AddFurniture("Tavern Barrel", 1.63f, -1.43f, 0f)
                 || !Room.AddFurniture("Tavern Sack", 2.44f, 1.71f, 0.12f)

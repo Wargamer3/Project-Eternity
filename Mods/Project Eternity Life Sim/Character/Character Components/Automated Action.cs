@@ -44,6 +44,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
+        // The step is done as fast as its owner can, as a walk that becomes a run.
+        public virtual void Hurry()
+        {
+        }
+
         public abstract void OnStarted();
 
         public abstract void OnCancel();

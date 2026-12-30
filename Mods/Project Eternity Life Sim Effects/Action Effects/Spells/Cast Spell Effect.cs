@@ -45,6 +45,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private CastableSpell CreateAICastableSpell()
         {
             CastableSpell SpellToCast = CreateCastableSpell();
+            if (SpellToCast.GetDuplication() != null)
+            {
+                return DuplicatedSpellAI.GetBestDuplicateAI(Params, SpellToCast);
+            }
+
             if (SpellToCast.CanAmp())
             {
                 SpellToCast = SpellToCast.CreateAmped();
@@ -84,7 +89,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private static bool CanTravel(CastableSpell SpellToCast)
         {
             int DistanceFeet = SpellToCast.GetTravelDistanceFeet();
-            return DistanceFeet > 0 && SpellToCast.CanCast() && SpellToCast.CanBeginCasting() && WorldTravel.GetTownsWithin(SpellToCast.SpellUser, DistanceFeet).Count > 0;
+            return DistanceFeet > 0 && SpellToCast.CanCast() && SpellToCast.CanBeginCasting() && SpellToCast.CanSetOut() && WorldTravel.GetTownsWithin(SpellToCast.SpellUser, DistanceFeet).Count > 0;
         }
 
         public override void ActivateFromMenu(CharacterCapability Capability)
@@ -105,161 +110,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            int ActionCost = SpellUser.Combat.GetDiscountedActionCost(Capability);
-            if (SpellToCast.NeedsDestination())
-            {
-                Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterSpellDestination(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
-                    Encounter, SpellUser, Capability, SpellToCast, ActionCost));
-                return;
-            }
-
-            // A barrier with options, as the metal of a wall, is placed once its option is chosen (ActionPanelOverworldEncounterSpellCastChoice).
-            if (SpellToCast.NeedsPlacement() && SpellToCast.GetCastChoices().Count == 0)
-            {
-                Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterSpellBarrier(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
-                    Encounter, SpellUser, Capability, SpellToCast, ActionCost));
-                return;
-            }
-
-            List<CastableSpell> ListWayCast = SpellToCast.CreateForEachWay();
-            List<string> ListCastChoice = SpellToCast.GetCastChoices();
-            List<int> ListActionsSpent = GetActionsSpentChoices(Capability, SpellToCast);
-            bool CanAmp = SpellToCast.CanAmp();
-            if (ListWayCast.Count == 1 && ListCastChoice.Count == 0 && ListActionsSpent.Count == 1 && !CanAmp && !SpellToCast.CanCastAtGuessedSpace(ListActionsSpent[0])
-                && !CanCastAtSection(Encounter, SpellToCast, ListActionsSpent[0]))
-            {
-                Params.User.ActionHolder.AddToPanelListAndSelect(ActionPanelOverworldEncounterSpellTargets.CreateTargetPanel(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
-                    Encounter, SpellUser, Capability, SpellToCast, ListActionsSpent[0], ActionCost));
-                return;
-            }
-
-            string Prompt = Capability.Name + "    Choose an option";
-            if (ListActionsSpent.Count > 1 || ListWayCast.Count > 1)
-            {
-                Prompt = Capability.Name + "    Choose how to cast it";
-            }
-
-            bool HasOptions = ListCastChoice.Count > 0;
-            if (!HasOptions)
-            {
-                ListCastChoice.Add(string.Empty);
-            }
-
-            // The actions the spell is cast with cost its user as many, less what makes the cast quicker.
-            int Discount = Capability.ActionCost - ActionCost;
-            List<ActionPanel> ListChoicePanel = new List<ActionPanel>();
-            foreach (CastableSpell WayCast in ListWayCast)
-            {
-                foreach (int ActionsSpent in ListActionsSpent)
-                {
-                    List<string> ListOfferedChoice = WayCast.GetCastChoices(ActionsSpent);
-                    if (ListOfferedChoice.Count == 0 && !HasOptions)
-                    {
-                        ListOfferedChoice.Add(string.Empty);
-                    }
-
-                    foreach (string CastChoice in ListOfferedChoice)
-                    {
-                        ListChoicePanel.Add(new ActionPanelOverworldEncounterSpellCastChoice(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Encounter, SpellUser,
-                            Capability, WayCast.CreateWithChoice(CastChoice), ActionsSpent, ActionsSpent - Discount));
-                    }
-                }
-            }
-
-            AddGuessedSpaceChoices(ListChoicePanel, Encounter, Capability, SpellToCast, ListActionsSpent, ListCastChoice, Discount);
-            AddSectionChoices(ListChoicePanel, Encounter, Capability, SpellToCast, ListActionsSpent, ListCastChoice, Discount);
-
-            // The amp may offer its own options, such as the size of an amped cone.
-            if (CanAmp)
-            {
-                CastableSpell AmpedSpell = SpellToCast.CreateAmped();
-                List<string> ListAmpedChoice = AmpedSpell.GetCastChoices();
-                if (ListAmpedChoice.Count == 0)
-                {
-                    ListAmpedChoice.Add(string.Empty);
-                }
-
-                foreach (int ActionsSpent in ListActionsSpent)
-                {
-                    foreach (string CastChoice in ListAmpedChoice)
-                    {
-                        ListChoicePanel.Add(new ActionPanelOverworldEncounterSpellCastChoice(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Encounter, SpellUser,
-                            Capability, AmpedSpell.CreateWithChoice(CastChoice), ActionsSpent, ActionsSpent - Discount));
-                    }
-                }
-
-                AddGuessedSpaceChoices(ListChoicePanel, Encounter, Capability, AmpedSpell, ListActionsSpent, ListAmpedChoice, Discount);
-            }
-
-            Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterChoice(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
-                Encounter, SpellUser, Prompt, ListChoicePanel));
-        }
-
-        // A line for each way to cast a spell attack at one creature at a guessed space instead, for a creature its user can't detect.
-        private void AddGuessedSpaceChoices(List<ActionPanel> ListChoicePanel, OverworldEncounter Encounter, CharacterCapability Capability, CastableSpell SpellToCast,
-            List<int> ListActionsSpent, List<string> ListCastChoice, int Discount)
-        {
-            foreach (int ActionsSpent in ListActionsSpent)
-            {
-                foreach (string CastChoice in ListCastChoice)
-                {
-                    CastableSpell ChosenSpell = SpellToCast.CreateWithChoice(CastChoice);
-                    if (ChosenSpell.CanCastAtGuessedSpace(ActionsSpent))
-                    {
-                        ListChoicePanel.Add(new ActionPanelOverworldEncounterSpellSpace(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Encounter, Params.Owner,
-                            Capability, ChosenSpell, ActionsSpent, ActionsSpent - Discount));
-                    }
-                }
-            }
-        }
-
-        // A spell that can target an object can be cast at a section of a spell's barrier in its reach, as a wall of force to disintegrate.
-        private void AddSectionChoices(List<ActionPanel> ListChoicePanel, OverworldEncounter Encounter, CharacterCapability Capability, CastableSpell SpellToCast,
-            List<int> ListActionsSpent, List<string> ListCastChoice, int Discount)
-        {
-            foreach (int ActionsSpent in ListActionsSpent)
-            {
-                foreach (string CastChoice in ListCastChoice)
-                {
-                    CastableSpell ChosenSpell = SpellToCast.CreateWithChoice(CastChoice);
-                    if (CanCastAtSection(Encounter, ChosenSpell, ActionsSpent))
-                    {
-                        ListChoicePanel.Add(new ActionPanelOverworldEncounterSpellSection(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Encounter, Params.Owner,
-                            Capability, ChosenSpell, ActionsSpent, ActionsSpent - Discount));
-                    }
-                }
-            }
-        }
-
-        private bool CanCastAtSection(OverworldEncounter Encounter, CastableSpell SpellToCast, int ActionsSpent)
-        {
-            return SpellToCast.CanTargetBarrierSection(ActionsSpent) && BarrierSpellCast.GetTargets(Encounter.Fight, SpellToCast, ActionsSpent).Count > 0;
-        }
-
-        // The numbers of actions the spell can be cast with: those of the spell its skills do something with and its user has left to pay, from the capability's.
-        private List<int> GetActionsSpentChoices(CharacterCapability Capability, CastableSpell SpellToCast)
-        {
-            PlayerCharacter SpellUser = Params.Owner;
-            int Discount = Capability.ActionCost - SpellUser.Combat.GetDiscountedActionCost(Capability);
-            List<int> ListActionsSpent = new List<int>();
-            ListActionsSpent.Add(Capability.ActionCost);
-            for (int A = LoadedSpell.MinActions; A <= LoadedSpell.MaxActions; A++)
-            {
-                if (A != Capability.ActionCost && A - Discount <= SpellUser.Combat.ActionsLeft && SpellToCast.CanCastWithActions(A))
-                {
-                    ListActionsSpent.Add(A);
-                }
-            }
-
-            ListActionsSpent.Sort();
-            return ListActionsSpent;
+            new SpellCastMenu(Params.User, Params.RootMapContainer, Encounter, SpellUser, Capability).Open(SpellToCast);
         }
 
         // The AI casts a spell with a choice of actions with those it expects the most from, the fewest for as much, as a heal that gives one ally more with 2 actions than with 3.
         // It casts one it can't estimate with as many as it can: more actions make the spell stronger.
         private int GetAIActionsSpent(CharacterCapability Capability, CastableSpell SpellToCast)
         {
-            List<int> ListActionsSpent = GetActionsSpentChoices(Capability, SpellToCast);
+            List<int> ListActionsSpent = SpellCastMenu.GetActionsSpentChoices(Params.Owner, Capability, SpellToCast);
             int BestActions = ListActionsSpent[ListActionsSpent.Count - 1];
             if (ListActionsSpent.Count == 1)
             {
@@ -310,7 +168,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int ActionsSpent = GetAIActionsSpent(Capability, SpellToCast);
-            int ActionCost = ActionsSpent - Capability.ActionCost + Params.Owner.Combat.GetDiscountedActionCost(Capability);
+            int ActionCost = Params.Owner.Combat.GetDiscountedActionCost(Capability);
+            // A duplicate costs the actions of the spell that duplicates it.
+            if (SpellToCast.Part == null)
+            {
+                ActionCost += ActionsSpent - Capability.ActionCost;
+            }
+
             EncounterManeuverAI.QueueAIManeuverAt(Params, new CastSpellManeuver(SpellToCast, ActionsSpent), SpellAimAI.GetTargetAI(Params, SpellToCast, ActionsSpent), ActionCost);
         }
 

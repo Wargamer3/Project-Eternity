@@ -23,11 +23,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Opens the list of the ways to cast the spell. A single way goes on to its targets at once, unless the prompt has something to warn about.
         public static void OpenCastWays(PlayerOverseer Owner, NavMapGameManager MapManager, string Prompt, bool HasWarning, List<OutsideSpellCast> ListCastWay)
         {
-            List<ActionPanel> ListWayPanel = new List<ActionPanel>();
+            SpellChoiceGroups WayGroups = new SpellChoiceGroups();
             foreach (OutsideSpellCast CastWay in ListCastWay)
             {
-                ListWayPanel.Add(new ActionPanelSpellCastOutsideEncounter(Owner, MapManager, Owner.ActionHolder, CastWay));
+                WayGroups.Add(CastChoiceText.GetGroup(CastWay.SpellToCast.Choice), new ActionPanelSpellCastOutsideEncounter(Owner, MapManager, Owner.ActionHolder, CastWay));
             }
+
+            List<ActionPanel> ListWayPanel = WayGroups.CreateOutsideLines(Owner, MapManager);
 
             if (ListWayPanel.Count == 1 && !HasWarning)
             {
@@ -77,10 +79,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             CastableSpell SpellToCast = CastWay.SpellToCast;
             string Line = SpellToCast.CastSpell.Name;
-            // A choice that is a path, such as an item, shows its name.
             if (SpellToCast.Choice.Length > 0)
             {
-                Line = System.IO.Path.GetFileName(SpellToCast.Choice);
+                Line = CastChoiceText.GetShownOption(SpellToCast.Choice);
             }
 
             if (SpellToCast.Amped)

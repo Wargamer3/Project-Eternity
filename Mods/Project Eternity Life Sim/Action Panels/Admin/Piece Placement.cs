@@ -94,7 +94,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal bool LoadAsset(string AssetName, bool LinkOnDrop, SceneGroup Group, out string Hint)
         {
             Begin(AssetName, 0f);
-            bool IsHouse = Name == CatalogLayout.Cottage || Name == CatalogLayout.Tavern;
+            bool IsHouse = CatalogLayout.IsHouse(Name);
             bool IsGroup = Name.StartsWith(CatalogLayout.Prefix, StringComparison.Ordinal);
             if (LinkOnDrop && (IsHouse || IsGroup))
             {
@@ -135,22 +135,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            if (Name == CatalogLayout.Cottage)
+            if (IsHouse)
             {
-                CottageLayout House = new CottageLayout(true);
-                if (House.Build())
+                BuildResult House = new BuildResult();
+                if (CatalogLayout.AddHouse(Name, House))
                 {
-                    ListHouseBuildings = House.Buildings;
-                    ListHouseFurniture = House.Furniture;
-                }
-            }
-            else if (Name == CatalogLayout.Tavern)
-            {
-                TavernLayout House = new TavernLayout();
-                if (House.Build())
-                {
-                    ListHouseBuildings = House.Buildings;
-                    ListHouseFurniture = House.Furniture;
+                    ListHouseBuildings = House.AddBuilding;
+                    ListHouseFurniture = House.AddFurniture;
                 }
             }
             if (IsHouse && ListHouseBuildings == null)

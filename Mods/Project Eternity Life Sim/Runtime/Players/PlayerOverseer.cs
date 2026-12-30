@@ -54,8 +54,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         bool EncounterNoticeShown;
         double EncounterNoticeRemaining;
         bool InLocalEncounter;
-        private string CharacterSaveMessage = string.Empty;
-        private double CharacterSaveMessageRemaining;
+        // The line shown for a few seconds at the bottom of the player's view.
+        private string ShownMessage = string.Empty;
+        private double ShownMessageRemaining;
         private string PendingCharacterSavePartyId;
         private bool ReportPendingCharacterSave;
 
@@ -719,6 +720,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // T, or the pad's left shoulder while the character crouches, sits it on the ground, then lays it on its back.
+        public bool RestPressed(KeyboardState Held)
+        {
+            if (ActiveInputManager != _deviceInput)
+            {
+                return false;
+            }
+
+            if (KeyPressed(Keys.T, Held))
+            {
+                return true;
+            }
+
+            foreach (GamepadInput Pad in Pads)
+            {
+                if (Pad.TakeCoverPressed() && Pad.CrouchHeld())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // F, or the pad's left shoulder, takes cover behind a wall and leaves it.
         public bool TakeCoverPressed(KeyboardState Held)
         {
@@ -734,7 +759,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (GamepadInput Pad in Pads)
             {
-                if (Pad.TakeCoverPressed())
+                if (Pad.TakeCoverPressed() && !Pad.CrouchHeld())
                 {
                     return true;
                 }
@@ -997,7 +1022,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void Update(GameTime gameTime)
         {
             UpdateEncounterNotice(MapManager.Encounters.GetFollowedEncounter(this), gameTime.ElapsedGameTime.TotalSeconds);
-            CharacterSaveMessageRemaining = Math.Max(0d, CharacterSaveMessageRemaining - gameTime.ElapsedGameTime.TotalSeconds);
+            ShownMessageRemaining = Math.Max(0d, ShownMessageRemaining - gameTime.ElapsedGameTime.TotalSeconds);
             if (KeyPressed(Keys.F9))
             {
                 MapManager.ShowColliders = !MapManager.ShowColliders;
@@ -1262,10 +1287,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return string.Empty;
         }
 
-        internal void ReportCharacterSave(string Message)
+        public void ShowMessage(string Message)
         {
-            CharacterSaveMessage = Message;
-            CharacterSaveMessageRemaining = 4d;
+            ShownMessage = Message;
+            ShownMessageRemaining = 4d;
         }
 
         public void Draw(CustomSpriteBatch g)
@@ -1310,9 +1335,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LocalPane.Y = 0;
                 SpeechBubbles.Draw(g, MapManager.fntMenuText, LocalPane, Camera.View, Camera.Projection, Camera.LookAtTarget);
             }
-            if (CharacterSaveMessageRemaining > 0d)
+            if (ShownMessageRemaining > 0d)
             {
-                TextHelper.DrawText(g, CharacterSaveMessage, new Vector2(40, g.GraphicsDevice.Viewport.Height - 76), Color.White);
+                TextHelper.DrawText(g, ShownMessage, new Vector2(40, g.GraphicsDevice.Viewport.Height - 76), Color.White);
             }
 
             DrawWorldCursor(g);

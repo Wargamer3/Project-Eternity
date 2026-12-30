@@ -9,7 +9,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly int ReachBonusFeet;
 
         public WeaponDisarmManeuver(string DisarmTraitPath, int ReachBonusFeet)
-            : base(true, false, false, false, ManeuverMotion.Disarm)
+            : base(true, false, false, false, ManeuverNames.Disarm)
         {
             this.DisarmTraitPath = DisarmTraitPath;
             this.ReachBonusFeet = ReachBonusFeet;

@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private string _AttackName = "Jaws";
         private string _DamageDice = "2d8";
         private string _DamageType = "Piercing";
+        private string _TechniqueName = WeaponTechnique.BareHandsName;
         private string _TraitPaths = "";
         private int _ReachFeet = 0;
 
@@ -34,6 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _DamageType = BR.ReadString();
             _TraitPaths = BR.ReadString();
             _ReachFeet = BR.ReadInt32();
+            _TechniqueName = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -43,6 +45,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_DamageType);
             BW.Write(_TraitPaths);
             BW.Write(_ReachFeet);
+            BW.Write(_TechniqueName);
         }
 
         public override bool CanActivate()
@@ -59,7 +62,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             List<string> ListTraitPath = new List<string>(_TraitPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
-            LastingSpell.Form.ListAttack.Add(new SpellUnarmedAttack(_AttackName, _DamageDice, _DamageType, Weapon.WeaponGroups.Brawling, ListTraitPath, _ReachFeet));
+            SpellUnarmedAttack FormAttack = new SpellUnarmedAttack(_AttackName, _DamageDice, _DamageType, Weapon.WeaponGroups.Brawling, ListTraitPath, _ReachFeet);
+            FormAttack.TechniqueName = _TechniqueName;
+            LastingSpell.Form.ListAttack.Add(FormAttack);
             return _AttackName;
         }
 
@@ -71,6 +76,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewEffect._DamageType = _DamageType;
             NewEffect._TraitPaths = _TraitPaths;
             NewEffect._ReachFeet = _ReachFeet;
+            NewEffect._TechniqueName = _TechniqueName;
             return NewEffect;
         }
 
@@ -82,6 +88,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _DamageType = CopyEffect._DamageType;
             _TraitPaths = CopyEffect._TraitPaths;
             _ReachFeet = CopyEffect._ReachFeet;
+            _TechniqueName = CopyEffect._TechniqueName;
         }
 
         #region Properties
@@ -158,6 +165,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _ReachFeet = value;
+            }
+        }
+
+        [Category("Battle Form Attack")]
+        [DisplayName("Technique")]
+        [Description("How the body strikes with it: a file of Weapon Techniques, such as Jaws, Claws or Slam. Brawling is a blow of the fist.")]
+        [DefaultValue(WeaponTechnique.BareHandsName)]
+        [TypeConverter(typeof(WeaponTechniqueNameConverter))]
+        public string TechniqueName
+        {
+            get
+            {
+                return _TechniqueName;
+            }
+            set
+            {
+                _TechniqueName = value;
             }
         }
 

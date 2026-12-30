@@ -175,6 +175,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Those the area of the spell can reach, its user left out.
+        private List<PlayerCharacter> GetGatheredAllies()
+        {
+            List<PlayerCharacter> ListAlly = new List<PlayerCharacter>();
+            foreach (PlayerCharacter NearbyCreature in GetCreaturesAround())
+            {
+                if (NearbyCreature != SpellToCast.SpellUser && !NearbyCreature.Combat.Dead && NearbyCreature.Combat.CombatEncounter == null && !NearbyCreature.Combat.InPractice)
+                {
+                    ListAlly.Add(NearbyCreature);
+                }
+            }
+
+            return ListAlly;
+        }
+
         // The rules of a cast need a field: the spell user and those it casts the spell at.
         private Skirmish CreateFight(List<PlayerCharacter> ListTarget)
         {
@@ -206,6 +221,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void Cast(List<PlayerCharacter> ListTarget)
         {
+            if (SpellToCast.GathersAllies(ActionsSpent))
+            {
+                SpellToCast.CastOutsideEncounter(CreateFight(GetGatheredAllies()), ListTarget, ActionsSpent);
+                return;
+            }
+
             SpellToCast.CastOutsideEncounter(CreateFight(ListTarget), ListTarget, ActionsSpent);
         }
     }

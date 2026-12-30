@@ -521,6 +521,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            // Time stopped for the others: only a round of its own goes by for the creature.
+            if (Active.ActiveSpells.KeepsTurn() && Active.CurrentHP > 0)
+            {
+                MoveToRound(Round + 1);
+                StartTurn(Active);
+                Report(new CombatLogLine().AddText("Time stands still: ").AddCombatant(Active).AddText(" goes on with ").AddNumber(Active.Combat.EncounterActionsLeft).AddText(" actions."));
+                return;
+            }
+
             int PreviousTurn = Turn;
             if (OpeningReturn >= 0)
             {
@@ -578,6 +587,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 FlightResult = Who.Combat.Flight.EndTurn(Who);
             }
+            Who.Combat.Breath.EndTurn(this);
             Who.Combat.TickEndConditions();
             Who.Combat.ReturnSuspendedConditions();
             ConditionRules.EndConditionsWithoutAnchor(Who);
@@ -945,12 +955,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ApplyZoneMoments(Who, LifeSimRequirement.SpellZoneTurnStartRequirementName);
+            Who.ActiveSpells.RollKeptDice(this);
             ApplyTargetMoments(Who, LifeSimRequirement.SpellTargetTurnStartRequirementName);
             TraitMoment.Play(this, Who, Who, LifeSimRequirement.StartsTurnRequirementName);
             ApplyBarrierUserMoments(Who);
             foreach (ActiveSpell OwnSpell in Who.ActiveSpells.GetCastSpells())
             {
                 MovingZoneRules.DriftZones(this, OwnSpell);
+                if (OwnSpell.SustainRules.MovesZoneEachTurn && Who.ActiveSpells.IsLasting(OwnSpell))
+                {
+                    StartSequence(new EncounterZoneMove(this, OwnSpell), Who);
+                }
             }
 
             foreach (ActiveSpell OwnSpell in Who.ActiveSpells.GetCastSpells())
@@ -1160,6 +1175,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListEntered.Clear();
                 ListLeft.Clear();
                 ActiveSpell SourceSpell = ActiveZone.SourceSpell;
+                if (SourceSpell.ReachesFromZone && FarHand.IsOutOfPlace(SourceSpell))
+                {
+                    SourceSpell.SpellUser.ActiveSpells.EndSpell(SourceSpell);
+                    continue;
+                }
+
                 if (ActiveZone.Lines != null)
                 {
                     BreakAnchorLines(ActiveZone);
@@ -1202,6 +1223,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (ActiveZone.Squares != null)
                 {
                     SpellZoneClearing.FollowCreatures(this, ActiveZone);
+                }
+
+                if (ActiveZone.Openings != null && Encounter != null)
+                {
+                    ActiveZone.Openings.Follow(Encounter, ActiveZone);
                 }
             }
         }
@@ -1507,7 +1533,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool AllowsMoveAction(PlayerCharacter Character)
         {
             bool IsLimited = Character.Combat.OnlyActionTraitPath.Length > 0 || Character.Combat.HasOnlySolitaryActions;
-            bool IsLocked = Character.Combat.Locked != null && !Character.Combat.Locked.AllowsMove();
+            bool IsLocked = (Character.Combat.Locked != null && !Character.Combat.Locked.AllowsMove()) || Character.Combat.HasFlag(ConditionRules.OnlyAllowedActionsFlag);
             return !IsLimited && !IsLocked && (!IsUncommanded(Character) || Character.Uncommanded.AllowsMoveAction());
         }
 
@@ -1539,6 +1565,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool AllowsOtherAction(PlayerCharacter Character)
         {
+            if (Character.Combat.HasFlag(ConditionRules.OnlyAllowedActionsFlag))
+            {
+                return false;
+            }
+
             return Character.Combat.OnlyActionTraitPath.Length == 0 && (!IsUncommanded(Character) || Character.Uncommanded.AllowsOtherAction());
         }
 
@@ -2107,6 +2138,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public void StartSequence(EncounterSequence StartedSequence, PlayerCharacter Participant)
         {
+            StartedSequence.Participant = Participant;
             StartedSequence.PlayStages();
             if (!StartedSequence.IsComplete)
             {
@@ -2170,6 +2202,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void OfferGainedCondition(PlayerCharacter Creature, ActiveCondition GainedCondition)
         {
             StartSequence(new EncounterCreatureReactionOffer(this, Creature, GainedCondition), Creature);
+        }
+
+        // The allies of the creature a polymorph effect just started on can answer it (Ally Transforms), as one that joins its shape.
+        public void OfferTransformation(PlayerCharacter TransformedCreature)
+        {
+            StartSequence(new EncounterCreatureReactionOffer(this, TransformedCreature, Relations), TransformedCreature);
         }
 
         // The creature a polymorph effect just made bigger can answer it (Grows), as one that shakes its foes with the sight.

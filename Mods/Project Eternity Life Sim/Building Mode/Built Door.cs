@@ -273,7 +273,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Whether people cannot open the leaf: it is shut and locked.
         public static bool IsLockedShut(FurnitureItem Leaf)
         {
-            return Leaf.Locked && !Leaf.Open;
+            return (Leaf.Locked || Leaf.SpellLock != null) && !Leaf.Open;
         }
 
         internal static bool CanResetClosed(MapInfo Map, FurnitureItem Leaf, out FurnitureItem Other)
@@ -350,7 +350,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return false;
             }
-            if (IsLockedShut(Leaf))
+            bool IsOwnLock = Leaf.SpellLock != null && Leaf.SpellLock.SpellUser == Person && !Leaf.Locked;
+            if (IsLockedShut(Leaf) && !IsOwnLock)
             {
                 Person.Logs.AddLog("The door is locked.");
                 return false;
@@ -400,7 +401,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
             Vector3 Handle = ChunkOrigin.Rebase(ApproachPoint, Room, Entrance);
-            List<PathSegment> ListInside = LocalPathQuery.Find(Room, ApproachPoint, Destination, Resident.Movement.Body, RouteStyle.Direct, false, ListCuts, null, null, null, Leaf, ChunkCross.Maps);
+            List<PathSegment> ListInside = LocalPathQuery.Find(Room, ApproachPoint, Destination, Resident.Movement.Body, RouteStyle.Direct, false, ListCuts, null, Leaf);
             if (!Reaches(ListInside, Destination) || !CharacterJourney.AppendTravelSteps(Resident, Entrance, Handle, ListSteps))
             {
                 ListSteps.Clear();
@@ -774,7 +775,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     OtherLeaf.Moved();
                     MovedOtherLeaf = OtherLeaf;
                 }
-                BuildingZones.Refresh(Map);
                 if (WorldStream.Slot != null)
                 {
                     WorldStream.Slot.Logic.QueueDoorChange(Owner, Map, Leaf, MovedOtherLeaf, Open);

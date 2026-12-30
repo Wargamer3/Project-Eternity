@@ -32,6 +32,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public Vector3 GroundPoint;
 
         /// <summary>
+        /// How far up the normal of that ground points, 1 on a flat one (ground_poly's normal).
+        /// </summary>
+        public float GroundLevel;
+
+        /// <summary>
         /// The first step sounds and ground kind other than 0 among the polygons the foot probe went through, nearest first (GetFootPoly).
         /// </summary>
         public int FootSound;
@@ -42,6 +47,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             Position = Vector3.Zero;
             GroundPoint = Vector3.Zero;
+            GroundLevel = 1f;
         }
     }
 }

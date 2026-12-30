@@ -235,7 +235,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WorldSlot Slot = WorldStream.Slot;
             if (Save.World != CharacterSave.GetWorldName(Slot) || !Slot.Holds(Save.ChunkX, Save.ChunkZ))
             {
-                Owner.ReportCharacterSave("The saved location is unavailable in this world.");
+                Owner.ShowMessage("The saved location is unavailable in this world.");
                 return null;
             }
 
@@ -243,7 +243,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (PartyCharacter.Body != null && PartyCharacter.Body.CharacterSaveId == Save.Id)
                 {
-                    Owner.ReportCharacterSave("That character is already in the party.");
+                    Owner.ShowMessage("That character is already in the party.");
                     return null;
                 }
             }
@@ -251,12 +251,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter Who = Save.Load(MapManager, MapManager.Content, out string Message);
             if (Who == null)
             {
-                Owner.ReportCharacterSave(Message);
+                Owner.ShowMessage(Message);
                 return null;
             }
             if (!TownLife.AttachSavedCharacter(MapManager, Who))
             {
-                Owner.ReportCharacterSave("That character is already in use.");
+                Owner.ShowMessage("That character is already in use.");
                 return null;
             }
             MapInfo Here = WorldStream.ChunkAt(Save.ChunkX, Save.ChunkZ, true);
@@ -279,7 +279,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Who.AI.SeedBelief();
             Owner.Cursor.Place(Here, Save.Position);
             FinishClaim(Who);
-            Owner.ReportCharacterSave("Loaded " + Who.Name + ".");
+            Owner.ShowMessage("Loaded " + Who.Name + ".");
             return Who;
         }
 
@@ -296,6 +296,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Member.Body = Who;
                 Owner.Session.PartyId = Id;
                 Owner.Session.LifeSelection = Who;
+                TownLife.RestoreBonds(Who);
             }
 
         }

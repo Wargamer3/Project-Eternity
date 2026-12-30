@@ -58,33 +58,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            if (Ignore != null && Ignore.Floor > 0 && Home != null && ListCuts == null)
-            {
-                Vector3 FromFloor = ChunkOrigin.Rebase(Character.Position, Home, Map);
-                List<PathSegment> ListRaisedRoute = LocalPathQuery.FindRaisedFloor(Map, FromFloor, Spot, Character.Movement.Body, Ignore);
-                if (ListRaisedRoute.Count > 0)
-                {
-                    ListSteps.Add(new FollowPath(Character, ListRaisedRoute, Map));
-                    return true;
-                }
-                if (Math.Abs(FromFloor.Z - Spot.Z) > NavMeshLimits.AgentMaxClimb && Math.Abs(Home.ChunkX - Map.ChunkX) <= 1 && Math.Abs(Home.ChunkZ - Map.ChunkZ) <= 1)
-                {
-                    List<PathSegment> ListConnected = FindRoute(Map, FromFloor, Spot, Character, null, Ignore);
-                    if (ListConnected.Count > 0)
-                    {
-                        ListSteps.Add(new FollowPath(Character, ListConnected, Map));
-                        return true;
-                    }
-                    return BuiltDoor.AppendPassage(Character, Map, Spot, null, ListSteps);
-                }
-            }
-
             if (Home == null || Home == Map)
             {
                 List<PathSegment> ListHere = FindRoute(Map, Character.Position, Spot, Character, ListCuts, Ignore);
                 if (ListHere.Count == 0)
                 {
-                    if (Ignore == null && Home == Map && BuiltDoor.AppendPassage(Character, Map, Spot, ListCuts, ListSteps))
+                    // A door can be shut between here and a piece upstairs.
+                    if ((Ignore == null || Ignore.Floor > 0) && Home == Map && BuiltDoor.AppendPassage(Character, Map, Spot, ListCuts, ListSteps))
                     {
                         return true;
                     }
@@ -368,7 +348,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 OriginY = Home.MapMapContainer.OffsetY;
             }
             Vector3 Target = new Vector3(ToWorld.X - OriginX, ToWorld.Y - OriginY, Spot.Z);
-            List<PathSegment> ListPath = LocalPathQuery.Find(Home, Character.Position, Target, Character.Movement.Body, RouteStyle.Direct, false, ListCuts, null, null, null, Ignore, ChunkCross.Maps, RoadTravel.Preference(Character));
+            List<PathSegment> ListPath = LocalPathQuery.Find(Home, Character.Position, Target, Character.Movement.Body, RouteStyle.Direct, false, ListCuts, null, Ignore, RoadTravel.Preference(Character));
             if (ListPath.Count == 0)
             {
                 return false;
@@ -409,8 +389,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            List<MapInfo> ListChunks = new List<MapInfo>
-            { Home };
             MapInfo Leg = Home;
             foreach (ChunkHop ActiveHop in ListHops)
             {
@@ -438,11 +416,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return false;
                 }
 
-                if (!ListChunks.Contains(Next))
-                {
-                    ListChunks.Add(Next);
-                }
-
                 Leg = Next;
             }
 
@@ -465,7 +438,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            List<PathSegment> ListPath = LocalPathQuery.Find(Home, Character.Position, Target, Character.Movement.Body, RouteStyle.Direct, false, ListLocalCuts, null, null, null, Ignore, ListChunks, RoadTravel.Preference(Character));
+            List<PathSegment> ListPath = LocalPathQuery.Find(Home, Character.Position, Target, Character.Movement.Body, RouteStyle.Direct, false, ListLocalCuts, null, Ignore, RoadTravel.Preference(Character));
             if (ListPath.Count == 0)
             {
                 return false;
@@ -553,42 +526,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return new List<PathSegment>();
             }
 
-            ZoneFootprint Foot = null;
-            if (Chunk.Zones != null)
-            {
-                for (int Z = 0; Z < Chunk.Zones.Count; Z++)
-                {
-                    BuildingZone Zone = Chunk.Zones[Z];
-                    if (Zone == null || !Zone.Contains(Chunk, From.X, From.Y) || !Zone.Contains(Chunk, To.X, To.Y))
-                    {
-                        continue;
-                    }
-
-                    Foot = Zone.Foot(Chunk);
-                    break;
-                }
-            }
-
-            if (ListCuts == null && Ignore == null && !RoadTravel.IsNearby(Chunk, From) && Foot != null && Foot.Interior != null && Foot.Interior.Triangles.Count > 0)
-            {
-                List<PathSegment> ListInsidePath = LocalPathQuery.Find(Foot.Interior, From, To, Character.Movement.Body, RouteStyle.Direct);
-                if (ListInsidePath.Count > 0)
-                {
-                    return ListInsidePath;
-                }
-            }
-
-            List<PathSegment> ListFound;
-            if (Ignore != null)
-            {
-                ListFound = LocalPathQuery.Find(Chunk, From, To, Character.Movement.Body, RouteStyle.Direct, false, ListCuts, null, Chunk.LooseFurniture, Chunk.LooseBuildings, Ignore, null, RoadTravel.Preference(Character), OpeningDoor);
-            }
-            else
-            {
-                ListFound = LocalPathQuery.Find(Chunk, From, To, Character.Movement.Body, RouteStyle.Direct, false, ListCuts, null, null, null, null, null, RoadTravel.Preference(Character));
-            }
-
-            return ListFound;
+            return LocalPathQuery.Find(Chunk, From, To, Character.Movement.Body, RouteStyle.Direct, false, ListCuts, null, Ignore, RoadTravel.Preference(Character), OpeningDoor);
         }
     }
 }

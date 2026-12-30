@@ -3361,6 +3361,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 DungeonEventModel NewModel = new DungeonEventModel(PackPath, MemberName, ModelName);
                 NewModel.FirstMotion = DarkCloudMotionKey.ReadFirstKey(ArrayConfig);
                 NewModel.BodyHeight = ReadConfigBodyHeight(ArrayConfig);
+                NewModel.ListMotionSound = DarkCloudCharacters.ReadMotionSounds(ArrayConfig);
                 NewModel.ShadowModelName = DarkCloudCharacters.ReadModelName(ArrayConfig, DarkCloudCharacters.ShadowModelTag);
                 if (ModelName == MemberName)
                 {

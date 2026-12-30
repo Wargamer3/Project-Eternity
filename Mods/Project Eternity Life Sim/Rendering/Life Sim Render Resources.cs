@@ -22,6 +22,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly ContentManager Content;
         public readonly CharacterShadow Shadows;
         public readonly HouseLightAtlas HouseLight;
+        // Made by the first houses drawn, as it needs the model shader.
+        private PlacedModelBatch PlacedBatch;
         public readonly GroundMaps GroundMaps;
         internal readonly TavernEffects TavernEffects;
         public readonly ForestDraw Forest;
@@ -31,19 +33,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly ForestModelBatches ForestBatches;
         public readonly Dictionary<string, LifeSimForestModel> DicForestModel;
         public readonly Dictionary<string, FbxModel> DicForestFbxModel;
-        public readonly Dictionary<string, GltfModel> DicPlacedModel;
+        public readonly Dictionary<string, LifeSimModel> DicPlacedModel;
+        // Grows each time one of them leaves, so that nothing keeps it.
+        public int ReleasedModelCount;
+        // How many placed models were added since the start, with those released since.
+        public int PlacedModelLoads;
+        public readonly LeftPlaceModels LeftPlaceModels;
         internal readonly GltfModelImportOptions PlacedModelOptions;
+        // The shader every placed model draws with, so the light of the picture is given to it once. Null until the first model.
+        private SkinnedBoneEffect PlacedEffect;
+        private Texture2D PlacedWhite;
+        // The last effect that took the light of the picture, and the span it did in.
+        private Effect LitEffect;
+        private int LitSpan;
         // Character bodies decode each texture once: every character wearing the same model shares its GPU images.
         public readonly GltfImageCache CharacterImages;
         internal bool LoadedBuildingModelThisFrame;
         internal string PendingBuildingPath;
         internal System.Threading.Tasks.Task<GltfPreparedModel> PendingBuilding;
-        public readonly Dictionary<string, FbxModel> DicPlacedFbxModel;
         public readonly HashSet<string> UnreadablePlacedModels;
         public readonly Dictionary<string, FbxModel> DicLandmarkModel;
         public readonly Dictionary<string, LifeSimModel> DicWeaponModel;
         public readonly Dictionary<string, FbxModel> DicWeaponFbxModel;
         public readonly Dictionary<string, BoundingBox> DicWeaponBoundsByModelPath;
+        public readonly Dictionary<string, WeaponHandle> DicWeaponHandleByModelPath;
         public readonly HashSet<string> UnreadableLandmarkModels;
         public readonly Dictionary<string, FbxModel> DicMeshTerrainModel;
         public readonly HashSet<string> UnreadableMeshTerrainModels;
@@ -83,15 +96,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ForestBatches = new ForestModelBatches();
             DicForestModel = new Dictionary<string, LifeSimForestModel>(StringComparer.OrdinalIgnoreCase);
             DicForestFbxModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
-            DicPlacedModel = new Dictionary<string, GltfModel>(StringComparer.OrdinalIgnoreCase);
+            DicPlacedModel = new Dictionary<string, LifeSimModel>(StringComparer.OrdinalIgnoreCase);
+            LeftPlaceModels = new LeftPlaceModels();
             PlacedModelOptions = new GltfModelImportOptions { UseRigidLighting = true, UseAuthoredLods = true, LoadNormalMaps = true, SkinnedEffectAsset = LifeSimModelLighting.ShaderAsset, SharedImages = new GltfImageCache(Device), ColorProcessing = GltfImage.ColorProcessings.ClearTransparent };
+            PlacedModelOptions.PrepareModel = WindowPanes.NumberPanes;
             CharacterImages = new GltfImageCache(Device);
-            DicPlacedFbxModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
             UnreadablePlacedModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             DicLandmarkModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
             DicWeaponModel = new Dictionary<string, LifeSimModel>(StringComparer.OrdinalIgnoreCase);
             DicWeaponFbxModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
             DicWeaponBoundsByModelPath = new Dictionary<string, BoundingBox>(StringComparer.OrdinalIgnoreCase);
+            DicWeaponHandleByModelPath = new Dictionary<string, WeaponHandle>(StringComparer.OrdinalIgnoreCase);
             UnreadableLandmarkModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             DicMeshTerrainModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
             UnreadableMeshTerrainModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -215,10 +230,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The span the current draws share, or 0 when the frame lighting can change between two draws.
-        public int GetSharedLightingSpan()
+        // Whether the effect must be given the light of the picture before the next draw: outside of a span it can change between two draws.
+        public bool IsLit(Effect MaterialEffect)
         {
-            return SharedLightingSpan;
+            return SharedLightingSpan != 0 && LitSpan == SharedLightingSpan && LitEffect == MaterialEffect;
+        }
+
+        public void NoteLit(Effect MaterialEffect)
+        {
+            LitEffect = MaterialEffect;
+            LitSpan = SharedLightingSpan;
+        }
+
+        public SkinnedBoneEffect GetPlacedEffect()
+        {
+            if (PlacedEffect == null)
+            {
+                PlacedWhite = new Texture2D(Device, 1, 1);
+                PlacedWhite.SetData(new Color[] { Color.White });
+                PlacedEffect = new SkinnedBoneEffect(Content, Device, PlacedWhite, Vector3.One, 1f, LifeSimModelLighting.ShaderAsset);
+            }
+
+            return PlacedEffect;
+        }
+
+        public PlacedModelBatch GetPlacedBatch()
+        {
+            if (PlacedBatch == null)
+            {
+                PlacedBatch = new PlacedModelBatch(Device, Content);
+            }
+
+            return PlacedBatch;
         }
 
         public Effect GetForestEffect()
@@ -276,12 +319,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Model.Dispose();
             }
+            LeftPlaceModels.DisposeWaitingModels();
             PlacedModelOptions.SharedImages.Dispose();
-            CharacterImages.Dispose();
-            foreach (FbxModel Model in DicPlacedFbxModel.Values)
+            if (PlacedEffect != null)
             {
-                Model.Dispose();
+                PlacedEffect.Dispose();
+                PlacedWhite.Dispose();
             }
+
+            CharacterImages.Dispose();
             foreach (FbxModel Model in DicLandmarkModel.Values)
             {
                 Model.Dispose();
@@ -308,8 +354,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicWeaponModel.Clear();
             DicWeaponFbxModel.Clear();
             DicWeaponBoundsByModelPath.Clear();
+            DicWeaponHandleByModelPath.Clear();
             DicPlacedModel.Clear();
-            DicPlacedFbxModel.Clear();
+            ReleasedModelCount++;
             DicLandmarkModel.Clear();
             UnreadablePlacedModels.Clear();
             UnreadableLandmarkModels.Clear();
@@ -322,6 +369,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TavernEffects.Dispose();
             Shadows.Dispose();
             HouseLight.Dispose();
+            if (PlacedBatch != null)
+            {
+                PlacedBatch.Dispose();
+                PlacedBatch = null;
+            }
+
             GroundMaps.Dispose();
             if (ForestEffect != null)
             {

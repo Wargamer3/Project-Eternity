@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // A walkable area closed by walls on one storey of a building. The ground around the building is one room marked Outside.
-    sealed class InteriorRoom
+    public sealed class InteriorRoom
     {
         public enum Accesses { Reachable, Blocked, Disconnected }
 

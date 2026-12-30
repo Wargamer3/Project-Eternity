@@ -30,7 +30,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The faces of the dirt strip that lie on one chunk, drawn with that chunk's ground maps.
+        // The roads of one width and surface. Lift keeps the roads that cross each other in the same order.
+        sealed class StripKind
+        {
+            public readonly float Radius;
+            public readonly float Lift;
+            public readonly float Cobbled;
+            public readonly List<Vector2[]> ListSpan;
+
+            public StripKind(float Radius, float Lift, float Cobbled)
+            {
+                this.Radius = Radius;
+                this.Lift = Lift;
+                this.Cobbled = Cobbled;
+                ListSpan = new List<Vector2[]>();
+            }
+        }
+
+        // The faces of the strips that lie on one chunk, drawn with that chunk's ground maps.
         sealed class StripRange
         {
             public MapInfo Ground;
@@ -69,8 +86,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         const int Format = 1;
         const float HalfWidth = 64f;
-        // Pulls the ribbon over the far ground it lies on, whose patches thin out with distance.
-        const float SheetDepthBias = -0.00001f;
+        // The ribbon keeps its place on the screen but its depth is taken at this share of its distance, so it shows over the far ground it lies on,
+        // whose patches thin out with distance, and still hides behind the hills and the water in front of it.
+        const float DepthShare = 0.995f;
         const float Keep = 256f;
         const float Bend = 0.35f;
         public const float OnRoad = 160f;
@@ -101,7 +119,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static IndexBuffer NearIndices;
         static int NearStamp;
         static bool NearReady;
-        static readonly RasterizerState RibbonRaster;
         // The dirt roads near the camera, one continuous strip drawn in place of their tile models, grouped by the ground under them.
         static VertexBuffer StripVertices;
         static IndexBuffer StripIndices;
@@ -115,9 +132,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static RoadRibbon()
         {
-            RibbonRaster = new RasterizerState();
-            RibbonRaster.CullMode = CullMode.None;
-            RibbonRaster.DepthBias = SheetDepthBias;
             ListStripRanges = new List<StripRange>();
             ListStripLights = new List<StripLight>();
             DicSegmentsByCell = new Dictionary<Point, List<RouteSegment>>();
@@ -220,14 +234,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (!File.Exists(Slot.RoadsPath))
+            string SavedPath = Slot.GetReadPath(Slot.RoadsPath);
+            if (!File.Exists(SavedPath))
             {
                 Gather(Slot);
                 Write(Slot);
                 return;
             }
 
-            Read(Slot.RoadsPath);
+            Read(SavedPath);
         }
 
         public static void Draw(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Origin, float FogStart, float FogSpan, Vector3 FogTint)
@@ -243,13 +258,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Effect SheetEffect = HeightDraw.BindSheet(Device, View, Projection, Origin, FogStart, FogSpan, FogTint, Vector3.One, false);
+            Matrix NearerView = View * Matrix.CreateScale(DepthShare);
+            Effect SheetEffect = HeightDraw.BindSheet(Device, NearerView, Projection, Origin, FogStart, FogSpan, FogTint, Vector3.One, false);
             if (SheetEffect == null)
             {
                 return;
             }
 
-            Device.RasterizerState = RibbonRaster;
+            Device.RasterizerState = RasterizerState.CullNone;
             Device.SetVertexBuffer(Vertices);
             Device.Indices = Indices;
             foreach (EffectPass ActivePass in SheetEffect.CurrentTechnique.Passes)
@@ -267,7 +283,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (Structure VisibleStructure in ListStructures)
             {
                 Stamp.Add(VisibleStructure);
-                Stamp.Add(VisibleStructure.PiecesLoaded);
+                Stamp.Add(VisibleStructure.ShowsPieces());
                 Stamp.Add(VisibleStructure.Revision);
             }
             foreach (MapInfo Ground in ListTerrain)
@@ -285,13 +301,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 RoadSurfaceMesh Surface = new RoadSurfaceMesh();
                 foreach (Structure VisibleStructure in ListStructures)
                 {
-                    if (!VisibleStructure.PiecesLoaded)
+                    if (!VisibleStructure.ShowsPieces())
                     {
                         continue;
                     }
                     foreach (BuildingItem Tile in VisibleStructure.Buildings)
                     {
-                        if (RoadTile.IsDirtStrip(Tile))
+                        if (RoadTile.IsStrip(Tile))
                         {
                             continue;
                         }
@@ -369,7 +385,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         NearIndices.SetData(ListFaces.ToArray());
                     }
                 }
-                BuildDirtStrip(Device, ListStructures, ListTerrain);
+                BuildStrips(Device, ListStructures, ListTerrain);
                 NearStamp = CurrentStamp;
                 NearReady = true;
             }
@@ -379,7 +395,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 HeightDraw.DrawSheet(Device, NearVertices, NearIndices, NearIndices.IndexCount / 3, View, Projection, Origin, SkyDraw.FogStart, SkyDraw.FogSpan, SkyDraw.FogColor);
             }
 
-            DrawDirtStrip(Device, View, Projection);
+            DrawStrips(Device, View, Projection);
         }
 
         static void ReleaseTileJoints()
@@ -406,32 +422,56 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NearReady = false;
         }
 
-        // Joins the dirt road tiles into one strip cut down to half the ground's grid, so it lies on the ground between its samples.
-        static void BuildDirtStrip(GraphicsDevice Device, List<Structure> ListStructures, List<MapInfo> ListTerrain)
+        // Joins the road tiles into strips cut down to half the ground's grid, so they lie on the ground between its samples. Cobbles lie over dirt, and dirt over the paths.
+        static void BuildStrips(GraphicsDevice Device, List<Structure> ListStructures, List<MapInfo> ListTerrain)
         {
-            List<Vector2[]> ListSpans = new List<Vector2[]>();
+            List<StripKind> ListKind = new List<StripKind>();
+            StripKind Paths = new StripKind(RoadTile.FrontPathWidth * 0.5f, 0.38f, 0f);
+            StripKind DirtRoads = new StripKind(RoadTile.DirtWidth * 0.5f, 0.45f, 0f);
+            StripKind DirtStreets = new StripKind(RoadTile.PavedWidth * 0.5f, 0.52f, 0f);
+            StripKind CobbledStreets = new StripKind(RoadTile.PavedWidth * 0.5f, 0.59f, 1f);
+            ListKind.Add(Paths);
+            ListKind.Add(DirtRoads);
+            ListKind.Add(DirtStreets);
+            ListKind.Add(CobbledStreets);
+            int SpanCount = 0;
             foreach (Structure VisibleStructure in ListStructures)
             {
-                if (!VisibleStructure.PiecesLoaded)
+                if (!VisibleStructure.ShowsPieces())
                 {
                     continue;
                 }
 
                 foreach (BuildingItem Tile in VisibleStructure.Buildings)
                 {
-                    if (!RoadTile.IsDirtStrip(Tile))
+                    if (!RoadTile.IsStrip(Tile))
                     {
                         continue;
                     }
 
                     Vector2 Center = VisibleStructure.Origin + new Vector2(Tile.Position.X, Tile.Position.Y);
                     Vector2 Direction = new Vector2(-MathF.Sin(Tile.Angle), MathF.Cos(Tile.Angle));
-                    Vector2 Reach = Direction * (Tile.Length * 0.5f - RoadTile.DirtOverhang);
-                    ListSpans.Add(new Vector2[] { Center - Reach, Center + Reach });
+                    Vector2 Reach = Direction * (Tile.Length * 0.5f - RoadTile.GetOverhang(Tile));
+                    StripKind TileKind = DirtRoads;
+                    if (RoadTile.IsCobbled(Tile))
+                    {
+                        TileKind = CobbledStreets;
+                    }
+                    else if (Tile.Interaction == "Paved Road")
+                    {
+                        TileKind = DirtStreets;
+                    }
+                    else if (Tile.Interaction == RoadTile.FrontPathName)
+                    {
+                        TileKind = Paths;
+                    }
+
+                    TileKind.ListSpan.Add(new Vector2[] { Center - Reach, Center + Reach });
+                    SpanCount++;
                 }
             }
 
-            if (ListSpans.Count == 0 || ListTerrain.Count == 0)
+            if (SpanCount == 0 || ListTerrain.Count == 0)
             {
                 return;
             }
@@ -446,20 +486,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            RoadSurfaceMesh Surface = RoadSurfaceMesh.FromRoutes(ListSpans.ToArray(), RoadTile.DirtWidth * 0.5f);
             List<Vector2> ListCorners = new List<Vector2>();
             List<float> ListLaterals = new List<float>();
-            Dictionary<Vector2, int> DicCornerIndexByPosition = new Dictionary<Vector2, int>();
+            List<StripKind> ListCornerKind = new List<StripKind>();
             List<int> ListFaces = new List<int>();
-            for (int I = 0; I < Surface.ListIndices.Count; I += 3)
+            foreach (StripKind Kind in ListKind)
             {
-                Vector2 A = Surface.ListVertices[Surface.ListIndices[I]];
-                Vector2 B = Surface.ListVertices[Surface.ListIndices[I + 1]];
-                Vector2 C = Surface.ListVertices[Surface.ListIndices[I + 2]];
-                RoadCorner CornerA = new RoadCorner(A, StripLateral(Surface, A));
-                RoadCorner CornerB = new RoadCorner(B, StripLateral(Surface, B));
-                RoadCorner CornerC = new RoadCorner(C, StripLateral(Surface, C));
-                SplitFace(CornerA, CornerB, CornerC, Spacing * Spacing, ListCorners, ListLaterals, DicCornerIndexByPosition, ListFaces);
+                RoadSurfaceMesh Surface = RoadSurfaceMesh.FromRoutes(Kind.ListSpan.ToArray(), Kind.Radius);
+                Dictionary<Vector2, int> DicCornerIndexByPosition = new Dictionary<Vector2, int>();
+                for (int I = 0; I < Surface.ListIndices.Count; I += 3)
+                {
+                    Vector2 A = Surface.ListVertices[Surface.ListIndices[I]];
+                    Vector2 B = Surface.ListVertices[Surface.ListIndices[I + 1]];
+                    Vector2 C = Surface.ListVertices[Surface.ListIndices[I + 2]];
+                    RoadCorner CornerA = new RoadCorner(A, StripLateral(Surface, A));
+                    RoadCorner CornerB = new RoadCorner(B, StripLateral(Surface, B));
+                    RoadCorner CornerC = new RoadCorner(C, StripLateral(Surface, C));
+                    SplitFace(CornerA, CornerB, CornerC, Spacing * Spacing, ListCorners, ListLaterals, DicCornerIndexByPosition, ListFaces);
+                }
+
+                while (ListCornerKind.Count < ListCorners.Count)
+                {
+                    ListCornerKind.Add(Kind);
+                }
             }
 
             RoadVertex[] ArrayPoints = new RoadVertex[ListCorners.Count];
@@ -499,7 +548,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 ArrayGround[C] = Ground;
-                ArrayPoints[C].Position = new Vector3(At.X, Height + 0.45f, At.Y);
+                ArrayPoints[C].Position = new Vector3(At.X, Height + ListCornerKind[C].Lift, At.Y);
+                ArrayPoints[C].Cobbled = ListCornerKind[C].Cobbled;
                 ArrayPoints[C].Normal = Vector3.Normalize(new Vector3(-SlopeX, 1f, -SlopeZ));
                 ArrayPoints[C].Lateral = ListLaterals[C];
                 ArrayPoints[C].Shade = 1f;
@@ -738,7 +788,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        static void DrawDirtStrip(GraphicsDevice Device, Matrix View, Matrix Projection)
+        static void DrawStrips(GraphicsDevice Device, Matrix View, Matrix Projection)
         {
             if (StripIndices == null)
             {
@@ -757,7 +807,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            SheetEffect.CurrentTechnique = SheetEffect.Techniques["DirtRoad"];
+            SheetEffect.CurrentTechnique = SheetEffect.Techniques["Road"];
             Device.BlendState = BlendState.AlphaBlend;
             Device.DepthStencilState = DepthStencilState.DepthRead;
             Device.SetVertexBuffer(StripVertices);
@@ -1297,7 +1347,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static void Gather(WorldSlot Slot)
         {
-            if (Slot.ChunkSize < 1f || Slot.ChunkMaxX < Slot.ChunkMinX || !Directory.Exists(Slot.ChunkFolder))
+            if (Slot.ChunkSize < 1f || Slot.ChunkMaxX < Slot.ChunkMinX || !Slot.HasChunkFiles())
             {
                 return;
             }
@@ -1417,8 +1467,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return;
             }
-            // Faces are cut down to the ground's grid spacing so the ribbon follows the hills instead of bridging them.
-            float Spacing = HorizonSheet.SampleSpacing;
+            // Faces are cut down to the ground's finest spacing so the ribbon follows the hills instead of bridging them.
+            float Spacing = HorizonSheet.GetFinestSpacing();
             List<Vector2> ListCorners = new List<Vector2>();
             List<float> ListLaterals = new List<float>();
             Dictionary<Vector2, int> DicCornerIndexByPosition = new Dictionary<Vector2, int>();

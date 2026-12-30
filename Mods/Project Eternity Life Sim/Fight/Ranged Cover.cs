@@ -65,7 +65,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // checked against that chunk's solids too.
         public static bool HasClearSight(PlayerCharacter Viewer, Vector3 Point)
         {
-            return HasDirectSight(Viewer, Point) || SeesThroughBarrierEyes(Viewer, Point);
+            return HasDirectSight(Viewer, Point) || SeesThroughBarrierEyes(Viewer, Point) || SeesFromViewpoint(Viewer, Point);
         }
 
         private static bool HasDirectSight(PlayerCharacter Viewer, Vector3 Point)
@@ -76,7 +76,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            if (IsSightBarred(Viewer, Point))
+            if (Viewer.ActiveSpells.HasMutedSenses() || IsSightBarred(Viewer, Point))
             {
                 return false;
             }
@@ -125,7 +125,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Vector3 Place = CombatFrame.PositionSeenBy(Viewer, Creature);
-            if (!IsSightBarred(Viewer, Place))
+            if (!Viewer.ActiveSpells.HasMutedSenses() && !IsSightBarred(Viewer, Place))
             {
                 Vector3 Shift = ChunkOrigin.Shift(Area);
                 Vector3 Eyes = GetEyes(Viewer, ChunkOrigin.ModelWorld(Viewer.Position, Shift), Area);
@@ -135,7 +135,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            return SeesThroughBarrierEyes(Viewer, Place);
+            return SeesThroughBarrierEyes(Viewer, Place) || SeesFromViewpoint(Viewer, Place);
         }
 
         // True when something of the creature's body can be reached from the point, as by a blast, in the frame of the chunk given: neither the solids of the world nor a
@@ -221,6 +221,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Body.CreateStooping(MiddleHeight + Ceiling.Distance);
+        }
+
+        // True when the viewer sees the point, in the frame of its chunk, from a place its spell lets it look from.
+        private static bool SeesFromViewpoint(PlayerCharacter Viewer, Vector3 Point)
+        {
+            foreach (SpellViewpoint ActiveViewpoint in Viewer.ActiveSpells.GetSeeingViewpoints())
+            {
+                MapInfo Frame = ActiveViewpoint.GetFrame();
+                Vector3 SeenPoint = ChunkOrigin.Rebase(Point, CombatFrame.FrameOf(Viewer), Frame) + SpellBarrier.LineRise;
+                if (Frame == null || !IsLineObstructed(Frame, ActiveViewpoint.GetEyes(), SeenPoint))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // True when a standing section of a barrier the viewer raised that it sees through, as a wall of flesh with eyes, sees the point: from just off the section on

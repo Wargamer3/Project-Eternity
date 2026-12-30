@@ -70,6 +70,8 @@ namespace ProjectEternity.Core.Scene
         public float LookPart { get; private set; }
         // That point, in the scene.
         public Vector3 LookPoint { get; private set; }
+        // How far the head turns toward that point, whatever is left for the eyes.
+        public float HeadPart { get; private set; }
         // Where the eyes turn from there, in degrees: to the left of the face and up.
         public float LookYaw { get; private set; }
         public float LookPitch { get; private set; }
@@ -98,6 +100,7 @@ namespace ProjectEternity.Core.Scene
             BlinkPart = 0;
             KeptBlinkPart = 1;
             LookPart = 0;
+            HeadPart = 0;
             LookPoint = Vector3.Zero;
             LookYaw = 0;
             LookPitch = 0;
@@ -114,6 +117,13 @@ namespace ProjectEternity.Core.Scene
             ClosedMouthPart = MathHelper.Lerp(ClosedMouthPart, FaceCue.ClosedMouth / 100, Part);
             LookYaw = MathHelper.Lerp(LookYaw, FaceCue.LookYaw, Part);
             LookPitch = MathHelper.Lerp(LookPitch, FaceCue.LookPitch, Part);
+            float CueHeadPart = 0;
+            if (FaceCue.LooksAtSomething())
+            {
+                CueHeadPart = FaceCue.HeadTurn / 100;
+            }
+
+            HeadPart = MathHelper.Lerp(HeadPart, CueHeadPart, Part);
             float CueBlinkPart = 0;
             if (FaceCue.Blinks)
             {

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -11,11 +12,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private CharacterAncestry.CharacterSizes TraitBaseSize;
         // Each increase grows the creature by one size if it is at most this size, such as a mature companion that grows when it is Medium or smaller.
         private readonly List<CharacterAncestry.CharacterSizes> ListIncreaseLargestSize;
+        // What its traits and feats make it grow to, as a spell that never ends would: it is drawn bigger, but its own size stays the same.
+        private readonly List<PassiveGrowth> ListPassiveGrowth;
 
         public CharacterSize(PlayerCharacter Owner)
         {
             this.Owner = Owner;
             ListIncreaseLargestSize = new List<CharacterAncestry.CharacterSizes>();
+            ListPassiveGrowth = new List<PassiveGrowth>();
         }
 
         public void ClearTraitSizes()
@@ -35,12 +39,65 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListIncreaseLargestSize.Add(LargestGrowingSize);
         }
 
+        public void ClearPassiveGrowths()
+        {
+            ListPassiveGrowth.Clear();
+        }
+
+        public void AddPassiveGrowth(PassiveGrowth Growth)
+        {
+            ListPassiveGrowth.Add(Growth);
+        }
+
+        // The largest size its traits and feats make a creature of its own size grow to.
+        public CharacterAncestry.CharacterSizes GetPassiveSize(CharacterAncestry.CharacterSizes OwnSize)
+        {
+            CharacterAncestry.CharacterSizes LargestSize = GetLargestPassiveSize();
+            if (LargestSize > OwnSize)
+            {
+                return LargestSize;
+            }
+
+            return OwnSize;
+        }
+
+        // The largest size its traits and feats give it, whatever its own. Tiny for none.
+        public CharacterAncestry.CharacterSizes GetLargestPassiveSize()
+        {
+            CharacterAncestry.CharacterSizes LargestSize = CharacterAncestry.CharacterSizes.Tiny;
+            foreach (PassiveGrowth Growth in ListPassiveGrowth)
+            {
+                if (Growth.Size > LargestSize)
+                {
+                    LargestSize = Growth.Size;
+                }
+            }
+
+            return LargestSize;
+        }
+
+        // How much farther this growth makes it reach, in feet. Nothing for a creature already of that size without it.
+        public int GetPassiveReachFeet()
+        {
+            CharacterAncestry.CharacterSizes OwnSize = GetOwnSize();
+            int BestFeet = 0;
+            foreach (PassiveGrowth Growth in ListPassiveGrowth)
+            {
+                if (Growth.Size > OwnSize)
+                {
+                    BestFeet = Math.Max(BestFeet, Growth.GetReachFeet(OwnSize));
+                }
+            }
+
+            return BestFeet;
+        }
+
         // The size of the creature's battle form, otherwise its size grown by its increases, then by the spells that affect it.
         public CharacterAncestry.CharacterSizes GetSize()
         {
             if (Owner.BattleForm.HasSize())
             {
-                return Owner.BattleForm.GetSize();
+                return Owner.ActiveSpells.GetGrownFormSize(Owner.BattleForm.GetSize());
             }
 
             return Owner.ActiveSpells.GetGrownSize(GetOwnSize());

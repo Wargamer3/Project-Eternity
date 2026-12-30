@@ -1,6 +1,5 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -14,20 +13,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly BoxVolume Body;
         readonly Vector3 BoxTint;
         readonly bool IsOverhead;
+        // The model has parts to see through, which stop nothing.
+        readonly bool HasGlass;
         // Null for a piece that isn't a glTF model.
-        readonly GltfModel Model;
+        readonly LifeSimModel Model;
         // From the model to the structure being baked.
         readonly Matrix ModelWorld;
         // From the piece's own structure to the one being baked.
         readonly Matrix Place;
 
-        public LightBlockerPiece(PlacedPiece Piece, BoxVolume Body, Vector3 BoxTint, bool IsOverhead, bool IsUpright, GltfModel Model, Matrix ModelPose, Matrix Place)
+        public LightBlockerPiece(PlacedPiece Piece, BoxVolume Body, Vector3 BoxTint, bool IsOverhead, bool IsUpright, bool HasGlass, LifeSimModel Model, Matrix ModelPose,
+            Matrix Place)
         {
             this.Piece = Piece;
             this.Body = Body;
             this.BoxTint = BoxTint;
             this.IsOverhead = IsOverhead;
             this.IsUpright = IsUpright;
+            this.HasGlass = HasGlass;
             this.Model = Model;
             this.Place = Place;
             ModelWorld = ModelPose * Place;
@@ -41,7 +44,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else if (Model.IsPlacedModelVisible(Sight, ModelWorld))
             {
-                Model.DrawDepth(Depth, ViewProjection, Matrix.Identity, ModelWorld);
+                if (HasGlass)
+                {
+                    Model.DrawSolidDepth(Depth, ViewProjection, ModelWorld);
+                }
+                else
+                {
+                    Model.DrawDepth(Depth, ViewProjection, Matrix.Identity, ModelWorld);
+                }
             }
         }
     }

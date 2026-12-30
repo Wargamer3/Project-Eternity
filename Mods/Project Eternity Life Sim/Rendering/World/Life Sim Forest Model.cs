@@ -122,12 +122,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public LifeSimForestModel(GraphicsDevice Device, Microsoft.Xna.Framework.Content.ContentManager Content, string FilePath, Effect LeafEffect)
-            : this(Device, Content, FilePath, LeafEffect, null)
+            : this(Device, Content, FilePath, LeafEffect, null, null)
         {
         }
 
-        internal LifeSimForestModel(GraphicsDevice Device, Microsoft.Xna.Framework.Content.ContentManager Content, string FilePath, Effect LeafEffect, GltfImageCache SharedImages)
-            : base(Device, Content, FilePath, new GltfModelImportOptions { KeepMeshVertices = true, SkinnedEffectAsset = LifeSimModelLighting.ShaderAsset, SharedImages = SharedImages, AlphaCoverageReference = 0.4f, LoadNormalMaps = true, UseAuthoredLods = true })
+        // A model is prepared in the background and created with the same options.
+        internal static GltfModelImportOptions CreateOptions(GltfImageCache SharedImages, GltfPreparedModel PreparedModel)
+        {
+            return new GltfModelImportOptions
+            {
+                KeepMeshVertices = true,
+                SkinnedEffectAsset = LifeSimModelLighting.ShaderAsset,
+                SharedImages = SharedImages,
+                AlphaCoverageReference = 0.4f,
+                LoadNormalMaps = true,
+                UseAuthoredLods = true,
+                PreparedModel = PreparedModel,
+            };
+        }
+
+        internal LifeSimForestModel(GraphicsDevice Device, Microsoft.Xna.Framework.Content.ContentManager Content, string FilePath, Effect LeafEffect, GltfImageCache SharedImages, GltfPreparedModel PreparedModel)
+            : base(Device, Content, FilePath, CreateOptions(SharedImages, PreparedModel))
         {
             FileName = System.IO.Path.GetFileName(FilePath);
             this.LeafEffect = LeafEffect;
@@ -885,7 +900,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EffectPassCollection DefaultPasses = base.GetRigidPasses(Part, World, View, Projection);
             if (Part.BasicEffect != null)
             {
-                LifeSimModelLighting.World.SetEffectLighting(Part.BasicEffect);
+                LifeSimModelLighting.ShownWorld.SetEffectLighting(Part.BasicEffect);
             }
             return DefaultPasses;
         }

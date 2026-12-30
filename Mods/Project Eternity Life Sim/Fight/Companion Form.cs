@@ -50,8 +50,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Form.AttackModifier = Math.Max(Form.AttackModifier, PracticeMath.AttackBonus(Companion, Attack, Roll.AttackAbility));
             Form.DamageBonus = Math.Max(Form.DamageBonus, Roll.DamageAbility);
             Attack.EnsureTraits();
-            Form.ListAttack.Add(new SpellUnarmedAttack(Attack.Name, Roll.DiceCount + "d" + Roll.DiceFaces, Attack.DamageType, Attack.WeaponGroup, new List<string>(Attack.ListTraitsRelativePath),
-                Convert.ToInt32(Attack.FarRange / PracticeMath.FeetToMeters)));
+            SpellUnarmedAttack FormAttack = new SpellUnarmedAttack(Attack.Name, Roll.DiceCount + "d" + Roll.DiceFaces, Attack.DamageType, Attack.WeaponGroup, new List<string>(Attack.ListTraitsRelativePath),
+                Convert.ToInt32(Attack.FarRange / PracticeMath.FeetToMeters));
+            FormAttack.TechniqueName = Attack.GetTechnique().Name;
+            Form.ListAttack.Add(FormAttack);
         }
 
         private static void AddDifference(ActiveSpell FormSpell, string RollName, int Difference, bool KeepsBest)

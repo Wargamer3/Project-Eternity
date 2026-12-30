@@ -180,8 +180,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             GroundingEnabled = false;
             GroundingSeconds = Seconds;
-            if (Owner.Animation.BodyModel == null || Seconds <= 0f || Owner.Movement.Seating.Active || Owner.Movement.BedRest.Active || Owner.Movement.Pickup.Active
-                || Owner.Movement.HandingItem || Owner.Movement.Swimming.Active || Owner.Movement.OnBike || Owner.Combat.KnockedOut || Owner.Combat.Dying || Owner.Movement.CurrentPose != Pose.Stand || (Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive) || Owner.RealTimeAction.StrikeAnimationPlaying)
+            if (!CanStep(Owner, Seconds))
             {
                 Reset();
                 Owner.Movement.Turning.Reset();
@@ -193,14 +192,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Prepare(Owner, Armature, ListNodes);
             }
-            string Name = Owner.Animation.BodyModel.ActiveAnimationName;
-            if (Name != IdleName && Name != "Walking" && Name != "Running" && Name != "Locomotion Walk" && Name != "Locomotion Run" && Name != "Locomotion Sprint")
+            if (!IsStepClip(Owner.Animation.BodyModel.ActiveAnimationName))
             {
                 Reset();
                 Owner.Movement.Turning.Reset();
                 return;
             }
-            if (WalkTrack < 0 || RunTrack < 0 || SprintTrack < 0 || IdleTrack < 0)
+            if (!HasStepTracks())
             {
                 return;
             }
@@ -308,6 +306,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlaceFeet(Owner, Armature, ListNodes, Seconds, StanceFraction);
         }
 
+        // Whether PoseBody will give the body a whole new pose, whatever the one it has.
+        public bool ReplacesPose(PlayerCharacter Owner, float Seconds)
+        {
+            return CanStep(Owner, Seconds) && Rig == Owner.Animation.BodyModel.Armature && IsStepClip(Owner.Animation.BodyModel.ActiveAnimationName) && HasStepTracks();
+        }
+
+        static bool CanStep(PlayerCharacter Owner, float Seconds)
+        {
+            if (Owner.Animation.BodyModel == null || Seconds <= 0f || Owner.Movement.CurrentPose != Pose.Stand)
+            {
+                return false;
+            }
+
+            bool IsAtRest = Owner.Movement.Seating.Active || Owner.Movement.BedRest.Active || Owner.Combat.KnockedOut || Owner.Combat.Dying;
+            bool HasBusyHands = Owner.Movement.Pickup.Active || Owner.Movement.HandingItem || Owner.RealTimeAction.BlowOwnsBody();
+            bool TravelsOtherwise = Owner.Movement.Swimming.Active || Owner.Movement.OnBike || (Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive);
+            return !IsAtRest && !HasBusyHands && !TravelsOtherwise;
+        }
+
+        bool IsStepClip(string Name)
+        {
+            return Name == IdleName || Name == "Walking" || Name == "Running" || Name == "Locomotion Walk" || Name == "Locomotion Run" || Name == "Locomotion Sprint";
+        }
+
+        bool HasStepTracks()
+        {
+            return WalkTrack >= 0 && RunTrack >= 0 && SprintTrack >= 0 && IdleTrack >= 0;
+        }
+
         void UpdateDirection(PlayerCharacter Owner, Xna.Vector3 Travel, float Distance, float Seconds)
         {
             if (Speed <= .5f || Distance <= .0001f)
@@ -398,7 +425,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     for (int N = 0; N < ListNodes.Count; N++)
                     {
-                        Armature.SetLocalMatrix(ListNodes[N].Name, SeatMotion.Blend(ListDirectionPose[N], ListNodes[N].LocalMatrix, Weight / Total));
+                        ListNodes[N].LocalMatrix = SeatMotion.Blend(ListDirectionPose[N], ListNodes[N].LocalMatrix, Weight / Total);
                     }
                 }
             }
@@ -743,7 +770,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             for (int N = 0; N < ListNodes.Count; N++)
             {
-                Armature.SetLocalMatrix(ListNodes[N].Name, SeatMotion.Blend(ListPose[N], ListNodes[N].LocalMatrix, Weight));
+                ListNodes[N].LocalMatrix = SeatMotion.Blend(ListPose[N], ListNodes[N].LocalMatrix, Weight);
             }
         }
 

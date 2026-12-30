@@ -202,6 +202,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public SceneHold SceneHold { get; internal set; }
         public readonly CharacterHealthRecovery HealthRecovery;
         public readonly CharacterCompanions Companions;
+        public readonly DistantPace DistantPace;
+        // What the character agreed to do for someone else.
+        public readonly CharacterAgreement Agreement;
+        public readonly SocialTraining SocialTraining;
+        public readonly TheftTraining TheftTraining;
+        public readonly StolenGoods StolenGoods;
+        public readonly CharacterDisguise Disguise;
+        public readonly CharacterLodging Lodging;
         public readonly CharacterSize CreatureSize;
         public readonly CharacterMasterStatistics MasterStatistics;
         // The choices its features let it make again each day.
@@ -248,6 +256,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             HealthRecovery = new CharacterHealthRecovery(this);
             FurniturePrivacy = new CharacterFurniturePrivacy(this);
             Companions = new CharacterCompanions(this);
+            DistantPace = new DistantPace(this);
+            Agreement = new CharacterAgreement(this);
+            SocialTraining = new SocialTraining();
+            TheftTraining = new TheftTraining();
+            StolenGoods = new StolenGoods();
+            Disguise = new CharacterDisguise(this);
+            Lodging = new CharacterLodging(this);
             CreatureSize = new CharacterSize(this);
             MasterStatistics = new CharacterMasterStatistics(this);
             DailyChoices = new DailyChoices(this);
@@ -326,6 +341,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AI.AIProfile.LoadBehaviorSets();
             }
 
+            TakeCombatStats(Creature);
+            LoadAppearance(Creature.Name, Content);
+        }
+
+        // The character fights like the creature from now on, but keeps its name, its looks and its side, as a resident who becomes a guard.
+        public void TakeStatBlock(BestiaryEntry Creature)
+        {
+            Combat.Creature = Creature;
+            TakeCombatStats(Creature);
+        }
+
+        private void TakeCombatStats(BestiaryEntry Creature)
+        {
             Combat.AddBestiaryDefenses(Creature);
             if (Creature.ListStrike.Count > 0)
             {
@@ -342,9 +370,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Combat.ListCombatTrait.Add(new Trait(AbilityPath));
             }
+
             UpdateCreatureStats();
             CurrentHP = MaxHP;
-            LoadAppearance(Creature.Name, Content);
         }
 
         public PlayerCharacter(string CharacterPath, ContentManager Content, NavMapGameManager MapManager = null, MapInfo CurrentMapInfo = null)
@@ -362,6 +390,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             HealthRecovery = new CharacterHealthRecovery(this);
             FurniturePrivacy = new CharacterFurniturePrivacy(this);
             Companions = new CharacterCompanions(this);
+            DistantPace = new DistantPace(this);
+            Agreement = new CharacterAgreement(this);
+            SocialTraining = new SocialTraining();
+            TheftTraining = new TheftTraining();
+            StolenGoods = new StolenGoods();
+            Disguise = new CharacterDisguise(this);
+            Lodging = new CharacterLodging(this);
             CreatureSize = new CharacterSize(this);
             MasterStatistics = new CharacterMasterStatistics(this);
             DailyChoices = new DailyChoices(this);
@@ -1785,6 +1820,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // True when the character has a trait of that name, whatever its path.
+        public bool HasCreatureTraitNamed(string TraitName)
+        {
+            foreach (Trait AppliedTrait in Combat.ListCombatTrait)
+            {
+                if (string.Equals(SaveEffect.GetTraitName(AppliedTrait.AssetPath), TraitName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            foreach (CharacterHeritage OwnHeritage in GetHeritages())
+            {
+                if (SaveEffect.HasTraitName(OwnHeritage.ListTraitsRelativePath, TraitName))
+                {
+                    return true;
+                }
+            }
+
+            return (Ancestry != null && SaveEffect.HasTraitName(Ancestry.ListTraitsRelativePath, TraitName)) || (Class != null && SaveEffect.HasTraitName(Class.ListTraitsRelativePath, TraitName));
+        }
+
         // A trait the ancestry, heritage, background or class lists in its own file, such as an ancestry's low-light vision, and not one an unlockable granted.
         public bool HasInnateCreatureTrait(string Path)
         {
@@ -1968,6 +2025,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.LockTries = 1;
             Combat.AssuredChecks.Clear();
             Combat.KnowledgeTraining.Clear();
+            SocialTraining.Clear();
+            TheftTraining.Clear();
             Combat.ClearSkillSubstitutes();
             Combat.StudyMinutes = 0;
             Combat.ImprovesStudySuccess = false;
@@ -1996,6 +2055,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.ClearWeaponTrainings();
             Combat.ShieldHardnessBonus = 0;
             Combat.ListWeaponReach.Clear();
+            Combat.TouchSpellReachFeet = 0;
+            Combat.PassiveClumsiness = 0;
+            Combat.SpellRecognitionPenalty = 0;
+            CharacterAncestry.CharacterSizes PreviousPassiveSize = CreatureSize.GetLargestPassiveSize();
+            CreatureSize.ClearPassiveGrowths();
             Combat.ReinforcedShieldHardness = 0;
             Combat.ManeuversWithoutFreeHand = false;
             Combat.ListManeuverSkill.Clear();
@@ -2055,6 +2119,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ActiveSpells.ApplyPassiveBonuses();
             Combat.ExtraReactions.EndRefresh();
             Combat.UpdateOwnFlight();
+            if (CreatureSize.GetLargestPassiveSize() != PreviousPassiveSize)
+            {
+                Animation.RefreshBodySize();
+            }
         }
 
         private void ApplyPassiveTraits(List<Trait> ListTraits, HashSet<Trait> AppliedTraits, HashSet<string> AppliedTraitPaths)
@@ -2443,6 +2511,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Combat.IsInCombat && AI.TurnBased)
             {
+                return;
+            }
+
+            if (Movement.GroundMoves.IsGettingUp())
+            {
+                AI.AdvanceNeeds(gameTime, WorldStream.DungeonPlaces.GetPlaceOf(this) != null);
                 return;
             }
 

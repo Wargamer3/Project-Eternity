@@ -91,6 +91,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly List<StageModel> ListEffectModel;
         // How long each of them has been there.
         private readonly List<int> ListEffectTime;
+        // Whether somebody of the frame appears or goes away.
+        private bool HasFaded;
         // The scene as it is before a layer that shows it bent or blurred; made the first time one does.
         private RenderTarget2D SceneCopy;
         // The same with its smaller sizes, for the glass that shows it many times on a model.
@@ -145,8 +147,10 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         {
             ListEffectModel.Clear();
             ListEffectTime.Clear();
+            HasFaded = false;
             foreach (StageModel VisibleModel in ListVisibleModel)
             {
+                HasFaded = HasFaded || VisibleModel.IsFaded;
                 if (VisibleModel.ListLayer.Count > 0)
                 {
                     ListEffectModel.Add(VisibleModel);
@@ -291,7 +295,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             }
 
             BlurColor = Layer.GetColor(EffectTime, LayerTime);
-            BlurColor.W *= EffectModel.LentCharacter.Opacity;
+            BlurColor.W *= EffectModel.GetEffectOpacity();
             BlurCenter = new Vector3(Center, Layer.GetStrength(LayerTime));
             BlurRing = Layer.Ring;
         }
@@ -305,7 +309,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 {
                     if (Layer.Kind == StageVfxLayer.Kinds.Filter && Layer.TryGetTime(ListEffectTime[E], out float LayerTime))
                     {
-                        PictureFilter = Layer.GetFilter(LayerTime) * EffectModel.LentCharacter.Opacity;
+                        PictureFilter = Layer.GetFilter(LayerTime) * EffectModel.GetEffectOpacity();
                     }
                 }
             }
@@ -367,26 +371,64 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 Device.SamplerStates[DistanceSlot] = SamplerState.LinearClamp;
             }
 
-            for (int E = 0; E < ListEffectModel.Count; E++)
-            {
-                foreach (StageVfxLayer Layer in ListEffectModel[E].ListLayer)
-                {
-                    if (Layer.TryGetTime(ListEffectTime[E], out float LayerTime))
-                    {
-                        DrawLayer(ListEffectModel[E], Layer, ListEffectTime[E], LayerTime);
-                    }
-                }
-            }
-
+            DrawLayers(false);
             for (int S = 0; S < SlotCount; S++)
             {
                 Device.SamplerStates[S] = ArrayPreviousSampler[S];
             }
         }
 
+        /// <summary>
+        /// Draws what stays over those who appear or go away, once they are drawn over the other effects.
+        /// </summary>
+        public void DrawOverFaded()
+        {
+            SamplerState[] ArrayPreviousSampler = new SamplerState[SlotCount];
+            for (int S = 0; S < SlotCount; S++)
+            {
+                ArrayPreviousSampler[S] = Device.SamplerStates[S];
+            }
+
+            DrawLayers(true);
+            for (int S = 0; S < SlotCount; S++)
+            {
+                Device.SamplerStates[S] = ArrayPreviousSampler[S];
+            }
+        }
+
+        private void DrawLayers(bool AreOverFaded)
+        {
+            for (int E = 0; E < ListEffectModel.Count; E++)
+            {
+                foreach (StageVfxLayer Layer in ListEffectModel[E].ListLayer)
+                {
+                    if (IsOverFaded(ListEffectModel[E], Layer) == AreOverFaded && Layer.TryGetTime(ListEffectTime[E], out float LayerTime))
+                    {
+                        DrawLayer(ListEffectModel[E], Layer, ListEffectTime[E], LayerTime);
+                    }
+                }
+            }
+        }
+
+        // What is drawn on somebody who appears or goes away, and what nothing of the scene hides when there is somebody like that.
+        private bool IsOverFaded(StageModel EffectModel, StageVfxLayer Layer)
+        {
+            if (!HasFaded)
+            {
+                return false;
+            }
+
+            if (Layer.Kind == StageVfxLayer.Kinds.Aura)
+            {
+                return EffectModel.Holder != null && EffectModel.Holder.IsFaded;
+            }
+
+            return Layer.Kind == StageVfxLayer.Kinds.Screen || !Layer.IsHiddenByScene;
+        }
+
         private void DrawLayer(StageModel EffectModel, StageVfxLayer Layer, int EffectTime, float LayerTime)
         {
-            float Opacity = EffectModel.LentCharacter.Opacity;
+            float Opacity = EffectModel.GetEffectOpacity();
             switch (Layer.Kind)
             {
                 case StageVfxLayer.Kinds.Lamp:
@@ -616,15 +658,15 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 Vector2 PushDown = Layer.MovePushUv(LayerTime, Vector2.UnitY) - PushStart;
                 AuraEffect.SetValue("PushStart", new Vector4(PushStart, 0, 0));
                 AuraEffect.SetValue("PushUv", new Vector4(PushAcross, PushDown.X, PushDown.Y));
-                Layer.Coat.Apply(AuraEffect, Layer, LayerTime);
             }
 
+            Layer.Coat.Apply(AuraEffect, Layer, LayerTime);
             Device.BlendState = Layer.Blending;
             Device.RasterizerState = Layer.Side;
             Device.DepthStencilState = DepthStencilState.DepthRead;
             foreach (StageModelPart CarrierPart in Carrier.ListPart)
             {
-                if (Layer.Coat.Covers(CarrierPart) && Carrier.GetOpacity(CarrierPart.DrawMaterial) > 0)
+                if (Layer.Coat.Covers(Carrier, CarrierPart) && Carrier.GetOpacity(CarrierPart.DrawMaterial) > 0)
                 {
                     AuraEffect.ApplyTechnique(Layer.Coat.TechniqueName);
                     CarrierPart.Draw();

@@ -481,6 +481,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return new Vector3(GroundPoint, WorldPoint.Z - GetGroundHeight(GroundPoint));
         }
 
+        // How far from the edge of the water a point of the world is, in meters: under 0 in the sea. Only on a floor with a coast.
+        public float GetInland(Vector3 WorldPoint)
+        {
+            Vector2 FloorPoint = new Vector2(WorldPoint.X, WorldPoint.Y) - Origin;
+            return Landscape.Ground.GetInland(FloorPoint.X, FloorPoint.Y);
+        }
+
         // At a point of the floor, without its raised rooms.
         float GetGroundHeight(Vector2 FloorPoint)
         {

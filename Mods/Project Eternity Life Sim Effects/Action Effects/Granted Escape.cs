@@ -115,7 +115,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else if (IsFreeAction || Encounter.Fight.SpendReaction(Creature, ActionName))
             {
-                Contact = Encounter.StartManeuverMotion(Creature, ManeuverMotion.Escape, ListObstacle[ObstacleIndex]);
+                Contact = Encounter.StartManeuverMotion(Creature, ManeuverNames.Escape, ListObstacle[ObstacleIndex]);
                 Stage = Stages.WaitForContact;
             }
             else
@@ -136,7 +136,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             StrikeDegree Degree = EscapeRules.Escape(Encounter.Fight, Creature, Obstacle, Check, RandomHelper.Next(20) + 1, Penalty, CooldownKey);
-            Encounter.FollowManeuverResult(Creature, ManeuverMotion.Escape, Obstacle);
+            Encounter.FollowManeuverResult(Creature, ManeuverNames.Escape, Obstacle);
             if (Degree != StrikeDegree.CriticalSuccess)
             {
                 IsComplete = true;

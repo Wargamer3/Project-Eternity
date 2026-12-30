@@ -30,6 +30,7 @@ cbuffer Material
     float4 GlowFromMask;
     // How much brighter the colour gets where it glows.
     float4 GlowGain;
+    // How much of its colour the surroundings take instead of being added to it, then 1 when it does not show them at all.
     float4 HairReflection;
     float4 LayerNormalPower;
     // Which channel of the specular picture reflects.
@@ -45,6 +46,10 @@ cbuffer Material
     float4 StrandTone;
     // From the channel of the specular picture that says it to the power of the shine: scale and lowest value.
     float4 ShineRange;
+    // How much narrower each colour of the masks makes the light that is reflected.
+    float4 PowerChannel;
+    // 1 when the picture that cuts out the edges is at the second place on it.
+    float4 AlphaPlace;
     // Which channel of the mask chooses the tone picture, then the share it has everywhere.
     float4 ToneChannel;
 };
@@ -58,7 +63,7 @@ cbuffer Weather
 // How many times the picture of the water is repeated in a metre.
 static const float WaterScale = 3;
 
-float4 ClothPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
+float4 ShadeCloth(PixelInput Input, bool IsBehind)
 {
     float4 Specular = tex2D(SpecularSampler, Input.FirstUv.xy);
     float4 Bump = tex2D(NormalSampler, Input.FirstUv.xy);
@@ -77,6 +82,27 @@ float4 ClothPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
     Light += ReadFuzz(Surface) * Specular.z * FuzzScale.x;
     Light = lerp(Light, Color, Specular.z * GlowFromMask.x);
     return FinishPixel(min(Light * Input.Light.rgb, ColorLimit.x), Input.Light.a, Input.WorldPosition.xyz);
+}
+
+float4 ClothPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
+{
+    return ShadeCloth(Input, IsBehind);
+}
+
+// The same cloth with worn edges, cut out by a picture. A technique of its own: the other cloths are drawn faster without it.
+float4 SoftClothPS(PixelInput Input, bool IsBehind : SV_IsFrontFace, out uint Samples : SV_Coverage) : SV_TARGET0
+{
+    float Alpha = ReadAlpha(lerp(Input.FirstUv.xy, Input.FirstUv.zw, AlphaPlace.x)) * Input.Light.a;
+    KeepAlpha(Alpha);
+    Samples = 15;
+    [branch]
+    if (AlphaRange.z > 0)
+    {
+        return 0;
+    }
+
+    Samples = FilledSamples[uint(saturate(Alpha) * 4 + 0.5)];
+    return ShadeCloth(Input, IsBehind);
 }
 
 float4 SkinPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
@@ -122,7 +148,7 @@ float4 HairPS(PixelInput Input, bool IsBehind : SV_IsFrontFace, out uint Samples
     LitSurface Surface = ReadSurface(Input, Normal);
 
     float4 Reflection = ReadReflection(Surface);
-    float ReflectionShare = Reflection.a * Mask.x;
+    float ReflectionShare = Reflection.a * Mask.x * (1 - HairReflection.y);
     float3 Color = tex2D(ColorSampler, Input.FirstUv.xy).rgb;
     Color = lerp(Color + (Reflection.rgb - 0.5) * ReflectionShare, lerp(Color, Reflection.rgb, ReflectionShare), HairReflection.x);
 
@@ -285,7 +311,7 @@ float4 ShadeWeapon(PixelInput Input, bool IsBehind, uniform bool IsWet)
     float3 Color = tex2D(ColorSampler, Input.FirstUv.xy).rgb + (Reflection.rgb - 0.5) * Reflection.a * dot(Mask, ReflectionChannel);
     float3 MainLight = GetTonedLight(Surface, ToneChannel.w, ShadowTone);
     float Strength = dot(float4(Mask.xyz, Bump.z), ShineChannel);
-    float3 Light = Color * (MainLight + Surface.Ambient) + GetSpecular(Surface, ShineRange.y) * Strength;
+    float3 Light = Color * (MainLight + Surface.Ambient) + GetSpecular(Surface, ShineRange.y + dot(Mask.xyz, PowerChannel.xyz)) * Strength;
     Light += ReadFuzz(Surface) * dot(Mask.xyz, FuzzMask.xyz) * saturate(dot(MainLight + AmbientColor.rgb, 0.33333));
     return FinishPixel(Light * Input.Light.rgb, Input.Light.a, Input.WorldPosition.xyz);
 }
@@ -293,6 +319,22 @@ float4 ShadeWeapon(PixelInput Input, bool IsBehind, uniform bool IsWet)
 // The weapon of a hero. A picture says how much its parts shine; its lights can be softened by the tone picture, and its outline glows in the light.
 float4 WeaponPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
 {
+    return ShadeWeapon(Input, IsBehind, false);
+}
+
+// The same with edges cut out by a picture.
+float4 SoftWeaponPS(PixelInput Input, bool IsBehind : SV_IsFrontFace, out uint Samples : SV_Coverage) : SV_TARGET0
+{
+    float Alpha = ReadAlpha(lerp(Input.FirstUv.xy, Input.FirstUv.zw, AlphaPlace.x)) * Input.Light.a;
+    KeepAlpha(Alpha);
+    Samples = 15;
+    [branch]
+    if (AlphaRange.z > 0)
+    {
+        return 0;
+    }
+
+    Samples = FilledSamples[uint(saturate(Alpha) * 4 + 0.5)];
     return ShadeWeapon(Input, IsBehind, false);
 }
 
@@ -335,6 +377,24 @@ technique Cloth
     {
         VertexShader = compile vs_4_0 StageVS();
         PixelShader = compile ps_4_0 ClothPS();
+    }
+}
+
+technique SoftCloth
+{
+    pass P0
+    {
+        VertexShader = compile vs_4_0 StageVS();
+        PixelShader = compile ps_5_0 SoftClothPS();
+    }
+}
+
+technique SoftWeapon
+{
+    pass P0
+    {
+        VertexShader = compile vs_4_0 StageVS();
+        PixelShader = compile ps_5_0 SoftWeaponPS();
     }
 }
 

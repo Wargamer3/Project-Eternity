@@ -12,13 +12,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// its cloths. Its name in the scene is the pack and the cfg a script loads, such as "gedit/s04/chara/e211.chr|e211p73a.cfg"; cfgs of motions
     /// loaded over it follow after a " + ". Two characters of the same cfgs differ by what follows a " #". Its clips are the motions of them all, by
     /// the numbers the scripts give them. A " @light 20 20 20" after its cfgs adds to the ambient light it takes (_SET_AMBIENT). An object without
-    /// motions, such as an item held up, is named by its model's file: "Bright Sky/Models/dun/item/main_data/food1.mds.glb".
+    /// motions, such as an item held up, is named by its model's file: "Bright Sky/Models/dun/item/main_data/food1.mds.glb". One whose copy is named
+    /// "silent" (" #silent") makes no steps, as those _SET_NPC_FOOT_SOUND(0) names.
     /// </summary>
     public class EditedSceneCharacter : IPosedModel
     {
         public const string SetSeparator = " + ";
         public const string CopySeparator = " #";
         public const string LightSeparator = " @light ";
+        public const string SilentCopyName = "silent";
         public const char ConfigSeparator = '|';
 
         /// <summary>
@@ -35,6 +37,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The light its World Name adds to it.
         /// </summary>
         public readonly Vector3 OwnLight;
+
+        /// <summary>
+        /// Its World Name takes its steps away.
+        /// </summary>
+        public bool IsSilent;
         private readonly List<string> ListClipName;
         private readonly List<int> ListClipSet;
         private readonly List<int> ListClipMotion;
@@ -55,6 +62,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             this.Character = Character;
             OwnLight = Character.AmbientOffset;
+            IsSilent = false;
             Character.IsPosedByScene = true;
             ListClipName = new List<string>();
             ListClipSet = new List<int>();

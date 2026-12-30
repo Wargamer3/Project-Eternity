@@ -118,6 +118,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Behavior.ActionCost;
         }
 
+        // 0 for a need a spell keeps from growing, as the dirt that slides off a groomed companion.
+        private double GetGrowth(LifeNeeds Need)
+        {
+            if (Character.ActiveSpells.KeepsNeedSteady(Need))
+            {
+                return 0d;
+            }
+
+            return 1d;
+        }
+
         internal void AdvanceNeeds(GameTime gameTime, bool Dungeon = false)
         {
             double HungerScale = 1d;
@@ -138,6 +149,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 FunScale *= Convert.ToDouble(ActivePersonality.NeedRate) * ActivePersonality.FunRate;
                 BladderScale *= Convert.ToDouble(ActivePersonality.NeedRate) * ActivePersonality.BladderRate;
             }
+
+            HungerScale *= GetGrowth(LifeNeeds.Hunger);
+            HygieneScale *= GetGrowth(LifeNeeds.Hygiene);
+            SleepScale *= GetGrowth(LifeNeeds.Sleep);
+            SocialScale *= GetGrowth(LifeNeeds.Social);
+            ComfortScale *= GetGrowth(LifeNeeds.Comfort);
+            FunScale *= GetGrowth(LifeNeeds.Fun);
+            BladderScale *= GetGrowth(LifeNeeds.Bladder);
 
             double Seconds = gameTime.ElapsedGameTime.TotalSeconds;
             if (Dungeon)

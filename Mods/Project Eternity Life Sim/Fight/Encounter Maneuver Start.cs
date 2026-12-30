@@ -85,7 +85,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     StartingDistance = CombatFrame.Distance(ManeuverUser, Target);
                 }
 
-                Contact = Encounter.StartManeuverMotion(ManeuverUser, Maneuver.Motion, Target);
+                Contact = Encounter.StartManeuverMotion(ManeuverUser, Maneuver.ManeuverName, Target);
                 Stage = Stages.WaitForContact;
             }
 
@@ -114,7 +114,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Maneuver.Apply(Encounter.Fight, ManeuverUser, Target, RandomHelper.Next(20) + 1);
             ManeuverUser.Combat.ActivityAttackCount = -1;
-            Encounter.FollowManeuverResult(ManeuverUser, Maneuver.Motion, Target);
+            Encounter.FollowManeuverResult(ManeuverUser, Maneuver.ManeuverName, Target);
             IsComplete = true;
         }
 

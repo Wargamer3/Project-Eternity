@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Microsoft.Xna.Framework;
+using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -9,10 +10,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class TownLife
     {
         public const float TownReach = TownBook.DefaultRadius;
+        // Villagers get up around this hour, and tire so that most of them go to bed before midnight.
+        const double WakingHour = 7d;
+        const double TirednessPerHour = 4.5d;
+        const int TirednessSpread = 15;
 
         public static TownBook Book;
         public static WorldSlot Slot;
         public static NavMapGameManager Game;
+        // How far from every building of their town someone is away from it, and how near a player sees someone show up.
+        private const float AwayMeters = 60f;
+        private const float NearbyMeters = 40f;
+        private const float DoorstepMeters = 2f;
 
         static readonly Dictionary<string, PlayerCharacter> Bodies;
         static readonly Dictionary<string, PlayerCharacter> Parked;
@@ -36,8 +45,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
-                Book = TownBook.Load(World.CitiesPath);
-                if (TavernLife.Seed(World, Book, WorldStream.Lots))
+                Book = TownBook.Load(World.GetReadPath(World.CitiesPath));
+                bool HasNewJob = TavernLife.Seed(World, Book, WorldStream.Lots);
+                HasNewJob |= GuardPosts.Seed(Book, WorldStream.Lots);
+                if (HasNewJob)
                 {
                     Save();
                 }
@@ -67,6 +78,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ArrayWas[P] = Book.People[P].Traveling;
             }
 
+            NoteDeaths();
+            Law.Advance(Hours);
+            TownFavors.Advance(Hours);
+            Companions.Advance(Hours);
             Dictionary<string, int> DicHome = Pantry();
             bool Arrived = Book.Step(Hours, DicHome);
             if (Book.Deliver(Hours, DicHome))
@@ -90,9 +105,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Whoever dies in the world is written in the book, and never comes back.
+        static void NoteDeaths()
+        {
+            foreach (PlayerCharacter AwakeResident in Bodies.Values)
+            {
+                TownPerson Resident = Book.Find(AwakeResident.TownPersonId);
+                if (AwakeResident.Combat.Dead && Resident != null && !Resident.IsDead)
+                {
+                    Resident.IsDead = true;
+                    Law.NoteDeath(Resident);
+                }
+            }
+        }
+
         /// <summary>
         /// The player and anyone you are not filing in a town keep the ground around them open.
-        /// A townsperson, including one on the road, does not.
+        /// A townsperson, including one on the road, does not, and neither does anyone who waits on a dungeon floor.
         /// </summary>
         public static bool KeepsChunk(NavMapGameManager Manager, PlayerCharacter Who)
         {
@@ -101,7 +130,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (string.IsNullOrEmpty(Who.TownPersonId))
+            if (string.IsNullOrEmpty(Who.TownPersonId) && !WorldStream.DungeonPlaces.IsDweller(Who))
             {
                 return true;
             }
@@ -119,7 +148,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int P = 0; P < Book.People.Count; P++)
             {
                 TownPerson Person = Book.People[P];
-                if (!InChunk(Person, Map))
+                if (Person.IsDead || !InChunk(Person, Map))
                 {
                     continue;
                 }
@@ -129,22 +158,109 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                PlayerCharacter Who = Attach(Manager, Map, Person);
-                if (Who != null)
+                Enter(Manager, Map, Person);
+            }
+        }
+
+        // Puts the body of a resident who sleeps back where the book left them.
+        static void Enter(NavMapGameManager Manager, MapInfo Map, TownPerson Person)
+        {
+            PlayerCharacter Who = Attach(Manager, Map, Person);
+            if (Who != null)
+            {
+                Settle(Who, Map, Person);
+                if (Person.Traveling)
                 {
-                    Settle(Who, Map, Person);
-                    if (Person.Traveling)
-                    {
-                        Who.CityId = -1;
-                    }
-                    else
-                    {
-                        Who.CityId = Person.Town;
-                    }
+                    Who.CityId = -1;
+                }
+                else
+                {
+                    Who.CityId = Person.Town;
                 }
             }
         }
 
+        // Someone who lives on past the chunks that are open around the players.
+        public static void WakeDistantResident(NavMapGameManager Manager, TownPerson Resident)
+        {
+            MapInfo Home = ChunkCross.At(Resident.X, Resident.Z);
+            if (Home != null && !Resident.IsDead && !IsAwake(Resident))
+            {
+                Manager.OpenDistantMap(Home);
+                Enter(Manager, Home, Resident);
+            }
+        }
+
+        // Those who are now too far from the players. The ones in the chunks open around the players stay.
+        public static void ParkDistantResidents(NavMapGameManager Manager)
+        {
+            foreach (PlayerCharacter AwakeResident in GetAwakeResidents())
+            {
+                TownPerson Resident = Book.Find(AwakeResident.TownPersonId);
+                if (Resident != null && !WorldStream.DistantResidents.IsNear(Resident) && !Held(Manager, AwakeResident) && Manager.DistantMaps.Contains(AwakeResident.SharedMapContex.CurrentMapInfo))
+                {
+                    Park(AwakeResident, true);
+                }
+            }
+        }
+
+        public static List<PlayerCharacter> GetAwakeResidents()
+        {
+            return new List<PlayerCharacter>(Bodies.Values);
+        }
+
+        public static bool IsAwake(TownPerson Resident)
+        {
+            return Bodies.ContainsKey(Resident.Id);
+        }
+
+        // Null for someone who isn't in the world now.
+        public static PlayerCharacter FindBody(string PersonId)
+        {
+            PlayerCharacter Body;
+            Bodies.TryGetValue(PersonId, out Body);
+            return Body;
+        }
+
+        // Place: in the world, with the height of the feet as Y.
+        public static void PlaceResident(NavMapGameManager Manager, TownPerson Resident, Vector3 Place)
+        {
+            Resident.X = Place.X;
+            Resident.Z = Place.Z;
+            Resident.StandingHeight = Place.Y;
+            MapInfo Chunk = ChunkCross.At(Place.X, Place.Z);
+            if (!Awake(Manager, Chunk))
+            {
+                return;
+            }
+
+            PlayerCharacter Body = FindBody(Resident.Id);
+            if (Body == null)
+            {
+                Enter(Manager, Chunk, Resident);
+            }
+            else
+            {
+                Body.Orders.EndAllOrders();
+                Settle(Body, Chunk, Resident);
+            }
+        }
+
+        // Where the resident is in the world, seen from above.
+        public static Vector2 GetPlace(TownPerson Resident)
+        {
+            PlayerCharacter Body;
+            float X;
+            float Z;
+            if (Bodies.TryGetValue(Resident.Id, out Body) && WorldOf(Body, out X, out Z))
+            {
+                return new Vector2(X, Z);
+            }
+
+            return new Vector2(Resident.X, Resident.Z);
+        }
+
+        // Those near enough to the players to live on in a chunk that closes keep their body.
         public static void Stow(NavMapGameManager Manager, MapInfo Map)
         {
             if (Book == null || Map == null || Map.MapMapContainer == null)
@@ -161,6 +277,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 PlayerCharacter Who = Map.People[P];
                 if (Who == null || string.IsNullOrEmpty(Who.TownPersonId) || Held(Manager, Who))
+                {
+                    continue;
+                }
+
+                TownPerson Resident = Book.Find(Who.TownPersonId);
+                if (Resident != null && WorldStream.DistantResidents.IsNear(Resident))
                 {
                     continue;
                 }
@@ -203,7 +325,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Info = Here;
             }
 
-            if (!Awake(Manager, Info))
+            bool LivesOnFarAway = Info != null && Info.BodyReady && WorldStream.DistantResidents.IsNear(Person);
+            if (!LivesOnFarAway && !Awake(Manager, Info))
             {
                 Park(Who, false);
                 return;
@@ -247,6 +370,63 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // Nobody sees them anymore: whoever followed someone away from their town is at their own door by the time they are seen again.
+        static void BringHome(PlayerCharacter Who)
+        {
+            TownPerson Resident = Book.Find(Who.TownPersonId);
+            if (!Who.Agreement.HasFollowed || Who.Agreement.IsBoundToAnything() || Resident == null || Resident.Traveling || Resident.HomeLotId == 0 || IsInTown(Resident))
+            {
+                return;
+            }
+
+            BuildingZone Home = WorldStream.Lots.Find(Resident.HomeLotId);
+            if (Home == null)
+            {
+                return;
+            }
+
+            Vector2 Door = new Vector2(Home.Door.X, Home.Door.Y);
+            Vector2 Doorstep = new Vector2(Convert.ToSingle(Home.OriginX), Convert.ToSingle(Home.OriginY)) + Door + Vector2.Normalize(Door) * PracticeMath.UnitsPerMeter * DoorstepMeters;
+            if (IsNearPlayer(Doorstep))
+            {
+                return;
+            }
+
+            Who.Agreement.HasFollowed = false;
+            Resident.X = Doorstep.X;
+            Resident.Z = Doorstep.Y;
+            Resident.StandingHeight = float.NaN;
+        }
+
+        static bool IsInTown(TownPerson Resident)
+        {
+            foreach (BuildingZone ActiveBuilding in WorldStream.Lots.Lots)
+            {
+                Vector2 Building = new Vector2(Convert.ToSingle(ActiveBuilding.OriginX), Convert.ToSingle(ActiveBuilding.OriginY));
+                if (ActiveBuilding.Town == Resident.Town && Vector2.Distance(new Vector2(Resident.X, Resident.Z), Building) <= AwayMeters * PracticeMath.UnitsPerMeter)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        static bool IsNearPlayer(Vector2 Place)
+        {
+            foreach (PlayerCharacter LedCharacter in GuardRules.GetPlayerCharacters())
+            {
+                Vector3 Corner = ChunkOrigin.Shift(LedCharacter.SharedMapContex.CurrentMapInfo);
+                Vector2 Here = new Vector2(LedCharacter.Position.X + Corner.X, LedCharacter.Position.Y + Corner.Z);
+                if (Vector2.Distance(Here, Place) <= NearbyMeters * PracticeMath.UnitsPerMeter)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         static void Park(PlayerCharacter Who, bool WriteBack)
         {
             if (Who == null || string.IsNullOrEmpty(Who.TownPersonId))
@@ -257,6 +437,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (WriteBack)
             {
                 Remember(Who);
+                BringHome(Who);
             }
 
             MapInfo Map;
@@ -297,7 +478,126 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Remember(RememberedCharacter);
             }
 
+            foreach (PlayerCharacter KnownPerson in GetKnownPeople())
+            {
+                Book.Bonds.Remember(KnownPerson);
+            }
+
             Book.Save(Destination.CitiesPath);
+        }
+
+        // The residents seen since the world opened and the characters of the household.
+        static List<PlayerCharacter> GetKnownPeople()
+        {
+            List<PlayerCharacter> ListKnownPerson = new List<PlayerCharacter>();
+            ListKnownPerson.AddRange(Bodies.Values);
+            ListKnownPerson.AddRange(Parked.Values);
+            foreach (PartyMember Member in Game.Home.Party.Roster)
+            {
+                if (Member.Body != null && !ListKnownPerson.Contains(Member.Body))
+                {
+                    ListKnownPerson.Add(Member.Body);
+                }
+            }
+
+            return ListKnownPerson;
+        }
+
+        // Gives someone who just entered the world the friendships they had with those already in it, and the other way around.
+        public static void RestoreBonds(PlayerCharacter Newcomer)
+        {
+            if (Book.Bonds.IsEmpty())
+            {
+                return;
+            }
+
+            foreach (PlayerCharacter KnownPerson in GetKnownPeople())
+            {
+                if (KnownPerson != Newcomer)
+                {
+                    Book.Bonds.Restore(Newcomer, KnownPerson);
+                    Book.Bonds.Restore(KnownPerson, Newcomer);
+                }
+            }
+        }
+
+        // Before the world is read again, which may give back an earlier save, someone who stays in it leaves to the book what it keeps and forgets the bodies
+        // that go. The world is already captured.
+        public static void LeaveBondsToBook(PlayerCharacter KeptPerson, List<PlayerCharacter> ListKeptPerson)
+        {
+            bool HasKey = WorldLogic.GetPersonKey(KeptPerson).Length > 0;
+            foreach (PlayerCharacter OtherPerson in new List<PlayerCharacter>(KeptPerson.DicRelationshipByCharacter.Keys))
+            {
+                if (!ListKeptPerson.Contains(OtherPerson) || (HasKey && WorldLogic.GetPersonKey(OtherPerson).Length > 0))
+                {
+                    KeptPerson.DicRelationshipByCharacter.Remove(OtherPerson);
+                }
+            }
+        }
+
+        // The body leaves the world for good, and another one takes its place under the same key. Everyone's feelings about it wait in the book.
+        static void ForgetBody(PlayerCharacter ReplacedBody)
+        {
+            Book.Bonds.Remember(ReplacedBody);
+            foreach (PlayerCharacter KnownPerson in GetKnownPeople())
+            {
+                Book.Bonds.Remember(KnownPerson);
+                KnownPerson.DicRelationshipByCharacter.Remove(ReplacedBody);
+            }
+        }
+
+        // The household did something for a town or a group, or against it. Its characters hear of it when that changes how they are seen.
+        // The town the character stands in, or -1.
+        public static int GetTownAround(PlayerCharacter Person)
+        {
+            float X;
+            float Z;
+            if (Book == null || !WorldOf(Person, out X, out Z))
+            {
+                return -1;
+            }
+
+            return Book.At(X, Z);
+        }
+
+        // Tells it to the player who follows the character.
+        public static void ShowMessage(PlayerCharacter Person, string Message)
+        {
+            foreach (PlayerOverseer LocalPlayer in Game.ListLocalPlayer)
+            {
+                if (LocalPlayer.Session.InformationCharacter == Person)
+                {
+                    LocalPlayer.ShowMessage(Message);
+                }
+            }
+        }
+
+        // Tells it to every player, and to the character each one follows.
+        public static void TellPlayers(string News)
+        {
+            foreach (PlayerOverseer LocalPlayer in Game.ListLocalPlayer)
+            {
+                LocalPlayer.ShowMessage(News);
+                PlayerCharacter InformedCharacter = LocalPlayer.Session.InformationCharacter;
+                if (InformedCharacter != null)
+                {
+                    InformedCharacter.Logs.AddLog(News);
+                }
+            }
+        }
+
+        public static void ReceiveDeed(string GroupName, ReputationDeeds Deed)
+        {
+            ReputationScore Score = Book.Reputations.GetScore(GroupName);
+            ReputationTier.Tiers EarlierTier = Score.GetTier();
+            Score.ReceiveDeed(Deed);
+            Book.Reputations.Revision++;
+            if (Score.GetTier() == EarlierTier)
+            {
+                return;
+            }
+
+            TellPlayers("Reputation with " + GroupName + ": " + Score.GetLabel() + ".");
         }
 
         public static bool PlaceSaved(NavMapGameManager Manager, PlayerCharacter Who)
@@ -310,8 +610,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TownPerson Person = Book.Find(Who.TownPersonId);
             if (Person == null)
             {
+                string TownKey = WorldLogic.GetPersonKey(Who);
                 Who.TownPersonId = string.Empty;
                 Who.CityId = -1;
+                Book.Bonds.ChangeKey(TownKey, WorldLogic.GetPersonKey(Who));
                 return false;
             }
 
@@ -387,6 +689,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     return false;
                 }
+                ForgetBody(Resident);
                 MapInfo Map = Resident.SharedMapContex.CurrentMapInfo;
                 if (Map != null)
                 {
@@ -505,7 +808,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
+                string EarlierKey = WorldLogic.GetPersonKey(Who);
                 Who.TownPersonId = Person.Id;
+                Book.Bonds.ChangeKey(EarlierKey, WorldLogic.GetPersonKey(Who));
                 Bodies[Person.Id] = Who;
             }
 
@@ -644,11 +949,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Map = Info.MapMapContainer.ActiveMap as LifeSimMap;
             }
             PlayerCharacter Who;
-            if (!Parked.TryGetValue(Person.Id, out Who))
+            bool EntersWorld = !Parked.TryGetValue(Person.Id, out Who);
+            if (EntersWorld)
             {
                 if (!string.IsNullOrEmpty(Person.Template) && File.Exists(Path.Combine("Content", "Life Sim", "Characters", Person.Template + ".pec")))
                 {
                     Who = new PlayerCharacter(Person.Template, Manager.Content, Manager, Info);
+                    Who.Name = Person.Name;
                 }
                 else if (TavernLife.HasTemplate(Person))
                 {
@@ -659,7 +966,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     // The stand-in is prepared for a fight as a monster: the resident takes the side of the residents made from a character instead.
                     Who = Spellcast.Unlisted(Person.Name);
                     Who.Combat.Side = SkirmishSide.Hero;
-                    Wear(Who);
                 }
 
                 Who.TownPersonId = Person.Id;
@@ -692,6 +998,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     using BinaryReader Reader = new BinaryReader(Stream);
                     CharacterSave.ReadInventory(Reader, Who, Manager.Content);
                 }
+                PocketMoney.Earn(Person, Who);
             }
             else
             {
@@ -706,7 +1013,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Bodies[Person.Id] = Who;
+            if (EntersWorld)
+            {
+                RestoreBonds(Who);
+                if (VillagerTemplates.IsVillager(Person))
+                {
+                    GiveNeedsOfTheDay(Who);
+                }
+            }
+
             return Who;
+        }
+
+        // She already wants something, not the same thing as her neighbors, and is as tired as the hour is late.
+        static void GiveNeedsOfTheDay(PlayerCharacter Villager)
+        {
+            Villager.Hunger = RandomHelper.Next(Motives.Full);
+            Villager.Hygiene = RandomHelper.Next(Motives.Full);
+            Villager.Social = RandomHelper.Next(Motives.Full);
+            Villager.Comfort = RandomHelper.Next(Motives.Full);
+            Villager.Bladder = RandomHelper.Next(Motives.Full);
+            Villager.Fun = RandomHelper.Next(Motives.Full);
+            double HoursAwake = (WorkSchedule.GetHour(Villager) - WakingHour + 24d) % 24d;
+            Villager.Sleep = Math.Min(Motives.Full, Convert.ToInt32(HoursAwake * TirednessPerHour) + RandomHelper.Next(TirednessSpread));
         }
 
         static void Settle(PlayerCharacter Who, MapInfo Info, TownPerson Person)
@@ -900,20 +1229,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Game.Home.Pantry;
-        }
-
-        static void Wear(PlayerCharacter Who)
-        {
-            if (Who == null || Who.Animation.BodyModel != null || Who.SpriteMap != null || GameScreen.GraphicsDevice == null)
-            {
-                return;
-            }
-
-            string Glb = Path.Combine("Content", "Life Sim", "Characters", "Models", "Default.glb");
-            if (File.Exists(Glb))
-            {
-                Who.Animation.LoadBody(GameScreen.GraphicsDevice, Glb);
-            }
         }
     }
 }

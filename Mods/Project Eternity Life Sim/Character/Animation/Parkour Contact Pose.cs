@@ -34,7 +34,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int N = 0; N < ListNodes.Count; N++)
             {
                 NodeInstance Bone = ListNodes[N];
-                Armature.SetLocalMatrix(Bone.Name, FootPlant.BlendPose(ArrayEntry[N], Bone.LocalMatrix, Weight));
+                Bone.LocalMatrix = FootPlant.BlendPose(ArrayEntry[N], Bone.LocalMatrix, Weight);
             }
         }
     }

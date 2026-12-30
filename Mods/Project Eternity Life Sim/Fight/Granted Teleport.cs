@@ -27,9 +27,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GrantedMoveEnding.CheckEnd(Encounter, Move, Destination);
         }
 
-        // Puts the mover at the destination. One that flies holds its place there.
-        public static void Teleport(OverworldEncounter Encounter, PlayerCharacter Mover, Vector3 Destination)
+        // Puts the mover at the destination, unless something counteracts the spell that moves it. One that flies holds its place there.
+        public static void Teleport(OverworldEncounter Encounter, PlayerCharacter Mover, Vector3 Destination, ActiveSpell SourceSpell)
         {
+            if (PlanarBars.StopsTeleport(Encounter.Fight, Mover, Destination, SourceSpell))
+            {
+                return;
+            }
+
             Mover.Movement.PlaceAt(Destination);
             Mover.Combat.Fall.Reset(Mover, Mover.Position.Z);
             if (Mover.Combat.Flight != null)

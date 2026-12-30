@@ -8,7 +8,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class GroundMoves
     {
         private enum Moves { None, Roll, Slide, SlideRise, BellyRoll }
-        private enum Requests { None, Roll, Slide, Jump, LieDown, Cover }
+        private enum Requests { None, Roll, Slide, Jump, LieDown, Rest, Cover }
 
         // How long a key pressed too early still counts.
         private const float RequestSeconds = .2f;
@@ -17,6 +17,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A character the player hasn't driven for this long goes on without it.
         private const float UnattendedLimitSeconds = .1f;
         private const float UngroundedLimitSeconds = .12f;
+        // One that has something to do doesn't wait any longer than this for its body to be on its feet.
+        private const float LongestRiseSeconds = 2.5f;
         private const float TurnRate = 14f;
 
         // A slide starts from this share of the speed of a run, a little faster than it, and slows down on the ground. In meters per second, and per second each second.
@@ -36,6 +38,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly CoverMoves Cover;
         public readonly ClimbMoves Climb;
         public readonly BeamMoves Beam;
+        public readonly RestMoves Rest;
+        public readonly GroundTilt Tilt;
         private Moves Move;
         private Vector3 MoveDirection;
         private float MoveSeconds;
@@ -47,6 +51,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool WasCrouching;
         private float UnattendedSeconds;
         private float UngroundedSeconds;
+        private float RiseSeconds;
         private LifeSimModel PreparedBody;
         private string PreparedHandsName;
 
@@ -56,6 +61,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Cover = new CoverMoves(Character);
             Climb = new ClimbMoves(Character);
             Beam = new BeamMoves(Character);
+            Rest = new RestMoves(Character);
+            Tilt = new GroundTilt(Character);
         }
 
         // The body rolls or slides.
@@ -67,7 +74,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The body is in one of these moves, on the ground, in cover or on a wall.
         public bool IsBusy()
         {
-            return IsMoving() || IsLying || Cover.IsTaken() || Climb.IsOnWall() || Character.Animation.Crawl.IsGettingUp();
+            return IsMoving() || IsLying || Cover.IsTaken() || Climb.IsOnWall() || Character.Animation.Crawl.IsGettingUp() || IsDown();
+        }
+
+        // It gets up from its rest, for what it does next.
+        public bool IsGettingUp()
+        {
+            return RiseSeconds > 0f && RiseSeconds < LongestRiseSeconds;
+        }
+
+        // It rests on the ground, or it isn't on its feet yet.
+        private bool IsDown()
+        {
+            return Rest.IsResting() || Character.Animation.Rest.IsDown();
+        }
+
+        private void StopResting()
+        {
+            if (Rest.IsResting())
+            {
+                Rest.GetUp();
+                Character.Animation.Rest.GiveUpSitting();
+            }
+        }
+
+        // A blow gets it up. False when it wasn't resting.
+        public bool WakeUp()
+        {
+            if (!Rest.IsResting())
+            {
+                return false;
+            }
+
+            StopResting();
+            CrouchOrStand(false);
+            return true;
         }
 
         // Over an edge ahead that is too high to vault and too low to hang from. False when there is none.
@@ -96,6 +137,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LeaveCover();
                 Beam.Leave();
                 IsLying = false;
+                StopResting();
                 WasCrouching = Wish.Crouches;
                 CrouchOrStand(Wish.Crouches);
                 return false;
@@ -146,6 +188,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Request = Requests.None;
             }
 
+            Tilt.Advance(Rest.IsResting() || Character.Movement.CurrentPose == Pose.Crawl, Seconds);
+            FollowRise(Seconds);
             UnattendedSeconds += Seconds;
             if (UnattendedSeconds < UnattendedLimitSeconds)
             {
@@ -161,6 +205,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CrouchOrStand(false);
             }
 
+            if (Character.Orders.ListCurrentAIObjectiveStep.Count > 0)
+            {
+                WakeUp();
+                if (Character.Animation.Rest.IsOnFeet())
+                {
+                    Character.Animation.Rest.EndRise();
+                }
+            }
+
             if (Cover.IsTaken() && Character.Orders.ListCurrentAIObjectiveStep.Count > 0)
             {
                 LeaveCover();
@@ -173,6 +226,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Climb.DrawWeapon();
+        }
+
+        private void FollowRise(float Seconds)
+        {
+            if (!Rest.IsResting() && Character.Animation.Rest.IsDown())
+            {
+                RiseSeconds += Seconds;
+            }
+            else
+            {
+                RiseSeconds = 0f;
+            }
         }
 
         // A fight in turns starts, before it enters it: a creature behind a wall has taken cover there.
@@ -193,6 +258,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Climb.Leave();
             Climb.DrawWeapon();
             IsLying = false;
+            if (Rest.IsResting())
+            {
+                StopResting();
+                Character.Movement.CurrentPose = Pose.Stand;
+            }
+
             if (Character.Movement.CurrentPose != Pose.Crawl)
             {
                 return;
@@ -224,6 +295,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WasCrouching = Wish.Crouches;
                 Climb.Advance(Wish, Jumps, LetsGo, Seconds);
                 return Climb.IsOnWall();
+            }
+
+            if (IsDown())
+            {
+                return false;
             }
 
             Character.Animation.Climb.PrepareClips();
@@ -282,13 +358,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.Animation.BellyRoll.PrepareClips(HandsName);
             Character.Animation.Cover.PrepareClips(HandsName);
             Character.Animation.Beam.PrepareClips(HandsName);
+            Character.Animation.Rest.PrepareClips(HandsName);
         }
 
         private void NoteRequests(GroundMoveWish Wish)
         {
             bool StartsToCrouch = Wish.Crouches && !WasCrouching;
             WasCrouching = Wish.Crouches;
-            if (Wish.Rolls)
+            bool AsksForMove = Wish.Direction != Vector3.Zero || StartsToCrouch || Wish.Rolls || Wish.LiesDown || Wish.TakesCover;
+            if (Rest.IsResting() && AsksForMove)
+            {
+                // Whatever it does next, it gets up first.
+                StopResting();
+                return;
+            }
+
+            if (Wish.Rests)
+            {
+                Ask(Requests.Rest);
+            }
+            else if (Wish.Rolls)
             {
                 Ask(Requests.Roll);
             }
@@ -331,10 +420,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 UngroundedSeconds = 0f;
             }
 
-            if (UngroundedSeconds > UngroundedLimitSeconds && (IsMoving() || IsLying))
+            if (UngroundedSeconds > UngroundedLimitSeconds && (IsMoving() || IsLying || Rest.IsResting()))
             {
                 End();
                 IsLying = false;
+                StopResting();
                 CrouchOrStand(false);
             }
         }
@@ -381,6 +471,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Character.Animation.Crawl.EndRise();
+            }
+
+            if (Character.Animation.Rest.IsOnFeet() && (StaysLow(Wish) || Wish.Direction != Vector3.Zero))
+            {
+                if (StaysLow(Wish))
+                {
+                    Character.Movement.Sneak.StartCrouched();
+                }
+
+                Character.Animation.Rest.EndRise();
             }
         }
 
@@ -449,7 +549,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private bool CanStart()
         {
-            if (Character.Animation.Crawl.IsGoingDown() || Character.Animation.Crawl.IsGettingUp())
+            if (Character.Animation.Crawl.IsGoingDown() || Character.Animation.Crawl.IsGettingUp() || Character.Animation.Rest.IsPassing())
             {
                 return false;
             }
@@ -496,6 +596,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         GetUp();
                     }
+                    else if (Rest.IsResting())
+                    {
+                        Request = Requests.None;
+                        StopResting();
+                    }
                     else
                     {
                         StartJump();
@@ -515,9 +620,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                     break;
 
+                case Requests.Rest:
+                    ChangeRest();
+                    break;
+
                 case Requests.Cover:
                     TakeCover(Wish);
                     break;
+            }
+        }
+
+        private void ChangeRest()
+        {
+            if (!IsLying && UngroundedSeconds == 0f && !Character.Movement.WasInWater && Rest.Change())
+            {
+                Request = Requests.None;
+                End();
+                LeaveCover();
             }
         }
 
@@ -678,7 +797,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void FollowPose(GroundMoveWish Wish)
         {
-            if (IsLying)
+            if (Rest.IsResting())
+            {
+                Character.Movement.CurrentPose = Rest.GetPose();
+            }
+            else if (IsLying)
             {
                 Character.Movement.CurrentPose = Pose.Crawl;
             }
@@ -740,7 +863,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 default:
                     // It stays where it is while it gets down or up.
-                    return Character.Animation.Crawl.IsGoingDown() || Character.Animation.Crawl.IsGettingUp();
+                    return Character.Animation.Crawl.IsGoingDown() || Character.Animation.Crawl.IsGettingUp() || IsDown();
             }
         }
 

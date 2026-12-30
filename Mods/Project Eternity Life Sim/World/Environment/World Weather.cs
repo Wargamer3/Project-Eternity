@@ -80,8 +80,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return "Sunny";
         }
 
-        // Worlds saved before format 21 have no forecast and keep the default one.
-        internal void Read(BinaryReader Reader, bool HasForecast)
+        internal void Read(BinaryReader Reader)
         {
             if (Reader.ReadBoolean())
             {
@@ -93,14 +92,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListZones.Add(new MapZoneLifeSim(Reader, null));
             }
 
-            if (HasForecast)
+            ListForecast.Clear();
+            int ForecastCount = Reader.ReadInt32();
+            for (int P = 0; P < ForecastCount; P++)
             {
-                ListForecast.Clear();
-                int ForecastCount = Reader.ReadInt32();
-                for (int P = 0; P < ForecastCount; P++)
-                {
-                    ListForecast.Add(new TimePeriod(Reader));
-                }
+                ListForecast.Add(new TimePeriod(Reader));
             }
         }
 

@@ -258,6 +258,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 GroundWish.TakesCover = Owner.TakeCoverPressed(Held);
                 GroundWish.Rolls = Owner.RollPressed(Held);
                 GroundWish.LiesDown = Owner.LieDownPressed(Held);
+                GroundWish.Rests = Owner.RestPressed(Held);
                 GroundWish.OnlyCrouches = MapManager.Arena != null;
                 if (!ControlledCharacter.Movement.GroundMoves.Follow(GroundWish, DeltaTime))
                 {
@@ -528,6 +529,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CurrentMapInfo2 = SharedMapContex2.CurrentMapInfo;
             }
 
+            // The view goes where a spell lets the character look from.
+            SpellViewpoint LookedViewpoint = Character.ActiveSpells.GetLookedThroughViewpoint();
+            if (LookedViewpoint != null)
+            {
+                Vector3 ViewpointPosition = LookedViewpoint.GetPosition();
+                TarterPosition = new Vector3(ViewpointPosition.X, ViewpointPosition.Z, ViewpointPosition.Y);
+                CurrentMapInfo2 = LookedViewpoint.GetFrame();
+            }
+
             TarterPosition = ChunkOrigin.Camera(CurrentMapInfo2, TarterPosition);
             CameraStyle Style;
             if (Owner.Session == null)
@@ -548,7 +558,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 float Rate = EyeRate;
-                if (Character.Animation.Crawl.IsGoingDown() || Character.Animation.Crawl.IsGettingUp())
+                if (Character.Animation.Crawl.IsGoingDown() || Character.Animation.Crawl.IsGettingUp() || Character.Animation.Rest.IsPassing())
                 {
                     Rate = LyingEyeRate;
                 }

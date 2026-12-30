@@ -15,6 +15,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private string _DamageDice = "2d6";
         private int _DamageBonus = 0;
         private string _DamageType = "Fire";
+        private string _TechniqueName = WeaponTechnique.BareHandsName;
         private string _TraitPaths = "";
         private int _RangeFeet = 60;
         private bool _HasRangeIncrements = false;
@@ -38,6 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _TraitPaths = BR.ReadString();
             _RangeFeet = BR.ReadInt32();
             _HasRangeIncrements = BR.ReadBoolean();
+            _TechniqueName = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -49,6 +51,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_TraitPaths);
             BW.Write(_RangeFeet);
             BW.Write(_HasRangeIncrements);
+            BW.Write(_TechniqueName);
         }
 
         public override bool CanActivate()
@@ -66,6 +69,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             List<string> ListTraitPath = new List<string>(_TraitPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
             SpellUnarmedAttack RangedAttack = new SpellUnarmedAttack(_AttackName, _DamageDice, _DamageType, Weapon.WeaponGroups.Brawling, ListTraitPath, 0);
+            RangedAttack.TechniqueName = _TechniqueName;
             RangedAttack.RangeFeet = _RangeFeet;
             RangedAttack.HasRangeIncrements = _HasRangeIncrements;
             RangedAttack.RangedDamageBonus = _DamageBonus;
@@ -83,6 +87,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewEffect._TraitPaths = _TraitPaths;
             NewEffect._RangeFeet = _RangeFeet;
             NewEffect._HasRangeIncrements = _HasRangeIncrements;
+            NewEffect._TechniqueName = _TechniqueName;
             return NewEffect;
         }
 
@@ -96,6 +101,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _TraitPaths = CopyEffect._TraitPaths;
             _RangeFeet = CopyEffect._RangeFeet;
             _HasRangeIncrements = CopyEffect._HasRangeIncrements;
+            _TechniqueName = CopyEffect._TechniqueName;
         }
 
         #region Properties
@@ -209,6 +215,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _HasRangeIncrements = value;
+            }
+        }
+
+        [Category("Effects")]
+        [DisplayName("Technique")]
+        [Description("How the body strikes with it: a file of Weapon Techniques, such as Jaws, Claws or Slam. Brawling is a blow of the fist.")]
+        [DefaultValue(WeaponTechnique.BareHandsName)]
+        [TypeConverter(typeof(WeaponTechniqueNameConverter))]
+        public string TechniqueName
+        {
+            get
+            {
+                return _TechniqueName;
+            }
+            set
+            {
+                _TechniqueName = value;
             }
         }
 

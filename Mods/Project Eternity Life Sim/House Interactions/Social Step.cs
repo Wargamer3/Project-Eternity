@@ -55,34 +55,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static bool CanMeet(PlayerCharacter Who, PlayerCharacter Other)
         {
-            bool CanStartSocialInteraction = Who != null && Other != null && Who != Other && Available(Who) && Available(Other);
+            return Who != null && Other != null && Who != Other && Available(Who) && Available(Other) && StandsInChunk(Who) && StandsInChunk(Other);
+        }
 
-            if (CanStartSocialInteraction)
-            {
-                MapInfo SelectedMapInfo;
-                if (Who.SharedMapContex == null)
-                {
-                    SelectedMapInfo = null;
-                }
-                else
-                {
-                    SelectedMapInfo = Who.SharedMapContex.CurrentMapInfo;
-                }
-            
-                MapInfo SelectedMapInfo2;
-                if (Other.SharedMapContex == null)
-                {
-                    SelectedMapInfo2 = null;
-                }
-                else
-                {
-                    SelectedMapInfo2 = Other.SharedMapContex.CurrentMapInfo;
-                }
-            
-                CanStartSocialInteraction = (SelectedMapInfo) == (SelectedMapInfo2);
-            }
-
-            return CanStartSocialInteraction;
+        static bool StandsInChunk(PlayerCharacter Who)
+        {
+            return Who.SharedMapContex != null && Who.SharedMapContex.CurrentMapInfo != null;
         }
 
         static bool Available(PlayerCharacter Who)
@@ -93,7 +71,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static bool InReach(PlayerCharacter Who, PlayerCharacter Other)
         {
-            return Vector3.DistanceSquared(Who.Position, Other.Position) <= LifeOrder.Reach * LifeOrder.Reach;
+            Vector3 OtherPosition = ChunkOrigin.Rebase(Other.Position, Other.SharedMapContex.CurrentMapInfo, Who.SharedMapContex.CurrentMapInfo);
+            return Vector3.DistanceSquared(Who.Position, OtherPosition) <= LifeOrder.Reach * LifeOrder.Reach;
         }
 
         public static void Apply(PlayerCharacter Who, PlayerCharacter Other, SocialKind Kind)

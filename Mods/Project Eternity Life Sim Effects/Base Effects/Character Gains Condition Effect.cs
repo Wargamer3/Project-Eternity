@@ -56,7 +56,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             GivenCondition.Clock = _Clock;
             GivenCondition.Rounds = _Rounds;
             BattleCondition.Ensure(GivenCondition);
+            PlayerCharacter MomentOpponent = Params.BattleContext.Opponent;
+            StrikeRoll MomentRoll = Params.BattleContext.Roll;
             Self.Combat.TakeCondition(GivenCondition, Self);
+            Params.BattleContext.Self = Self;
+            Params.BattleContext.Opponent = MomentOpponent;
+            Params.BattleContext.Roll = MomentRoll;
             Fight.ReportOutcome(new CombatLogLine().AddCombatant(Self).AddText(" is ").AddCondition(_ConditionName.ToLowerInvariant()).AddText("."));
             return _ConditionName + " " + _Value;
         }

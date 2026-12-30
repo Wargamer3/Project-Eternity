@@ -16,6 +16,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerCharacter Owner;
         private readonly WeaponLocomotion Carry;
         public readonly HangingWeaponMotion HangingWeapon;
+        public readonly WeaponChainMotion WeaponChain;
         // The weapon the left hand had when the body was last posed, null for none. It stays there until a Strike ends, even when the weapon in the right hand is thrown and this
         // one becomes the main weapon.
         private Weapon HeldWeapon;
@@ -23,17 +24,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool KeepsWeapons;
         private bool UsesLeftHand;
         private MirroredRig Mirror;
-        // The bones of the left fingers, and their places when they are closed on a weapon.
-        private readonly List<int> ListFinger;
-        private readonly List<Matrix4x4> ListFingerGrip;
 
         public SecondWeaponMotion(PlayerCharacter Owner)
         {
             this.Owner = Owner;
             Carry = new WeaponLocomotion(Weapon.HandTypes.OneHand, CarryClipPrefix, CarryArms.RightOnLeft);
             HangingWeapon = new HangingWeaponMotion(Owner, true);
-            ListFinger = new List<int>();
-            ListFingerGrip = new List<Matrix4x4>();
+            WeaponChain = new WeaponChainMotion(Owner);
         }
 
         public bool HoldsWeapon()
@@ -94,11 +91,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Carry.PoseBody(Owner, Seconds);
-            if (HeldWeapon != null && Owner.Movement.TraversalEquipment.Phase == TraversalEquipmentPhases.Idle)
-            {
-                CloseLeftHand();
-            }
-
             // Until its clip is read, the body keeps a pose that is already mirrored.
             if (PosesMirroredClip() && Owner.Animation.BodyModel.HasReadAnimation(Owner.Animation.BodyModel.ActiveAnimationName))
             {
@@ -111,7 +103,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Mirror == null || Mirror.Armature != Owner.Animation.BodyModel.Armature)
             {
                 Mirror = new MirroredRig(Owner.Animation.BodyModel.Armature);
-                ReadFingerGrip();
             }
 
             return Mirror;
@@ -133,53 +124,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private bool TakesRightHandOnly(Weapon CarriedWeapon)
         {
-            if (!Owner.Combat.IsHoldingWeapon(CarriedWeapon) || CarriedWeapon.HandType != Weapon.HandTypes.OneHand || RangedStrikeMotion.TakesBothHands(CarriedWeapon))
+            if (!Owner.Combat.IsHoldingWeapon(CarriedWeapon) || CarriedWeapon.HandType != Weapon.HandTypes.OneHand || CarriedWeapon.IsShotWithBothHands())
             {
                 return false;
             }
 
             WeaponVisual Visual = CarriedWeapon.GetShownVisual();
             return Visual != null && Visual.IsInRightHand() && !Visual.TakesBothHands;
-        }
-
-        // The clips leave open the hand that doesn't strike.
-        private void CloseLeftHand()
-        {
-            ArmatureInstance Armature = GetMirror().Armature;
-            for (int F = 0; F < ListFinger.Count; F++)
-            {
-                Armature.SetLocalMatrix(Armature.LogicalNodes[ListFinger[F]].Name, ListFingerGrip[F]);
-            }
-        }
-
-        private void ReadFingerGrip()
-        {
-            ArmatureInstance Armature = Mirror.Armature;
-            IReadOnlyList<NodeInstance> ListBone = Armature.LogicalNodes;
-            List<Matrix4x4> ListPreviousPose = new List<Matrix4x4>();
-            ListFinger.Clear();
-            ListFingerGrip.Clear();
-            for (int B = 0; B < ListBone.Count; B++)
-            {
-                ListPreviousPose.Add(ListBone[B].LocalMatrix);
-                if (ListBone[B].Name.Contains("LeftHand") && !ListBone[B].Name.EndsWith("LeftHand", StringComparison.Ordinal))
-                {
-                    ListFinger.Add(B);
-                }
-            }
-
-            List<string> ListClipName = new List<string>(Owner.Animation.BodyModel.AnimationNames);
-            Armature.SampleMotionFrame(ListClipName.IndexOf(CarryClipPrefix + "Idle"), 0f, false);
-            Mirror.MirrorRightArm();
-            foreach (int Finger in ListFinger)
-            {
-                ListFingerGrip.Add(ListBone[Finger].LocalMatrix);
-            }
-
-            for (int B = 0; B < ListBone.Count; B++)
-            {
-                Armature.SetLocalMatrix(ListBone[B].Name, ListPreviousPose[B]);
-            }
         }
     }
 }

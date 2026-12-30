@@ -73,6 +73,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             DungeonCell StartCell = GetCell(Start);
             DungeonCell GoalCell = GetCell(Goal);
+            if (GoalCell != null && GoalCell.Role == DungeonRole.Sea)
+            {
+                // Whoever swims there is waited for on the shore.
+                GoalCell = GetShoreCell(GoalCell);
+                Goal = new Vector3(DungeonFloorLayout.GetCenter(GoalCell), Plan.GetLevel(GoalCell));
+            }
+
+            if (StartCell != null && StartCell.Role == DungeonRole.Sea)
+            {
+                StartCell = GetShoreCell(StartCell);
+            }
+
             if (StartCell == null || GoalCell == null || !StartCell.Walkable() || !GoalCell.Walkable())
             {
                 return new List<Vector3>();
@@ -105,6 +117,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             AddPoint(Goal, ListPoint);
             return CutCorners(ListPoint);
+        }
+
+        // The nearest cell people walk on to one of the sea.
+        DungeonCell GetShoreCell(DungeonCell SeaCell)
+        {
+            DungeonCell NearestCell = null;
+            float ShortestDistance = float.MaxValue;
+            foreach (DungeonCell OpenCell in DicNextCellsByCell.Keys)
+            {
+                float Distance = Vector2.Distance(DungeonFloorLayout.GetCenter(OpenCell), DungeonFloorLayout.GetCenter(SeaCell));
+                if (Distance < ShortestDistance && !Furnishing.SetFurnishedCell.Contains(OpenCell))
+                {
+                    ShortestDistance = Distance;
+                    NearestCell = OpenCell;
+                }
+            }
+
+            return NearestCell;
         }
 
         // The cells nearest to the first one, itself included, with room for one body each.

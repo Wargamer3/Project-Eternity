@@ -147,7 +147,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Swim = BlendPose(ListIdlePose[N], Swim, StrokeBlend);
                 }
-                Armature.SetLocalMatrix(ListNodes[N].Name, BlendPose(ListGroundPose[N], Swim, Blend));
+                ListNodes[N].LocalMatrix = BlendPose(ListGroundPose[N], Swim, Blend);
             }
         }
 

@@ -135,7 +135,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 DungeonCell Cell = Floor.Cells[I];
                 Roles[I] = Cell.Role;
-                if (Cell.Role == DungeonRole.Empty)
+                if (!Cell.IsBuilt())
                 {
                     continue;
                 }
@@ -157,7 +157,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int D = 0; D < 4; D++)
                 {
                     DungeonCell Next = Floor.At(Cell.X + DX[D], Cell.Y + DY[D]);
-                    if (Next != null && Next.Role != DungeonRole.Empty)
+                    if (Next != null && Next.IsBuilt())
                     {
                         continue;
                     }
@@ -251,7 +251,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int D = 0; D < 4; D++)
                 {
                     DungeonCell Next = Floor.At(Cell.X + DX[D], Cell.Y + DY[D]);
-                    if (Next == null || Roles[Next.Y * Floor.Width + Next.X] == DungeonRole.Empty)
+                    if (Next == null || !Next.IsBuilt())
                     {
                         continue;
                     }

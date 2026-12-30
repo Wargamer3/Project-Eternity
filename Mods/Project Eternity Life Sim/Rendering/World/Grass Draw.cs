@@ -11,11 +11,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static partial class GrassDraw
     {
-        [ThreadStatic]
-        static List<Structure> NearStructures;
-        [ThreadStatic]
-        static List<PieceGroup> NearGroups;
-
         [StructLayout(LayoutKind.Sequential)]
         struct GrassVertex : IVertexType
         {
@@ -99,6 +94,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float ClumpStart = 230f;
         const float ClumpEnd = 385f;
         const float GrassViewDistance = 1055f;
+        public const float DefaultMostLight = 1f;
+        // The most light the trees may leave on the ground for grass to grow there: 1 for grass everywhere, less for grass in the woods only.
+        public static float MostLight = DefaultMostLight;
+        // Over how much light the grass of the woods thins out at their edge.
+        const float WoodsEdge = 0.1f;
         static bool Failed;
         static readonly Dictionary<MapInfo, Dictionary<Point, Patch>> DicChunkPatches;
         static readonly Dictionary<MapInfo, Dictionary<Point, Patch>> DicMeadowPatches;
@@ -205,6 +205,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["SunDir"].SetValue(SkyDraw.KeyDirection);
             Effect.Parameters["SunColor"].SetValue(SkyDraw.KeyColor);
             Effect.Parameters["Ambient"].SetValue(SkyDraw.SkyAmbient + SkyDraw.FillColor);
+            Effect.Parameters["GroundShare"].SetValue(SkyDraw.GroundShare);
             Effect.Parameters["Eye"].SetValue(Eye);
             float GrassReach = PictureOptions.Reach;
             EffectParameter FadeNear = Effect.Parameters["FadeStart"];
@@ -688,6 +689,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return WorldStream.Slot.Meadows.Revision;
         }
 
+        // Chance goes from 0 for the last tuft to go at the edge of the woods to 1 for the first.
+        static bool IsTooLight(float CanopyShade, float Chance)
+        {
+            return MostLight < DefaultMostLight && CanopyShade + (Chance - 0.5f) * WoodsEdge > MostLight;
+        }
+
         static void Fill(MapInfo Info, Vector2 Min, Vector2 Max, bool MeadowLayer)
         {
             ListMeadowClumps.Clear();
@@ -699,6 +706,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float NorthEast = ForestCanopy.GroundShade(Info, ChunkCorner.X + Max.X, ChunkCorner.Z + Min.Y);
             float SouthWest = ForestCanopy.GroundShade(Info, ChunkCorner.X + Min.X, ChunkCorner.Z + Max.Y);
             float SouthEast = ForestCanopy.GroundShade(Info, ChunkCorner.X + Max.X, ChunkCorner.Z + Max.Y);
+            // No place between the corners is darker than the darkest of them.
+            if (IsTooLight(MathF.Min(MathF.Min(NorthWest, NorthEast), MathF.Min(SouthWest, SouthEast)), 0f))
+            {
+                return;
+            }
+
             float SpanX = (Field.SamplesX - 1) * Field.Spacing;
             float SpanZ = (Field.SamplesZ - 1) * Field.Spacing;
             bool Woods = Info.Forest != null && Info.Forest.HasTrees && Info.Forest.Density >= 0.2f;
@@ -733,6 +746,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     float Across = (LocalX - Min.X) / (Max.X - Min.X);
                     float Down = (LocalZ - Min.Y) / (Max.Y - Min.Y);
                     float CanopyShade = MathHelper.Lerp(MathHelper.Lerp(NorthWest, NorthEast, Across), MathHelper.Lerp(SouthWest, SouthEast, Across), Down);
+                    if (IsTooLight(CanopyShade, Hash(CellX - SeedX + 43, CellZ + SeedZ + 23)))
+                    {
+                        continue;
+                    }
+
                     // Under the crowns the forest floor takes the ground: the grass thins with the open sky, to a few blades in the deepest shade.
                     float Openness = MathHelper.Clamp((CanopyShade - ForestCanopy.DeepestGroundShade) / (1f - ForestCanopy.DeepestGroundShade), 0f, 1f);
                     float KeptShare = MathHelper.Lerp(0.08f, 1f, Openness);
@@ -785,8 +803,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     float NormalY = 1f / MathF.Sqrt(1f + SlopeX * SlopeX + SlopeY * SlopeY);
-                    Vector4 Soil = TerrainMaterials.SoilMix(Height, NormalY, 0f) * Blend.Y;
-                    float Meadow = Soil.X * TerrainMaterials.MeadowWeight(Height, NormalY);
+                    float ShoreScale = TerrainMaterials.GetShoreScale(Field);
+                    Vector4 Soil = TerrainMaterials.SoilMix(Height, NormalY, 0f, ShoreScale) * Blend.Y;
+                    float Meadow = Soil.X * TerrainMaterials.MeadowWeight(Height, NormalY, ShoreScale);
                     float Grass = Blend.X + Meadow;
                     if (Woods)
                     {
@@ -800,7 +819,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    if (Wet(Info, Field, LocalX, LocalZ) || Blocked(Info, LocalX, LocalZ))
+                    if (Wet(Info, Field, LocalX, LocalZ) || StructureWorld.CoversGround(Info, LocalX, LocalZ, Place * 0.6f))
                     {
                         continue;
                     }
@@ -890,65 +909,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (Volume != null && Volume.Covers(Field, X, Z))
                 {
                     return true;
-                }
-            }
-
-            return false;
-        }
-
-        static bool Blocked(MapInfo Info, float X, float Z)
-        {
-            if (Info == null)
-            {
-                return false;
-            }
-
-            if (NearStructures == null)
-            {
-                NearStructures = new List<Structure>();
-                NearGroups = new List<PieceGroup>();
-            }
-
-            NearGroups.Clear();
-            StructureWorld.Near(Info, X - 128f, Z - 128f, X + 128f, Z + 128f, NearStructures, NearGroups);
-            foreach (PieceGroup ActiveGroup in NearGroups)
-            {
-                foreach (BuildingItem NearbyBuilding in ActiveGroup.Buildings)
-                {
-                    if (NearbyBuilding == null)
-                    {
-                        continue;
-                    }
-
-                    float Reach = 48f;
-                    if (!string.IsNullOrEmpty(NearbyBuilding.Model) && NearbyBuilding.Model.IndexOf("Medieval Village Pack", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        if (NearbyBuilding.Model.IndexOf("Props", StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            Reach = 36f;
-                        }
-                        else
-                        {
-                            Reach = 120f;
-                        }
-                    }
-
-                    float DX = NearbyBuilding.Position.X + ActiveGroup.Shift.X - X;
-                    float DZ = NearbyBuilding.Position.Y + ActiveGroup.Shift.Y - Z;
-                    if (DX * DX + DZ * DZ < Reach * Reach)
-                    {
-                        return true;
-                    }
-                }
-
-                // Nothing grows on the steps of a dungeon's entrance.
-                foreach (FurnitureItem NearbyFurniture in ActiveGroup.Furniture)
-                {
-                    bool IsEntrance = NearbyFurniture.Interaction == "Dungeon Gate" || DungeonStairs.IsDoorway(NearbyFurniture.Interaction);
-                    if (IsEntrance && NearbyFurniture.FootprintContains(X - ActiveGroup.Shift.X, Z - ActiveGroup.Shift.Y))
-                    {
-                        return true;
-                    }
                 }
             }
 

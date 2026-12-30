@@ -27,8 +27,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Time since the stroke last stamped, so it stamps at a steady rate.
         float BrushTime;
 
+        // How close together the Detail tool puts the ground samples, in units.
+        internal float DetailSpacing;
+        // The closest samples it gives: a chunk then holds 16 times as many as with the usual 8 metres.
+        const float FinestDetail = 64f;
+
         internal TerrainPage()
         {
+            DetailSpacing = FinestDetail;
             Radius = 28f;
             DigBrush = new ExcavationBrush();
             Water = new WaterBrush();
@@ -49,6 +55,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Tool == TerrainStroke.Mix)
             {
                 return "Paint mix";
+            }
+            if (Tool == TerrainStroke.Detail)
+            {
+                return "Ground detail";
             }
             return Tool.ToString();
         }
@@ -84,6 +94,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else if (Row == GetName(TerrainStroke.Mix))
             {
                 Brush = TerrainStroke.Mix;
+            }
+            else if (Row == GetName(TerrainStroke.Detail))
+            {
+                Brush = TerrainStroke.Detail;
             }
             else
             {
@@ -141,18 +155,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return "Click a hillside or the ground to dig an entrance, a passage and a chamber; click the end of a tunnel to dig only the chamber.  [ ] radius";
             }
+            if (Brush == TerrainStroke.Detail)
+            {
+                return "Click a chunk to give its ground a point every " + GetDetailMeters() + " m. Shift+click takes the 9 around.  [ ] distance";
+            }
             return "Hold left mouse to brush the terrain. Alt+click samples the level.  [ ] radius";
         }
 
         // The brushes held over the ground, which use the falloff, strength, masks and level.
         internal static bool UsesBrushSettings(TerrainStroke Tool)
         {
-            return Tool != TerrainStroke.Crater && Tool != TerrainStroke.Tunnel && Tool != TerrainStroke.Cavern && !RoadBrush.Uses(Tool) && !WaterBrush.Uses(Tool);
+            return Tool != TerrainStroke.Detail && Tool != TerrainStroke.Crater && Tool != TerrainStroke.Tunnel && Tool != TerrainStroke.Cavern && !RoadBrush.Uses(Tool) && !WaterBrush.Uses(Tool);
         }
 
         // Digging is limited by what TerrainDigging can carve, and a tunnel must stay wide enough to walk through.
         internal void AdjustRadius(float Change)
         {
+            if (Brush == TerrainStroke.Detail)
+            {
+                AdjustDetail(Change);
+                return;
+            }
             float Minimum = 4f;
             float Maximum = 124f;
             if (Brush == TerrainStroke.Cavern)
@@ -169,6 +192,69 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
             Radius = Math.Clamp(Radius + Change, Minimum, Maximum);
+        }
+
+        void AdjustDetail(float Change)
+        {
+            float Widest = FinestDetail;
+            if (WorldStream.Slot != null)
+            {
+                Widest = WorldStream.Slot.Spacing;
+            }
+
+            if (Change < 0f)
+            {
+                DetailSpacing *= .5f;
+            }
+            else if (Change > 0f)
+            {
+                DetailSpacing *= 2f;
+            }
+
+            DetailSpacing = Math.Clamp(DetailSpacing, FinestDetail, Widest);
+        }
+
+        internal float GetDetailMeters()
+        {
+            return DetailSpacing / PracticeMath.UnitsPerMeter;
+        }
+
+        // The chunk under the pointer, and the ones around it with Shift.
+        static List<Point> GetChunkCells(ChunkSurfaceHit Hit, bool Shift)
+        {
+            int Reach = 0;
+            if (Shift)
+            {
+                Reach = 1;
+            }
+
+            List<Point> ListCell = new List<Point>();
+            for (int Z = -Reach; Z <= Reach; Z++)
+            {
+                for (int X = -Reach; X <= Reach; X++)
+                {
+                    ListCell.Add(new Point(Hit.Chunk.ChunkX + X, Hit.Chunk.ChunkZ + Z));
+                }
+            }
+
+            return ListCell;
+        }
+
+        string ChangeDetail(ChunkSurfaceHit Hit, bool Shift, WorldEditHistory History)
+        {
+            if (Hit.Chunk == null || Hit.Chunk.Heights == null)
+            {
+                return "Click terrain ground.";
+            }
+
+            GroundDetailEdit Edit = new GroundDetailEdit(WorldStream.Slot, GetChunkCells(Hit, Shift), DetailSpacing, false);
+            if (!Edit.Switch() || Edit.GetChangedCount() == 0)
+            {
+                return "This ground already has a point every " + GetDetailMeters() + " m.";
+            }
+
+            History.Add(Edit);
+            return Edit.GetChangedCount() + " chunk(s) now have a point every " + GetDetailMeters() + " m.";
         }
 
         bool IsDigging()
@@ -273,6 +359,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case EditorControls.WaterLevel:
                     Water.AdjustLevel(Button.Value);
                     return "";
+
+                case EditorControls.LeftGravel:
+                    return Water.AdjustLeftGravel(Button.Value);
+
+                case EditorControls.RightGravel:
+                    return Water.AdjustRightGravel(Button.Value);
 
                 case EditorControls.RoadMaterial:
                     Roads.SetSurface(Button.Value == 1);
@@ -380,6 +472,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (IsDigging())
             {
                 return DigBrush.Click(Brush, Hit, Radius, View, History);
+            }
+            if (Brush == TerrainStroke.Detail)
+            {
+                return ChangeDetail(Hit, Shift, History);
             }
             if (RoadBrush.Uses(Brush))
             {
@@ -590,12 +686,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Stroke != null && Painted)
             {
                 Stroke.SettleSurfaces();
-                History.Add(Stroke);
+                AddStroke(History);
                 Result = Brush + " stroke applied.";
             }
             Stroke = null;
             Painted = false;
             return Result;
+        }
+
+        // The rock walls and the banks of the rivers and the lakes follow the ground the stroke changed. Undo takes it all back at once.
+        void AddStroke(WorldEditHistory History)
+        {
+            List<Point> ListCell = new List<Point>();
+            Stroke.AddTouchedCells(ListCell);
+            List<WorldEdit> ListFollowing = CliffFollow.Follow(WorldStream.Slot, ListCell);
+            ListFollowing.AddRange(WaterBankEdit.Follow(WorldStream.Slot, ListCell));
+            if (ListFollowing.Count == 0)
+            {
+                History.Add(Stroke);
+                return;
+            }
+
+            ListFollowing.Insert(0, Stroke);
+            History.Add(new WorldEditGroup(Brush.ToString(), ListFollowing));
         }
 
         // Undo and redo step through an open road or river draft before the history.
@@ -623,6 +736,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else if (WaterBrush.Uses(Brush))
             {
                 Water.Draw(Batch, Ring.Pane, Ring.View, Ring.Projection, Brush, HasHit, InsertPoint, Pointer, Hit, Radius);
+            }
+            else if (HasHit && Brush == TerrainStroke.Detail && Hit.Chunk != null)
+            {
+                DrawChunkBorders(Batch, Ring, GetChunkCells(Hit, ShiftDown), new Color(125, 250, 186));
             }
             else if (HasHit && IsDigging())
             {

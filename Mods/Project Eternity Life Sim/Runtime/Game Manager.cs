@@ -30,6 +30,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private List<MapInfo> ListIdleMap;//Loaded but not updated
         private List<MapInfo> ListUpdatedMap;//Loaded and updated but invisible
+        // Past the chunks open around the players, those that live for the residents in them. Their people are drawn, not their ground.
+        private readonly List<MapInfo> ListDistantMap;
+        private readonly Dictionary<MapInfo, float> DicDistanceByDistantMap;
 
         public List<PlayerOverseer> ListLocalPlayer;
 
@@ -55,6 +58,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly PhysicsManager Physics;
         public readonly StructureWorld Structures;
         public readonly OverworldEncounterManager Encounters;
+        // Whether attacking, robbing and threatening the people of the towns is possible and has consequences. The game that opens the world decides.
+        public bool HasCrimes;
+        private readonly TrespassWatch Trespassers;
+        private readonly CaptureWatch Captures;
+        private readonly DisguiseWatch Disguises;
+        private readonly CompanionWatch Followers;
         // Whether the walls, houses and floors between the camera and the watched character are left out, so that rooms show from above.
         public bool HidesViewBlockers = true;
         // Where the last view of the world was drawn from: the player's camera, or the one of the scene that plays.
@@ -71,8 +80,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly HashSet<Point> SetCollisionCells;
         readonly HashSet<MapInfo> SimChunks;
         readonly List<MapInfo> LoadedGround;
-        // The chunks the ocean covers: every chunk whose ground the frame draws.
-        readonly List<MapInfo> ListOceanChunk;
+        // The chunks whose water the frame draws: every chunk whose ground it draws.
+        readonly List<MapInfo> ListWaterChunk;
         readonly List<Structure> ListDrawnStructure;
         readonly HashSet<Structure> DetailedStructures;
         readonly List<MapInfo> ListGridChunks;
@@ -113,6 +122,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             get
             {
                 return ListUpdatedMap;
+            }
+        }
+
+        public IList<MapInfo> DistantMaps
+        {
+            get
+            {
+                return ListDistantMap;
             }
         }
 
@@ -177,13 +194,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Physics = new PhysicsManager();
             Structures = new StructureWorld();
             Encounters = new OverworldEncounterManager();
+            Trespassers = new TrespassWatch();
+            Captures = new CaptureWatch();
+            Disguises = new DisguiseWatch();
+            Followers = new CompanionWatch();
             DicPreviousEye = new Dictionary<object, Vector3>();
             DicCurrentEye = new Dictionary<object, Vector3>();
             ListEyeVelocity = new List<Vector3>();
             SetCollisionCells = new HashSet<Point>();
             SimChunks = new HashSet<MapInfo>();
             LoadedGround = new List<MapInfo>();
-            ListOceanChunk = new List<MapInfo>();
+            ListWaterChunk = new List<MapInfo>();
             ListDrawnStructure = new List<Structure>();
             DetailedStructures = new HashSet<Structure>();
             ListGridChunks = new List<MapInfo>();
@@ -208,6 +229,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RenderGrids = new List<LifeSimMap>();
             ListIdleMap = new List<MapInfo>();
             ListUpdatedMap = new List<MapInfo>();
+            ListDistantMap = new List<MapInfo>();
+            DicDistanceByDistantMap = new Dictionary<MapInfo, float>();
 
             AllChunks = new List<MapInfo>();
             WorldStream.Start(this, SelectedWorld);
@@ -230,6 +253,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             // In a dungeon people follow their group or wait to be found: nobody goes about its day.
             if (WorldStream.DungeonPlaces.GetPlaceOf(Person) != null)
+            {
+                return true;
+            }
+            // Before the ground is ready, each route would stop the game for the time of its own mesh.
+            if (WorldStream.Paths.IsPreparing(Person))
             {
                 return true;
             }
@@ -283,6 +311,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // Each catalog reads the shapes of its models at its first use, which would otherwise be the first town drawn.
             RuntimeHelpers.RunClassConstructor(typeof(WallCatalog).TypeHandle);
             RuntimeHelpers.RunClassConstructor(typeof(BuildCatalog).TypeHandle);
+            LampGlow.ReadModelLights();
+            PieceModel.AddFolder(CliffModelFolder.ModelFolder);
+            PieceModel.AddFolder(VillageHouseLayout.ModelRoot);
+            PieceModel.AddFolder(Shipwreck.ModelFolder);
+            LifeSimRenderResources.Get(Device).TavernEffects.Warm();
+            WorldBursts.Warm(Content);
             LifeSimLoadScreen.Report("Painting the ground");
             HeightDraw.Warm(Device);
             LifeSimLoadScreen.Report("Growing the grass");
@@ -333,7 +367,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlaceFrames();
             List<PlayerCharacter> ListResidents = new List<PlayerCharacter>();
             CollectActiveCharacters(ListResidents);
-            UpdateChunkStreaming(ListResidents, 0f);
+            UpdateChunkStreaming(ListResidents, 0f, true);
             SyncCollisionGeometry();
 
             GameTime StartingPose = new GameTime(TimeSpan.Zero, TimeSpan.Zero);
@@ -463,7 +497,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SyncPlayers(false);
                 List<PlayerCharacter> ListStreamed = new List<PlayerCharacter>();
                 CollectActiveCharacters(ListStreamed);
-                UpdateChunkStreaming(ListStreamed, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                UpdateChunkStreaming(ListStreamed, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds), false);
             }
             LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.Players);
 
@@ -494,18 +528,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimPassTimings.EndUpdatePass();
         }
 
+        // Hours nobody plays, as those spent in a cell: the clock and the towns go on, and the people around take up their day at the new hour.
+        public void PassHours(double Hours)
+        {
+            Clock.Advance(Hours / (Clock.Multiplier * Clock.Pace), GetLastDay());
+            TownLife.Advance(this, Hours);
+        }
+
+        private int GetLastDay()
+        {
+            EnvironmentManager RootClock = RootEnvironment();
+            if (RootClock == null || RootClock.GlobalZone == null)
+            {
+                return 0;
+            }
+
+            return Clock.LastDayIndex(RootClock.GlobalZone.ListTimePeriod);
+        }
+
         // Advances the world by one frame time: clock, weather, physics, chunk maps, town life, characters and encounters.
         void UpdateSimulation(GameTime gameTime)
         {
-            EnvironmentManager RootClock = RootEnvironment();
-            Clock.Read(RootClock);
-            int LastDay = 0;
-            if (RootClock != null && RootClock.GlobalZone != null)
-            {
-                LastDay = Clock.LastDayIndex(RootClock.GlobalZone.ListTimePeriod);
-            }
-
-            Clock.Advance(gameTime.ElapsedGameTime.TotalSeconds, LastDay);
+            Clock.Read(RootEnvironment());
+            Clock.Advance(gameTime.ElapsedGameTime.TotalSeconds, GetLastDay());
             Home.Tick(Clock.HoursPassed);
             LifeSync.Home = Home;
             OreField.Tend(this);
@@ -529,8 +574,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SyncPlayers(false);
             List<PlayerCharacter> ListPathing = new List<PlayerCharacter>();
             CollectActiveCharacters(ListPathing);
-            UpdateChunkStreaming(ListPathing, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
-            foreach (MapInfo ActiveMap in ListUpdatedMap)
+            UpdateChunkStreaming(ListPathing, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds), false);
+            List<MapInfo> ListLivingMap = GetLivingMaps();
+            foreach (MapInfo ActiveMap in ListLivingMap)
             {
                 if (SimChunks.Contains(ActiveMap))
                 {
@@ -544,7 +590,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimPassTimings.EndUpdatePass();
             Climate.Drench(this, WaterDt);
 
-            foreach (MapInfo ActiveMap in ListUpdatedMap)
+            foreach (MapInfo ActiveMap in ListLivingMap)
             {
                 if (!SimChunks.Contains(ActiveMap))
                 {
@@ -555,7 +601,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ListPathing.Clear();
-            foreach (MapInfo ActiveMap in ListUpdatedMap)
+            foreach (MapInfo ActiveMap in ListLivingMap)
             {
                 if (ActiveMap.MapMapContainer == null)
                 {
@@ -583,6 +629,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.TownLife);
             TownLife.Advance(this, gameTime.ElapsedGameTime.TotalSeconds * Clock.Multiplier * Clock.Pace);
+            Trespassers.Advance(this, gameTime.ElapsedGameTime.TotalSeconds);
+            Captures.Advance(this, gameTime.ElapsedGameTime.TotalSeconds);
+            Disguises.Advance(this, gameTime.ElapsedGameTime.TotalSeconds);
+            Followers.Advance(this, gameTime.ElapsedGameTime.TotalSeconds);
             LifeSimPassTimings.EndUpdatePass();
             LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.Characters);
             for (int P = 0; P < ListPathing.Count; P++)
@@ -591,6 +641,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Who.SimHour = Clock.HoursPassed;
                 Who.DayAttackBonus = Who.Life.AttackNow(Clock.HoursPassed);
                 Who.DayCraftBonus = Who.Life.CraftNow(Clock.HoursPassed);
+                float Distance;
+                if (Who.SharedMapContex != null && Who.SharedMapContex.CurrentMapInfo != null && Who.DistantPace.AllowsLongSteps()
+                    && DicDistanceByDistantMap.TryGetValue(Who.SharedMapContex.CurrentMapInfo, out Distance))
+                {
+                    Who.DistantPace.Update(gameTime, Distance);
+                    continue;
+                }
+
                 Who.Update(gameTime);
                 MapInfo Stood;
                 if (Who.SharedMapContex == null)
@@ -624,7 +682,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
-                    WorldStream.Slot.Logic.Update(ListUpdatedMap, SimChunks, Clock.Hour);
+                    WorldStream.Slot.Logic.Update(GetLivingMaps(), SimChunks, Clock.Hour);
                 }
             }
             LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.Encounters);
@@ -686,14 +744,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 string CharacterSaveMessage = LocalPlayer.UpdateCharacterSave(SaveDue, ManualSave);
                 if (!string.IsNullOrEmpty(WorldSaveMessage) || !string.IsNullOrEmpty(CharacterSaveMessage))
                 {
-                    LocalPlayer.ReportCharacterSave((WorldSaveMessage + " " + CharacterSaveMessage).Trim());
+                    LocalPlayer.ShowMessage((WorldSaveMessage + " " + CharacterSaveMessage).Trim());
                 }
             }
         }
 
         void CollectActiveCharacters(List<PlayerCharacter> ListResidents)
         {
-            foreach (MapInfo ActiveChunk in ListUpdatedMap)
+            foreach (MapInfo ActiveChunk in GetLivingMaps())
             {
                 if (ActiveChunk.People != null)
                 {
@@ -704,7 +762,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void SyncCollisionGeometry()
         {
-            foreach (MapInfo ActiveChunk in ListUpdatedMap)
+            foreach (MapInfo ActiveChunk in GetLivingMaps())
             {
                 if (SimChunks.Contains(ActiveChunk))
                 {

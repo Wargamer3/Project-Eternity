@@ -11,7 +11,7 @@ using ProjectEternity.Core.Scene;
 namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 {
     /// <summary>
-    /// The first screen of the game: the list of its scenes. Confirm plays the selected one, cancel leaves the game.
+    /// The first screen of the game: the list of its scenes. Confirm plays the selected one, right opens the outfits, cancel leaves the game.
     /// </summary>
     public sealed class SceneMenuScreen : GameScreen
     {
@@ -21,6 +21,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private const string SceneExtension = ".pes";
         private const string TitleText = "INITIAL REALITY XIII";
         private const string NoSceneText = "No scene in " + ContentFolder + SceneFolder;
+        private const string OutfitText = "Right: outfits";
         private const string LinkTakenText = "Another open game already answers the scene editor.";
         private const string OtherSceneText = "This game only shows the scenes of " + ContentFolder + SceneFolder;
         private const string PlayingSceneText = "Another scene is playing. Go back to the list of scenes in the game.";
@@ -31,6 +32,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private const int RowHeight = 44;
         private const int ShownRowCount = 11;
         private const int LinkTop = 670;
+        private const int OutfitTop = 80;
+        private const int OutfitLeft = 900;
 
         private readonly List<string> ListSceneName;
         private readonly WorkbenchLink Link;
@@ -39,6 +42,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private SpriteFont TextFont;
         private int SelectedSceneIndex;
         private int FirstShownRowIndex;
+        // Whether the characters have other outfits than those of the scenes.
+        private bool HasOutfits;
 
         public SceneMenuScreen()
             : base()
@@ -56,6 +61,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         {
             TextFont = Content.Load<SpriteFont>("Initial Reality XIII/Fonts/Subtitle");
             Link.Open();
+            HasOutfits = new StageWardrobe(Content.RootDirectory).GetCharacterNames().Count > 0;
             string ReadFolder = ContentPaths.GetReadPath(ContentFolder + SceneFolder);
             if (!Directory.Exists(ReadFolder))
             {
@@ -108,6 +114,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 string ScenePath = Path.Combine(ContentPaths.GetReadPath(ContentFolder + SceneFolder), ListSceneName[SelectedSceneIndex] + SceneExtension);
                 PushScreen(new ScenePlayerScreen(ScenePath));
             }
+            else if (HasOutfits && InputHelper.InputRightPressed())
+            {
+                InputHelper.ResetState();
+                PushScreen(new OutfitMenuScreen());
+            }
         }
 
         // The screen of the edited scene answers by itself once it is open.
@@ -142,6 +153,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         {
             g.GraphicsDevice.Clear(Color.Black);
             DrawRow(g, TitleText, TitleTop, Color.White);
+            if (HasOutfits)
+            {
+                DrawText(g, OutfitText, OutfitLeft, OutfitTop, Color.Gray);
+            }
+
             if (!Link.IsOpen)
             {
                 DrawRow(g, LinkTakenText, LinkTop, Color.Gray);
@@ -175,8 +191,13 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
         private void DrawRow(CustomSpriteBatch g, string RowText, int RowTop, Color RowColor)
         {
+            DrawText(g, RowText, TextLeft, RowTop, RowColor);
+        }
+
+        private void DrawText(CustomSpriteBatch g, string Text, int Left, int Top, Color TextColor)
+        {
             float Ratio = Constants.Height / ReferenceHeight;
-            g.DrawString(TextFont, RowText, new Vector2(TextLeft * Ratio, RowTop * Ratio), RowColor, 0, Vector2.Zero, Ratio, SpriteEffects.None, 0);
+            g.DrawString(TextFont, Text, new Vector2(Left * Ratio, Top * Ratio), TextColor, 0, Vector2.Zero, Ratio, SpriteEffects.None, 0);
         }
     }
 }

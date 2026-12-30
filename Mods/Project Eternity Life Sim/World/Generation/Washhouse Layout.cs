@@ -117,7 +117,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AddFixture(Stool, StoolBounds, -1.43f, -0.81f, 0f, MathHelper.PiOver2, 0.62f, BoxKind.SmallCube);
             AddFixture(Stool, StoolBounds, -1.42f, 1.41f, 0f, -MathHelper.PiOver2, 0.62f, BoxKind.SmallCube);
             FurnitureItem Lamp = AddFixture(Lantern, LanternBounds, 1.15f, 2.49f, 0f, 0f, 1f, BoxKind.Passable);
-            Lamp.Interaction = "Lamp";
+            Lamp.Interaction = FurnitureItem.LampName;
         }
 
         BuildingItem AddBuilding(string Model, BoundingBox Bounds, float X, float Z, float Bottom, float Angle, BuildingKind Kind)

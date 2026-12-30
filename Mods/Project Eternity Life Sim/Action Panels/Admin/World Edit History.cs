@@ -197,7 +197,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WorldStream.QueueWildStructureSave(Piece.Structure);
             }
             WorldStream.QueueChunkSave(Chunk);
-            BuildingZones.Refresh(Chunk);
             return true;
         }
     }
@@ -320,7 +319,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 House = null;
             }
             WorldStream.QueueChunkSave(Chunk);
-            BuildingZones.Refresh(Chunk);
             return true;
         }
     }

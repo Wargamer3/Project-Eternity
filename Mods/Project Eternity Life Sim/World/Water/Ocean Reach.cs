@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -10,6 +11,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // How far below the level the ground must sit to start the sea on its own: deeper than a hollow behind a beach.
         const float OpenSeaDepth = 6f;
+        // How far over the sea a river still runs on its own water. Closer to the level, at its mouth, the two mix.
+        const float MouthRise = 0.3f;
 
         static readonly Dictionary<MapInfo, OceanReachChunk> DicReachByChunk = new Dictionary<MapInfo, OceanReachChunk>();
 
@@ -70,7 +73,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 bool[] ArraySea = new bool[ArrayHeight.Length];
                 for (int S = 0; S < ArrayHeight.Length; S++)
                 {
-                    if (Ocean.Level - ArrayHeight[S] >= OpenSeaDepth)
+                    if (Ocean.Level - ArrayHeight[S] >= OpenSeaDepth && !IsUnderInlandWater(CoastalChunk, S))
                     {
                         ArraySea[S] = true;
                         QueueReached.Enqueue(new Point(C, S));
@@ -122,6 +125,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The bed of a river can lie lower than the sea a long way inland. The water over it is the river's: the sea's waves would come out of it.
+        static bool IsUnderInlandWater(MapInfo Chunk, int Sample)
+        {
+            HeightField Ground = Chunk.Heights;
+            float X = Sample % Ground.SamplesX * Ground.Spacing;
+            float Z = Sample / Ground.SamplesX * Ground.Spacing;
+            foreach (WaterVolume InlandWater in Chunk.Water)
+            {
+                if (InlandWater.Kind != WaterKind.Waterfall && InlandWater.Footprint(X, Z, out float Surface, out _) && Surface > Ocean.Level + MouthRise)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // Marks the sample at X, Z of the chunk at ChunkIndex as sea when it lies below the level.
         static void SpreadSea(List<MapInfo> ListCoastalChunk, List<bool[]> ListSea, Queue<Point> QueueReached, Dictionary<Point, int> DicChunkIndexByCoord,
             int ChunkIndex, MapInfo ReachedChunk, int X, int Z)
@@ -134,7 +154,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             int Sample = Ground.Index(X, Z);
             bool[] ArraySea = ListSea[ChunkIndex];
-            if (ArraySea[Sample] || Ground.Heights[Sample] >= Ocean.Level)
+            if (ArraySea[Sample] || Ground.Heights[Sample] >= Ocean.Level || IsUnderInlandWater(ReachedChunk, Sample))
             {
                 return;
             }
@@ -152,24 +172,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             HeightField Ground = EdgeChunk.Heights;
             if (X == 0)
             {
-                MarkBeside(ListCoastalChunk, ListSea, QueueReached, DicChunkIndexByCoord, EdgeChunk, -1, 0, Ground.SamplesX - 1, Z);
+                MarkBeside(ListCoastalChunk, ListSea, QueueReached, DicChunkIndexByCoord, EdgeChunk, -1, 0, Z);
             }
             if (X == Ground.SamplesX - 1)
             {
-                MarkBeside(ListCoastalChunk, ListSea, QueueReached, DicChunkIndexByCoord, EdgeChunk, 1, 0, 0, Z);
+                MarkBeside(ListCoastalChunk, ListSea, QueueReached, DicChunkIndexByCoord, EdgeChunk, 1, 0, Z);
             }
             if (Z == 0)
             {
-                MarkBeside(ListCoastalChunk, ListSea, QueueReached, DicChunkIndexByCoord, EdgeChunk, 0, -1, X, Ground.SamplesZ - 1);
+                MarkBeside(ListCoastalChunk, ListSea, QueueReached, DicChunkIndexByCoord, EdgeChunk, 0, -1, X);
             }
             if (Z == Ground.SamplesZ - 1)
             {
-                MarkBeside(ListCoastalChunk, ListSea, QueueReached, DicChunkIndexByCoord, EdgeChunk, 0, 1, X, 0);
+                MarkBeside(ListCoastalChunk, ListSea, QueueReached, DicChunkIndexByCoord, EdgeChunk, 0, 1, X);
             }
         }
 
         static void MarkBeside(List<MapInfo> ListCoastalChunk, List<bool[]> ListSea, Queue<Point> QueueReached, Dictionary<Point, int> DicChunkIndexByCoord,
-            MapInfo EdgeChunk, int StepX, int StepZ, int X, int Z)
+            MapInfo EdgeChunk, int StepX, int StepZ, int EdgeSample)
         {
             int BesideIndex;
             if (!DicChunkIndexByCoord.TryGetValue(new Point(EdgeChunk.ChunkX + StepX, EdgeChunk.ChunkZ + StepZ), out BesideIndex))
@@ -177,7 +197,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            // The two grounds can have their samples at different distances.
             HeightField BesideGround = ListCoastalChunk[BesideIndex].Heights;
+            int BesideSample = Convert.ToInt32(EdgeSample * EdgeChunk.Heights.Spacing / BesideGround.Spacing);
+            int X = BesideSample;
+            int Z = BesideSample;
+            if (StepX != 0)
+            {
+                X = GetFacingEdge(StepX, BesideGround.SamplesX);
+            }
+            else
+            {
+                Z = GetFacingEdge(StepZ, BesideGround.SamplesZ);
+            }
+
             if (!BesideGround.Inside(X, Z))
             {
                 return;
@@ -185,13 +218,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             int Sample = BesideGround.Index(X, Z);
             bool[] ArraySea = ListSea[BesideIndex];
-            if (ArraySea[Sample] || BesideGround.Heights[Sample] >= Ocean.Level)
+            if (ArraySea[Sample] || BesideGround.Heights[Sample] >= Ocean.Level || IsUnderInlandWater(ListCoastalChunk[BesideIndex], Sample))
             {
                 return;
             }
 
             ArraySea[Sample] = true;
             QueueReached.Enqueue(new Point(BesideIndex, Sample));
+        }
+
+        // The row or column of the chunk one step away that touches this one.
+        static int GetFacingEdge(int Step, int SampleCount)
+        {
+            if (Step < 0)
+            {
+                return SampleCount - 1;
+            }
+
+            return 0;
         }
     }
 }

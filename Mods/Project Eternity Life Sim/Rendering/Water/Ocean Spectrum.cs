@@ -42,6 +42,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static readonly int[] Reverse;
         public static double CpuMilliseconds { get; private set; }
         static readonly VertexPosition[] Quad;
+        static VertexBuffer QuadVertices;
 
         static bool Seeded;
         static bool Ready;
@@ -342,6 +343,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Shown[S] = Target(Device, N, true);
                 }
 
+                QuadVertices = new VertexBuffer(Device, VertexPosition.VertexDeclaration, Quad.Length, BufferUsage.WriteOnly);
+                QuadVertices.SetData(Quad);
                 Sum8 = Target(Device, 8);
                 Sum1 = Target(Device, 1);
                 SpectrumDirty = true;
@@ -475,7 +478,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             FftEffect.CurrentTechnique = FftEffect.Techniques[Name];
             FftEffect.CurrentTechnique.Passes[0].Apply();
-            Device.DrawUserPrimitives(PrimitiveType.TriangleStrip, Quad, 0, 2);
+            Device.SetVertexBuffer(QuadVertices);
+            Device.DrawPrimitives(PrimitiveType.TriangleStrip, 0, 2);
         }
 
         static void BuildCpuFields()

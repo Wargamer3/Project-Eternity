@@ -12,6 +12,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int Spacing = 2;
         // How many cells from the first creature of a group the others wait.
         const int Spread = 5;
+        const int LargestPatrol = 4;
+        // What a creature on patrol has on it on the first floor.
+        const int PatrolPurse = 8;
 
         readonly DungeonRun Run;
         readonly DungeonFloor Floor;
@@ -84,6 +87,61 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     FloorChest.Amount = 1;
                 }
             }
+
+            foreach (PatrolRoute Route in Floor.GetPatrolRoutes())
+            {
+                AddPatrol(Route);
+            }
+        }
+
+        // A small group that goes a round on an open floor. It waits at the first stop.
+        void AddPatrol(PatrolRoute Route)
+        {
+            List<DungeonCell> ListPost = GetPatrolPosts(Route);
+            if (ListPost.Count == 0)
+            {
+                return;
+            }
+
+            DungeonTheme Theme = Plan.GetTheme(ListPost[0]);
+            EncounterBudget.Threats Threat = EncounterBudget.Threats.Low;
+            if (Run.Wing > 0)
+            {
+                Threat++;
+            }
+
+            List<BestiaryEntry> ListCreature = GetMonsters(Theme).ChooseGroup(Threat, Math.Min(LargestPatrol, ListPost.Count), Theme.GetPatrolKind(Route.Kind), false);
+            for (int C = 0; C < ListCreature.Count; C++)
+            {
+                Floor.Spawns.Add(CreateSpawn(ListCreature[C], ListPost[C], PatrolPurse + Floor.Index));
+            }
+        }
+
+        // The cells around the first stop, the nearest first.
+        List<DungeonCell> GetPatrolPosts(PatrolRoute Route)
+        {
+            Point FirstStop = Route.GetFirstStop();
+            List<DungeonCell> ListNearCell = new List<DungeonCell>();
+            foreach (DungeonCell NearCell in Floor.Cells)
+            {
+                bool IsGround = NearCell.Role == DungeonRole.Floor && SetReachedCell.Contains(NearCell) && !SetCenterpieceCell.Contains(NearCell);
+                if (IsGround && Route.StartsAt(NearCell) && IsFree(NearCell))
+                {
+                    ListNearCell.Add(NearCell);
+                }
+            }
+
+            ListNearCell.Sort((First, Second) => GetDistance(First, FirstStop.X, FirstStop.Y).CompareTo(GetDistance(Second, FirstStop.X, FirstStop.Y)));
+            List<DungeonCell> ListPost = new List<DungeonCell>();
+            foreach (DungeonCell NearCell in ListNearCell)
+            {
+                if (IsApart(NearCell, ListPost))
+                {
+                    ListPost.Add(NearCell);
+                }
+            }
+
+            return ListPost;
         }
 
         // A guard the generator put there, before it is any creature of the bestiary.

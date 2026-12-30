@@ -77,6 +77,8 @@
             this.lblBaseWeapon = new System.Windows.Forms.Label();
             this.txtBaseWeapon = new System.Windows.Forms.TextBox();
             this.btnSetBaseWeapon = new System.Windows.Forms.Button();
+            this.gbTechnique = new System.Windows.Forms.GroupBox();
+            this.cboTechnique = new System.Windows.Forms.ComboBox();
             this.lblRange = new System.Windows.Forms.Label();
             this.gbCapabilities = new System.Windows.Forms.GroupBox();
             this.btnDeleteCapability = new System.Windows.Forms.Button();
@@ -757,12 +759,32 @@
             this.txtPassiveSkill.TabIndex = 28;
             this.txtPassiveSkill.Text = "None";
             //
+            // gbTechnique
+            //
+            this.gbTechnique.Controls.Add(this.cboTechnique);
+            this.gbTechnique.Location = new System.Drawing.Point(413, 408);
+            this.gbTechnique.Name = "gbTechnique";
+            this.gbTechnique.Size = new System.Drawing.Size(275, 50);
+            this.gbTechnique.TabIndex = 81;
+            this.gbTechnique.TabStop = false;
+            this.gbTechnique.Text = "Technique";
+            //
+            // cboTechnique
+            //
+            this.cboTechnique.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cboTechnique.FormattingEnabled = true;
+            this.cboTechnique.Location = new System.Drawing.Point(6, 19);
+            this.cboTechnique.Name = "cboTechnique";
+            this.cboTechnique.Size = new System.Drawing.Size(263, 21);
+            this.cboTechnique.TabIndex = 76;
+            //
             // WeaponEditor
             //
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(954, 490);
             this.Controls.Add(this.gbCapabilities);
+            this.Controls.Add(this.gbTechnique);
             this.Controls.Add(this.gbPassiveSkills);
             this.Controls.Add(this.gbRangeStats);
             this.Controls.Add(this.gbBonusStats);
@@ -844,6 +866,8 @@
         private System.Windows.Forms.Label lblBaseWeapon;
         private System.Windows.Forms.TextBox txtBaseWeapon;
         private System.Windows.Forms.Button btnSetBaseWeapon;
+        private System.Windows.Forms.GroupBox gbTechnique;
+        private System.Windows.Forms.ComboBox cboTechnique;
         private System.Windows.Forms.Label lblRange;
         private System.Windows.Forms.ComboBox cbHands;
         private System.Windows.Forms.Label lblCategory;

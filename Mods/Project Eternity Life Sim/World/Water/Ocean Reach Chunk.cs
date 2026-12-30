@@ -51,7 +51,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int[] ArrayIndex = Ground.DrawIndices;
             for (int I = 0; I + 2 < ArrayIndex.Length; I += 3)
             {
-                if (ArrayNewSea[ArrayIndex[I]] || ArrayNewSea[ArrayIndex[I + 1]] || ArrayNewSea[ArrayIndex[I + 2]])
+                if (IsSea(ArrayIndex[I]) || IsSea(ArrayIndex[I + 1]) || IsSea(ArrayIndex[I + 2]))
                 {
                     ListSeaIndex.Add(ArrayIndex[I]);
                     ListSeaIndex.Add(ArrayIndex[I + 1]);
@@ -66,6 +66,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             SeaIndices = new IndexBuffer(Device, IndexElementSize.ThirtyTwoBits, ListSeaIndex.Count, BufferUsage.WriteOnly);
             SeaIndices.SetData(ListSeaIndex.ToArray());
+        }
+
+        // The walls of a pit and the strips beside a cliff come after the samples of the ground. The sea spreads from sample to sample only.
+        private bool IsSea(int Vertex)
+        {
+            return Vertex < ArraySea.Length && ArraySea[Vertex];
         }
 
         public void Dispose()

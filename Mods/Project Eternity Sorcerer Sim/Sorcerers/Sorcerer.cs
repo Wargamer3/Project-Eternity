@@ -24,6 +24,8 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private const string StartingWorldsPath = "Content/Sorcerer Sim/Worlds";
 
         public readonly string Name;
+        // The world of the game they play in. Their save only holds what changed in it.
+        public readonly string WorldName;
         public readonly string BodyTemplate;
         public readonly Guid BodySaveId;
         public readonly string PiecePath;
@@ -61,10 +63,11 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         // Null when no match was prepared, or when the one that was is being played. It has the cards and the money they had then: what changes them changes it too.
         private ReadyMatch NextMatch;
 
-        // A new game. It has no save yet: CreateWorld, then Save, make one.
+        // A new game. It has no save yet: CreateSaveFolder, then Save, make one.
         public Sorcerer(string Name, StartingSorcerer Start)
         {
             this.Name = Name;
+            WorldName = Start.WorldName;
             BodyTemplate = Start.BodyTemplate;
             BodySaveId = Guid.NewGuid();
             PiecePath = Start.PiecePath;
@@ -88,6 +91,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             this.Name = Name;
             using FileStream FS = new FileStream(Path.Combine(GetSaveFolder(Name), SorcererFileName), FileMode.Open, FileAccess.Read);
             using BinaryReader BR = new BinaryReader(FS);
+            WorldName = BR.ReadString();
             BodyTemplate = BR.ReadString();
             BodySaveId = new Guid(BR.ReadBytes(16));
             PiecePath = BR.ReadString();
@@ -128,10 +132,9 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             }
         }
 
-        // Gives the game its own copy of a starting world.
-        public void CreateWorld(string StartingWorldName)
+        public void CreateSaveFolder()
         {
-            CopyFolder(Path.Combine(ContentPaths.GetReadPath(StartingWorldsPath), StartingWorldName, WorldFolderName), GetWorldFolder());
+            Directory.CreateDirectory(GetWorldFolder());
         }
 
         // Loads a match ahead, so it starts at once when they come to play it.
@@ -181,6 +184,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             using (FileStream FS = new FileStream(NewSavePath, FileMode.Create, FileAccess.Write))
             using (BinaryWriter BW = new BinaryWriter(FS))
             {
+                BW.Write(WorldName);
                 BW.Write(BodyTemplate);
                 BW.Write(BodySaveId.ToByteArray());
                 BW.Write(PiecePath);
@@ -261,7 +265,13 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             return UnusedName;
         }
 
-        public string GetWorldFolder()
+        // The world they play in, with what changed in it since they started.
+        public WorldSlot OpenWorld()
+        {
+            return WorldSlot.ReadSavedGame(GetWorldFolder(), Path.Combine(ContentPaths.GetReadPath(StartingWorldsPath), WorldName, WorldFolderName));
+        }
+
+        private string GetWorldFolder()
         {
             return Path.Combine(GetSaveFolder(Name), WorldFolderName);
         }
@@ -554,20 +564,6 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private static string GetSaveFolder(string Name)
         {
             return Path.GetFullPath(Path.Combine(ContentPaths.GetUserPath(SavesPath), Name));
-        }
-
-        private static void CopyFolder(string SourceFolder, string DestinationFolder)
-        {
-            Directory.CreateDirectory(DestinationFolder);
-            foreach (string SourceFile in Directory.GetFiles(SourceFolder))
-            {
-                File.Copy(SourceFile, Path.Combine(DestinationFolder, Path.GetFileName(SourceFile)));
-            }
-
-            foreach (string SourceSubfolder in Directory.GetDirectories(SourceFolder))
-            {
-                CopyFolder(SourceSubfolder, Path.Combine(DestinationFolder, Path.GetFileName(SourceSubfolder)));
-            }
         }
     }
 }

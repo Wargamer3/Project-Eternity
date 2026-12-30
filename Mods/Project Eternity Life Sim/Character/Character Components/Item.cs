@@ -269,6 +269,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The broken copy works again.
+        public void Mend()
+        {
+            IsBroken = false;
+            RefreshCapabilityNames();
+        }
+
+        // The copy can be activated once more today.
+        public void GiveUseBack()
+        {
+            UsesToday--;
+            RefreshCapabilityNames();
+        }
+
         // True when the copy can be activated now: it is not broken, and it has a use left today or can still be overcharged.
         public bool CanBeActivatedToday()
         {

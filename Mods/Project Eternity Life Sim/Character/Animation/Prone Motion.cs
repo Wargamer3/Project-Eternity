@@ -130,7 +130,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The body gets back on its feet. False when it has no clip for it.
         public bool Rise(string HandsName)
         {
-            RiseClip = CharacterAnimation.FindClip(Character.Animation.BodyModel, "Stand Up " + HandsName);
+            RiseClip = CharacterAnimation.FindClip(Character.Animation.BodyModel, Gesture.Get(GestureNames.StandUp).GetMotion(HandsName).ClipName);
             if (IsOnBelly)
             {
                 RiseClip = CharacterAnimation.FindClip(Character.Animation.BodyModel, "Get Up From Belly " + HandsName);

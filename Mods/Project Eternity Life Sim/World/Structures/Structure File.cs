@@ -12,8 +12,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class StructureFile
     {
         public const int Format = 3;
-        // The index stores each lot building's name and room roles after its bounds.
-        const int IndexFormat = 5;
+        // The index stores each lot building's name, room roles and covered ground after its bounds.
+        const int IndexFormat = 6;
 
         /// <summary>
         /// Writes changed lot-owned structures and structures intersecting Touched.
@@ -85,7 +85,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public static void Load(WorldSlot Slot, StructureWorld World, LotWorld Lots)
         {
-            string IndexPath = Slot.StructureIndexPath;
+            string IndexPath = Slot.GetReadPath(Slot.StructureIndexPath);
             using (FileStream Stream = new FileStream(IndexPath, FileMode.Open, FileAccess.Read))
             {
                 using (BinaryReader BR = new BinaryReader(Stream))
@@ -139,7 +139,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         }
         
         
-                        string PathName = Slot.StructurePath(Id);
+                        string PathName = Slot.GetReadPath(Slot.StructurePath(Id));
                         if (!File.Exists(PathName))
                         {
                             throw new FileNotFoundException("Structure index references missing structure " + Id + ".", PathName);
@@ -149,6 +149,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Structure House = World.RestoreProxy(Id, Lot, OriginX, OriginY, new BoundingBox(new Vector3((float)MinX, (float)MinY, 0f), new Vector3((float)MaxX, (float)MaxY, 0f)));
                         House.Name = BR.ReadString();
                         ReadRoomRoles(BR, House);
+                        ReadCoveredGround(BR, House);
                     }
         
         
@@ -171,7 +172,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public static List<BuildingItem> ReadProxyBuildings(WorldSlot Slot, int Id)
         {
-            string PathName = Slot.StructurePath(Id);
+            ReadProxyPieces(Slot, Id, out List<BuildingItem> ListBuilding, out _);
+            return ListBuilding;
+        }
+
+        // The saved pieces of a structure that stays unloaded.
+        internal static void ReadProxyPieces(WorldSlot Slot, int Id, out List<BuildingItem> ListBuilding, out List<FurnitureItem> ListFurniture)
+        {
+            string PathName = Slot.GetReadPath(Slot.StructurePath(Id));
             using (FileStream Stream = new FileStream(PathName, FileMode.Open, FileAccess.Read))
             {
                 using (BinaryReader BR = new BinaryReader(Stream))
@@ -185,7 +193,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     BR.ReadInt32();
                     BR.ReadDouble();
                     BR.ReadDouble();
-                    return ChunkFile.ReadBuildings(BR);
+                    ListBuilding = ChunkFile.ReadBuildings(BR);
+                    ListFurniture = ChunkFile.ReadFurniture(BR);
                 }
             }
         }
@@ -198,7 +207,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
         
-            string PathName = Slot.StructurePath(Id);
+            string PathName = Slot.GetReadPath(Slot.StructurePath(Id));
             if (!File.Exists(PathName))
             {
                 return 0f;
@@ -244,7 +253,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Target.PieceRead == null)
             {
-                string PathName = Slot.StructurePath(Target.Id);
+                string PathName = Slot.GetReadPath(Slot.StructurePath(Target.Id));
                 Target.PieceRead = System.Threading.Tasks.Task.Run(() => File.ReadAllBytes(PathName));
             }
         }
@@ -257,7 +266,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
         
-            string PathName = Slot.StructurePath(Target.Id);
+            string PathName = Slot.GetReadPath(Slot.StructurePath(Target.Id));
             Stream PieceSource;
             if (Target.PieceRead == null)
             {
@@ -426,6 +435,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         BW.Write((double)Box.Max.Y);
                         BW.Write(IndexedStructure.Name);
                         WriteRoomRoles(BW, IndexedStructure);
+                        WriteCoveredGround(BW, IndexedStructure);
                     }
                 }
             }
@@ -452,6 +462,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Vector3 Point = new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
                 House.ListRoomRoles.Add(new RoomRoleMark(Point, RoomRoleMark.ListRoleOrder[BR.ReadInt32()]));
             }
+        }
+
+        static void WriteCoveredGround(BinaryWriter BW, Structure House)
+        {
+            List<CoveredGround> ListCoveredGround = House.GetCoveredGround();
+            BW.Write(ListCoveredGround.Count);
+            foreach (CoveredGround PieceGround in ListCoveredGround)
+            {
+                PieceGround.Write(BW);
+            }
+        }
+
+        static void ReadCoveredGround(BinaryReader BR, Structure House)
+        {
+            int Count = BR.ReadInt32();
+            List<CoveredGround> ListCoveredGround = new List<CoveredGround>();
+            for (int P = 0; P < Count; P++)
+            {
+                ListCoveredGround.Add(new CoveredGround(BR));
+            }
+
+            House.RestoreCoveredGround(ListCoveredGround);
         }
 
         static List<FurnitureItem> LiveFurniture(Structure Owner)

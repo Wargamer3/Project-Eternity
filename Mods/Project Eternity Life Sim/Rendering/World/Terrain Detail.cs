@@ -34,6 +34,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int CellCount = (Field.SamplesX - 1) * (Field.SamplesZ - 1);
             int RefinedLimit = Math.Min(MaximumCells, CellCount);
             int RowSize = Parts + 1;
+            float ShoreScale = TerrainMaterials.GetShoreScale(Field);
             List<HeightVertex> ListPoints = new List<HeightVertex>(Source.Length + RefinedLimit * RowSize * RowSize);
             ListPoints.AddRange(Source);
             List<int> ListFaces = new List<int>(Field.DrawIndices.Length + RefinedLimit * (Parts * Parts - 1) * 6);
@@ -70,8 +71,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         float Fx = U * (1f / Parts), Fz = V * (1f / Parts);
                         HeightVertex Point = Interpolate(Source[A], Source[B], Source[C], Source[D], Fx, Fz);
                         Vector2 At = new Vector2(Point.Position.X, Point.Position.Z) + Origin;
-                        float Mask = (1f - MathHelper.Clamp(Point.Wet * 2f, 0f, 1f)) * (1f - Point.Blend.W);
-                        float Lift = Relief(At, Fx, Fz, Mask, Point);
+                        // The relief fades out over the last bit of dry ground beside water.
+                        float Soak = Math.Max(Point.Wet, MathHelper.Clamp(1f + Point.WaterDepth * 8f, 0f, 1f));
+                        float Mask = (1f - MathHelper.Clamp(Soak * 2f, 0f, 1f)) * (1f - Point.Blend.W);
+                        float Lift = Relief(At, Fx, Fz, Mask, Point, ShoreScale);
                         Point.Position.Y += Lift;
                         ArrayLift[V * RowSize + U] = Lift;
                         ListPoints.Add(Point);
@@ -104,6 +107,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
             }
+            // The strips drawn beside the samples keep their own triangles.
+            for (int I = CellCount * 6; I < Field.DrawIndices.Length; I++)
+            {
+                ListFaces.Add(Field.DrawIndices[I]);
+            }
+
             GroundFootprints.Refine(ListPoints, ListFaces, Origin, ListFootprints);
             Vertices = ListPoints.ToArray(); Indices = ListFaces.ToArray();
         }
@@ -112,14 +121,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector2 Center = new Vector2((Cell % (Field.SamplesX - 1) + 0.5f) * Field.Spacing, (Cell / (Field.SamplesX - 1) + 0.5f) * Field.Spacing);
             return Vector2.DistanceSquared(Center, Eye);
         }
-        static float Relief(Vector2 World, float U, float V, float Mask, HeightVertex Vertex)
+        static float Relief(Vector2 World, float U, float V, float Mask, HeightVertex Vertex, float ShoreScale)
         {
             if (U <= 0 || U >= 1 || V <= 0 || V >= 1 || Mask <= 0f)
             {
                 return 0;
             }
             double Envelope = Math.Sin(U * Math.PI) * Math.Sin(V * Math.PI);
-            return Convert.ToSingle(Amplitude * Mask * Envelope * Envelope * TerrainMaterials.Relief(World, Vertex));
+            return Convert.ToSingle(Amplitude * Mask * Envelope * Envelope * TerrainMaterials.Relief(World, Vertex, ShoreScale));
         }
         static HeightVertex Interpolate(HeightVertex A, HeightVertex B, HeightVertex C, HeightVertex D, float U, float V)
         {
@@ -145,6 +154,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float W = 1 - X - Y;
             HeightVertex Result = new HeightVertex(P.Position * W + Q.Position * X + R.Position * Y, Vector3.Normalize(P.Normal * W + Q.Normal * X + R.Normal * Y), P.Blend * W + Q.Blend * X + R.Blend * Y);
             Result.Wet = P.Wet * W + Q.Wet * X + R.Wet * Y;
+            Result.WaterDepth = P.WaterDepth * W + Q.WaterDepth * X + R.WaterDepth * Y;
+            Result.Gravel = P.Gravel * W + Q.Gravel * X + R.Gravel * Y;
             Result.Shade = P.Shade * W + Q.Shade * X + R.Shade * Y;
             Result.Open = P.Open * W + Q.Open * X + R.Open * Y;
             return Result;

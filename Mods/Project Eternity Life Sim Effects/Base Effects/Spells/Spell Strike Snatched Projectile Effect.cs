@@ -53,6 +53,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Projectile.Damage = SourceWeapon.Damage;
             Projectile.DamageType = SourceWeapon.DamageType;
             Projectile.WeaponGroup = SourceWeapon.WeaponGroup;
+            Projectile.TechniqueName = WeaponTechnique.ThrownWeaponName;
             Projectile.HandType = Weapon.HandTypes.OneHand;
             Projectile.WeaponCategory = Weapon.WeaponCategories.Simple;
             Projectile.WeaponType = Weapon.WeaponTypes.Range;

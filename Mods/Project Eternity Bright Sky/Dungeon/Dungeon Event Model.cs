@@ -21,6 +21,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private float _BodyHeight;
         private List<MonsterMotion> _ListMotion;
         private List<MonsterTextureGroup> _ListTextureGroup;
+        private List<DungeonMotionSound> _ListMotionSound;
 
         public DungeonEventModel()
         {
@@ -32,6 +33,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _BodyHeight = Monster.DefaultBodyHeight;
             _ListMotion = new List<MonsterMotion>();
             _ListTextureGroup = new List<MonsterTextureGroup>();
+            _ListMotionSound = new List<DungeonMotionSound>();
         }
 
         public DungeonEventModel(string PackPath, string ConfigName, string ModelName)
@@ -44,12 +46,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _BodyHeight = Monster.DefaultBodyHeight;
             _ListMotion = new List<MonsterMotion>();
             _ListTextureGroup = new List<MonsterTextureGroup>();
+            _ListMotionSound = new List<DungeonMotionSound>();
         }
 
         public DungeonEventModel(BinaryReader BR)
         {
             _ListMotion = new List<MonsterMotion>();
             _ListTextureGroup = new List<MonsterTextureGroup>();
+            _ListMotionSound = new List<DungeonMotionSound>();
             _PackPath = BR.ReadString();
             _ConfigName = BR.ReadString();
             _ModelName = BR.ReadString();
@@ -67,6 +71,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             for (int G = 0; G < ListTextureGroupCount; ++G)
             {
                 _ListTextureGroup.Add(new MonsterTextureGroup(BR));
+            }
+
+            int ListMotionSoundCount = BR.ReadInt32();
+            for (int S = 0; S < ListMotionSoundCount; ++S)
+            {
+                _ListMotionSound.Add(new DungeonMotionSound(BR));
             }
         }
 
@@ -89,6 +99,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             foreach (MonsterTextureGroup ActiveGroup in _ListTextureGroup)
             {
                 ActiveGroup.Save(BW);
+            }
+
+            BW.Write(_ListMotionSound.Count);
+            foreach (DungeonMotionSound ActiveSound in _ListMotionSound)
+            {
+                ActiveSound.Save(BW);
             }
         }
 
@@ -227,6 +243,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             set
             {
                 _ListTextureGroup = value;
+            }
+        }
+
+        [DisplayName("Motion sounds"),
+        Category("Motions"),
+        Description("The cfg's FOOT and EVENT lines: the key frames at which the character's feet and the sounds of its motions are heard.")]
+        public List<DungeonMotionSound> ListMotionSound
+        {
+            get
+            {
+                return _ListMotionSound;
+            }
+            set
+            {
+                _ListMotionSound = value;
             }
         }
 

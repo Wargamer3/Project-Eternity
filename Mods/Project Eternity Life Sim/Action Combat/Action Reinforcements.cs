@@ -276,7 +276,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // True when those who still stand against the player and these are together no more than a severe fight for its group, less what its wounds take away. Measured on many
         // fights: any more, and a fight that was meant to be fair is lost one time out of four.
-        private bool CanBeFaced(List<PlayerCharacter> ListListener)
+        public bool CanBeFaced(List<PlayerCharacter> ListListener)
         {
             if (ListListener.Count == 0)
             {

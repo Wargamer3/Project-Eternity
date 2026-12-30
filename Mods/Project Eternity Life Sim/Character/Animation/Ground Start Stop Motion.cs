@@ -137,7 +137,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             Pose = SeatMotion.Blend(ListEntry[N], Pose, SeatMotion.Smooth(Elapsed / .08f));
                         }
                     }
-                    Armature.SetLocalMatrix(Name, Pose);
+                    ListNodes[N].LocalMatrix = Pose;
                 }
                 if (Elapsed >= Clip.Duration)
                 {

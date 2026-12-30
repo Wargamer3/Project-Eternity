@@ -47,6 +47,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TriggeringSpell CounteredSpell = Params.SpellCastContext.Trigger.Spell;
             PlayerCharacter SpellUser = Params.BattleContext.Self;
             Skirmish Fight = Params.BattleContext.Fight;
+            SpellUser.Animation.PlaySpellGesture(GestureNames.Counterspell, CounteredSpell.CastSpell, CounteredSpell.Look);
             CastableSpell CounteringSpell = GetCounteringSpell(CounteredSpell);
             int CounteractRank = CounteringSpell.GetCastRank(true);
             CounteringSpell.SpendCastResource(CounteractRank);

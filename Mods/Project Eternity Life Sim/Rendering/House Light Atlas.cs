@@ -5,11 +5,13 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Keeps the baked indoor light of the structures nearest the camera in one texture, one slot per structure stacked along its depth.
-    // A structure is baked again on the GPU whenever its revision changes, a few depth maps per frame. Until the new bake lands, the old one stays shown.
-    // A quality bake runs only when the admin asks for it. Building on a traced structure brings back the fast bake, and the admin menu
-    // counts those structures as stale until they are traced again. Traced bakes are saved in the world's Lighting folder and read back
-    // the first time a structure comes near, as long as their fingerprint still matches the structure's content.
+    // Keeps the baked indoor light of the structures around the camera in one texture, one slot per structure stacked along its depth. The texture has as many
+    // slots as the houses shown in detail need. A piece reads the slot of its own house; what stands free, such as a body, reads the one it stands in.
+    // The light of a house is baked once and saved in the world's Lighting folder. SavedLightRead reads it back as soon as the pieces of the house are
+    // loaded, and the house shows its distant model until then, so its light does not change in front of the player.
+    // A house without a saved light, or that was built on, gets the fast bake on the GPU, a few depth maps per frame. Until it lands, the old one stays shown.
+    // A quality bake runs only when the admin asks for it, as it takes most of the GPU. Building on a traced structure brings back the fast bake, and the
+    // admin menu counts those structures as stale until they are traced again. A saved bake is only used while its fingerprint matches the structure's content.
     // A Max bake also holds lightmaps of the structure's models. PlacedBoxDraw selects each piece before drawing it, and the model shader
     // reads the selected piece's texels in place of the volume.
     // Each bake keeps the lamps it holds with the bulb and light they were baked with. A lamp edited since then brings back the fast bake,
@@ -28,10 +30,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // LightVolumeTracer.EstimateRays and LightmapPathTracer.EstimateRays count them. Rough figures for a mid-range GPU.
         const double DefaultVolumeRaysPerSecond = 10000000d;
         const double DefaultLightmapRaysPerSecond = 10000000d;
+        const int FirstSlotCount = 8;
 
         readonly Dictionary<Structure, StructureLightBake> DicBakeByStructure;
-        // Structures with nothing that blocks light, at the revision that was checked.
-        readonly Dictionary<Structure, int> DicOpenRevisionByStructure;
+        // The saved bakes being read.
+        readonly Dictionary<Structure, SavedLightRead> DicReadByStructure;
         readonly Structure[] ArraySlotStructure;
         readonly StructureLightBake[] ArraySlotBake;
         readonly bool[] ArraySlotKept;
@@ -42,23 +45,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Structures the admin asked to trace, and the ones still waiting for their turn.
         readonly List<Structure> ListQualityStructure;
         readonly List<Structure> ListQualityPending;
-        // The fingerprint each structure's lighting file was traced for, read from its header, 0 without a file.
-        readonly Dictionary<Structure, ulong> DicSavedFingerprintByStructure;
+        // What the lighting file of each structure was baked for, read from its header.
+        readonly Dictionary<Structure, LightingHeader> DicSavedHeaderByStructure;
         readonly Vector4[] ArrayMin;
         readonly Vector4[] ArraySize;
         readonly Vector4[] ArrayInfo;
-        readonly int[] ArrayBoundSlot;
+        readonly Vector4[] ArrayWallTint;
+        // The place of each structure among the volumes of the shader.
+        readonly Dictionary<Structure, int> DicVolumeByStructure;
         readonly Dictionary<Structure, StructureLightmapTextures> DicLightmapByStructure;
         readonly List<Structure> ListLightmapReleased;
         StructureLightmapTextures SelectedLightmap;
         int SelectedTriangleStart;
         Vector3 SelectedOrigin;
         StructureLightBaker Baker;
+        LampShadowMaps LampMaps;
         LightTraceSettings QualitySettings;
         Texture3D Light;
         Texture3D Aim;
         Texture3D SunLight;
+        // The slots the textures have.
+        int SlotCount;
         int BoundCount;
+        // The volumes that the piece being drawn may stand in, from the first up to the end.
+        int SelectedFirst;
+        int SelectedEnd;
         // The rays the running quality bake was estimated at, and the estimates and seconds of the quality bakes done this session.
         double RunningVolumeRays;
         double RunningLightmapRays;
@@ -70,7 +81,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public HouseLightAtlas()
         {
             DicBakeByStructure = new Dictionary<Structure, StructureLightBake>();
-            DicOpenRevisionByStructure = new Dictionary<Structure, int>();
+            DicReadByStructure = new Dictionary<Structure, SavedLightRead>();
             ArraySlotStructure = new Structure[BakedLightParameters.MaxVolumes];
             ArraySlotBake = new StructureLightBake[BakedLightParameters.MaxVolumes];
             ArraySlotKept = new bool[BakedLightParameters.MaxVolumes];
@@ -80,18 +91,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListReleased = new List<Structure>();
             ListQualityStructure = new List<Structure>();
             ListQualityPending = new List<Structure>();
-            DicSavedFingerprintByStructure = new Dictionary<Structure, ulong>();
+            DicSavedHeaderByStructure = new Dictionary<Structure, LightingHeader>();
             ArrayMin = new Vector4[BakedLightParameters.MaxVolumes];
             ArraySize = new Vector4[BakedLightParameters.MaxVolumes];
             ArrayInfo = new Vector4[BakedLightParameters.MaxVolumes];
-            ArrayBoundSlot = new int[BakedLightParameters.MaxVolumes];
+            ArrayWallTint = new Vector4[BakedLightParameters.MaxVolumes];
+            DicVolumeByStructure = new Dictionary<Structure, int>();
+            SlotCount = FirstSlotCount;
             DicLightmapByStructure = new Dictionary<Structure, StructureLightmapTextures>();
             ListLightmapReleased = new List<Structure>();
         }
 
-        public void Gather(GraphicsDevice Device, IList<MapInfo> Maps, Vector3 Eye)
+        public void Gather(GraphicsDevice Device, List<MapInfo> Maps, Vector3 Eye)
         {
             BoundCount = 0;
+            DicVolumeByStructure.Clear();
+            SelectAllVolumes();
             StructureWorld World = null;
             foreach (MapInfo ActiveMap in Maps)
             {
@@ -109,23 +124,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ListNearby.Clear();
-            World.Overlapping(Maps, 0f, ListNearby);
+            // The same houses as the drawing shows, which stand farther than the chunks that are awake.
+            World.GatherBuildingView(Maps, WorldAnchor.Absolute(Eye), GatherReach, ListNearby);
             LifeSimPassTimings PassTimings = LifeSimRenderResources.Get(Device).PassTimings;
             PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.HouseBakeAdvance);
             AdvanceBake(Device);
             PassTimings.EndCpuPass();
             ReleaseFarBakes();
+            PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.HouseBakeLoad);
+            ReadSavedLights();
+            PassTimings.EndCpuPass();
             ChooseNearest(Eye);
+            LoadNearestWalls(Device);
             QueueQualityBake(Device, Maps);
             foreach (Structure ChosenStructure in ListChosen)
             {
                 QueueBake(Device, ChosenStructure, Maps);
             }
 
+            if (LampMaps == null)
+            {
+                LampMaps = new LampShadowMaps(Device);
+            }
+
+            LampMaps.Gather(ListChosen, DicBakeByStructure, LifeSimRenderResources.Get(Device).Shadows);
+
             PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.HouseBind);
             BindSlots(Device);
+            SelectAllVolumes();
             BindLightmaps(Device);
             PassTimings.EndCpuPass();
+        }
+
+        // The structure has a saved bake that is not read yet, or one whose lamps do not cast their shadows yet. A fast bake is never saved: its house is
+        // on screen already, with its lamps in real time.
+        public bool IsReadingLight(Structure House)
+        {
+            if (DicVolumeByStructure.ContainsKey(House))
+            {
+                return DicBakeByStructure[House].Quality && LampMaps.IsDrawing(House);
+            }
+
+            return DicReadByStructure.ContainsKey(House) && !DicBakeByStructure.ContainsKey(House);
         }
 
         // Whether the structure has a baked light volume, current or not.
@@ -200,7 +240,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     LightingFile.Delete(LightingFile.StructurePath(WorldStream.Slot, TracedStructure));
                     LightingFile.Delete(LightingFile.LightmapPath(WorldStream.Slot, TracedStructure));
                     LightingFile.Delete(LightingFile.ChartsPath(WorldStream.Slot, TracedStructure));
-                    DicSavedFingerprintByStructure.Remove(TracedStructure);
+                    DicSavedHeaderByStructure[TracedStructure] = new LightingHeader(0UL, 0);
                 }
             }
 
@@ -263,7 +303,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 StructureLightBake Bake;
                 if (DicBakeByStructure.TryGetValue(NearbyStructure, out Bake) && Bake.Revision == NearbyStructure.Revision)
                 {
-                    switch (Bake.Level)
+                    switch (Bake.Volume.Level)
                     {
                         case 1:
                             return "Quality applied";
@@ -310,7 +350,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         bool IsTracedAt(Structure TracedStructure, int Level)
         {
             StructureLightBake Bake;
-            return DicBakeByStructure.TryGetValue(TracedStructure, out Bake) && Bake.Level == Level;
+            return DicBakeByStructure.TryGetValue(TracedStructure, out Bake) && Bake.Volume.Level == Level;
         }
 
         // A night lamp is never baked, so the real-time lamps always keep it. A lamp moved or edited since the bound bake lights in real
@@ -322,16 +362,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            for (int B = 0; B < BoundCount; B++)
+            if (Lamp.Structure == null || !DicVolumeByStructure.ContainsKey(Lamp.Structure))
             {
-                int Slot = ArrayBoundSlot[B];
-                if (ArraySlotStructure[Slot] == Lamp.Structure)
-                {
-                    return ArraySlotBake[Slot].HoldsCurrentLamp(Lamp);
-                }
+                return false;
             }
 
-            return false;
+            if (LampMaps.LightsLamp(Lamp))
+            {
+                return true;
+            }
+
+            return DicBakeByStructure[Lamp.Structure].HoldsCurrentLamp(Lamp) && !LampShadowMaps.HasOwnLamps(Lamp.Structure);
         }
 
         public LampBakeStates GetLampBakeState(FurnitureItem Lamp)
@@ -349,7 +390,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             // A saved bake whose fingerprint still matches was made with the lamps as they are now.
-            if (HasCurrentSavedBake(House))
+            if (HasCurrentTracedFile(House))
             {
                 return LampBakeStates.Baked;
             }
@@ -483,7 +524,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            return HasCurrentSavedBake(House);
+            return HasCurrentTracedFile(House);
         }
 
         static bool WouldBakeLamp(Structure House, FurnitureItem Lamp)
@@ -507,20 +548,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            ulong SavedFingerprint;
-            if (!DicSavedFingerprintByStructure.TryGetValue(SavedStructure, out SavedFingerprint))
-            {
-                SavedFingerprint = LightingFile.ReadFingerprint(LightingFile.StructurePath(WorldStream.Slot, SavedStructure));
-                DicSavedFingerprintByStructure.Add(SavedStructure, SavedFingerprint);
-            }
-
+            KeepSavedHeader(SavedStructure);
+            ulong SavedFingerprint = DicSavedHeaderByStructure[SavedStructure].Fingerprint;
             return SavedFingerprint != 0UL && SavedFingerprint == LightingFile.Fingerprint(SavedStructure);
+        }
+
+        bool HasCurrentTracedFile(Structure SavedStructure)
+        {
+            return HasCurrentSavedBake(SavedStructure) && DicSavedHeaderByStructure[SavedStructure].Level > 0;
+        }
+
+        void KeepSavedHeader(Structure SavedStructure)
+        {
+            if (!DicSavedHeaderByStructure.ContainsKey(SavedStructure))
+            {
+                string SavedPath = WorldStream.Slot.GetReadPath(LightingFile.StructurePath(WorldStream.Slot, SavedStructure));
+                DicSavedHeaderByStructure.Add(SavedStructure, LightingFile.ReadHeader(SavedPath));
+            }
         }
 
         public void Apply(Effect Shade)
         {
-            BakedLightParameters.Apply(Shade, BoundCount, ArrayMin, ArraySize, ArrayInfo, new Vector3(StructureLightBake.SlotX, StructureLightBake.SlotZ, StructureLightBake.SlotY * BakedLightParameters.MaxVolumes), Light, Aim,
+            BakedLightParameters.Apply(Shade, BoundCount, ArrayMin, ArraySize, ArrayInfo, ArrayWallTint, new Vector3(StructureLightBake.SlotX, StructureLightBake.SlotZ, StructureLightBake.SlotY * SlotCount), Light, Aim,
                 SunLight, PictureOptions.Lamps);
+            if (LampMaps != null)
+            {
+                LampMaps.Apply(Shade);
+            }
         }
 
         // Only a Max bake that still matches its structure shows its lightmaps: a moved piece would no longer fit its charts.
@@ -566,6 +620,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void SelectLightmapPiece(Structure Owner, PlacedPiece Piece, Vector3 Shift)
         {
             SelectedLightmap = null;
+            SelectVolume(Owner);
             StructureLightmapTextures Textures;
             int TriangleStart;
             if (Owner == null || !DicLightmapByStructure.TryGetValue(Owner, out Textures) || !Textures.DicTriangleStartByPiece.TryGetValue(Piece, out TriangleStart))
@@ -581,11 +636,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void ClearLightmapPiece()
         {
             SelectedLightmap = null;
+            SelectAllVolumes();
+        }
+
+        // A copy of a model sent with the others has only the volume of its house, not its lightmaps.
+        public bool HasLightmapPiece()
+        {
+            return SelectedLightmap != null;
+        }
+
+        // The volume of the house of the piece being drawn, or -1 without one.
+        public float GetSelectedVolume()
+        {
+            if (SelectedEnd > SelectedFirst)
+            {
+                return SelectedFirst;
+            }
+
+            return -1f;
+        }
+
+        // What belongs to no structure may stand in any volume. A structure without a bake has none.
+        void SelectVolume(Structure Owner)
+        {
+            if (Owner == null)
+            {
+                SelectAllVolumes();
+                return;
+            }
+
+            SelectedFirst = 0;
+            SelectedEnd = 0;
+            int Volume;
+            if (DicVolumeByStructure.TryGetValue(Owner, out Volume))
+            {
+                SelectedFirst = Volume;
+                SelectedEnd = Volume + 1;
+            }
+        }
+
+        void SelectAllVolumes()
+        {
+            SelectedFirst = 0;
+            SelectedEnd = BoundCount;
         }
 
         // PartTriangleStart is the drawn part's first triangle in its model's lightmap order, or -1 for a part without one.
         public void ApplyLightmap(Effect Shade, int PartTriangleStart)
         {
+            BakedLightParameters.Select(Shade, SelectedFirst, SelectedEnd);
             if (SelectedLightmap == null || PartTriangleStart < 0)
             {
                 LightmapTextures.ApplyNone(Shade);
@@ -595,9 +694,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SelectedLightmap.Textures.Apply(Shade, SelectedTriangleStart + PartTriangleStart, SelectedOrigin);
         }
 
+        public bool IsBaking()
+        {
+            return Baker != null && Baker.IsBaking();
+        }
+
         void AdvanceBake(GraphicsDevice Device)
         {
-            if (Baker == null || !Baker.IsBaking())
+            if (!IsBaking())
             {
                 return;
             }
@@ -619,14 +723,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            // While a house is being built, its fast bakes are not worth a file each.
+            bool IsWorthSaving = Bake.Quality || BakedStructure.Revision == BakedStructure.SavedRevision;
             bool Saved = false;
-            if (Bake.Quality && Bake.Revision == BakedStructure.Revision && Bake.AreLampsCurrent() && CanSaveLighting(BakedStructure))
+            if (IsWorthSaving && Bake.Revision == BakedStructure.Revision && Bake.AreLampsCurrent() && CanSaveLighting(BakedStructure))
             {
                 ulong Fingerprint = LightingFile.Fingerprint(BakedStructure);
-                LightingVolumeData Volume = new LightingVolumeData(Bake.Level, Bake.Origin, Bake.Step, Bake.SizeX, Bake.SizeY, Bake.SizeZ, Bake.ArrayLight, Bake.ArrayAim, Bake.ArraySun);
-                LightingFile.Write(LightingFile.StructurePath(WorldStream.Slot, BakedStructure), Fingerprint, Volume);
+                LightingFile.Write(LightingFile.StructurePath(WorldStream.Slot, BakedStructure), Fingerprint, Bake.Volume);
                 WriteLightmap(BakedStructure, Bake.Lightmap, Fingerprint);
-                DicSavedFingerprintByStructure[BakedStructure] = Fingerprint;
+                DicSavedHeaderByStructure[BakedStructure] = new LightingHeader(Fingerprint, Bake.Volume.Level);
                 Saved = true;
             }
 
@@ -652,13 +757,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // Bakes of structures that left the loaded chunks are dropped; they bake again when the player comes back.
+        // Bakes of structures whose pieces are no longer loaded are dropped: the lamps they hold are gone with the pieces. A house reads its own back with them.
         void ReleaseFarBakes()
         {
             ListReleased.Clear();
             foreach (Structure BakedStructure in DicBakeByStructure.Keys)
             {
-                if (!BakedStructure.Alive || !ListNearby.Contains(BakedStructure))
+                if (!BakedStructure.Alive || !BakedStructure.ShowsPieces() || !ListNearby.Contains(BakedStructure))
                 {
                     ListReleased.Add(BakedStructure);
                 }
@@ -667,13 +772,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (Structure ReleasedStructure in ListReleased)
             {
                 DicBakeByStructure.Remove(ReleasedStructure);
-                DicOpenRevisionByStructure.Remove(ReleasedStructure);
             }
 
             ListReleased.Clear();
-            foreach (Structure SavedStructure in DicSavedFingerprintByStructure.Keys)
+            foreach (Structure SavedStructure in DicSavedHeaderByStructure.Keys)
             {
-                if (!SavedStructure.Alive || !ListNearby.Contains(SavedStructure))
+                if (!SavedStructure.Alive || !SavedStructure.ShowsPieces() || !ListNearby.Contains(SavedStructure))
                 {
                     ListReleased.Add(SavedStructure);
                 }
@@ -681,7 +785,56 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (Structure ReleasedStructure in ListReleased)
             {
-                DicSavedFingerprintByStructure.Remove(ReleasedStructure);
+                DicSavedHeaderByStructure.Remove(ReleasedStructure);
+            }
+        }
+
+        // Reads the saved light of the houses whose pieces have just been loaded, and takes in the ones that were read.
+        void ReadSavedLights()
+        {
+            foreach (Structure NearbyStructure in ListNearby)
+            {
+                if (!NearbyStructure.Alive || !NearbyStructure.ShowsPieces() || DicBakeByStructure.ContainsKey(NearbyStructure) || DicReadByStructure.ContainsKey(NearbyStructure)
+                    || DicSavedHeaderByStructure.ContainsKey(NearbyStructure) || !CanSaveLighting(NearbyStructure) || !HasLightBlocker(NearbyStructure))
+                {
+                    continue;
+                }
+
+                DicReadByStructure.Add(NearbyStructure, new SavedLightRead(NearbyStructure));
+            }
+
+            ListReleased.Clear();
+            foreach (KeyValuePair<Structure, SavedLightRead> ActiveRead in DicReadByStructure)
+            {
+                if (ActiveRead.Value.HasFinished())
+                {
+                    ListReleased.Add(ActiveRead.Key);
+                }
+            }
+
+            foreach (Structure ReadStructure in ListReleased)
+            {
+                SavedLightRead FinishedRead = DicReadByStructure[ReadStructure];
+                DicReadByStructure.Remove(ReadStructure);
+                // The pieces were unloaded meanwhile, and the lamps of the bake with them.
+                if (!ReadStructure.Alive || !ReadStructure.ShowsPieces())
+                {
+                    continue;
+                }
+
+                if (!FinishedRead.HasBake())
+                {
+                    KeepSavedHeader(ReadStructure);
+                    continue;
+                }
+
+                StructureLightBake Bake = FinishedRead.GetBake();
+                DicBakeByStructure[ReadStructure] = Bake;
+                DicSavedHeaderByStructure[ReadStructure] = new LightingHeader(FinishedRead.Fingerprint, Bake.Volume.Level);
+                if (Bake.Quality && !ListQualityStructure.Contains(ReadStructure))
+                {
+                    ListQualityStructure.Add(ReadStructure);
+                }
             }
         }
 
@@ -691,14 +844,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListChosenDistance.Clear();
             foreach (Structure NearbyStructure in ListNearby)
             {
-                if (!NearbyStructure.Alive || !NearbyStructure.PiecesLoaded || NearbyStructure.Buildings.Count == 0)
+                if (!NearbyStructure.Alive || !NearbyStructure.ShowsPieces() || !HasLightBlocker(NearbyStructure))
                 {
                     continue;
                 }
 
+                // To its walls: the house the camera stands in comes first, however large it is.
                 BoundingBox Bounds = NearbyStructure.Bounds;
-                Vector3 Center = ChunkOrigin.Near((Bounds.Min.X + Bounds.Max.X) * 0.5d, (Bounds.Min.Y + Bounds.Max.Y) * 0.5d);
-                float Distance = Vector2.Distance(new Vector2(Center.X, Center.Z), new Vector2(Eye.X, Eye.Z));
+                Vector3 Low = ChunkOrigin.Near(Bounds.Min.X, Bounds.Min.Y);
+                Vector3 High = ChunkOrigin.Near(Bounds.Max.X, Bounds.Max.Y);
+                Vector2 Closest = new Vector2(MathHelper.Clamp(Eye.X, Low.X, High.X), MathHelper.Clamp(Eye.Z, Low.Z, High.Z));
+                float Distance = Vector2.Distance(Closest, new Vector2(Eye.X, Eye.Z));
                 if (Distance > GatherReach)
                 {
                     continue;
@@ -725,6 +881,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The models come one at a time: the walls of the nearest house go ahead of those of the houses behind it.
+        void LoadNearestWalls(GraphicsDevice Device)
+        {
+            foreach (Structure ChosenStructure in ListChosen)
+            {
+                if (!PlacedBoxDraw.ExteriorModelsReady(Device, ChosenStructure))
+                {
+                    return;
+                }
+            }
+        }
+
         // Starts the first queued structure whose chunk is loaded. The others keep their place until their chunk comes in.
         void QueueQualityBake(GraphicsDevice Device, IList<MapInfo> Maps)
         {
@@ -742,7 +910,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
-                if (!ListNearby.Contains(PendingStructure) || !PendingStructure.PiecesLoaded)
+                if (!ListNearby.Contains(PendingStructure) || !PendingStructure.ShowsPieces())
                 {
                     continue;
                 }
@@ -772,11 +940,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // One bake runs at a time. A structure waits until its building models are loaded, so the maps see every wall.
-        // A bake whose structure changed, or one of whose lamps was edited, makes way for the saved bake if that one still fits, or a fast bake.
+        // A structure without a bake that fits it as it is now, with its lamps, takes the saved one if that one does, or a fast bake.
         void QueueBake(GraphicsDevice Device, Structure ChosenStructure, IList<MapInfo> Maps)
         {
-            LifeSimPassTimings PassTimings = LifeSimRenderResources.Get(Device).PassTimings;
-            if (Baker != null && Baker.IsBaking())
+            if (IsBaking() || DicReadByStructure.ContainsKey(ChosenStructure))
             {
                 return;
             }
@@ -787,24 +954,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            int OpenRevision;
-            if (DicOpenRevisionByStructure.TryGetValue(ChosenStructure, out OpenRevision) && OpenRevision == ChosenStructure.Revision)
+            if (HasCurrentSavedBake(ChosenStructure))
             {
-                return;
-            }
-
-            PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.HouseBakeLoad);
-            bool Loaded = HasCurrentSavedBake(ChosenStructure) && LoadSavedBake(ChosenStructure);
-            PassTimings.EndCpuPass();
-            if (Loaded)
-            {
-                return;
-            }
-
-            if (!HasLightBlocker(ChosenStructure))
-            {
-                DicBakeByStructure.Remove(ChosenStructure);
-                DicOpenRevisionByStructure[ChosenStructure] = ChosenStructure.Revision;
+                DicReadByStructure.Add(ChosenStructure, new SavedLightRead(ChosenStructure));
                 return;
             }
 
@@ -813,14 +965,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            // The furniture stops the light too. Its models come one at a time, instead of all at once in the frame that starts the bake.
+            LifeSimRenderResources Resources = LifeSimRenderResources.Get(Device);
+            string PendingFurnishing = PlacedBoxDraw.GetPendingFurnishing(Resources, ChosenStructure);
+            if (PendingFurnishing != null)
+            {
+                PlacedBoxDraw.PlacedModelReady(Resources, PendingFurnishing);
+                return;
+            }
+
             if (Baker == null)
             {
                 Baker = new StructureLightBaker(Device);
             }
 
-            PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.HouseBakeStart);
+            Resources.PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.HouseBakeStart);
             Baker.Start(ChosenStructure, null, Maps);
-            PassTimings.EndCpuPass();
+            Resources.PassTimings.EndCpuPass();
         }
 
         static bool HasLightingFolder()
@@ -849,47 +1010,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LightingFile.WriteLightmap(LightmapPathName, ChartsPathName, Fingerprint, Lightmap);
         }
 
-        // Null when the files are missing or stale, or hold another count of pieces than the structure lightmaps now.
-        static BakedLightmap ReadLightmap(Structure SavedStructure)
-        {
-            List<PlacedPiece> ListPiece = new List<PlacedPiece>();
-            List<Matrix> ListWorld = new List<Matrix>();
-            PlacedBoxDraw.CopyLightmapPieces(SavedStructure.Buildings, SavedStructure.Furniture, ListPiece, ListWorld, new List<bool>());
-            return LightingFile.ReadLightmap(LightingFile.LightmapPath(WorldStream.Slot, SavedStructure), LightingFile.ChartsPath(WorldStream.Slot, SavedStructure), LightingFile.Fingerprint(SavedStructure), ListPiece.Count);
-        }
-
-        bool LoadSavedBake(Structure SavedStructure)
-        {
-            if (!HasLightingFolder())
-            {
-                return false;
-            }
-
-            LightingVolumeData Volume = LightingFile.Read(LightingFile.StructurePath(WorldStream.Slot, SavedStructure), LightingFile.Fingerprint(SavedStructure));
-            if (Volume == null)
-            {
-                return false;
-            }
-
-            StructureLightBake Bake = new StructureLightBake(SavedStructure.Revision, Volume.Origin, Volume.Step, Volume.SizeX, Volume.SizeY, Volume.SizeZ, StructureLightBaker.BakedLamps(SavedStructure),
-                Volume.Level, ReadLightmap(SavedStructure));
-            Array.Copy(Volume.ArrayLight, Bake.ArrayLight, Bake.ArrayLight.Length);
-            Array.Copy(Volume.ArrayAim, Bake.ArrayAim, Bake.ArrayAim.Length);
-            Array.Copy(Volume.ArraySun, Bake.ArraySun, Bake.ArraySun.Length);
-            DicBakeByStructure[SavedStructure] = Bake;
-            if (!ListQualityStructure.Contains(SavedStructure))
-            {
-                ListQualityStructure.Add(SavedStructure);
-            }
-
-            return true;
-        }
-
-        // Doors and windows are their own pieces cut out of the walls, and rails and beams are too thin to matter, so a fence alone needs no bake.
+        // Doors and windows are their own pieces cut out of the walls, rails and beams are too thin to matter, and a road lies on the ground, so a fence or
+        // a road alone needs no bake.
         static bool HasLightBlocker(Structure ChosenStructure)
         {
             foreach (BuildingItem ActiveBuilding in ChosenStructure.Buildings)
             {
+                if (RoadTravel.Area(ActiveBuilding) != NavArea.Ground)
+                {
+                    continue;
+                }
+
                 BuildingKind Kind = ActiveBuilding.Kind;
                 if (Kind == BuildingKind.Wall || Kind == BuildingKind.Floor || Kind == BuildingKind.Roof || Kind == BuildingKind.Stairs || Kind == BuildingKind.FlimsyWall
                     || Kind == BuildingKind.FlimsyFloor)
@@ -908,14 +1039,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ArraySlotKept[S] = false;
             }
 
+            int LitCount = 0;
             foreach (Structure ChosenStructure in ListChosen)
             {
+                if (!DicBakeByStructure.ContainsKey(ChosenStructure))
+                {
+                    continue;
+                }
+
+                LitCount++;
                 int Slot = SlotOf(ChosenStructure);
                 if (Slot >= 0)
                 {
                     ArraySlotKept[Slot] = true;
                 }
             }
+
+            GrowSlots(LitCount);
 
             foreach (Structure ChosenStructure in ListChosen)
             {
@@ -939,12 +1079,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Upload(Device, Slot, Bake);
                 }
 
-                Vector3 Corner = ChunkOrigin.Near(ChosenStructure.OriginX, ChosenStructure.OriginY) + Bake.Origin;
-                ArrayMin[BoundCount] = new Vector4(Corner, Bake.Step);
-                ArraySize[BoundCount] = new Vector4(Bake.SizeX, Bake.SizeY, Bake.SizeZ, Slot * StructureLightBake.SlotY);
-                ArrayInfo[BoundCount] = BakedLightParameters.Info(Bake.Quality, Bake.ArraySun != null);
-                ArrayBoundSlot[BoundCount] = Slot;
+                Vector3 Shift = ChunkOrigin.Near(ChosenStructure.OriginX, ChosenStructure.OriginY);
+                Vector3 Corner = Shift + Bake.Volume.Origin;
+                ArrayMin[BoundCount] = new Vector4(Corner, Bake.Volume.Step);
+                ArraySize[BoundCount] = new Vector4(Bake.Volume.SizeX, Bake.Volume.SizeY, Bake.Volume.SizeZ, Slot * StructureLightBake.SlotY);
+                ArrayInfo[BoundCount] = BakedLightParameters.Info(Bake, LampMaps.PlaceLamps(ChosenStructure, Shift));
+                ArrayWallTint[BoundCount] = new Vector4(Bake.Volume.WallTint, 0f);
+                DicVolumeByStructure.Add(ChosenStructure, BoundCount);
                 BoundCount++;
+            }
+
+            LampMaps.SendTable();
+        }
+
+        // Doubles the slots until there are enough. The textures are made anew, and every bake goes up again.
+        void GrowSlots(int LitCount)
+        {
+            if (LitCount <= SlotCount)
+            {
+                return;
+            }
+
+            while (SlotCount < LitCount)
+            {
+                SlotCount = Math.Min(SlotCount * 2, BakedLightParameters.MaxVolumes);
+            }
+
+            ReleaseSlots();
+        }
+
+        void ReleaseSlots()
+        {
+            for (int S = 0; S < ArraySlotBake.Length; S++)
+            {
+                ArraySlotBake[S] = null;
+            }
+
+            if (Light != null)
+            {
+                Light.Dispose();
+                Aim.Dispose();
+                SunLight.Dispose();
+                Light = null;
             }
         }
 
@@ -957,19 +1133,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Light == null)
             {
-                int Depth = StructureLightBake.SlotY * BakedLightParameters.MaxVolumes;
-                Light = new Texture3D(Device, StructureLightBake.SlotX, StructureLightBake.SlotZ, Depth, false, SurfaceFormat.HalfVector4);
-                Aim = new Texture3D(Device, StructureLightBake.SlotX, StructureLightBake.SlotZ, Depth, false, SurfaceFormat.HalfVector4);
-                SunLight = new Texture3D(Device, StructureLightBake.SlotX, StructureLightBake.SlotZ, Depth, false, SurfaceFormat.HalfVector4);
+                int Depth = StructureLightBake.SlotY * SlotCount;
+                Light = new Texture3D(Device, StructureLightBake.SlotX, StructureLightBake.SlotZ, Depth, false, SurfaceFormat.Color);
+                Aim = new Texture3D(Device, StructureLightBake.SlotX, StructureLightBake.SlotZ, Depth, false, SurfaceFormat.Color);
+                SunLight = new Texture3D(Device, StructureLightBake.SlotX, StructureLightBake.SlotZ, Depth, false, SurfaceFormat.Color);
             }
 
+            LightingVolumeData Volume = Bake.Volume;
             int Front = Slot * StructureLightBake.SlotY;
-            Light.SetData(0, 0, 0, Bake.SizeX, Bake.SizeZ, Front, Front + Bake.SizeY, Bake.ArrayLight, 0, Bake.ArrayLight.Length);
-            Aim.SetData(0, 0, 0, Bake.SizeX, Bake.SizeZ, Front, Front + Bake.SizeY, Bake.ArrayAim, 0, Bake.ArrayAim.Length);
-            if (Bake.ArraySun != null)
+            Light.SetData(0, 0, 0, Volume.SizeX, Volume.SizeZ, Front, Front + Volume.SizeY, Volume.ArrayLight, 0, Volume.ArrayLight.Length);
+            Aim.SetData(0, 0, 0, Volume.SizeX, Volume.SizeZ, Front, Front + Volume.SizeY, Volume.ArrayAim, 0, Volume.ArrayAim.Length);
+            if (Volume.ArraySun != null)
             {
-                SunLight.SetData(0, 0, 0, Bake.SizeX, Bake.SizeZ, Front, Front + Bake.SizeY, Bake.ArraySun, 0, Bake.ArraySun.Length);
+                SunLight.SetData(0, 0, 0, Volume.SizeX, Volume.SizeZ, Front, Front + Volume.SizeY, Volume.ArraySun, 0, Volume.ArraySun.Length);
             }
+
             ArraySlotBake[Slot] = Bake;
         }
 
@@ -980,13 +1158,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Baker.Dispose();
             }
 
-            if (Light != null)
+            if (LampMaps != null)
             {
-                Light.Dispose();
-                Aim.Dispose();
-                SunLight.Dispose();
+                LampMaps.Dispose();
             }
 
+            ReleaseSlots();
             foreach (StructureLightmapTextures ActiveLightmap in DicLightmapByStructure.Values)
             {
                 ActiveLightmap.Dispose();

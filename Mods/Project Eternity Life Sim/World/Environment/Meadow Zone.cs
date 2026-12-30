@@ -8,19 +8,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // A part of the world whose grass has its own look: the pale meadow of a plain, the short grass of a village green, a trodden yard.
     public sealed class MeadowZone
     {
+        // What the zone is made of, under its tint and its patches of earth.
+        public enum Grounds { Meadow, Moss, Sand }
+
         public string Name;
         // In world coordinates. A full shape covers the whole world.
         public ZoneShape Shape;
         // How far inside its outline the zone takes to reach its full look.
         public float EdgeWidth;
         public MeadowLook Look;
+        public Grounds Ground;
 
-        public MeadowZone(string Name, ZoneShape Shape, float EdgeWidth, MeadowLook Look)
+        public MeadowZone(string Name, ZoneShape Shape, float EdgeWidth, MeadowLook Look, Grounds Ground)
         {
             this.Name = Name;
             this.Shape = Shape;
             this.EdgeWidth = EdgeWidth;
             this.Look = Look;
+            this.Ground = Ground;
+            this.Look.GroundShares = GetGroundShares(Ground);
         }
 
         public MeadowZone(BinaryReader BR)
@@ -32,6 +38,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float BladeHeight = BR.ReadSingle();
             float BareShare = BR.ReadSingle();
             Look = new MeadowLook(Tint, BladeHeight, BareShare);
+            Ground = (Grounds)BR.ReadByte();
+            Look.GroundShares = GetGroundShares(Ground);
         }
 
         public void Write(BinaryWriter BW)
@@ -44,6 +52,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(Look.Tint.Z);
             BW.Write(Look.BladeHeight);
             BW.Write(Look.BareShare);
+            BW.Write((byte)Ground);
+        }
+
+        private static Vector2 GetGroundShares(Grounds Ground)
+        {
+            switch (Ground)
+            {
+                case Grounds.Moss:
+                    return Vector2.UnitX;
+
+                case Grounds.Sand:
+                    return Vector2.UnitY;
+
+                default:
+                    return Vector2.Zero;
+            }
+        }
+
+        public bool ChangesGroundColor()
+        {
+            return Look.Tint != Vector3.One || Look.BareShare > 0f || Ground != Grounds.Meadow;
         }
 
         public bool Overlaps(Vector2 Low, Vector2 High)

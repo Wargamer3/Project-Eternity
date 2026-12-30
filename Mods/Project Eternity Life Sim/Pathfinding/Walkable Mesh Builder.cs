@@ -1,39 +1,59 @@
+using System;
+using System.Collections.Generic;
 using DotRecast.Core;
+using DotRecast.Core.Numerics;
 using DotRecast.Recast;
 using DotRecast.Recast.Geom;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// Cuts the ground a creature can walk on into the polygons paths are found on, in one tile. It takes the steps of RcBuilder, with two of its own: RcBuilder stops on ground
+    /// Cuts the ground a creature can walk on into the polygons paths are found on, in one tile. It takes the steps of RcBuilder, with three of its own. CutRegionsInSquares saves time. The two others are there because RcBuilder stops on ground
     /// that has a single cell of another kind or a gap of a single cell, or two floors that are joined one way only.
     /// </summary>
     public static class WalkableMeshBuilder
     {
         // The neighbors of a cell: one on each side.
         private const int SideCount = 4;
+        // The side of the squares the ground is cut into, in cells.
+        private const int SquareCells = 40;
         // The side a span has the gap on, and the sides to leave by, one after the other, to go around it and come back.
         private const int GapSide = 2;
         private static readonly int[] ArraySideAroundGap = new int[] { 1, 2, 2, 3, 3, 0, 0, 1 };
 
         public static RcBuilderResult Build(IRcInputGeomProvider Ground, RcConfig Config)
         {
+            return Build(Ground, Config, Ground.GetMeshBoundsMin(), Ground.GetMeshBoundsMax(), 0, 0);
+        }
+
+        // One tile of a mesh whose first tile starts at BoundsMin.
+        public static RcBuilderResult Build(IRcInputGeomProvider Ground, RcConfig Config, RcVec3f BoundsMin, RcVec3f BoundsMax, int TileX, int TileY)
+        {
             RcContext Context = new RcContext();
-            RcBuilderConfig TileConfig = new RcBuilderConfig(Config, Ground.GetMeshBoundsMin(), Ground.GetMeshBoundsMax(), 0, 0);
+            RcBuilderConfig TileConfig = new RcBuilderConfig(Config, BoundsMin, BoundsMax, TileX, TileY);
             RcHeightfield Solid = RcVoxelizations.BuildSolidHeightfield(Context, Ground, TileConfig);
             KeepWalkableSpans(Context, Solid, Config);
             RcCompactHeightfield Walkable = CreateWalkableField(Context, Ground, Solid, Config);
 
             KeepMutualConnections(Walkable);
-            RcRegions.BuildDistanceField(Context, Walkable);
-            RcRegions.BuildRegions(Context, Walkable, Config.MinRegionArea, Config.MergeRegionArea);
+            if (HasStories(Walkable))
+            {
+                RcRegions.BuildLayerRegions(Context, Walkable, Config.MinRegionArea);
+            }
+            else
+            {
+                RcRegions.BuildDistanceField(Context, Walkable);
+                RcRegions.BuildRegions(Context, Walkable, Config.MinRegionArea, Config.MergeRegionArea);
+            }
+
             JoinLoneSpans(Walkable);
             WidenLoneGaps(Walkable);
+            CutRegionsInSquares(Walkable);
 
             RcContourSet Outlines = RcContours.BuildContours(Context, Walkable, Config.MaxSimplificationError, Config.MaxEdgeLen, (int)RcBuildContoursFlags.RC_CONTOUR_TESS_WALL_EDGES);
             RcPolyMesh Mesh = RcMeshs.BuildPolyMesh(Context, Outlines, Config.MaxVertsPerPoly);
             RcPolyMeshDetail Heights = RcMeshDetails.BuildPolyMeshDetail(Context, Mesh, Walkable, Config.DetailSampleDist, Config.DetailSampleMaxError);
-            return new RcBuilderResult(0, 0, Solid, Walkable, Outlines, Mesh, Heights, Context);
+            return new RcBuilderResult(TileX, TileY, Solid, Walkable, Outlines, Mesh, Heights, Context);
         }
 
         private static void KeepWalkableSpans(RcContext Context, RcHeightfield Solid, RcConfig Config)
@@ -64,6 +84,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Walkable;
+        }
+
+        // Whether some ground lies over other ground, as the upper floor of a house over its hall. A region grown from the distance to the walls can climb the stairs and come
+        // to lie over itself, and its outline then loses a part of the floor. The regions of the layers never do.
+        private static bool HasStories(RcCompactHeightfield Walkable)
+        {
+            foreach (RcCompactCell Cell in Walkable.cells)
+            {
+                int WalkableCount = 0;
+                for (int S = Cell.index; S < Cell.index + Cell.count; S++)
+                {
+                    if (Walkable.areas[S] != RcRecast.RC_NULL_AREA)
+                    {
+                        WalkableCount++;
+                    }
+                }
+
+                if (WalkableCount > 1)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // Where floors are close, a span can lead to a neighbor that leads back to another floor. The outline of a region can't be walked over such a step.
@@ -128,6 +172,63 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             Walkable.spans[S] = RcCompactSpanBuilder.NewBuilder(ref Walkable.spans[S]).WithReg(0).Build();
                             Walkable.areas[S] = RcRecast.RC_NULL_AREA;
                         }
+                    }
+                }
+            }
+        }
+
+        // RcMeshs joins the triangles of an outline two by two, and looks at every pair again each time. The outline around a street of fenced gardens has a thousand corners
+        // and takes seconds. Regions no wider than a square keep every outline short, and the paths cross from one square to the next.
+        private static void CutRegionsInSquares(RcCompactHeightfield Walkable)
+        {
+            int[] ArrayCutRegion = new int[Walkable.spanCount];
+            Queue<RegionSpan> QueueOpenSpan = new Queue<RegionSpan>();
+            int RegionCount = 0;
+            for (int Y = 0; Y < Walkable.height; Y++)
+            {
+                for (int X = 0; X < Walkable.width; X++)
+                {
+                    RcCompactCell Cell = Walkable.cells[X + Y * Walkable.width];
+                    for (int S = Cell.index; S < Cell.index + Cell.count; S++)
+                    {
+                        if (IsInRegion(Walkable, S) && ArrayCutRegion[S] == 0)
+                        {
+                            RegionCount++;
+                            ArrayCutRegion[S] = RegionCount;
+                            QueueOpenSpan.Enqueue(new RegionSpan(X, Y, S));
+                            SpreadInSquare(Walkable, ArrayCutRegion, QueueOpenSpan);
+                        }
+                    }
+                }
+            }
+
+            for (int S = 0; S < Walkable.spanCount; S++)
+            {
+                if (ArrayCutRegion[S] != 0)
+                {
+                    Walkable.spans[S] = RcCompactSpanBuilder.NewBuilder(ref Walkable.spans[S]).WithReg(ArrayCutRegion[S]).Build();
+                }
+            }
+
+            Walkable.maxRegions = Math.Max(Walkable.maxRegions, RegionCount + 1);
+        }
+
+        // Gives the region of the waiting span to every span it leads to in the same square and the same region.
+        private static void SpreadInSquare(RcCompactHeightfield Walkable, int[] ArrayCutRegion, Queue<RegionSpan> QueueOpenSpan)
+        {
+            while (QueueOpenSpan.Count > 0)
+            {
+                RegionSpan OpenSpan = QueueOpenSpan.Dequeue();
+                for (int D = 0; D < SideCount; D++)
+                {
+                    int NextX = OpenSpan.X + RcRecast.GetDirOffsetX(D);
+                    int NextY = OpenSpan.Y + RcRecast.GetDirOffsetY(D);
+                    int Neighbor = GetNeighbor(Walkable, OpenSpan.X, OpenSpan.Y, OpenSpan.Span, D);
+                    if (Neighbor >= 0 && ArrayCutRegion[Neighbor] == 0 && Walkable.spans[Neighbor].reg == Walkable.spans[OpenSpan.Span].reg
+                        && NextX / SquareCells == OpenSpan.X / SquareCells && NextY / SquareCells == OpenSpan.Y / SquareCells)
+                    {
+                        ArrayCutRegion[Neighbor] = ArrayCutRegion[OpenSpan.Span];
+                        QueueOpenSpan.Enqueue(new RegionSpan(NextX, NextY, Neighbor));
                     }
                 }
             }

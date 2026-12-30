@@ -279,7 +279,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int P = 0; P < Info.People.Count && Count < WetPeople.Length; P++)
                 {
                     PlayerCharacter Who = Info.People[P];
-                    if (Who == null || Who.Movement.WasInWater || Who.Movement.WetAmount <= 0.08f)
+                    if (Who == null || Who.Movement.WasInWater || Who.Movement.Wetness.GetMost() <= 0.08f)
                     {
                         continue;
                     }
@@ -313,7 +313,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static int DripBudget(PlayerCharacter Who)
         {
-            int Count = 3 + (int)(Who.Movement.WetAmount * 11f);
+            int Count = 3 + (int)(Who.Movement.Wetness.GetMost() * 11f);
             if (Count > 14)
             {
                 Count = 14;
@@ -342,9 +342,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Tall = WaterPlace.CharacterHeight;
             }
             float Crown;
-            if (Who.Movement.WetLine > 2f)
+            float DripLine = Who.Movement.Wetness.GetDripLine();
+            if (DripLine > 2f)
             {
-                Crown = Math.Min(Who.Movement.WetLine + Tall * 0.05f, Tall * 0.95f);
+                Crown = Math.Min(DripLine + Tall * 0.05f, Tall * 0.95f);
             }
             else
             {

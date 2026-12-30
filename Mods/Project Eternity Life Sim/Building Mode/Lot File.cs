@@ -102,7 +102,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public static void Load(WorldSlot Slot, LotWorld World)
         {
-            Load(Slot.LotsPath, World);
+            Load(Slot.GetReadPath(Slot.LotsPath), World);
         }
 
         public static void Load(string PathName, LotWorld World)

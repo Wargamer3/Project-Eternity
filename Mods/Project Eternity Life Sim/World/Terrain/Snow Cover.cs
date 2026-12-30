@@ -65,6 +65,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vertex.Position.Y += Snow;
             Vertex.Blend = Vector4.Lerp(Vertex.Blend, Vector4.UnitW, Weight);
             Vertex.Wet *= 1f - Weight;
+            Vertex.WaterDepth *= 1f - Weight;
             return Vertex;
         }
     }

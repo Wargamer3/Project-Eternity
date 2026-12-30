@@ -168,7 +168,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             MapInfo Here = CombatFrame.FrameOf(Owner);
             TraversalSurfaces.GetGround(Owner, new MapInfo[] { Here }, Owner.Position, out Vector3 Ground, out bool Temporary, out BuildingItem FlimsyFloor);
-            if (!Temporary || Math.Abs(Owner.Position.Z - Ground.Z) > 1f)
+            if (!Temporary || Math.Abs(Owner.Position.Z - Ground.Z) > 1f || (FlimsyFloor == null && Owner.Combat.StandsOnWater))
             {
                 return;
             }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -12,7 +13,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int Revision;
         // Grass samples the height and material fields directly. Border normal welds only affect the draw mesh.
         public int SurfaceRevision { get; private set; }
+        // Every time the points of the ground are laid again, brush stamps included. Shading its borders like the ones of its neighbors doesn't count.
+        public int ShapeRevision { get; private set; }
         public TerrainExcavation Excavation;
+        // The land of the open dungeon floor the ground is a share of. Null for that of the map.
+        public LandShape Land;
+        // Ground drawn beside the samples.
+        internal List<GroundStrip> ListStrip;
+        // The paint shown where cliff walls stand. Null elsewhere: the paint shows as it is.
+        private Vector4[] ArrayShownBlend;
         public float[] Heights;
         public Vector4[] Blends;
         public HeightVertex[] DrawVertices;
@@ -21,8 +30,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int[] PhysicsIndices;
 
         public const float StandClearance = 4f;
+        // A sample this close to the line of its neighbor's border, in units, leaves no gap to see.
+        const float SideTolerance = 0.05f;
         public float MinimumHeight { get; private set; }
         public float MaximumHeight { get; private set; }
+
+        public HeightField()
+        {
+            ListStrip = new List<GroundStrip>();
+        }
 
         public static HeightField Create(float Size, float Spacing, float Height)
         {
@@ -102,10 +118,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        // What the ground shows.
         public Vector4 ReadBlend(float LocalX, float LocalY)
         {
+            if (ArrayShownBlend != null)
+            {
+                return ReadBetween(ArrayShownBlend, LocalX, LocalY);
+            }
+
+            return ReadBetween(Blends, LocalX, LocalY);
+        }
+
+        // What the brushes painted, which can ask for a wall instead of being shown.
+        internal Vector4 ReadPaint(float LocalX, float LocalY)
+        {
+            return ReadBetween(Blends, LocalX, LocalY);
+        }
+
+        Vector4 ReadBetween(Vector4[] ArrayBlend, float LocalX, float LocalY)
+        {
             Vector4 Grass = new Vector4(1f, 0f, 0f, 0f);
-            if (Blends == null || Spacing <= 0.01f)
+            if (ArrayBlend == null || Spacing <= 0.01f)
             {
                 return Grass;
             }
@@ -123,8 +156,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Y1 = Math.Min(SamplesZ - 1, Y0 + 1);
             float TX = MathHelper.Clamp(GX - X0, 0f, 1f);
             float TY = MathHelper.Clamp(GY - Y0, 0f, 1f);
-            Vector4 Left = Vector4.Lerp(Blends[Index(X0, Y0)], Blends[Index(X1, Y0)], TX);
-            Vector4 Right = Vector4.Lerp(Blends[Index(X0, Y1)], Blends[Index(X1, Y1)], TX);
+            Vector4 Left = Vector4.Lerp(ArrayBlend[Index(X0, Y0)], ArrayBlend[Index(X1, Y0)], TX);
+            Vector4 Right = Vector4.Lerp(ArrayBlend[Index(X0, Y1)], ArrayBlend[Index(X1, Y1)], TX);
             return Vector4.Lerp(Left, Right, TY);
         }
 
@@ -204,8 +237,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Copy.Spacing = Spacing;
             Copy.Revision = Revision;
             Copy.SurfaceRevision = SurfaceRevision;
+            Copy.ShapeRevision = ShapeRevision;
             Copy.Heights = (float[])Heights.Clone();
             Copy.Blends = (Vector4[])Blends.Clone();
+            return Copy;
+        }
+
+        // The same ground with its samples closer together or further apart. Closer samples keep its exact shape: they are read on the triangles
+        // it is drawn with.
+        internal HeightField CopyWithSpacing(float NewSpacing)
+        {
+            HeightField Copy = new HeightField();
+            Copy.SamplesX = Convert.ToInt32((SamplesX - 1) * Spacing / NewSpacing) + 1;
+            Copy.SamplesZ = Convert.ToInt32((SamplesZ - 1) * Spacing / NewSpacing) + 1;
+            Copy.Spacing = NewSpacing;
+            Copy.Revision = Revision;
+            Copy.SurfaceRevision = SurfaceRevision;
+            Copy.ShapeRevision = ShapeRevision;
+            Copy.Excavation = Excavation;
+            Copy.ListStrip = ListStrip;
+            Copy.Heights = new float[Copy.SamplesX * Copy.SamplesZ];
+            Copy.Blends = new Vector4[Copy.SamplesX * Copy.SamplesZ];
+            for (int Z = 0; Z < Copy.SamplesZ; Z++)
+            {
+                for (int X = 0; X < Copy.SamplesX; X++)
+                {
+                    int CopyIndex = Copy.Index(X, Z);
+                    Sample(X * NewSpacing, Z * NewSpacing, out Copy.Heights[CopyIndex], out _, out _);
+                    Copy.Blends[CopyIndex] = ReadPaint(X * NewSpacing, Z * NewSpacing);
+                }
+            }
+
             return Copy;
         }
 
@@ -226,6 +288,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         void BuildMesh(bool KeepsUnstampedCuts)
         {
             Revision++;
+            ShapeRevision++;
             MinimumHeight = 0f;
             MaximumHeight = 0f;
             if (Heights == null || SamplesX < 2 || SamplesZ < 2)
@@ -237,6 +300,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            Vector4[] ArrayDrawnBlend = GetDrawnBlends();
             int Count = SamplesX * SamplesZ;
             MinimumHeight = float.MaxValue;
             MaximumHeight = float.MinValue;
@@ -276,7 +340,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     MinimumHeight = Math.Min(MinimumHeight, Position.Y);
                     MaximumHeight = Math.Max(MaximumHeight, Position.Y);
                     PhysicsVertices[AtIndex] = Position;
-                    DrawVertices[AtIndex] = new HeightVertex(Position, ArrayNormals[AtIndex], Blends[AtIndex]);
+                    DrawVertices[AtIndex] = new HeightVertex(Position, ArrayNormals[AtIndex], ArrayDrawnBlend[AtIndex]);
                 }
             }
 
@@ -311,6 +375,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     MaximumHeight = Math.Max(MaximumHeight, PhysicsVertex.Y);
                 }
             }
+
+            if (ListStrip.Count > 0)
+            {
+                AddStrips();
+            }
+        }
+
+        Vector4[] GetDrawnBlends()
+        {
+            ArrayShownBlend = null;
+            if (ListStrip.Count == 0)
+            {
+                return Blends;
+            }
+
+            ArrayShownBlend = (Vector4[])Blends.Clone();
+            foreach (GroundStrip Strip in ListStrip)
+            {
+                Strip.CoverRock(this, ArrayShownBlend);
+            }
+
+            return ArrayShownBlend;
+        }
+
+        // The strips are only drawn: people and collision keep the ground's own triangles.
+        void AddStrips()
+        {
+            List<HeightVertex> ListVertex = new List<HeightVertex>(DrawVertices);
+            List<int> ListIndex = new List<int>(DrawIndices);
+            foreach (GroundStrip Strip in ListStrip)
+            {
+                Strip.AddTo(ListVertex, ListIndex, Vector3.Zero);
+            }
+
+            DrawVertices = ListVertex.ToArray();
+            DrawIndices = ListIndex.ToArray();
         }
 
         public bool SampleGround(float X, float Z, float Ceiling, out float Height, out float SlopeX, out float SlopeZ)
@@ -664,6 +764,86 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Puts the samples of a side on the straight lines a neighbor with fewer samples draws along the border, so no gap opens between the two
+        // grounds. Returns whether a sample moved. The mesh then needs to be rebuilt.
+        internal bool FitCoarserSide(HeightField Coarser, int Side)
+        {
+            bool Moved = false;
+            int Count = GetSideCount(Side);
+            for (int S = 0; S < Count; S++)
+            {
+                GetCoarserPlace(Coarser, Side, S, out int First, out int Second, out float Share);
+                int SideIndex = GetSideIndex(Side, S);
+                float Height = MathHelper.Lerp(Coarser.Heights[First], Coarser.Heights[Second], Share);
+                if (Math.Abs(Heights[SideIndex] - Height) > SideTolerance)
+                {
+                    Heights[SideIndex] = Height;
+                    Blends[SideIndex] = Vector4.Lerp(Coarser.Blends[First], Coarser.Blends[Second], Share);
+                    Moved = true;
+                }
+            }
+
+            return Moved;
+        }
+
+        // Shades the border as the neighbor with fewer samples does.
+        internal void WeldCoarserSide(HeightField Coarser, int Side)
+        {
+            if (DrawVertices == null || Coarser.DrawVertices == null || DrawVertices.Length < Heights.Length || Coarser.DrawVertices.Length < Coarser.Heights.Length)
+            {
+                return;
+            }
+
+            int Count = GetSideCount(Side);
+            for (int S = 0; S < Count; S++)
+            {
+                GetCoarserPlace(Coarser, Side, S, out int First, out int Second, out float Share);
+                Vector3 Normal = Vector3.Normalize(Vector3.Lerp(Coarser.DrawVertices[First].Normal, Coarser.DrawVertices[Second].Normal, Share));
+                int SideIndex = GetSideIndex(Side, S);
+                WriteNormal(SideIndex % SamplesX, SideIndex / SamplesX, Normal);
+            }
+        }
+
+        int GetSideCount(int Side)
+        {
+            if (Side < 2)
+            {
+                return SamplesZ;
+            }
+
+            return SamplesX;
+        }
+
+        // The sample at a place along a side: 0 is the last column, 1 the first one, 2 the last row and 3 the first one.
+        int GetSideIndex(int Side, int Along)
+        {
+            switch (Side)
+            {
+                case 0:
+                    return Index(SamplesX - 1, Along);
+
+                case 1:
+                    return Index(0, Along);
+
+                case 2:
+                    return Index(Along, SamplesZ - 1);
+
+                default:
+                    return Index(Along, 0);
+            }
+        }
+
+        // The two samples of the neighbor's facing side around a sample of this side, and how far it lies between them.
+        void GetCoarserPlace(HeightField Coarser, int Side, int Along, out int First, out int Second, out float Share)
+        {
+            int FacingSide = Side ^ 1;
+            float Place = Along * Spacing / Coarser.Spacing;
+            int Before = Math.Min(Convert.ToInt32(MathF.Floor(Place)), Coarser.GetSideCount(FacingSide) - 2);
+            First = Coarser.GetSideIndex(FacingSide, Before);
+            Second = Coarser.GetSideIndex(FacingSide, Before + 1);
+            Share = Place - Before;
+        }
+
         // Welding one axis must preserve the other: at a four-chunk corner,
         // the perpendicular slope may already include its neighboring sample.
         void WriteSlopeX(int X, int Z, float SlopeX)
@@ -718,6 +898,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float Open;
         // How much of the sky the rock over a dug place hides: 0 on open ground, near 1 deep in a tunnel. TerrainExcavation sets it.
         public float UnderRock;
+        // How deep the water stands over it, in samples of the ground. On dry ground beside water, how far the surface lies below it, under 0: the edge
+        // of the water is then where it crosses 0 between two vertices. DryGround away from water.
+        public float WaterDepth;
+        // How far inside the gravel along a river it lies, in units, under 0 past the gravel: its edge is where it crosses 0. NoGravel away from it.
+        public float Gravel;
+
+        public const float DryGround = -1000f;
+        public const float NoGravel = -1000f;
 
         public static readonly VertexDeclaration Declaration;
 
@@ -733,7 +921,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Declaration = new VertexDeclaration(new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.Position, 0), new VertexElement(12, VertexElementFormat.Vector3, VertexElementUsage.Normal, 0), new VertexElement(24, VertexElementFormat.Vector4,
                 VertexElementUsage.TextureCoordinate, 0), new VertexElement(40, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 1), new VertexElement(44, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 2), new VertexElement(48, VertexElementFormat.Single,
-                VertexElementUsage.TextureCoordinate, 3), new VertexElement(52, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 4));
+                VertexElementUsage.TextureCoordinate, 3), new VertexElement(52, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 4),
+                new VertexElement(56, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 5), new VertexElement(60, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 6));
         }
 
 
@@ -746,6 +935,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Shade = 1f;
             Open = 1f;
             UnderRock = 0f;
+            WaterDepth = DryGround;
+            Gravel = NoGravel;
         }
     }
 }

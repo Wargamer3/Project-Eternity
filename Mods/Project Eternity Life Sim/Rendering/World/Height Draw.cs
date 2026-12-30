@@ -11,7 +11,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class HeightDraw
     {
         // The shader reads a wetness above 0.985 as ground under a lake or river, so rain stops short of it.
+        // Rain soaks the ground just short of the 1 that the shader keeps for ground under a lake or river.
         const float RainSoakLimit = 0.98f;
+        // Ground less wet than this looks dry.
+        const float LeastRainSoak = 0.02f;
         static Effect Effect;
         static Texture2D Noise;
         static bool Failed;
@@ -30,6 +33,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public float[] Shade;
             public float[] Open;
             public int Wet;
+            // What the water of the chunk was when ArrayWaterDepth was filled, one value for each of its vertices.
+            public int Water;
+            public float[] ArrayWaterDepth;
+            // HeightVertex.Gravel for each of its vertices, filled at the same time. Null where no river has gravel.
+            public float[] ArrayGravel;
+            // How much of the rain reaches each vertex, and the roofs and the plants it was found with.
+            public float[] ArrayRainShare;
+            public int Roofs;
+            public List<ScatterSpot> ListRainPlant;
+            public int RainPlantCount;
             public readonly List<DetailMesh> Details;
             public DetailMesh ActiveDetail;
 
@@ -327,6 +340,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return NavMapGameManager.ChunkDistance(Chunk, WorldAnchor.Absolute(Eye)) >= WorldStream.DetailPreviewReach;
         }
 
+        // One for each side of the chunk past which the far ground is drawn, and none for the others: before it in X, before it in Z, then after.
+        internal static Vector4 GetFarSides(MapInfo Chunk, Vector3 Eye)
+        {
+            if (!LandscapeView.HasHorizon())
+            {
+                return Vector4.Zero;
+            }
+
+            return new Vector4(GetFarSide(Chunk, -1, 0, Eye), GetFarSide(Chunk, 0, -1, Eye), GetFarSide(Chunk, 1, 0, Eye), GetFarSide(Chunk, 0, 1, Eye));
+        }
+
+        static float GetFarSide(MapInfo Chunk, int StepX, int StepZ, Vector3 Eye)
+        {
+            MapInfo Beside;
+            if (!WorldStream.ByCoord.TryGetValue(WorldStream.Key(Chunk.ChunkX + StepX, Chunk.ChunkZ + StepZ), out Beside) || !Beside.BodyReady || IsLeftToFarGround(Beside, Eye, true))
+            {
+                return 1f;
+            }
+
+            return 0f;
+        }
+
         internal static void DrawView(GraphicsDevice Device, IList<MapInfo> Maps, Matrix View, Matrix Projection, bool HasHorizon)
         {
             Shown.Clear();
@@ -565,7 +600,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         if (FootprintBuild.Reserve())
                         {
                             // Initialize authored height samples before either worker reads them.
-                            TerrainMaterials.Relief(GroundOrigin, Chunk.Scratch[0]);
+                            TerrainMaterials.Relief(GroundOrigin, Chunk.Scratch[0], TerrainMaterials.GetShoreScale(Field));
                             Job = new FootprintBuild(Field, Chunk.Scratch, Key, GroundOrigin, ListFootprints);
                             Mesh.PendingFootprints = Job;
                             Mesh.Revision = Field.Revision;
@@ -715,7 +750,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float[] ArrayOpen = GroundOpen.For(Info);
             PassTimings.EndCpuPass();
             PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.GroundWet);
-            int Wet = WetKey(Info);
+            int Water = WaterKey(Info);
+            int Roofs = GetRoofKey(Info);
+            int Wet = WetKey(Water, Roofs);
             PassTimings.EndCpuPass();
             bool Geometry = Chunk.Field != Field || Chunk.Revision != Field.Revision || Chunk.Source != Field.DrawVertices;
             if (Geometry)
@@ -759,11 +796,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
         
                 Vector3 Shift = ChunkOrigin.Shift(Info);
-                bool HasWater = Info.Water != null && Info.Water.Count > 0;
+                // The light of the sun and the rain change often, what lies under the rivers does not.
+                if (Geometry || Chunk.ArrayWaterDepth == null || Chunk.Water != Water)
+                {
+                    Chunk.ArrayWaterDepth = GetWaterDepths(Info, Field);
+                    Chunk.ArrayGravel = GetGravels(Info, Field);
+                    Chunk.Water = Water;
+                }
+
+                bool Raining = Climate.Now.WetGround > LeastRainSoak;
+                if (Raining)
+                {
+                    HoldRainShares(Chunk, Info, Field, Roofs, Geometry);
+                }
+
                 for (int S = 0; S < Chunk.Scratch.Length; S++)
                 {
                     HeightVertex Vertex = Field.DrawVertices[S];
-                    Vertex.Wet = Soaked(WetAt(Info, Field, S, HasWater), Climate.Now.WetGround, Vertex.Position.X + Shift.X, Vertex.Position.Z + Shift.Z);
+                    if (Raining)
+                    {
+                        Vertex.Wet = Math.Min(Climate.Now.WetGround * Chunk.ArrayRainShare[S], RainSoakLimit);
+                    }
+
+                    Vertex.WaterDepth = Chunk.ArrayWaterDepth[S];
+                    if (Chunk.ArrayGravel != null)
+                    {
+                        Vertex.Gravel = Chunk.ArrayGravel[S];
+                    }
+
                     if (S < ArrayShade.Length)
                     {
                         Vertex.Shade = ArrayShade[S];
@@ -799,6 +859,91 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Chunk.Open = ArrayOpen;
             Chunk.Wet = Wet;
             return Chunk;
+        }
+
+        // HeightVertex.Gravel for each vertex of the ground, or null where no river has gravel.
+        static float[] GetGravels(MapInfo Info, HeightField Field)
+        {
+            float[] ArrayGravel = null;
+            if (Info.Water == null)
+            {
+                return null;
+            }
+
+            foreach (WaterVolume River in Info.Water)
+            {
+                if (River == null || River.Course == null || !River.Course.HasGravel())
+                {
+                    continue;
+                }
+
+                if (ArrayGravel == null)
+                {
+                    ArrayGravel = new float[Field.DrawVertices.Length];
+                    Array.Fill(ArrayGravel, HeightVertex.NoGravel);
+                }
+
+                for (int V = 0; V < ArrayGravel.Length; V++)
+                {
+                    Vector3 Position = Field.DrawVertices[V].Position;
+                    ArrayGravel[V] = Math.Max(ArrayGravel[V], River.Course.GetGravelInside(new Vector2(Position.X, Position.Z)));
+                }
+            }
+
+            return ArrayGravel;
+        }
+
+        // HeightVertex.WaterDepth for each vertex of the ground.
+        static float[] GetWaterDepths(MapInfo Info, HeightField Field)
+        {
+            float[] ArrayWaterDepth = new float[Field.DrawVertices.Length];
+            bool HasWater = Info.Water != null && Info.Water.Count > 0;
+            bool AnyWet = false;
+            for (int V = 0; V < ArrayWaterDepth.Length; V++)
+            {
+                ArrayWaterDepth[V] = HeightVertex.DryGround;
+                if (HasWater)
+                {
+                    ArrayWaterDepth[V] = GetWaterDepth(Info, Field, V);
+                    AnyWet |= ArrayWaterDepth[V] > 0f;
+                }
+            }
+
+            if (AnyWet)
+            {
+                SpreadToShore(Field, ArrayWaterDepth);
+            }
+
+            return ArrayWaterDepth;
+        }
+
+        // Carries the surface of the water on flat under the dry corners of the faces it reaches, so a face shows its edge where the water ends.
+        static void SpreadToShore(HeightField Field, float[] ArrayWaterDepth)
+        {
+            float[] ArrayWetDepth = new float[ArrayWaterDepth.Length];
+            Array.Copy(ArrayWaterDepth, ArrayWetDepth, ArrayWetDepth.Length);
+            for (int I = 0; I + 2 < Field.DrawIndices.Length; I += 3)
+            {
+                for (int W = 0; W < 3; W++)
+                {
+                    int WetCorner = Field.DrawIndices[I + W];
+                    if (ArrayWetDepth[WetCorner] <= 0f)
+                    {
+                        continue;
+                    }
+
+                    float Surface = Field.DrawVertices[WetCorner].Position.Y + ArrayWetDepth[WetCorner] * Field.Spacing;
+                    for (int D = 0; D < 3; D++)
+                    {
+                        int DryCorner = Field.DrawIndices[I + D];
+                        if (ArrayWetDepth[DryCorner] <= 0f)
+                        {
+                            float Depth = Math.Min(0f, (Surface - Field.DrawVertices[DryCorner].Position.Y) / Field.Spacing);
+                            ArrayWaterDepth[DryCorner] = Math.Max(ArrayWaterDepth[DryCorner], Depth);
+                        }
+                    }
+                }
+            }
         }
 
         // The ground vertices this chunk last drew with, lit and wetted, or null when it has not been drawn.
@@ -841,7 +986,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Field;
         }
 
-        static int WetKey(MapInfo Info)
+        static int WaterKey(MapInfo Info)
         {
             int Key;
             if (Info == null || Info.Water == null)
@@ -906,11 +1051,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            return Key;
+        }
+
+        // What the ground vertices take from the weather, on top of the water of the chunk.
+        static int WetKey(int Water, int Roofs)
+        {
+            int Key = Water;
             Key = Mix(Key, (int)(Climate.Now.WetGround * 20f));
             Key = Mix(Key, SnowCover.Revision);
             Key = Mix(Key, Convert.ToInt32(Math.Floor(SnowCover.Fallen * 8f)));
-            Key = Mix(Key, RoofStamp(Info));
-            return Key;
+            return Mix(Key, Roofs);
+        }
+
+        // In dry weather, a roof keeps nothing off the ground, and the key stays the same. The houses of a village arrive one after the other: each would
+        // light the ground again.
+        static int GetRoofKey(MapInfo Info)
+        {
+            if (Climate.Now.WetGround > LeastRainSoak || SnowCover.SurfaceDepth > 0f)
+            {
+                return RoofStamp(Info);
+            }
+
+            return 0;
+        }
+
+        static void HoldRainShares(ChunkMesh Chunk, MapInfo Info, HeightField Field, int Roofs, bool Geometry)
+        {
+            int PlantCount = 0;
+            if (Info.Scatter != null)
+            {
+                PlantCount = Info.Scatter.Count;
+            }
+
+            if (Geometry || Chunk.ArrayRainShare == null || Chunk.Roofs != Roofs || Chunk.ListRainPlant != Info.Scatter || Chunk.RainPlantCount != PlantCount)
+            {
+                Chunk.ArrayRainShare = GroundRainShares.GetShares(Info, Field);
+                Chunk.Roofs = Roofs;
+                Chunk.ListRainPlant = Info.Scatter;
+                Chunk.RainPlantCount = PlantCount;
+            }
         }
 
         static int RoofStamp(MapInfo Info)
@@ -925,10 +1105,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Key = 0;
             foreach (PieceGroup ActiveGroup in RoofGroups)
             {
-                Key = Mix(Key, ActiveGroup.Buildings.Count);
                 foreach (BuildingItem RoofPiece in ActiveGroup.Buildings)
                 {
-                    if (RoofPiece == null || RoofPiece.Kind != BuildingKind.Floor || RoofPiece.Floor <= 0)
+                    if (!WeatherDraw.IsCover(RoofPiece, 0))
                     {
                         continue;
                     }
@@ -945,22 +1124,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Key;
         }
 
-        static float Soaked(float Water, float Rain, float WorldX, float WorldZ)
-        {
-            if (Water >= 0.5f)
-            {
-                return 1f;
-            }
-
-            if (Rain <= 0.02f || WeatherDraw.CeilingAbove(WorldX, WorldZ, 0))
-            {
-                return 0f;
-            }
-
-            // Rain soaks the ground just short of the 1 that marks ground under a lake or river.
-            return Math.Min(Rain * ForestScatter.Shade(WorldX, WorldZ), RainSoakLimit);
-        }
-
         static int Mix(int Key, int Value)
         {
             return unchecked(Key * 31 + Value);
@@ -971,25 +1134,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Mix(Key, BitConverter.SingleToInt32Bits(Value));
         }
 
-        static float WetAt(MapInfo Info, HeightField Field, int Index, bool HasWater)
+        // Over 0 where a water covers the vertex, or DryGround.
+        static float GetWaterDepth(MapInfo Info, HeightField Field, int Index)
         {
-            if (!HasWater)
+            // Water that only wets the ground still covers it.
+            const float ShallowestDepth = 0.001f;
+            float Deepest = HeightVertex.DryGround;
+            Vector3 Position = Field.DrawVertices[Index].Position;
+            foreach (WaterVolume Volume in Info.Water)
             {
-                return 0f;
-            }
-
-            float LocalX = Field.DrawVertices[Index].Position.X;
-            float LocalY = Field.DrawVertices[Index].Position.Z;
-            for (int W = 0; W < Info.Water.Count; W++)
-            {
-                WaterVolume Volume = Info.Water[W];
-                if (Volume != null && Volume.Covers(Field, LocalX, LocalY))
+                if (Volume != null && Volume.Covers(Field, Position.X, Position.Z))
                 {
-                    return 1f;
+                    float Depth = (Volume.SurfaceAt(Position.X, Position.Z) - Position.Y) / Field.Spacing;
+                    Deepest = Math.Max(Deepest, Math.Max(ShallowestDepth, Depth));
                 }
             }
 
-            return 0f;
+            return Deepest;
         }
 
         static void BindFrame(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Origin)
@@ -1007,8 +1168,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Effect.Parameters["SheetTint"].SetValue(Vector3.One);
             }
-            Effect.Parameters["TileMeters"].SetValue(TerrainMaterials.TileSize);
-            Effect.Parameters["ShoreScale"].SetValue(TerrainMaterials.ShoreScale);
+            Effect.Parameters["ShoreScale"].SetValue(LandscapeView.GetShoreScale());
             // The canopy's shade turns the ground under the crowns to forest floor. A zero frame tells the shader there is none.
             Vector4 CanopyShadeFrame;
             Texture2D CanopyShade = ForestCanopy.GetShadeTexture(Device, out CanopyShadeFrame);
@@ -1031,6 +1191,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Effect.Parameters["MeadowLookFrame"].SetValue(MeadowLookFrame);
             Matrix Inverse = Matrix.Invert(View);
+            Vector3 EyePlace = WorldAnchor.Absolute(Inverse.Translation);
+            Vector4 NearLookFrame;
+            Texture2D NearLook = MeadowGround.GetNearTexture(Device, new Vector2(EyePlace.X, EyePlace.Z), out NearLookFrame);
+            if (NearLook != null)
+            {
+                Effect.Parameters["MeadowLookNear"].SetValue(NearLook);
+            }
+
+            Effect.Parameters["MeadowLookNearFrame"].SetValue(NearLookFrame);
+            Effect.Parameters["MeadowHalfRow"].SetValue(new Vector2(MeadowGround.GetHalfRow(), MeadowGround.NearHalfRow));
             EffectParameter Eye = Effect.Parameters["Eye"];
             if (Eye != null)
             {
@@ -1070,6 +1240,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["Flash"].SetValue(WeatherDraw.Light);
             Effect.Parameters["SkyLight"].SetValue(SkyDraw.SkyAmbient + SkyDraw.FillColor);
             Effect.Parameters["SunLight"].SetValue(SkyDraw.KeyColor);
+            Effect.Parameters["GroundShare"].SetValue(SkyDraw.GroundShare);
 
             EffectParameter Disks = Effect.Parameters["Contacts"];
             if (Disks != null)
@@ -1189,7 +1360,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            bool HasWater = Info.Water != null && Info.Water.Count > 0;
+            float[] ArrayWaterDepth = GetWaterDepths(Info, Field);
+            float[] ArrayGravel = GetGravels(Info, Field);
+            float[] ArrayRainShare = GroundRainShares.GetShares(Info, Field);
             float[] ArrayShade = SunShade.For(Info);
             float[] ArrayOpen = GroundOpen.For(Info);
             float Rain = Climate.Now.WetGround;
@@ -1197,7 +1370,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int V = 0; V < ArrayVertices.Length; V++)
             {
                 HeightVertex Vertex = ArrayVertices[V];
-                Vertex.Wet = Soaked(WetAt(Info, Field, V, HasWater), Rain, Vertex.Position.X + Shift.X, Vertex.Position.Z + Shift.Z);
+                Vertex.Wet = Math.Min(Rain * ArrayRainShare[V], RainSoakLimit);
+                Vertex.WaterDepth = ArrayWaterDepth[V];
+                if (ArrayGravel != null)
+                {
+                    Vertex.Gravel = ArrayGravel[V];
+                }
+
                 if (V < ArrayShade.Length)
                 {
                     Vertex.Shade = ArrayShade[V];
@@ -1235,6 +1414,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Bind("NormalAtlas", Resources.GetSurfaceTexture("Prepared/Normal", new Color(128, 128, 255)));
             // The surface atlas stores roughness in red and displacement in alpha.
             Bind("RoughAtlas", Resources.GetSurfaceTexture("Prepared/Surface", new Color(210, 210, 210, 128)));
+            // The cobbles of the village streets keep the height of their stones in alpha.
+            // The stains of old moss over a meadow, as shares of its color: half is the color itself. Its alpha is how light the stones under its waters are.
+            Bind("Moss", Resources.GetSurfaceTexture("Moss", new Color(128, 128, 128)));
+            Bind("Cobbles", Resources.GetSurfaceTexture("Roads/Cobbles", new Color(120, 113, 102, 190)));
         }
 
         static void Ensure(GraphicsDevice Device)

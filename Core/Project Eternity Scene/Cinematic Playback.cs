@@ -93,6 +93,8 @@ namespace ProjectEternity.Core.Scene
         private double PromptGuardSeconds;
         // Draws the buttons to press; null until a scene has some.
         private ScenePromptDisplay PromptDisplay;
+        // Whether the texts are drawn after the fade, or under it.
+        private bool AreTextsOverFades;
         // Made for the first choice.
         private SceneAnswerMenu AnswerMenu;
         // Those of the dialogue on screen that the answers given so far allow.
@@ -1426,6 +1428,14 @@ namespace ProjectEternity.Core.Scene
             PromptDisplay = GameDisplay;
         }
 
+        /// <summary>
+        /// Lets one read the texts while the screen is black or white. Without this, a fade hides them with the stage.
+        /// </summary>
+        public void KeepTextsOverFades()
+        {
+            AreTextsOverFades = true;
+        }
+
         // Whether what the player does counts: the scene asks for something, still misses it, and nothing else holds it.
         private bool FollowsPrompt()
         {
@@ -1896,9 +1906,17 @@ namespace ProjectEternity.Core.Scene
 
             g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend);
             DrawCustomEvents(g);
-            DrawDialogue(g, Canvas);
+            if (!AreTextsOverFades)
+            {
+                DrawDialogue(g, Canvas);
+            }
 
             DrawScreenFade(g, Canvas, Frame + Convert.ToSingle(Math.Min(FrameRemainder, 1)));
+            if (AreTextsOverFades)
+            {
+                DrawDialogue(g, Canvas);
+            }
+
             if (ShownPrompt != null)
             {
                 // An editor can add the first button of a scene that is already playing.
@@ -3002,7 +3020,7 @@ namespace ProjectEternity.Core.Scene
 
                 float CuePart = FaceCue.GetPart(MotionFrame - GetMotionCueFrame(FaceCue.Frame));
                 Face.MoveToCue(FaceCue, CuePart);
-                if (FaceCue.LookAtName.Length > 0)
+                if (FaceCue.LooksAtSomething())
                 {
                     Face.LookAt(GetLookPoint(FaceCue, SampleFrame), CuePart);
                 }
@@ -3096,7 +3114,7 @@ namespace ProjectEternity.Core.Scene
         public List<Vector3> GetLookLine(SceneFace FaceCue)
         {
             List<Vector3> ListLineEnd = new List<Vector3>();
-            if (FaceCue.LookAtName.Length == 0)
+            if (!FaceCue.LooksAtSomething())
             {
                 return ListLineEnd;
             }
@@ -3115,10 +3133,16 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// Where the eyes of a face look: a node of a model, its head when the cue names none, or a camera.
+        /// Where the eyes of a face look: a node of a model, its head when the cue names none, or a camera; then the point the cue says, counted from there.
         /// </summary>
         private Vector3 GetLookPoint(SceneFace FaceCue, float SampleFrame)
         {
+            Vector3 Offset = CinematicScene.ReadVector(FaceCue.LookAtPosition, Vector3.Zero);
+            if (FaceCue.LookAtName.Length == 0)
+            {
+                return Offset;
+            }
+
             foreach (CinematicStageModel StageObject in Stage.ListStageModel)
             {
                 if (StageObject.Placement.Name == FaceCue.LookAtName)
@@ -3129,11 +3153,11 @@ namespace ProjectEternity.Core.Scene
                         NodeIndex = StageObject.GetHeadNodeIndex();
                     }
 
-                    return GetNodeWorld(StageObject, NodeIndex, SampleFrame, 0).Translation;
+                    return GetNodeWorld(StageObject, NodeIndex, SampleFrame, 0).Translation + Offset;
                 }
             }
 
-            return Stage.Motion.GetCameraPosition(FaceCue.LookAtName, GetStoryFrame(SampleFrame));
+            return Stage.Motion.GetCameraPosition(FaceCue.LookAtName, GetStoryFrame(SampleFrame)) + Offset;
         }
 
         /// <summary>

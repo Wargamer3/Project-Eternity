@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public FeintManeuver(string DeceptionProficiency, int OpeningCount, string Defense)
-            : base(true, false, false, false, ManeuverMotion.Feint)
+            : base(true, false, false, false, ManeuverNames.Feint)
         {
             this.DeceptionProficiency = DeceptionProficiency;
             this.OpeningCount = OpeningCount;

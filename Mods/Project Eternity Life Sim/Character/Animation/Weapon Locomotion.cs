@@ -12,6 +12,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public sealed class WeaponLocomotion
     {
+        // How far apart both hands are on a handle, in meters.
+        private const float FarthestHands = .25f;
+
         readonly Weapon.HandTypes HandType;
         readonly string ClipPrefix;
         readonly CarryArms ArmMask;
@@ -21,21 +24,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         float IdleSeconds;
         ArmatureInstance Rig;
         GltfModel MovementBody;
+        // The last body whose clips of this carry were all read.
+        GltfModel ReadBody;
         string IdleName;
         string WalkName;
         string RunName;
         bool[] ArrayArms;
-        readonly List<NodeInstance> ListSupportChildren;
-        int RightHand;
-        int RightMiddle;
-        int RightIndex;
-        int RightPinky;
-        int LeftHand;
-        int LeftMiddle;
-        int LeftIndex;
-        int LeftPinky;
-        int LeftUpper;
-        int LeftLower;
         // Idle, walk, run, sprint, air, the sneak clips and the low vault, in the order the tracks are read, after the weapon's prefix. Then, for a shield, the raised one.
         readonly List<string> ListClipSuffix;
         readonly List<int> ListTracks;
@@ -47,12 +41,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly List<Matrix4x4> ListVaultEntry;
         readonly ShieldLegClearance LegClearance;
         ParkourMotion WalkingTraversal;
+        // What both hands hold. It stays while the arms leave it.
+        private WeaponVisual SupportedVisual;
 
         public float Blend { get; private set; }
 
         public WeaponLocomotion(Weapon.HandTypes HandType, string ClipPrefix, CarryArms ArmMask)
         {
-            ListSupportChildren = new List<NodeInstance>();
             ListClipSuffix = new List<string> { "Idle", "Walk", "Run", "Sprint", "Air", "Sneak Idle", "Sneak Walk", "Sneak Enter", "Sneak Exit", "Low Vault" };
             ListTracks = new List<int>();
             ListDurations = new List<float>();
@@ -80,8 +75,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
         
+            // The arms go to the weapon once the clips of this carry are read.
             float Target = 0f;
-            if (CarriesHeldWeapon(Owner))
+            if (CarriesHeldWeapon(Owner) && AdvanceClipReading(Owner.Animation.BodyModel))
             {
                 Target = 1f;
             }
@@ -104,37 +100,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WalkingTraversal = null;
                 ListDurations.Clear();
                 ArrayArms = new bool[ListNodes.Count];
-                RightHand = SeatMotion.Find(ListNodes, "RightHand");
-                RightMiddle = SeatMotion.Find(ListNodes, "RightHandMiddle1");
-                RightIndex = SeatMotion.Find(ListNodes, "RightHandIndex1");
-                RightPinky = SeatMotion.Find(ListNodes, "RightHandPinky1");
-                LeftHand = SeatMotion.Find(ListNodes, "LeftHand");
-                LeftMiddle = SeatMotion.Find(ListNodes, "LeftHandMiddle1");
-                LeftIndex = SeatMotion.Find(ListNodes, "LeftHandIndex1");
-                LeftPinky = SeatMotion.Find(ListNodes, "LeftHandPinky1");
-                LeftUpper = SeatMotion.Find(ListNodes, "LeftArm");
-                LeftLower = SeatMotion.Find(ListNodes, "LeftForeArm");
-                ListSupportChildren.Clear();
-                foreach (NodeInstance ArmatureNode in ListNodes)
-                {
-                    if (ArmatureNode == ListNodes[LeftLower] || ArmatureNode == ListNodes[LeftHand])
-                    {
-                        continue;
-                    }
-        
-                    NodeInstance Parent = ArmatureNode.VisualParent;
-                    while (Parent != null)
-                    {
-                        if (Parent == ListNodes[LeftUpper])
-                        {
-                            ListSupportChildren.Add(ArmatureNode);
-                            break;
-                        }
-        
-                        Parent = Parent.VisualParent;
-                    }
-                }
-        
                 List<string> ListNames = new List<string>(Owner.Animation.BodyModel.AnimationNames);
                 foreach (string ClipSuffix in ListClipSuffix)
                 {
@@ -278,12 +243,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Pose = SeatMotion.Blend(Pose, ListCarry[N], Blend);
                 }
         
-                Armature.SetLocalMatrix(ListNodes[N].Name, Pose);
+                ListNodes[N].LocalMatrix = Pose;
             }
         
             if (HandType == Weapon.HandTypes.TwoHands)
             {
-                PlaceSupportingHand(Armature, ListNodes);
+                HoldWithBothHands(Owner);
             }
             else if (ArmMask == CarryArms.Left && Owner.Combat.CarriedShieldVisual() != null)
             {
@@ -306,118 +271,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MixClip(Owner, Armature, ListNodes, 10, IdleSeconds % ListDurations[10], RaiseBlend * (1f - AirBlend));
         }
 
-        void PlaceSupportingHand(ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes)
+        // The left hand holds the handle under the right one.
+        private void HoldWithBothHands(PlayerCharacter Owner)
         {
-            Vector3 Right = ListNodes[RightHand].ModelMatrix.Translation;
-            Vector3 RightForward = ListNodes[RightMiddle].ModelMatrix.Translation - Right;
-            float Metres = RightForward.Length() / .10987182f;
-            RightForward = Vector3.Normalize(RightForward);
-            Vector3 RightRadial = ListNodes[RightIndex].ModelMatrix.Translation - ListNodes[RightPinky].ModelMatrix.Translation;
-            RightRadial = Vector3.Normalize(RightRadial - RightForward * Vector3.Dot(RightRadial, RightForward));
-            Vector3 RightAcross = Vector3.Cross(-RightForward, RightRadial);
-            Vector3 Grip = Right + (RightForward * .120f + RightAcross * .026f - RightRadial * .25f) * Metres;
-            Matrix4x4 Hand = ListNodes[LeftHand].ModelMatrix;
-            Vector3 Forward = Vector3.Normalize(ListNodes[LeftMiddle].ModelMatrix.Translation - Hand.Translation);
-            Vector3 Radial = ListNodes[LeftIndex].ModelMatrix.Translation - ListNodes[LeftPinky].ModelMatrix.Translation;
-            Radial = Vector3.Normalize(Radial - Forward * Vector3.Dot(Radial, Forward));
-            Quaternion Swing = FootPlant.FromTo(Radial, RightRadial);
-            Vector3 AlignedForward = Vector3.Transform(Forward, Swing);
-            Vector3 DesiredForward = AlignedForward;
-            Matrix4x4 Upper = ListNodes[LeftUpper].ModelMatrix;
-            Matrix4x4 Lower = ListNodes[LeftLower].ModelMatrix;
-            Vector3 Elbow = Lower.Translation;
-            Vector3 Wrist = Hand.Translation;
-            for (int I = 0; I < 9; I++)
+            Weapon HeldWeapon = Owner.Combat.CurrentWeapon();
+            if (HeldWeapon != null && HeldWeapon.GetShownVisual() != null)
             {
-                Vector3 DesiredAcross = Vector3.Cross(-DesiredForward, RightRadial);
-                Vector3 Target = Grip - (DesiredForward * .120f - DesiredAcross * .026f) * Metres;
-                Target = Vector3.Lerp(Hand.Translation, Target, Blend);
-                if (!FootPlant.Solve(Upper.Translation, Lower.Translation, Hand.Translation, Target, out Elbow, out Wrist))
-                {
-                    return;
-                }
-        
-                Elbow = GuideSupportingElbow(Upper.Translation, Elbow, Wrist, RightRadial);
-                if (I < 8)
-                {
-                    Vector3 Natural = Wrist - Elbow;
-                    Natural = Vector3.Normalize(Natural - RightRadial * Vector3.Dot(Natural, RightRadial));
-                    DesiredForward = Vector3.Normalize(Vector3.Lerp(DesiredForward, Natural, .55f));
-                }
+                SupportedVisual = HeldWeapon.GetShownVisual();
             }
-        
-            float Roll = MathF.Atan2(Vector3.Dot(RightRadial, Vector3.Cross(AlignedForward, DesiredForward)), Vector3.Dot(AlignedForward, DesiredForward));
-            Swing = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(RightRadial, Roll) * Swing);
-            PlaceArmJoint(Armature, ListNodes[LeftUpper].Name, Upper, FootPlant.FromTo(Lower.Translation - Upper.Translation, Elbow - Upper.Translation), Upper.Translation);
-            PlaceArmJoint(Armature, ListNodes[LeftLower].Name, Lower, FootPlant.FromTo(Hand.Translation - Lower.Translation, Wrist - Elbow), Elbow);
-            Vector3 Scale;
-            Quaternion Rotation;
-            Vector3 Position;
-            Matrix4x4.Decompose(Hand, out Scale, out Rotation, out Position);
-            Rotation = Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, Swing, Blend) * Rotation);
-            FootPlant.Write(Armature, ListNodes[LeftHand].Name, Scale, Rotation, Wrist);
-            foreach (NodeInstance SupportChild in ListSupportChildren)
-            {
-                Armature.SetLocalMatrix(SupportChild.Name, SupportChild.LocalMatrix);
-            }
-        }
 
-        // Rotate around the shoulder-to-wrist axis to ease wrist bend without changing either arm segment length.
-        Vector3 GuideSupportingElbow(Vector3 Shoulder, Vector3 Elbow, Vector3 Wrist, Vector3 Shaft)
-        {
-            Vector3 Forearm = Wrist - Elbow;
-            float Parallel = Vector3.Dot(Forearm, Shaft);
-            float Limit = Forearm.Length() * .40f;
-            if (MathF.Abs(Parallel) <= Limit)
-            {
-                return Elbow;
-            }
-        
-            Vector3 Axis = Vector3.Normalize(Wrist - Shoulder);
-            Vector3 Center = Shoulder + Axis * Vector3.Dot(Elbow - Shoulder, Axis);
-            Vector3 Offset = Elbow - Center;
-            float Radius = Offset.Length();
-            Vector3 Along = Shaft - Axis * Vector3.Dot(Shaft, Axis);
-            float Projection = Along.Length();
-            if (Radius < .0001f || Projection < .0001f)
-            {
-                return Elbow;
-            }
-        
-            Along /= Projection;
-            Vector3 Across = Vector3.Cross(Axis, Along);
-            if (Vector3.Dot(Offset, Across) < 0f)
-            {
-                Across = -Across;
-            }
-        
-            float DesiredParallel = Math.Clamp(Parallel, -Limit, Limit);
-            float Cos = Math.Clamp((Vector3.Dot(Wrist - Center, Shaft) - DesiredParallel) / (Radius * Projection), -1f, 1f);
-            Vector3 Guided = Along * Cos + Across * MathF.Sqrt(MathF.Max(0f, 1f - Cos * Cos));
-            Vector3 Direction = Vector3.Normalize(Vector3.Lerp(Offset / Radius, Guided, Blend));
-            return Center + Direction * Radius;
-        }
-
-        static void PlaceArmJoint(ArmatureInstance Armature, string Name, Matrix4x4 Source, Quaternion Swing, Vector3 Position)
-        {
-            Vector3 Scale;
-            Quaternion Rotation;
-            Vector3 Previous;
-            Matrix4x4.Decompose(Source, out Scale, out Rotation, out Previous);
-            FootPlant.Write(Armature, Name, Scale, Quaternion.Normalize(Swing * Rotation), Position);
+            Owner.Animation.WeaponGrip.SupportingHand.Hold(Owner.Animation.BodyModel, SupportedVisual, FarthestHands, Blend);
         }
 
         // Starts reading this carry's clips in the background when the body holds a weapon it carries.
-        internal void PrepareClips(PlayerCharacter Owner)
+        internal void PrepareClips(PlayerCharacter Owner, GltfModel Body)
         {
             if (!CarriesHeldWeapon(Owner))
             {
                 return;
             }
 
+            StartClipReading(Body);
+        }
+
+        // Starts reading the clips of this carry when nothing prepared them. True once they are all read.
+        private bool AdvanceClipReading(GltfModel Body)
+        {
+            if (ReadBody == Body)
+            {
+                return true;
+            }
+
+            StartClipReading(Body);
             foreach (string ClipSuffix in ListClipSuffix)
             {
-                Owner.Animation.BodyModel.PrepareAnimation(ClipPrefix + ClipSuffix);
+                if (!Body.HasReadAnimation(ClipPrefix + ClipSuffix))
+                {
+                    return false;
+                }
+            }
+
+            ReadBody = Body;
+            return true;
+        }
+
+        private void StartClipReading(GltfModel Body)
+        {
+            foreach (string ClipSuffix in ListClipSuffix)
+            {
+                Body.PrepareAnimation(ClipPrefix + ClipSuffix);
             }
         }
 
@@ -465,7 +367,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (Owner.Animation.FightOwnsPose || Owner.RealTimeAction.StrikeAnimationPlaying)
+            if (Owner.Animation.FightOwnsPose)
             {
                 // The shield or the second weapon stays on guard while the other arm strikes or casts. Those clips move the left arm as if it were empty.
                 // A creature on the ground leans on that arm.

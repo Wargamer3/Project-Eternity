@@ -160,7 +160,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             string Overworld = Path.Combine(WorldSlot.WorldsRoot(), FolderName, "Overworld");
             try
             {
-                return WorldSlot.ReadFolder(Overworld, false, true).DisplayName;
+                return WorldSlot.ReadFolder(Overworld, true).DisplayName;
             }
             catch (Exception Error) when (Error is IOException || Error is UnauthorizedAccessException || Error is InvalidDataException || Error is FormatException)
             {
@@ -222,7 +222,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
             }
-            WorldSlot Updated = WorldSlot.ReadFolder(World.Folder, false);
+            WorldSlot Updated = WorldSlot.ReadFolder(World.Folder);
             Updated.Title = Name;
             Updated.Write();
             OpenWorld(Updated);
@@ -329,7 +329,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static WorldSlot SetRules(WorldSlot ChangedWorld, string RulesPath)
         {
-            WorldSlot Updated = WorldSlot.ReadFolder(ChangedWorld.Folder, false);
+            WorldSlot Updated = WorldSlot.ReadFolder(ChangedWorld.Folder);
             Updated.RulesPath = RulesPath;
             Updated.Write();
             return Updated;
@@ -474,7 +474,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         WorldRow = Row;
                         string Folder = Path.Combine(WorldSlot.WorldsRoot(), ListWorlds[Row - 2], "Overworld");
-                        OpenWorld(WorldSlot.ReadFolder(Folder, false));
+                        OpenWorld(WorldSlot.ReadFolder(Folder));
                     }
                     break;
 
@@ -601,7 +601,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         string KeptName = SelectedCheckpoint.Restore(World);
                         string RestoredName = SelectedCheckpoint.Name;
-                        OpenWorld(WorldSlot.ReadFolder(World.Folder, false));
+                        OpenWorld(WorldSlot.ReadFolder(World.Folder));
                         Message = "Restored " + RestoredName + ". The map as it was is kept as checkpoint " + KeptName + ".";
                     }
                     break;

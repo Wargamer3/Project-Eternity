@@ -16,6 +16,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     [FirstUpdateMethods(nameof(Advance), nameof(SampleSky), nameof(Drench))]
     public static class Climate
     {
+        // World units per second for one of the wind, as the grass feels it.
+        private const float WindUnits = 26f;
         public static FieldSample Now;
         public static Vector2 MeadowWindOffset { get; private set; }
 
@@ -121,30 +123,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Through = ForestScatter.Shade(Who.Position.X + Shift.X, Who.Position.Y + Shift.Z);
                 }
 
-                float Cap = 0.22f + 0.33f * Through;
-                if (Who.Movement.WetAmount < Cap)
-                {
-                    Who.Movement.WetAmount += Dt * Rain * 0.28f * Through;
-                    if (Who.Movement.WetAmount > Cap)
-                    {
-                        Who.Movement.WetAmount = Cap;
-                    }
-                }
-
+                Who.Movement.Wetness.TakeRain(Rain, Through, Dt);
                 return;
             }
 
-            if (Who.Movement.WetAmount <= 0f)
+            Who.Movement.Wetness.Dry(Dt);
+        }
+
+        // The wind that reaches a character, in world units per second. It comes in gusts that cross the land, so two neighbours feel almost the same one.
+        public static Vector3 GetWindOn(PlayerCharacter Who, float Seconds)
+        {
+            if (Now.Wind == Vector2.Zero || Who.Movement.WindShelter.IsUnderRoof(Who, Seconds))
             {
-                return;
+                return Vector3.Zero;
             }
 
-            Who.Movement.WetAmount -= Dt / WaterPlace.DrySeconds;
-            if (Who.Movement.WetAmount < 0f)
-            {
-                Who.Movement.WetAmount = 0f;
-                Who.Movement.WetLine = 0f;
-            }
+            Vector3 Shift = ChunkOrigin.Shift(Who.SharedMapContex.CurrentMapInfo);
+            Vector2 Place = new Vector2(Who.Position.X + Shift.X, Who.Position.Y + Shift.Z) - MeadowWindOffset;
+            float Gust = 1f + 0.5f * (float)System.Math.Sin(Place.X * 0.021f + Place.Y * 0.013f) + 0.35f * (float)System.Math.Sin(Place.X * 0.047f - Place.Y * 0.039f);
+            Vector2 Blown = Now.Wind * (WindUnits * Gust);
+            return new Vector3(Blown.X, 0f, Blown.Y);
         }
 
         public static bool Roof(PlayerCharacter Who)

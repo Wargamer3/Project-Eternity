@@ -23,6 +23,10 @@ namespace ProjectEternity.Core.Graphics
         public readonly bool Unlit;
         // From 0 for a mirror to 1 for a surface without any shine.
         public readonly float Roughness = 1f;
+        // From 0 for wood, cloth or skin to 1 for bare metal.
+        public readonly float Metalness;
+        // Made at the first request, and the same one for every part drawn with this material.
+        private GltfMaterialData DrawnMaterial;
 
         public GltfMaterialData(Material Material)
         {
@@ -44,6 +48,7 @@ namespace ProjectEternity.Core.Graphics
             if (MetallicRoughness.HasValue)
             {
                 Roughness = MetallicRoughness.Value.GetFactor("RoughnessFactor");
+                Metalness = MetallicRoughness.Value.GetFactor("MetallicFactor");
             }
 
             System.Nullable<MaterialChannel> BaseColor = Material.FindChannel("BaseColor");
@@ -64,6 +69,35 @@ namespace ProjectEternity.Core.Graphics
                     }
                 }
             }
+        }
+
+        // The values a drawn part keeps.
+        private GltfMaterialData(GltfMaterialData Source)
+        {
+            Index = Source.Index;
+            Name = Source.Name;
+            Color = Source.Color;
+            TextureCoordinate = Source.TextureCoordinate;
+            UvScale = Source.UvScale;
+            UvOffset = Source.UvOffset;
+            UvRotation = Source.UvRotation;
+            Alpha = Source.Alpha;
+            AlphaCutoff = Source.AlphaCutoff;
+            DoubleSided = Source.DoubleSided;
+            Unlit = Source.Unlit;
+            Roughness = Source.Roughness;
+            Metalness = Source.Metalness;
+        }
+
+        // The same material without its Texture, which belongs to the file: a part that kept it would keep the whole file in memory, pictures included.
+        public GltfMaterialData GetDrawnMaterial()
+        {
+            if (DrawnMaterial == null)
+            {
+                DrawnMaterial = new GltfMaterialData(this);
+            }
+
+            return DrawnMaterial;
         }
 
         public SamplerState CreateTextureSampler()

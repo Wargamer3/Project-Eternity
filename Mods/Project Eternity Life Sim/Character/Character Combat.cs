@@ -83,6 +83,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public CastRecord LastCastRecord;
         // The spells it cast during the turn in progress, for a class that casts a single one of a kind each turn.
         public readonly TurnCasts CastsThisTurn;
+        // Its breath where there is no air, and whether it stands in the water of a spell (EncounterWater).
+        public readonly CreatureBreath Breath;
+        public bool IsInConjuredWater;
+        // It stands underfoot: it stops nobody, but its space is difficult terrain for the others than its master.
+        public bool IsUnderfoot;
+        // What its last move along the ground left of its distance, in world units.
+        public float LeftMoveUnits;
         // The last spell it cast this turn, whatever it did since. Null before the first.
         public CastRecord TurnCastRecord;
         // How many of its spells it can still Sustain without an action this turn.
@@ -199,6 +206,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int ShieldHardnessBonus;
         // How much farther its features have it reach with some weapons, as a staff held in both hands.
         public readonly List<WeaponReach> ListWeaponReach;
+        // How much farther it reaches with a spell with a range of touch, as one that touches with its tongue.
+        public int TouchSpellReachFeet;
+        // The clumsiness its traits and feats always give it, as a body too big for it.
+        public int PassiveClumsiness;
+        // The circumstance penalty to recognize the spells it casts, as those it drums on its belly.
+        public int SpellRecognitionPenalty;
         // What a blessing reinforces it by, as the rune would.
         public int ReinforcedShieldHardness;
         // It disarms, grapples, shoves and trips without a free hand, always or while it holds a melee weapon its abilities can use in place of an unarmed attack.
@@ -364,6 +377,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly WallHolds WallHolds;
         // How much of its Speed must go over the ground for its Strides in a straight line to cross water, in percent. Below 0 when they don't.
         private int WaterStrideGroundPercent = -1;
+        // It can stop on the water it crosses.
+        public bool StandsOnWater;
         // How many checks it makes each time it picks a lock.
         public int LockTries = 1;
         // The skills it can use without rolling.
@@ -800,6 +815,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListFreeActionTraitPath = new List<string>();
             ListTurnAction = new List<NamedAction>();
             CastsThisTurn = new TurnCasts();
+            Breath = new CreatureBreath(Character);
             ListPassiveSense = new List<ActiveSpellSense>();
             ListPersistentTolerance = new List<PersistentTolerance>();
             ListTreatmentAid = new List<TreatmentAid>();
@@ -1058,7 +1074,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        internal void RemoveHeldWeapon(Weapon HeldWeapon)
+        public void RemoveHeldWeapon(Weapon HeldWeapon)
         {
             ClearWeaponGripPenalty(HeldWeapon);
             if (ListWeapon != null)
@@ -2798,6 +2814,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 string WeaponModelPath = Path.Combine("Content", "Life Sim", "Assets", "Models", "Weapons", "Heater Shield.glb");
                 ShieldVisual = WeaponVisual.LoadModelGrip(WeaponModelPath);
+                ShieldVisual.IsStrapped = true;
             }
 
             if (string.IsNullOrWhiteSpace(ShieldVisual.ModelPath))
@@ -3292,6 +3309,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int GetArmorTraining(string ArmorCategory)
         {
             return Training(ArmorCategory) + Character.AutomaticBonuses.GetArmorClassBonus();
+        }
+
+        // Every condition the spell gave the character goes away.
+        public void EndConditionsFrom(ActiveSpell OriginSpell)
+        {
+            for (int C = Conditions.Count - 1; C >= 0; C--)
+            {
+                if (Conditions[C].OriginSpell == OriginSpell)
+                {
+                    EndCondition(Conditions[C]);
+                }
+            }
+        }
+
+        // The level and the rank the character adds to a roll, by the name of the proficiency. 0 for one it isn't trained in.
+        public int GetProficiencyBonus(string Name)
+        {
+            return Training(Name);
         }
 
         private int Training(string Name)
@@ -3945,6 +3980,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             int SaveCircumstancePenalty = Math.Max(CircumstancePenalty(Save), CircumstancePenalty("Save"));
             int UntypedPenalty = Math.Max(Character.ActiveSpells.GetPenalty("Untyped", Save), Character.ActiveSpells.GetPenalty("Untyped", "Save"));
+            Modifier += Character.ActiveSpells.GetMythicBonus(Save, Training(Save));
             return Modifier - Math.Max(GetSaveStatusPenalty(Save), EffectStatusPenalty) - SaveCircumstancePenalty - UntypedPenalty;
         }
 
@@ -4197,6 +4233,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (Character.Inventory.IsEncumbered())
                 {
                     Worst = Math.Max(Worst, 1);
+                }
+
+                // A battle form has its own body.
+                if (!Character.BattleForm.HasForm())
+                {
+                    Worst = Math.Max(Worst, PassiveClumsiness);
                 }
 
                 foreach (Weapon HeldWeapon in GetHeldWeapons())
@@ -4628,6 +4670,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void ClearWaterStride()
         {
             WaterStrideGroundPercent = -1;
+            StandsOnWater = false;
         }
 
         public void LowerWaterStrideGround(int GroundPercent)
@@ -5147,6 +5190,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Character.ActiveSpells.AddResistances(ListResistance);
             ListResistance.Add(new DamageResistance(DamageTypeGroups.All, GetStanceResistance(), string.Empty, false));
+            DamageResistance.LowerAll(ListResistance, Character.ActiveSpells.GetResistanceLoss());
             return ListResistance;
         }
 

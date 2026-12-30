@@ -16,6 +16,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float Progress;
         public RelationshipStatus Status;
         public RelationshipMood Mood;
+        // How many steps better or worse what was said lately made the attitude, and the hour it wears off. It is not saved.
+        private int AttitudeShift;
+        private double AttitudeShiftEndHour;
+        // Until when the person fights the other one on sight.
+        private double FeudEndHour;
 
         public float Bar => Progress / FullBar;
 
@@ -24,6 +29,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Other = Other;
             Status = RelationshipStatus.Neutral;
             Mood = RelationshipMood.Neutral;
+        }
+
+        // Whether nothing ever passed between them.
+        public bool IsStrangers()
+        {
+            return Progress == 0f && Status == RelationshipStatus.Neutral && Mood == RelationshipMood.Neutral;
+        }
+
+        public void StartFeud(double EndHour)
+        {
+            FeudEndHour = EndHour;
+        }
+
+        public void EndFeud()
+        {
+            FeudEndHour = 0d;
+        }
+
+        public bool IsEnemy(double CurrentHour)
+        {
+            return Status == RelationshipStatus.Hated || HasFeud(CurrentHour);
+        }
+
+        public bool HasFeud(double CurrentHour)
+        {
+            return CurrentHour < FeudEndHour;
+        }
+
+        public int GetAttitudeShift(double CurrentHour)
+        {
+            if (CurrentHour >= AttitudeShiftEndHour)
+            {
+                return 0;
+            }
+
+            return AttitudeShift;
+        }
+
+        public void SetAttitudeShift(int Steps, double EndHour)
+        {
+            AttitudeShift = Steps;
+            AttitudeShiftEndHour = EndHour;
         }
 
         public void AddProgress(float Amount)

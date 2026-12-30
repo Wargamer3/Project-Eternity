@@ -20,6 +20,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The lasting spell that lets its creature pass through others, which acts on the one it passes through. Null for a move whose rules allow it.
         private readonly ActiveSpell CrossingSpell;
         private readonly List<SpellBarrier> ListCrossedBarrier;
+        // Those that don't stop the mover, as small underlings, or anyone for a swarm.
+        private readonly List<PlayerCharacter> ListUnderfootCreature;
         // The spell whose user goes through the spaces with a check, and the degree against each of them. Null for a move that needs no check.
         private readonly ActiveSpell ShoulderingSpell;
         private readonly Dictionary<PlayerCharacter, StrikeDegree> DicDegreeByCreature;
@@ -59,6 +61,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.CrossingSpell = CrossingSpell;
             this.ShoulderingSpell = ShoulderingSpell;
             ListCrossedBarrier = new List<SpellBarrier>();
+            ListUnderfootCreature = GetUnderfootCreatures(Mover);
             DicDegreeByCreature = new Dictionary<PlayerCharacter, StrikeDegree>();
             ListEnteredCreature = new List<PlayerCharacter>();
             if (Mover.Combat.CombatEncounter != null)
@@ -218,7 +221,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool PassesThrough(PlayerCharacter Creature)
         {
-            return ListCrossedCreature.Contains(Creature);
+            return ListCrossedCreature.Contains(Creature) || ListUnderfootCreature.Contains(Creature);
         }
 
         public bool PassesThrough(SpellBarrier Barrier)
@@ -228,7 +231,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private bool PassesThroughSomething()
         {
-            return ListCrossedCreature.Count > 0 || ListCrossedBarrier.Count > 0;
+            return ListCrossedCreature.Count > 0 || ListCrossedBarrier.Count > 0 || ListUnderfootCreature.Count > 0;
         }
 
         // One Athletics check against the Fortitude DC of each creature on the way, or an Acrobatics one against its Reflex DC, up to the first one that stands its ground.
@@ -307,6 +310,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (PlayerCharacter CrossedCreature in ListCrossedCreature)
             {
                 Mover.Movement.Physics.PassThrough(Mover, CrossedCreature);
+            }
+
+            foreach (PlayerCharacter UnderfootCreature in ListUnderfootCreature)
+            {
+                Mover.Movement.Physics.PassThrough(Mover, UnderfootCreature);
             }
 
             foreach (SpellBarrier CrossedBarrier in ListCrossedBarrier)
@@ -453,17 +461,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GoesBack;
         }
 
+        // The creatures of the fight that don't stop the mover: small underlings, or anyone for a swarm.
+        private static List<PlayerCharacter> GetUnderfootCreatures(PlayerCharacter Mover)
+        {
+            List<PlayerCharacter> ListUnderfootCreature = new List<PlayerCharacter>();
+            if (Mover.Combat.CombatEncounter == null || Mover.Combat.IsUnderfoot)
+            {
+                return ListUnderfootCreature;
+            }
+
+            foreach (PlayerCharacter Combatant in Mover.Combat.CombatEncounter.Fight.Bodies)
+            {
+                bool IsPassed = Combatant.Combat.IsUnderfoot || (Combatant != Mover && Mover.Combat.SpaceSharing.GoesThroughEveryone());
+                if (IsPassed && Combatant.CurrentHP > 0)
+                {
+                    ListUnderfootCreature.Add(Combatant);
+                }
+            }
+
+            return ListUnderfootCreature;
+        }
+
         // The enemies whose space is difficult terrain for the move the mover is making, as it tumbles through one of them. Empty for any other move.
         public static List<PlayerCharacter> GetHinderingCreatures(PlayerCharacter Mover)
         {
             GrantedMove Move = GrantedMoveQueue.GetMoveOf(Mover);
+            List<PlayerCharacter> ListHinderingCreature = new List<PlayerCharacter>();
+            foreach (PlayerCharacter UnderfootCreature in GetUnderfootCreatures(Mover))
+            {
+                if (UnderfootCreature.Combat.IsUnderfoot && UnderfootCreature.Combat.Owner != Mover)
+                {
+                    ListHinderingCreature.Add(UnderfootCreature);
+                }
+            }
+
             if (Move == null || Move.Rules.Crossing != GrantedMoveRules.Crossings.OneEnemyByAcrobatics)
             {
-                return new List<PlayerCharacter>();
+                return ListHinderingCreature;
             }
 
             Skirmish Fight = Mover.Combat.CombatEncounter.Fight;
-            List<PlayerCharacter> ListHinderingCreature = new List<PlayerCharacter>();
             foreach (PlayerCharacter Combatant in Fight.Bodies)
             {
                 if (Combatant.CurrentHP > 0 && Fight.Relations.IsHostile(Mover, Combatant))

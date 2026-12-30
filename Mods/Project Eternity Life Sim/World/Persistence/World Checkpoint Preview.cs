@@ -101,8 +101,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The playtests and bookmarks before and after the restore, read from both map settings files.
         void AddSettingsLines(List<string> ListResult)
         {
-            WorldSlot Current = WorldSlot.ReadFolder(MapFolder, false);
-            WorldSlot Restored = WorldSlot.ReadFolder(Checkpoint.Folder, false);
+            WorldSlot Current = WorldSlot.ReadFolder(MapFolder);
+            WorldSlot Restored = WorldSlot.ReadFolder(Checkpoint.Folder);
             ListResult.Add("Playtests: " + Current.Playtests.Count + " now, " + Restored.Playtests.Count + " after.");
             ListResult.Add("Camera bookmarks: " + Current.ListBookmarks.Count + " now, " + Restored.ListBookmarks.Count + " after.");
             if (Current.DisplayName != Restored.DisplayName)

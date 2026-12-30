@@ -111,16 +111,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Stream.ToArray();
         }
 
-        // Older saves have no drawing. They get a length of zero, which stands for none.
-        static byte[] AddDrawingLength(byte[] Snapshot)
-        {
-            byte[] ArrayWithDrawing = new byte[Snapshot.Length + sizeof(int)];
-            Array.Copy(Snapshot, ArrayWithDrawing, DrawingPosition);
-            Array.Copy(Snapshot, DrawingPosition, ArrayWithDrawing, DrawingPosition + sizeof(int), Snapshot.Length - DrawingPosition);
-            return ArrayWithDrawing;
-        }
-
-        internal void Read(BinaryReader Reader, bool HasDrawings)
+        internal void Read(BinaryReader Reader)
         {
             int Count = Reader.ReadInt32();
             for (int E = 0; E < Count; E++)
@@ -132,11 +123,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     throw new EndOfStreamException();
                 }
-                if (!HasDrawings)
-                {
-                    Snapshot = AddDrawingLength(Snapshot);
-                }
-
                 DicSaved.Add(Id, Snapshot);
             }
         }

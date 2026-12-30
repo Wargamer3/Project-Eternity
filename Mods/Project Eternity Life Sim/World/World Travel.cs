@@ -9,6 +9,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class WorldTravel
     {
         private const float BesideFeet = 5f;
+        // How near the others of its party stand to come along with a character.
+        private const float FellowFeet = 60f;
 
         // The towns within the distance of the character, by their record in the town book. Empty when the character is not in the world.
         public static List<TownRecord> GetTownsWithin(PlayerCharacter Traveler, int MaxDistanceFeet)
@@ -33,12 +35,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListTown;
         }
 
-        public static void TravelTo(NavMapGameManager Manager, PlayerCharacter Traveler, TownRecord DestinationTown)
+        // The members of the character's party near enough to come along.
+        public static List<PlayerCharacter> GetFellowTravelers(NavMapGameManager Manager, PlayerCharacter Traveler)
         {
-            Vector3 Feet;
-            MapInfo DestinationChunk = ArenaGround.GetChunkAt(new Vector2(DestinationTown.X, DestinationTown.Z), out Feet);
-            TravelTo(Manager, Traveler, DestinationChunk, Feet);
-            Traveler.Logs.AddLog("Teleported to " + DestinationTown.Name + ".");
+            List<PlayerCharacter> ListFellow = new List<PlayerCharacter>();
+            foreach (PartyMember ActiveMember in Manager.Home.Party.Roster)
+            {
+                PlayerCharacter Body = ActiveMember.Body;
+                bool CanCome = Body != null && Body != Traveler && !Body.Combat.Dead && Body.Combat.CombatEncounter == null && Body.SharedMapContex.CurrentMapInfo != null;
+                if (CanCome && Vector3.Distance(ArenaGround.GetWorldPosition(Body), ArenaGround.GetWorldPosition(Traveler)) <= PracticeMath.ToUnits(FellowFeet))
+                {
+                    ListFellow.Add(Body);
+                }
+            }
+
+            return ListFellow;
+        }
+
+        // Stands the characters beside the arrival, one after the other.
+        public static void BringAlong(MapInfo DestinationChunk, Vector3 Feet, List<PlayerCharacter> ListFellow)
+        {
+            float Offset = PracticeMath.ToUnits(BesideFeet);
+            foreach (PlayerCharacter Fellow in ListFellow)
+            {
+                PlaceTraveler(DestinationChunk, Fellow, Feet - new Vector3(Offset, 0f, 0f));
+                Offset += PracticeMath.ToUnits(BesideFeet);
+            }
         }
 
         // WorldPoint is where the character arrives, its height last.

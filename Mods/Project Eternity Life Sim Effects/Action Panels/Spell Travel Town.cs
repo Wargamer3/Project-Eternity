@@ -24,7 +24,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (SpellToCast.CanCast() && SpellToCast.CanBeginCasting())
             {
-                if (SpellToCast.GetHoursToCast() > 0d)
+                if (SpellToCast.GetTravelHours(DestinationTown) > 0d)
                 {
                     SpellToCast.SpellUser.TimedActivity.Begin(new SpellTravelActivity(MapManager, SpellToCast, DestinationTown));
                 }
@@ -60,7 +60,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override string ToString()
         {
-            return DestinationTown.Name;
+            double Hours = SpellToCast.GetTravelHours(DestinationTown);
+            if (Hours <= 0d)
+            {
+                return DestinationTown.Name;
+            }
+
+            return DestinationTown.Name + "    " + WorldTimeText.GetText(Hours);
         }
 
         public override void Draw(CustomSpriteBatch g)

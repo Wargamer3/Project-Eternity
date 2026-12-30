@@ -304,7 +304,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return BulkUnits;
         }
 
-        private static long GetBulkUnits(string Bulk)
+        // 1 for something light, 10 for each Bulk.
+        public static long GetBulkUnits(string Bulk)
         {
             if (string.IsNullOrWhiteSpace(Bulk))
             {
@@ -557,6 +558,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ToggledCopy.IsLit = true;
             ToggledCopy.RefreshCapabilityNames();
             return ToggledCopy;
+        }
+
+        // Puts out everything it carries that burns, as a gust on its torch.
+        public void SnuffFires()
+        {
+            foreach (ItemInfo CarriedStack in new List<ItemInfo>(DicCarriedItem.Values))
+            {
+                if (CarriedStack.OwnedItem.IsLit && CarriedStack.OwnedItem.GetLight().BurnsOut())
+                {
+                    ToggleLight(CarriedStack.OwnedItem);
+                }
+            }
+        }
+
+        // Lights the brightest thing it carries that burns, as a torch or a lantern, unless one burns already.
+        public void LightOneFire()
+        {
+            Item BrightestLight = null;
+            foreach (ItemInfo CarriedStack in DicCarriedItem.Values)
+            {
+                Item CarriedItem = CarriedStack.OwnedItem;
+                ItemLight CarriedLight = CarriedItem.GetLight();
+                if (!CarriedLight.BurnsOut())
+                {
+                    continue;
+                }
+
+                if (CarriedItem.IsLit)
+                {
+                    return;
+                }
+
+                if (CanToggleLight(CarriedItem) && (BrightestLight == null || CarriedLight.BrightRadiusFeet > BrightestLight.GetLight().BrightRadiusFeet))
+                {
+                    BrightestLight = CarriedItem;
+                }
+            }
+
+            if (BrightestLight != null)
+            {
+                ToggleLight(BrightestLight);
+            }
         }
 
         // The lit copies burn for the hours that passed. A light that burns out goes out, and an item used up by its light, such as a torch, is gone.

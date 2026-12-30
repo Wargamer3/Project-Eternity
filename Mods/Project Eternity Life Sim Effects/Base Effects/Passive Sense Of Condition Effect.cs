@@ -45,7 +45,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.BattleContext.Self.Combat.ListPassiveSense.Add(new ActiveSpellSense(_RangeFeet, _IsPrecise, "", "", "", "", false, _ConditionNames));
+            Params.BattleContext.Self.Combat.ListPassiveSense.Add(new ActiveSpellSense(_RangeFeet, _IsPrecise, "", "", "", "", false, _ConditionNames, false));
             return "Senses " + _ConditionNames + " " + _RangeFeet + " feet";
         }
 

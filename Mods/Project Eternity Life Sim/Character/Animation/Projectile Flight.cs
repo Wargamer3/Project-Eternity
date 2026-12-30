@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Graphics;
 
@@ -21,6 +22,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float MissAside = .5f * PracticeMath.UnitsPerMeter;
         // A weapon that will come back falls to the ground this far behind the target it missed.
         private const float MissedWeaponReach = 1.5f * PracticeMath.UnitsPerMeter;
+
+        private static readonly List<string> ListWeaponHand = new List<string> { "RightHand" };
 
         public readonly Weapon StrikeWeapon;
         public readonly StrikeProjectile Projectile;
@@ -154,10 +157,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             // It makes whole turns, so it arrives point first.
-            float Turns = MathF.Round(Projectile.TurnsPerSecond * Duration);
+            float Turns = MathF.Round(Projectile.GetTurnsPerSecond(Resources) * Duration);
             Vector3 Center = Head - Heading * (Length * BackShare);
-            Matrix World = Projectile.GetModelMatrix(Resources, Shooter.Animation.BodyScale) * Matrix.CreateRotationX(-MathHelper.TwoPi * Turns * Share)
-                * Matrix.CreateWorld(Center, Heading, Side);
+            Matrix World = Projectile.GetModelMatrix(Resources, Shooter.Animation.BodyScale) * Projectile.GetSpin(Resources, Turns * Share) * Matrix.CreateWorld(Center, Heading, Side);
             Projectile.Visual.DrawAt(Resources, View, Projection, World, Light);
             LastAbsolute = WorldAnchor.Absolute(Head);
         }
@@ -214,12 +216,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return WorldAnchor.Render(PreviousFlight.LastAbsolute);
             }
 
-            if (RangedStrikeMotion.IsHanging(StrikeWeapon) && Shooter.Animation.GetHangingWeapon(StrikeWeapon).IsShowing(Shooter.Animation.GetHeldVisual(StrikeWeapon)))
+            if (StrikeWeapon.HangsFromHand() && Shooter.Animation.GetHangingWeapon(StrikeWeapon).IsShowing(Shooter.Animation.GetHeldVisual(StrikeWeapon)))
             {
                 return Shooter.Animation.GetHangingWeapon(StrikeWeapon).GetWeight();
             }
 
-            if (RangedStrikeMotion.IsOnBack(StrikeWeapon))
+            if (StrikeWeapon.GetShownVisual() != null && StrikeWeapon.GetShownVisual().IsOnBack())
             {
                 return Shooter.Animation.GetBonePosition("Head") + Vector3.Up * OverHead;
             }
@@ -255,7 +257,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Shooter.Animation.GetBonePosition("LeftHand");
             }
 
-            return Shooter.Animation.GetBonePosition("RightHand");
+            return Shooter.Animation.GetBonePosition(Shooter.Animation.GetHandNames(ListWeaponHand)[0]);
         }
 
         private static Vector3 GetChest(PlayerCharacter Body)

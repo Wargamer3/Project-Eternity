@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -21,6 +22,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // The ribbon routes the proxy left its dirt road tiles out for.
             public Vector2[][] Routes;
             public IList<BuildingItem> Buildings;
+            public List<FurnitureItem> ListStreetLamp;
             public readonly List<string> Awaiting;
             public readonly List<ModelDraw> Models;
             public VertexBuffer Vertices;
@@ -30,19 +32,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public VertexBuffer MergedVertices;
             public IndexBuffer MergedIndices;
             public int MergedTriangles;
-            // The opaque surfaces of the models' detail levels, every level of every group, merged the same way. DetailIndices holds the
-            // level each group shows, one group after another, copied from ArrayDetailIndices when a group changes level.
+            // The opaque surfaces of the models' detail levels, merged the same way: the levels the structure can show from where the player
+            // stands. DetailIndices holds the level each group shows, one group after another, copied from ArrayDetailIndices when a group
+            // changes level.
             public VertexBuffer DetailVertices;
             public DynamicIndexBuffer DetailIndices;
             public int[] ArrayDetailIndices;
-            public int[] ArrayShownIndices;
             public int DetailTriangles;
             public readonly List<DetailPiece> ListDetailPieces;
             // The simplest level of every group, which casts the shadows of a city seen whole. It never changes, unlike what DetailIndices holds.
             public IndexBuffer SimplestIndices;
             public int SimplestTriangles;
-            // Set once the proxy's models have all loaded, until the merge of its detail surfaces starts.
+            // Set once the proxy's models have all loaded, or when it must show a level its merge left out, until the merge of its detail surfaces
+            // starts.
             public bool DetailPending;
+            // How many of the finest levels the merge left out.
+            public int LevelsLeftOut;
             // Set once a newer proxy replaces this one, so a merge that finishes later is dropped.
             public bool Disposed;
 
@@ -67,11 +72,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     MergedIndices.Dispose();
                 }
 
+                DisposeDetail();
+            }
+
+            public void DisposeDetail()
+            {
                 if (DetailVertices != null)
                 {
                     DetailVertices.Dispose();
                     DetailIndices.Dispose();
                     SimplestIndices.Dispose();
+                    DetailVertices = null;
                 }
             }
         }
@@ -79,14 +90,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The opaque surfaces of a proxy's models with detail levels, merged off the render thread for PublishDetailSurface.
         sealed class DetailSurface
         {
+            public readonly int LevelsLeftOut;
             public TownMergedVertex[] ArrayVertices;
             public int[] ArrayIndices;
             public readonly List<DetailPiece> ListPieces;
             // The models whose opaque detail surfaces the merge holds.
             public readonly List<ModelDraw> ListMergedParts;
 
-            public DetailSurface()
+            public DetailSurface(int LevelsLeftOut)
             {
+                this.LevelsLeftOut = LevelsLeftOut;
                 ListPieces = new List<DetailPiece>();
                 ListMergedParts = new List<ModelDraw>();
             }
@@ -94,6 +107,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // One group of detail levels in a proxy's merged detail mesh: where each of its levels' indices lie in ArrayDetailIndices, and
         // the level the proxy's DetailIndices holds for it.
+        // Where a view looks from, and how much its projection enlarges what it shows.
+        readonly struct DetailView
+        {
+            public readonly Vector3 Eye;
+            public readonly float Zoom;
+
+            public DetailView(Vector3 Eye, float Zoom)
+            {
+                this.Eye = Eye;
+                this.Zoom = Zoom;
+            }
+        }
+
         sealed class DetailPiece
         {
             public readonly SurfaceGroup Group;
@@ -102,11 +128,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public readonly Vector3 Center;
             public readonly int[] ArrayLevelStart;
             public readonly int[] ArrayLevelCount;
+            // The finest level the merge holds. A group always keeps its last one.
+            public readonly int FirstHeldLevel;
             // -1 when the group is hidden, -2 before the proxy first shows it.
             public int ShownLevel;
 
-            public DetailPiece(SurfaceGroup Group, float WorldSize, Vector3 Center)
+            public DetailPiece(SurfaceGroup Group, float WorldSize, Vector3 Center, int LevelsLeftOut)
             {
+                FirstHeldLevel = Math.Min(LevelsLeftOut, Group.ArrayLevels.Length - 1);
                 this.Group = Group;
                 this.WorldSize = WorldSize;
                 this.Center = Center;
@@ -119,6 +148,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static readonly Dictionary<Structure, Proxy> Cache;
         static readonly HashSet<Structure> Broken;
         static readonly List<Structure> Nearby;
+        // What the water reflects at most. The cliffs of one chunk alone can take fifty thousand triangles.
+        const int MostMirroredTriangles = 131072;
+        const int MostMirroredStructures = 32;
         // The structures Draw drew in the latest frame, for DrawFarDepth.
         static readonly List<Structure> ListHorizonStructure;
         // Writes depth without color.
@@ -131,6 +163,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // proxy it is for.
         static Task<DetailSurface> DetailJob;
         static Proxy DetailJobProxy;
+        // The finished merge being sent to the graphics card, a part each frame, and how much of it is there.
+        static DetailSurface SentSurface;
+        static VertexBuffer SentVertices;
+        static int SentVertexCount;
+        const int VerticesSentPerFrame = 100000;
+        // What ShowDetailLevels gathers before it goes to a proxy's DetailIndices.
+        static int[] ArrayShownIndices;
+        // The structures in the order CheckDetailLevels goes through them, a few each frame.
+        static readonly List<Structure> ListCheckedStructure;
+        static int CheckedStructure;
+        const int StructuresCheckedPerFrame = 8;
+        // The views that chose the levels in the last frame, one for each player on the screen.
+        static readonly List<DetailView> ListDetailView;
+        // A group off the middle of the screen counts as closer than it is. A merge holds the levels its structure would show this much closer, so the
+        // player can turn around and walk up to it, and gives up those it would not show even at the second share.
+        const float HeldDistanceShare = 0.5f;
+        const float DroppedDistanceShare = 0.35f;
+        const int EveryLevelLeftOut = 8;
         // The town textures by their slice of the towns' texture array, gathered as each model is published. Slice 0 stays null, for white.
         static readonly List<TownTexture> ListSliceTexture = new List<TownTexture>();
         static readonly TownTextureArray AlbedoArray = new TownTextureArray();
@@ -189,6 +239,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public int FirstIndex;
             public int Triangles;
         }
+        // A distant model being read in the background.
+        sealed class ModelRead
+        {
+            public readonly string ModelPath;
+            public readonly Task<ModelMesh> Reading;
+
+            public ModelRead(string ModelPath, Task<ModelMesh> Reading)
+            {
+                this.ModelPath = ModelPath;
+                this.Reading = Reading;
+            }
+        }
         sealed class MaterialRange
         {
             public int Start;
@@ -196,6 +258,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public TownTexture Texture;
             public int AlphaCut;
             public bool Blend;
+            // A picture laid on the ground, such as a path. Its shadow would only show as dark bits beside it.
+            public bool LiesOnGround;
+            // The glass of closed rooms, whose windows shine at night. The alpha of its vertices holds their numbers.
+            public bool IsWindow;
             // How its texture moves. Null for a surface that stays still.
             public GltfUvAnimation Flow;
         }
@@ -203,6 +269,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             public ModelMesh Mesh;
             public Matrix Pose;
+            // What tells its windows from those of another copy of the model.
+            public int HouseNumber;
             public BuildingItem Road;
             public Vector3 Tint;
             // The proxy's merged mesh holds this model's opaque surfaces without detail levels, which its own draws then leave out.
@@ -220,8 +288,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static readonly Dictionary<string, ModelMesh> Models;
         static readonly Dictionary<string, float> DicModelDistances;
         static readonly HashSet<string> RequestedModels;
-        static Task<ModelMesh> ModelJob;
-        static string ModelPath;
+        // How many distant models are read at once while a world opens. In play, one at a time leaves the processor to the game.
+        // A material whose name ends this way is a picture laid on the ground.
+        const string GroundPictureName = " Ground Picture";
+        const int OpeningReads = 8;
+        // How many structures are read from the disk each frame, in play and while a world opens.
+        const int PlayingDiskBuilds = 2;
+        const int OpeningDiskBuilds = int.MaxValue;
+        static readonly TaskScheduler OpeningScheduler;
+        static readonly List<ModelRead> ListModelRead;
+        static int LargestDiskBuilds = PlayingDiskBuilds;
         static int ModelRevision;
         // What Draw drew in the latest frame. Only Draw counts: the proxies drawn near the eye are left out.
         public static readonly TownDrawCounts FarCounts;
@@ -242,6 +318,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Models = new Dictionary<string, ModelMesh>(StringComparer.OrdinalIgnoreCase);
             DicModelDistances = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
             RequestedModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            ListModelRead = new List<ModelRead>();
+            ListCheckedStructure = new List<Structure>();
+            ListDetailView = new List<DetailView>();
+            ArrayShownIndices = Array.Empty<int>();
+            OpeningScheduler = new ConcurrentExclusiveSchedulerPair(TaskScheduler.Default, OpeningReads).ConcurrentScheduler;
         }
 
 
@@ -273,9 +354,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Nearby.Clear();
             // In-flight imports only return CPU arrays; discarding the task here
             // cannot leave GPU resources attached to the previous world.
-            ModelJob = null;
+            ListModelRead.Clear();
             DetailJob = null;
             DetailJobProxy = null;
+            DropSentSurface();
+            ListCheckedStructure.Clear();
+            ListDetailView.Clear();
             if (Effect != null)
             {
                 Effect.Dispose();
@@ -320,6 +404,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void Prepare(NavMapGameManager World)
         {
+            LargestDiskBuilds = PlayingDiskBuilds;
+            PrepareFrame(World);
+            StartNearestRead();
+            UpdateDetailSurfaces();
+            ListDetailView.Clear();
+        }
+
+        static void PrepareFrame(NavMapGameManager World)
+        {
             DiskBuilds = 0;
             PublishModels();
             Nearby.Clear();
@@ -332,7 +425,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Reads in the background the models of every structure, so the far towns don't fill in before the player's eyes. Called each frame until it says they are all there.
         public static bool PrepareWorld(GraphicsDevice Device, NavMapGameManager World)
         {
-            Prepare(World);
+            LargestDiskBuilds = OpeningDiskBuilds;
+            PrepareFrame(World);
             bool IsReady = true;
             foreach (Structure TownStructure in WorldStream.Structures.Structures)
             {
@@ -348,6 +442,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            StartEveryRead();
             return IsReady;
         }
 
@@ -370,6 +465,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListHorizonStructure.Clear();
             CountingFar = true;
             ChoosingLevels = true;
+            ListDetailView.Add(new DetailView(Matrix.Invert(View).Translation, Math.Abs(Projection.M22)));
             foreach (Structure TownStructure in WorldStream.Structures.Structures)
             {
                 if (!TownStructure.Alive || (Visibility != null && !Visibility.ShowsProxy(TownStructure)))
@@ -494,6 +590,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
             Device.RasterizerState = RasterizerState.CullNone;
+            if (CliffEdit.IsWall(House))
+            {
+                // The back of a wall is against the ground. The grass over its edge is only drawn nearby, so from behind the rock would show.
+                Device.RasterizerState = RasterizerState.CullClockwise;
+                if (WaterReflection.Rendering)
+                {
+                    // The mirror of the water turns every face over.
+                    Device.RasterizerState = RasterizerState.CullCounterClockwise;
+                }
+            }
+
             Matrix World = Matrix.CreateTranslation(Shift);
             if (CountingFar)
             {
@@ -506,18 +613,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CountFullDetail(Mesh.MergedTriangles);
             }
 
-            PublishDetailSurface();
-            if (Mesh.DetailPending && DetailJob == null)
+            if (Mesh.DetailVertices != null && ShowDetailLevels(Mesh, World, View, Projection))
             {
-                Mesh.DetailPending = false;
-                DetailJobProxy = Mesh;
-                List<ModelDraw> ListParts = Mesh.Models;
-                DetailJob = Task.Run(() => MergeDetailSurface(ListParts));
-            }
-
-            if (Mesh.DetailVertices != null)
-            {
-                ShowDetailLevels(Mesh, World, View, Projection);
                 if (Mesh.DetailTriangles > 0)
                 {
                     DrawMergedSurface(Device, Mesh.DetailVertices, Mesh.DetailIndices, Mesh.DetailTriangles, World);
@@ -620,6 +717,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             Device.BlendState = BlendState.Opaque;
                         }
                         SetSurfaceMaterial(Vector3.One, Albedo, SurfaceMaterial.AlphaCut);
+                        if (SurfaceMaterial.IsWindow)
+                        {
+                            Effect.Parameters["HouseNumber"].SetValue(Convert.ToSingle(Part.HouseNumber));
+                        }
                         Effect.CurrentTechnique.Passes[0].Apply();
                         Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, SurfaceMaterial.Start, SurfaceMaterial.Count);
                         if (Group.Detail == null)
@@ -671,9 +772,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["Ambient"].SetValue(SkyDraw.SkyAmbient);
             Effect.Parameters["TowardSun"].SetValue(SkyDraw.KeyDirection);
             Effect.Parameters["SunColor"].SetValue(SkyDraw.KeyColor);
+            Effect.Parameters["LitWindowRanks"].SetValue(WindowPanes.LitRankCount);
             Effect.Parameters["TowardFill"].SetValue(SkyDraw.FillDirection);
             Effect.Parameters["FillColor"].SetValue(SkyDraw.FillColor);
+            Effect.Parameters["GroundShare"].SetValue(SkyDraw.GroundShare);
             LifeSimRenderResources.Get(Device).Shadows.Apply(Effect);
+            LampGlow.Apply(Effect);
         }
 
         // Moving water lets what is behind it show through, so it is drawn once everything solid is there.
@@ -741,31 +845,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["UvShift"].SetValue(Vector2.Zero);
             Effect.Parameters["Albedo"].SetValue(Albedo);
             Effect.Parameters["AlphaCut"].SetValue(AlphaCut / 255f);
+            Effect.Parameters["HouseNumber"].SetValue(-1f);
         }
 
         public static void DrawReflection(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Eye, float Reach)
         {
             int Count = 0, Triangles = 0;
             BoundingFrustum Sight = new BoundingFrustum(View * Projection);
+            List<MirroredStructure> ListMirroredStructure = new List<MirroredStructure>();
             foreach (Structure NearbyStructure in Nearby)
             {
-                if (!NearbyStructure.Alive || Vector3.DistanceSquared(ChunkOrigin.Near(NearbyStructure.OriginX, NearbyStructure.OriginY), Eye) > Reach * Reach)
+                if (!NearbyStructure.Alive)
                 {
                     continue;
                 }
         
+                Proxy NearbyMesh = Get(Device, NearbyStructure);
+                if (NearbyMesh == null)
+                {
+                    continue;
+                }
+        
+                Vector3 NearbyShift = ChunkOrigin.Near(NearbyStructure.OriginX, NearbyStructure.OriginY);
+                BoundingBox Box = new BoundingBox(NearbyMesh.Bounds.Min + NearbyShift, NearbyMesh.Bounds.Max + NearbyShift);
+                float EyeDistance = Vector3.DistanceSquared(Vector3.Clamp(Eye, Box.Min, Box.Max), Eye);
+                if (EyeDistance <= Reach * Reach && Sight.Intersects(Box))
+                {
+                    ListMirroredStructure.Add(new MirroredStructure(NearbyStructure, EyeDistance));
+                }
+            }
+
+            // Only some of the structures are drawn. One left out would show what it hides, upside down in the water.
+            ListMirroredStructure.Sort(MirroredStructure.CompareOrder);
+            foreach (MirroredStructure Reflected in ListMirroredStructure)
+            {
+                Structure NearbyStructure = Reflected.Placed;
                 Proxy Mesh = Get(Device, NearbyStructure);
-                if (Mesh == null)
-                {
-                    continue;
-                }
-        
                 Vector3 Shift = ChunkOrigin.Near(NearbyStructure.OriginX, NearbyStructure.OriginY);
-                if (!Sight.Intersects(new BoundingBox(Mesh.Bounds.Min + Shift, Mesh.Bounds.Max + Shift)))
-                {
-                    continue;
-                }
-        
                 int Cost = 0;
                 if (Mesh.Vertices != null)
                 {
@@ -793,7 +909,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
 
-                if (Triangles + Cost > 32768)
+                if (Triangles + Cost > MostMirroredTriangles)
                 {
                     continue;
                 }
@@ -801,7 +917,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DrawSolidSurfaces(Device, NearbyStructure, View, Projection, SkyDraw.FogStart, SkyDraw.FogSpan, SkyDraw.FogColor);
                 DrawFlowingSurfaces(Device, NearbyStructure, View, Projection, SkyDraw.FogStart, SkyDraw.FogSpan, SkyDraw.FogColor);
                 Triangles += Cost;
-                if (++Count >= 32)
+                if (++Count >= MostMirroredStructures)
                 {
                     break;
                 }
@@ -809,8 +925,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Draws the structures that cast in a shadow map. WholeWorld: all of them, where the camera can stand far from the loaded ones.
-        // Simplest: with their simplest detail level, for a map whose texels are too wide to show more.
-        public static void DrawDepth(GraphicsDevice Device, Effect Depth, Matrix View, Matrix Projection, bool WholeWorld, bool Simplest)
+        // Simplest: with their simplest detail level, for a map whose texels are too wide to show more. ThroughGlass: without their glass, which the light of the
+        // sun and the sky goes through.
+        public static void DrawDepth(GraphicsDevice Device, Effect Depth, Matrix View, Matrix Projection, bool WholeWorld, bool Simplest, bool ThroughGlass)
         {
             BoundingFrustum Sight = new BoundingFrustum(View * Projection);
             Device.BlendState = BlendState.Opaque;
@@ -820,7 +937,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     if (TownStructure.Alive)
                     {
-                        DrawProxyDepth(Device, Depth, TownStructure, View, Projection, Sight, Simplest);
+                        DrawProxyDepth(Device, Depth, TownStructure, View, Projection, Sight, Simplest, ThroughGlass);
                     }
                 }
 
@@ -829,9 +946,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (Structure NearbyStructure in Nearby)
             {
-                if (NearbyStructure.Alive && NearbyStructure.PiecesLoaded)
+                if (NearbyStructure.Alive && NearbyStructure.ShowsPieces())
                 {
-                    DrawProxyDepth(Device, Depth, NearbyStructure, View, Projection, Sight, Simplest);
+                    DrawProxyDepth(Device, Depth, NearbyStructure, View, Projection, Sight, Simplest, ThroughGlass);
                 }
             }
         }
@@ -844,7 +961,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.BlendState = DepthOnly;
             foreach (Structure HorizonStructure in ListHorizonStructure)
             {
-                DrawProxyDepth(Device, Depth, HorizonStructure, View, Projection, Sight, false);
+                DrawProxyDepth(Device, Depth, HorizonStructure, View, Projection, Sight, false, false);
             }
 
             Device.BlendState = BlendState.Opaque;
@@ -861,7 +978,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (HorizonStructure != ReplacedStructure)
                 {
-                    DrawProxyDepth(Device, Depth, HorizonStructure, View, Projection, Sight, false);
+                    DrawProxyDepth(Device, Depth, HorizonStructure, View, Projection, Sight, false, false);
                 }
             }
 
@@ -870,7 +987,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (NearbyStructure.Alive && NearbyStructure != ReplacedStructure && !ListHorizonStructure.Contains(NearbyStructure))
                 {
-                    DrawProxyDepth(Device, Depth, NearbyStructure, View, Projection, Sight, false);
+                    DrawProxyDepth(Device, Depth, NearbyStructure, View, Projection, Sight, false, false);
                 }
             }
 
@@ -898,7 +1015,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Draws a structure's proxy in Depth with the blend state already set.
-        static void DrawProxyDepth(GraphicsDevice Device, Effect Depth, Structure House, Matrix View, Matrix Projection, BoundingFrustum Sight, bool Simplest)
+        static void DrawProxyDepth(GraphicsDevice Device, Effect Depth, Structure House, Matrix View, Matrix Projection, BoundingFrustum Sight, bool Simplest,
+            bool ThroughGlass)
         {
             Proxy Mesh = Get(Device, House);
             if (Mesh == null || (Mesh.Vertices == null && Mesh.Models.Count == 0))
@@ -942,9 +1060,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
             }
-            else if (Mesh.DetailVertices != null)
+            else if (Mesh.DetailVertices != null && ShowDetailLevels(Mesh, World, View, Projection))
             {
-                ShowDetailLevels(Mesh, World, View, Projection);
                 if (Mesh.DetailTriangles > 0)
                 {
                     Device.SetVertexBuffer(Mesh.DetailVertices);
@@ -987,13 +1104,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                                 continue;
                             }
 
-                            // A merged mesh drew this group's opaque surfaces, so only its others draw here, one material at a time.
-                            if (IsMergedPart(Part, Group))
+                            // A merged mesh drew this group's opaque surfaces, so only its others draw here, one material at a time. The ones with
+                            // holes wait for DrawCutOutDepth.
+                            bool Merged = IsMergedPart(Part, Group);
+                            if (Merged || !CastsWhole(Part.Mesh, Level, ThroughGlass))
                             {
                                 for (int M = Level.FirstMaterial; M < Level.FirstMaterial + Level.MaterialCount; M++)
                                 {
                                     MaterialRange SurfaceMaterial = Part.Mesh.ListMaterials[M];
-                                    if (!IsMergedMaterial(SurfaceMaterial))
+                                    if (CastsWhole(SurfaceMaterial, ThroughGlass) && (!Merged || !IsMergedMaterial(SurfaceMaterial)))
                                     {
                                         Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, SurfaceMaterial.Start, SurfaceMaterial.Count);
                                     }
@@ -1019,6 +1138,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         }
                     }
 
+                    DrawCutOutDepth(Device, Depth, Part, SurfaceWorld, View, Projection);
                     DrawTurningDepth(Device, Depth, Part, SurfaceWorld * View * Projection);
                 }
                 else
@@ -1026,6 +1146,63 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     DrawBuffer(Device, Depth, Part.Mesh.Vertices);
                 }
             }
+        }
+
+        // Whether the picture's holes show through the surface, which then casts the shadow of what the picture keeps.
+        static bool IsCutOut(MaterialRange SurfaceMaterial)
+        {
+            return SurfaceMaterial.AlphaCut > 0 && !SurfaceMaterial.Blend && SurfaceMaterial.Texture != null;
+        }
+
+        static bool CastsWhole(MaterialRange SurfaceMaterial, bool ThroughGlass)
+        {
+            return !IsCutOut(SurfaceMaterial) && !(ThroughGlass && SurfaceMaterial.Blend);
+        }
+
+        static bool CastsWhole(ModelMesh Mesh, SurfaceLevel Level, bool ThroughGlass)
+        {
+            for (int M = Level.FirstMaterial; M < Level.FirstMaterial + Level.MaterialCount; M++)
+            {
+                if (!CastsWhole(Mesh.ListMaterials[M], ThroughGlass))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        // Draws the still surfaces with holes of the model whose buffers are bound.
+        static void DrawCutOutDepth(GraphicsDevice Device, Effect Depth, ModelDraw Part, Matrix SurfaceWorld, Matrix View, Matrix Projection)
+        {
+            Depth.CurrentTechnique = Depth.Techniques["CutOut"];
+            foreach (SurfaceGroup Group in Part.ListDrawnGroups)
+            {
+                SurfaceLevel Level = Group.GetLevel(SurfaceWorld, View, Projection);
+                if (Level == null || Level.Triangles == 0 || Group.Turning != null)
+                {
+                    continue;
+                }
+
+                for (int M = Level.FirstMaterial; M < Level.FirstMaterial + Level.MaterialCount; M++)
+                {
+                    MaterialRange SurfaceMaterial = Part.Mesh.ListMaterials[M];
+                    if (!IsCutOut(SurfaceMaterial) || SurfaceMaterial.LiesOnGround)
+                    {
+                        continue;
+                    }
+
+                    Depth.Parameters["ColorMap"].SetValue(SurfaceMaterial.Texture.Upload(Device));
+                    Depth.Parameters["AlphaCut"].SetValue(SurfaceMaterial.AlphaCut / 255f);
+                    foreach (EffectPass DepthPass in Depth.CurrentTechnique.Passes)
+                    {
+                        DepthPass.Apply();
+                        Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, SurfaceMaterial.Start, SurfaceMaterial.Count);
+                    }
+                }
+            }
+
+            Depth.CurrentTechnique = Depth.Techniques["Depth"];
         }
 
         // Draws the turning groups of the model whose buffers are bound, each in its own place of the moment.
@@ -1045,6 +1222,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, Group.ArrayLevels[0].FirstIndex, Group.ArrayLevels[0].Triangles);
                 }
             }
+        }
+
+        // In a merged mesh, the alpha of a window holds its rank, which counts the house it belongs to.
+        static Color GetMergedColor(MaterialRange SurfaceMaterial, Color SourceColor, int HouseNumber)
+        {
+            if (SurfaceMaterial.IsWindow)
+            {
+                SourceColor.A = Convert.ToByte(WindowPanes.GetRank(SourceColor.A, HouseNumber));
+            }
+
+            return SourceColor;
         }
 
         // A surface the merged mesh can hold: opaque and without an alpha cut, so the merged draw needs no material state.
@@ -1191,7 +1379,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                                 Vector3 Normal = Vector3.TransformNormal(Source.Normal, NormalPose);
                                 Vector3 Uvw = new Vector3(Source.TextureCoordinate, Slice);
                                 ArrayMergedIndex[SourceIndex] = ListMergedVertex.Count;
-                                ListMergedVertex.Add(new TownMergedVertex(Position, Source.Color, Normal, Uvw));
+                                ListMergedVertex.Add(new TownMergedVertex(Position, GetMergedColor(SurfaceMaterial, Source.Color, Part.HouseNumber), Normal, Uvw));
                             }
 
                             ListMergedIndex.Add(ArrayMergedIndex[SourceIndex]);
@@ -1213,12 +1401,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Made.MergedTriangles = ListMergedIndex.Count / 3;
         }
 
-        // Merges every level of the opaque surfaces of a proxy's models with detail levels into one mesh in the structure's space, and
-        // records where each group's levels lie, so DetailIndices can hold the level each group shows. Runs off the render thread: it
+        // Merges the opaque surfaces of a proxy's models with detail levels into one mesh in the structure's space, all their levels but the finest
+        // ones left out, and records where each group's levels lie, so DetailIndices can hold the level each group shows. Runs off the render thread: it
         // only reads the models, which stay as they are once the proxy is built.
-        static DetailSurface MergeDetailSurface(List<ModelDraw> ListParts)
+        static DetailSurface MergeDetailSurface(List<ModelDraw> ListParts, int LevelsLeftOut)
         {
-            DetailSurface Merged = new DetailSurface();
+            DetailSurface Merged = new DetailSurface(LevelsLeftOut);
             List<TownMergedVertex> ListMergedVertex = new List<TownMergedVertex>();
             List<int> ListMergedIndex = new List<int>();
             foreach (ModelDraw Part in ListParts)
@@ -1244,8 +1432,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     Matrix GroupPose = Group.NodePose * Part.Pose;
-                    DetailPiece Piece = new DetailPiece(Group, Group.Detail.GetWorldSize(GroupPose), Group.Detail.GetWorldCenter(GroupPose));
-                    for (int L = 0; L < Group.ArrayLevels.Length; L++)
+                    DetailPiece Piece = new DetailPiece(Group, Group.Detail.GetWorldSize(GroupPose), Group.Detail.GetWorldCenter(GroupPose), LevelsLeftOut);
+                    for (int L = Piece.FirstHeldLevel; L < Group.ArrayLevels.Length; L++)
                     {
                         SurfaceLevel Level = Group.ArrayLevels[L];
                         Piece.ArrayLevelStart[L] = ListMergedIndex.Count;
@@ -1283,7 +1471,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                                     Vector3 Normal = Vector3.TransformNormal(Source.Normal, NormalPose);
                                     Vector3 Uvw = new Vector3(Source.TextureCoordinate, Slice);
                                     ArrayMergedIndex[SourceIndex] = ListMergedVertex.Count;
-                                    ListMergedVertex.Add(new TownMergedVertex(Position, Source.Color, Normal, Uvw));
+                                    ListMergedVertex.Add(new TownMergedVertex(Position, GetMergedColor(SurfaceMaterial, Source.Color, Part.HouseNumber), Normal, Uvw));
                                 }
 
                                 ListMergedIndex.Add(ArrayMergedIndex[SourceIndex]);
@@ -1302,33 +1490,209 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Merged;
         }
 
-        // Gives a finished merge its buffers in its proxy, unless a newer proxy replaced that one while it ran.
+        // Follows the player, once each frame: sends the last merge to the graphics card, finds the structures that need other levels, and starts the
+        // next merge. The structures nearest to the eye come first.
+        static void UpdateDetailSurfaces()
+        {
+            if (SentSurface != null)
+            {
+                SendDetailSurface();
+                return;
+            }
+
+            if (DetailJob != null)
+            {
+                if (DetailJob.IsCompleted)
+                {
+                    TakeDetailSurface();
+                }
+
+                return;
+            }
+
+            if (ListDetailView.Count == 0)
+            {
+                return;
+            }
+
+            CheckDetailLevels();
+            Proxy NearestProxy = null;
+            Vector3 NearestShift = Vector3.Zero;
+            float NearestDistance = float.MaxValue;
+            foreach (KeyValuePair<Structure, Proxy> ProxyEntry in Cache)
+            {
+                if (ProxyEntry.Value.DetailPending)
+                {
+                    Vector3 Shift = ChunkOrigin.Near(ProxyEntry.Key.OriginX, ProxyEntry.Key.OriginY);
+                    foreach (DetailView PlayerView in ListDetailView)
+                    {
+                        float Distance = Vector3.DistanceSquared(PlayerView.Eye, Shift);
+                        if (Distance < NearestDistance)
+                        {
+                            NearestDistance = Distance;
+                            NearestProxy = ProxyEntry.Value;
+                            NearestShift = Shift;
+                        }
+                    }
+                }
+            }
+
+            if (NearestProxy != null)
+            {
+                StartDetailJob(NearestProxy, GetUnusedLevels(NearestProxy.Models, NearestShift, HeldDistanceShare));
+            }
+        }
+
+        // Goes through a few structures. One that would soon show a level its merge left out is merged again, and so is one that holds levels it is
+        // far from showing.
+        static void CheckDetailLevels()
+        {
+            for (int S = 0; S < StructuresCheckedPerFrame; S++)
+            {
+                if (CheckedStructure >= ListCheckedStructure.Count)
+                {
+                    ListCheckedStructure.Clear();
+                    ListCheckedStructure.AddRange(Cache.Keys);
+                    CheckedStructure = 0;
+                    return;
+                }
+
+                Structure Checked = ListCheckedStructure[CheckedStructure];
+                CheckedStructure++;
+                if (!Cache.TryGetValue(Checked, out Proxy Held) || Held.DetailVertices == null || Held.DetailPending)
+                {
+                    continue;
+                }
+
+                Vector3 Shift = ChunkOrigin.Near(Checked.OriginX, Checked.OriginY);
+                if (GetUnusedLevels(Held.Models, Shift, HeldDistanceShare) < Held.LevelsLeftOut
+                    || GetUnusedLevels(Held.Models, Shift, DroppedDistanceShare) > Held.LevelsLeftOut)
+                {
+                    Held.DetailPending = true;
+                }
+            }
+        }
+
+        // How many of the finest levels no group of the models shows, even when a player comes as close as DistanceShare of their distance.
+        static int GetUnusedLevels(List<ModelDraw> ListParts, Vector3 Shift, float DistanceShare)
+        {
+            int UnusedLevels = EveryLevelLeftOut;
+            foreach (ModelDraw Part in ListParts)
+            {
+                if (Part.Road != null || Part.Mesh.ListMaterials == null)
+                {
+                    continue;
+                }
+
+                foreach (SurfaceGroup Group in Part.Mesh.ListGroups)
+                {
+                    if (Group.Detail == null)
+                    {
+                        continue;
+                    }
+
+                    Matrix GroupPose = Group.NodePose * Part.Pose;
+                    Vector3 GroupCenter = Group.Detail.GetWorldCenter(GroupPose) + Shift;
+                    float WorldSize = Group.Detail.GetWorldSize(GroupPose);
+                    float ScreenHeight = 0f;
+                    foreach (DetailView PlayerView in ListDetailView)
+                    {
+                        float Distance = Math.Max(0.01f, Vector3.Distance(PlayerView.Eye, GroupCenter) * DistanceShare);
+                        ScreenHeight = Math.Max(ScreenHeight, WorldSize * PlayerView.Zoom * 0.5f / Distance);
+                    }
+
+                    int Level = Group.Detail.LevelAtScreenHeight(ScreenHeight);
+                    // A hidden group, or one at its last level, needs none of the others.
+                    if (Level >= 0 && Level < Group.ArrayLevels.Length - 1)
+                    {
+                        UnusedLevels = Math.Min(UnusedLevels, Level);
+                    }
+                }
+
+                if (UnusedLevels == 0)
+                {
+                    break;
+                }
+            }
+
+            return UnusedLevels;
+        }
+
+        static void StartDetailJob(Proxy Made, int LevelsLeftOut)
+        {
+            Made.DetailPending = false;
+            DetailJobProxy = Made;
+            List<ModelDraw> ListParts = Made.Models;
+            DetailJob = Task.Run(() => MergeDetailSurface(ListParts, LevelsLeftOut));
+        }
+
+        // Takes a finished merge, unless a newer proxy replaced its own while it ran.
+        static void TakeDetailSurface()
+        {
+            DetailSurface Merged = DetailJob.Result;
+            DetailJob = null;
+            if (DetailJobProxy.Disposed || Merged.ArrayIndices.Length == 0)
+            {
+                DetailJobProxy = null;
+                return;
+            }
+
+            SentSurface = Merged;
+            SentVertices = new VertexBuffer(DetailJobProxy.Device, TownMergedVertex.Declaration, Merged.ArrayVertices.Length, BufferUsage.WriteOnly);
+            SentVertexCount = 0;
+            SendDetailSurface();
+        }
+
+        // A large structure goes to the graphics card over several frames, so none of them waits for it.
+        static void SendDetailSurface()
+        {
+            if (DetailJobProxy.Disposed)
+            {
+                DropSentSurface();
+                return;
+            }
+
+            int Stride = TownMergedVertex.Declaration.VertexStride;
+            int Count = Math.Min(VerticesSentPerFrame, SentSurface.ArrayVertices.Length - SentVertexCount);
+            SentVertices.SetData(SentVertexCount * Stride, SentSurface.ArrayVertices, SentVertexCount, Count, Stride);
+            SentVertexCount += Count;
+            if (SentVertexCount == SentSurface.ArrayVertices.Length)
+            {
+                PublishDetailSurface();
+            }
+        }
+
+        static void DropSentSurface()
+        {
+            if (SentVertices != null)
+            {
+                SentVertices.Dispose();
+                SentVertices = null;
+            }
+
+            SentSurface = null;
+            DetailJobProxy = null;
+        }
+
+        // Gives the merge that is now on the graphics card to its proxy, in place of the one it had.
         static void PublishDetailSurface()
         {
-            if (DetailJob == null || !DetailJob.IsCompleted)
-            {
-                return;
-            }
-
-            DetailSurface Merged = DetailJob.Result;
+            DetailSurface Merged = SentSurface;
             Proxy Made = DetailJobProxy;
-            DetailJob = null;
+            Made.DisposeDetail();
+            Made.DetailVertices = SentVertices;
+            SentSurface = null;
+            SentVertices = null;
             DetailJobProxy = null;
-            if (Made.Disposed || Merged.ArrayIndices.Length == 0)
-            {
-                return;
-            }
-
             foreach (ModelDraw MergedPart in Merged.ListMergedParts)
             {
                 MergedPart.DetailMerged = true;
             }
 
+            Made.LevelsLeftOut = Merged.LevelsLeftOut;
+            Made.ListDetailPieces.Clear();
             Made.ListDetailPieces.AddRange(Merged.ListPieces);
-            Made.DetailVertices = new VertexBuffer(Made.Device, TownMergedVertex.Declaration, Merged.ArrayVertices.Length, BufferUsage.WriteOnly);
-            Made.DetailVertices.SetData(Merged.ArrayVertices);
             Made.ArrayDetailIndices = Merged.ArrayIndices;
-            Made.ArrayShownIndices = new int[Merged.ArrayIndices.Length];
             Made.DetailIndices = new DynamicIndexBuffer(Made.Device, IndexElementSize.ThirtyTwoBits, Merged.ArrayIndices.Length, BufferUsage.WriteOnly);
             List<int> ListSimplestIndex = new List<int>();
             foreach (DetailPiece Piece in Merged.ListPieces)
@@ -1344,20 +1708,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CollectDrawnGroups(Made);
         }
 
+        // The models draw their own levels again until the next merge.
+        static void DropDetailSurface(Proxy Held)
+        {
+            Held.DisposeDetail();
+            Held.ListDetailPieces.Clear();
+            Held.DetailTriangles = 0;
+            Held.SimplestTriangles = 0;
+            Held.DetailPending = true;
+            foreach (ModelDraw Part in Held.Models)
+            {
+                Part.DetailMerged = false;
+            }
+
+            CollectDrawnGroups(Held);
+        }
+
         // Picks the level each detail group shows at this view, as its own draws would, and copies those levels into DetailIndices when
         // one has changed. Only the main view picks them once they are set: the reflection and the shadows see the structure from
-        // elsewhere, and picking again for them would copy the levels back and forth every frame.
-        static void ShowDetailLevels(Proxy Mesh, Matrix World, Matrix View, Matrix Projection)
+        // elsewhere, and picking again for them would copy the levels back and forth every frame. Returns false when the main view shows a level
+        // the merge left out: the models then draw themselves.
+        static bool ShowDetailLevels(Proxy Mesh, Matrix World, Matrix View, Matrix Projection)
         {
             if (!ChoosingLevels && Mesh.ListDetailPieces[0].ShownLevel != -2)
             {
-                return;
+                return true;
             }
 
             bool Changed = false;
             foreach (DetailPiece Piece in Mesh.ListDetailPieces)
             {
                 int Level = Piece.Group.Detail.Level(Piece.WorldSize, Piece.Center + World.Translation, View, Projection);
+                if (Level >= 0 && Level < Piece.FirstHeldLevel)
+                {
+                    if (ChoosingLevels)
+                    {
+                        DropDetailSurface(Mesh);
+                        return false;
+                    }
+
+                    Level = Piece.FirstHeldLevel;
+                }
+
                 if (Level != Piece.ShownLevel)
                 {
                     Piece.ShownLevel = Level;
@@ -1367,7 +1759,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (!Changed)
             {
-                return;
+                return true;
+            }
+
+            if (ArrayShownIndices.Length < Mesh.ArrayDetailIndices.Length)
+            {
+                ArrayShownIndices = new int[Mesh.ArrayDetailIndices.Length];
             }
 
             int Count = 0;
@@ -1379,15 +1776,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 int LevelCount = Piece.ArrayLevelCount[Piece.ShownLevel];
-                Array.Copy(Mesh.ArrayDetailIndices, Piece.ArrayLevelStart[Piece.ShownLevel], Mesh.ArrayShownIndices, Count, LevelCount);
+                Array.Copy(Mesh.ArrayDetailIndices, Piece.ArrayLevelStart[Piece.ShownLevel], ArrayShownIndices, Count, LevelCount);
                 Count += LevelCount;
             }
 
             Mesh.DetailTriangles = Count / 3;
             if (Count > 0)
             {
-                Mesh.DetailIndices.SetData(Mesh.ArrayShownIndices, 0, Count, SetDataOptions.Discard);
+                Mesh.DetailIndices.SetData(ArrayShownIndices, 0, Count, SetDataOptions.Discard);
             }
+
+            return true;
         }
 
         // Draws one of the proxy's merged meshes, placed by World, with every texture read from the towns' texture array.
@@ -1419,20 +1818,52 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // What shows of a loaded structure from afar and casts its shadow: its walls and floors, and a dungeon's entrance, which is as large as
-        // a building although it is a piece of furniture. The rest of the furniture is indoors.
-        static List<BuildingItem> GetSeenPieces(Structure House)
+        // What shows of a structure from afar and casts its shadow: its walls and floors, a dungeon's entrance, which is as large as
+        // a building although it is a piece of furniture, and its street lamps. The rest of the furniture is indoors.
+        static List<BuildingItem> GetSeenPieces(List<BuildingItem> ListBuilding, List<FurnitureItem> ListFurniture)
         {
-            List<BuildingItem> ListSeenPiece = new List<BuildingItem>(House.Buildings);
-            foreach (FurnitureItem Furnishing in House.Furniture)
+            List<BuildingItem> ListSeenPiece = new List<BuildingItem>(ListBuilding);
+            foreach (FurnitureItem Furnishing in ListFurniture)
             {
-                if (Furnishing.Interaction == "Dungeon Gate")
+                if (Furnishing.Interaction == "Dungeon Gate" || IsStreetLamp(Furnishing))
                 {
                     ListSeenPiece.Add(CreateStandIn(Furnishing));
                 }
             }
 
             return ListSeenPiece;
+        }
+
+        // A lamp that only burns at night stands outdoors.
+        internal static bool IsStreetLamp(FurnitureItem Furnishing)
+        {
+            return Furnishing.LightSchedule == FurnitureItem.LampSchedules.Night && !string.IsNullOrEmpty(Furnishing.Model) && LampGlow.IsLamp(Furnishing);
+        }
+
+        static List<FurnitureItem> GetStreetLamps(List<FurnitureItem> ListFurniture)
+        {
+            List<FurnitureItem> ListStreetLamp = new List<FurnitureItem>();
+            foreach (FurnitureItem Furnishing in ListFurniture)
+            {
+                if (IsStreetLamp(Furnishing))
+                {
+                    ListStreetLamp.Add(Furnishing);
+                }
+            }
+
+            return ListStreetLamp;
+        }
+
+        // The street lamps of every building, loaded or not, with where the building stands.
+        internal static void CopyStreetLamps(List<PieceGroup> ListGroup)
+        {
+            foreach (KeyValuePair<Structure, Proxy> HeldEntry in Cache)
+            {
+                if (HeldEntry.Value.ListStreetLamp.Count > 0 && HeldEntry.Key.Alive)
+                {
+                    ListGroup.Add(new PieceGroup(HeldEntry.Value.ListStreetLamp, null, ChunkOrigin.Near(HeldEntry.Key.OriginX, HeldEntry.Key.OriginY)));
+                }
+            }
         }
 
         // A building piece that looks like the furniture, for the proxy alone.
@@ -1448,6 +1879,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return StandIn;
         }
 
+        // Whether models a proxy waits for are read. While a world opens, nobody sees it, so it is built again only once they all are.
+        static bool HasNewModel(List<string> ListAwaiting)
+        {
+            int ReadCount = 0;
+            foreach (string AwaitedPath in ListAwaiting)
+            {
+                if (Models.ContainsKey(AwaitedPath))
+                {
+                    ReadCount++;
+                }
+            }
+
+            if (LargestDiskBuilds == OpeningDiskBuilds)
+            {
+                return ReadCount > 0 && ReadCount == ListAwaiting.Count;
+            }
+
+            return ReadCount > 0;
+        }
+
         static Proxy Get(GraphicsDevice Device, Structure House)
         {
             if (House == null || !House.Alive || Broken.Contains(House))
@@ -1460,12 +1911,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 bool Changed = Held.Routes != RoadRibbon.Routes;
                 if (Held.ModelRevision != ModelRevision)
                 {
-                    foreach (string PendingModelPath in Held.Awaiting)
-                    {
-                        Changed |= Models.ContainsKey(PendingModelPath);
-                    }
+                    Changed |= HasNewModel(Held.Awaiting);
                 }
-        
+
                 Held.ModelRevision = ModelRevision;
                 if (!Changed)
                 {
@@ -1474,22 +1922,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             bool ReadDisk = !House.PiecesLoaded && (Held == null || Held.Revision != House.Revision);
-            if (ReadDisk && DiskBuilds >= 2)
+            if (ReadDisk && DiskBuilds >= LargestDiskBuilds)
             {
                 return Held;
             }
         
             try
             {
-                IList<BuildingItem> ListBuildings = GetSeenPieces(House);
+                IList<BuildingItem> ListBuildings = GetSeenPieces(House.Buildings, House.Furniture);
+                List<FurnitureItem> ListStreetLamp = GetStreetLamps(House.Furniture);
                 if (ReadDisk)
                 {
                     DiskBuilds++;
-                    ListBuildings = StructureFile.ReadProxyBuildings(WorldStream.Slot, House.Id);
+                    StructureFile.ReadProxyPieces(WorldStream.Slot, House.Id, out List<BuildingItem> ListSavedBuilding, out List<FurnitureItem> ListSavedFurniture);
+                    ListBuildings = GetSeenPieces(ListSavedBuilding, ListSavedFurniture);
+                    ListStreetLamp = GetStreetLamps(ListSavedFurniture);
                 }
                 else if (!House.PiecesLoaded)
                 {
                     ListBuildings = Held.Buildings;
+                    ListStreetLamp = Held.ListStreetLamp;
                 }
         
                 List<VertexPositionColorNormalTexture> ListPoints = new List<VertexPositionColorNormalTexture>();
@@ -1502,8 +1954,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    // The road ribbon already draws the town roads far away, so their dirt tiles would only zigzag over it.
-                    if (RoadTile.IsDirtStrip(BuildingPiece) && RoadRibbon.IsOnRoute(House.Origin + new Vector2(BuildingPiece.Position.X, BuildingPiece.Position.Y)))
+                    // The road ribbon already draws the town roads far away, so their tiles would only zigzag over it.
+                    if (RoadTile.IsStrip(BuildingPiece) && RoadRibbon.IsOnRoute(House.Origin + new Vector2(BuildingPiece.Position.X, BuildingPiece.Position.Y)))
                     {
                         continue;
                     }
@@ -1524,6 +1976,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         }
                     if (Model(Device, BuildingPiece, Tint, out ModelDraw Draw))
                     {
+                        Draw.HouseNumber = WindowPanes.GetHouseNumber(House, BuildingPiece);
                         ListDraws.Add(Draw);
                     }
                     else
@@ -1540,7 +1993,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
         
                 Proxy Made = new Proxy
-                { Revision = House.Revision, ModelRevision = ModelRevision, Routes = RoadRibbon.Routes, Buildings = ListBuildings, Device = Device };
+                { Revision = House.Revision, ModelRevision = ModelRevision, Routes = RoadRibbon.Routes, Buildings = ListBuildings, ListStreetLamp = ListStreetLamp, Device = Device };
                 Made.Awaiting.AddRange(ListAwaiting);
                 if (ListPoints.Count > 0 || ListDraws.Count > 0)
                 {
@@ -1595,67 +2048,96 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static void PublishModels()
         {
-            if (ModelJob != null && ModelJob.IsCompleted)
+            for (int R = ListModelRead.Count - 1; R >= 0; R--)
             {
-                if (ModelJob.IsCompletedSuccessfully)
+                ModelRead FinishedRead = ListModelRead[R];
+                if (!FinishedRead.Reading.IsCompleted)
                 {
-                    Models[ModelPath] = ModelJob.Result;
-                    AddSliceTextures(ModelJob.Result);
+                    continue;
+                }
+
+                if (FinishedRead.Reading.IsCompletedSuccessfully)
+                {
+                    Models[FinishedRead.ModelPath] = FinishedRead.Reading.Result;
+                    AddSliceTextures(FinishedRead.Reading.Result);
                 }
                 else
                 {
-                    Models[ModelPath] = null;
-                    Trace.TraceError("Distant mesh import " + ModelPath + ": " + ModelJob.Exception);
+                    Models[FinishedRead.ModelPath] = null;
+                    Trace.TraceError("Distant mesh import " + FinishedRead.ModelPath + ": " + FinishedRead.Reading.Exception);
                 }
-        
-                ModelJob = null;
+
+                ListModelRead.RemoveAt(R);
                 ModelRevision++;
             }
-        
-            if (ModelJob != null || DicModelDistances.Count == 0)
+        }
+
+        // Reads the nearest model asked for, once the one before it is read.
+        static void StartNearestRead()
+        {
+            if (ListModelRead.Count > 0 || DicModelDistances.Count == 0)
             {
                 return;
             }
-        
-            ModelPath = null;
+
+            string NearestPath = null;
             float Nearest = float.MaxValue;
             foreach (KeyValuePair<string, float> PendingModel in DicModelDistances)
             {
-                if (ModelPath == null || PendingModel.Value < Nearest)
+                if (NearestPath == null || PendingModel.Value < Nearest)
                 {
                     Nearest = PendingModel.Value;
-                    ModelPath = PendingModel.Key;
+                    NearestPath = PendingModel.Key;
                 }
             }
-            DicModelDistances.Remove(ModelPath);
-            string PathName = ModelPath;
-            Dictionary<string, TownTexture> DicWorldTextures = DicTextures;
-            ModelJob = Task.Run(() =>
+
+            DicModelDistances.Remove(NearestPath);
+            ListModelRead.Add(new ModelRead(NearestPath, StartRead(NearestPath, TaskScheduler.Default)));
+        }
+
+        // Nobody plays while a world opens, so every model asked for is read, as many at once as the scheduler lets through.
+        static void StartEveryRead()
+        {
+            foreach (string PendingPath in DicModelDistances.Keys)
             {
-                List<Vector3> ListPoints = new List<Vector3>();
-                List<int> ListIndices = new List<int>();
-                if (PathName.EndsWith(".glb", StringComparison.OrdinalIgnoreCase))
-                {
-                    return ReadGltfMesh(PathName, DicWorldTextures);
-                }
-                else
-                {
-                    FbxModel.ReadStaticTriangles(PathName, ListPoints, ListIndices);
-                }
-                if (ListIndices.Count == 0)
-                {
-                    return null;
-                }
-                Vector3[] ArrayPositions = ListPoints.ToArray();
-                int[] ArrayReduced = MeshSimplification.Simplify(ArrayPositions, ListIndices.ToArray(), 16);
-                return new ModelMesh
-                { Points = ArrayPositions, Indices = ArrayReduced, Bounds = BoundingBox.CreateFromPoints(ArrayPositions) };
-            });
+                ListModelRead.Add(new ModelRead(PendingPath, StartRead(PendingPath, OpeningScheduler)));
+            }
+
+            DicModelDistances.Clear();
+        }
+
+        static Task<ModelMesh> StartRead(string PathName, TaskScheduler Scheduler)
+        {
+            Dictionary<string, TownTexture> DicWorldTextures = DicTextures;
+            return Task.Factory.StartNew(() => ReadModel(PathName, DicWorldTextures), CancellationToken.None, TaskCreationOptions.None, Scheduler);
+        }
+
+        static ModelMesh ReadModel(string PathName, Dictionary<string, TownTexture> DicWorldTextures)
+        {
+            List<Vector3> ListPoints = new List<Vector3>();
+            List<int> ListIndices = new List<int>();
+            if (PathName.EndsWith(".glb", StringComparison.OrdinalIgnoreCase))
+            {
+                return ReadGltfMesh(PathName, DicWorldTextures);
+            }
+            else
+            {
+                FbxModel.ReadStaticTriangles(PathName, ListPoints, ListIndices);
+            }
+            if (ListIndices.Count == 0)
+            {
+                return null;
+            }
+            Vector3[] ArrayPositions = ListPoints.ToArray();
+            int[] ArrayReduced = MeshSimplification.Simplify(ArrayPositions, ListIndices.ToArray(), 16);
+            return new ModelMesh
+            { Points = ArrayPositions, Indices = ArrayReduced, Bounds = BoundingBox.CreateFromPoints(ArrayPositions) };
         }
 
         static ModelMesh ReadGltfMesh(string PathName, Dictionary<string, TownTexture> DicWorldTextures)
         {
             SharpGLTF.Schema2.ModelRoot Root = SharpGLTF.Schema2.ModelRoot.Load(PathName);
+            WindowPanes.NumberPanes(Root);
             List<VertexPositionColorNormalTexture> ListSurface = new List<VertexPositionColorNormalTexture>();
             List<int> ListIndices = new List<int>();
             List<MaterialRange> ListMaterials = new List<MaterialRange>();
@@ -1801,11 +2283,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 MaterialRange FirstMaterial = ListSourceMaterials[M];
-                MaterialRange MergedMaterial = new MaterialRange { Start = ListIndices.Count, Texture = FirstMaterial.Texture, AlphaCut = FirstMaterial.AlphaCut, Blend = FirstMaterial.Blend };
+                MaterialRange MergedMaterial = new MaterialRange { Start = ListIndices.Count, Texture = FirstMaterial.Texture, AlphaCut = FirstMaterial.AlphaCut, Blend = FirstMaterial.Blend, LiesOnGround = FirstMaterial.LiesOnGround, IsWindow = FirstMaterial.IsWindow };
                 for (int R = M; R < ListSourceMaterials.Count; R++)
                 {
                     MaterialRange SourceMaterial = ListSourceMaterials[R];
-                    if (ArrayAppended[R] || SourceMaterial.Texture != FirstMaterial.Texture || SourceMaterial.AlphaCut != FirstMaterial.AlphaCut || SourceMaterial.Blend != FirstMaterial.Blend)
+                    if (ArrayAppended[R] || SourceMaterial.Texture != FirstMaterial.Texture || SourceMaterial.AlphaCut != FirstMaterial.AlphaCut || SourceMaterial.Blend != FirstMaterial.Blend
+                        || SourceMaterial.LiesOnGround != FirstMaterial.LiesOnGround || SourceMaterial.IsWindow != FirstMaterial.IsWindow)
                     {
                         continue;
                     }
@@ -1843,6 +2326,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 if (Primitive.Material != null)
                 {
+                    Range.LiesOnGround = Primitive.Material.Name != null && Primitive.Material.Name.EndsWith(GroundPictureName, StringComparison.Ordinal);
                     DicFlowByMaterial.TryGetValue(Primitive.Material.LogicalIndex, out Range.Flow);
                 }
                 if (Material.Texture != null && Material.Texture.PrimaryImage != null)
@@ -1850,6 +2334,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Range.Texture = TownTexture.GetTexture(DicWorldTextures, Material.Texture.PrimaryImage.Content.Content);
                 }
                 GltfMeshData Geometry = new GltfMeshData(Primitive);
+                Range.IsWindow = WindowPanes.HasNumbers(Material, Geometry.HasTransparentColor);
                 IList<System.Numerics.Vector2> ListUvs = Geometry.GetTextureCoordinates(Material.TextureCoordinate);
                 VertexPositionColorNormalTexture[] ArrayVertices = new VertexPositionColorNormalTexture[Geometry.Positions.Count];
                 Color BaseColor = new Color(Material.Color.X, Material.Color.Y, Material.Color.Z, Material.Color.W);

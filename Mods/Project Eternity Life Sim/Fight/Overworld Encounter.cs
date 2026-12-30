@@ -1467,12 +1467,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         GroundReachFeet = MeleeReach.GetFeet(Character, null);
                     }
 
-                    foreach (MapInfo DropChunk in ChunkCross.ChunksNear(CombatFrame.FrameOf(Character), Character.Position, PracticeMath.ToUnits(GroundReachFeet)))
+                    float SearchedFeet = Math.Max(GroundReachFeet, FarHand.GetFarthestFeet(Character));
+                    foreach (MapInfo DropChunk in ChunkCross.ChunksNear(CombatFrame.FrameOf(Character), Character.Position, PracticeMath.ToUnits(SearchedFeet)))
                     {
                         foreach (DroppedWeapon Drop in DropChunk.ListDroppedWeapon)
                         {
                             EncounterWeaponTarget Selection = new EncounterWeaponTarget(null, Drop.Weapon, Drop, DropChunk);
-                            if (DropChunk.CanPickUpDroppedWeapon(Character, Drop) && ActionRules.CanSelect(Fight, Character, Selection))
+                            Vector3 DropPoint = CombatFrame.PointForCreature(Character, Drop.Position, DropChunk);
+                            bool IsInHand = ActionRules.CanSelect(Fight, Character, Selection) || (ActionRules.GroundReachFeet <= 0f && FarHand.Reaches(Character, DropPoint));
+                            if (IsInHand && DropChunk.CanPickUpDroppedWeapon(Character, Drop))
                             {
                                 ListTarget.Add(Selection);
                             }
@@ -1909,7 +1912,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter Character = Push.Mover;
             CombatPushRule PushRule = Push.PushRule;
             float StepDistance = PracticeMath.ToUnits(ForcedPush.StepFeet);
-            CombatPushResult Result = ApplyCombatPush(Push.MovedCreature, Push.GetAllowedSteps(), StepDistance, Push.Direction);
+            CombatPushResult Result = ApplyCombatPush(Push.MovedCreature, Push.GetAllowedSteps(), StepDistance, Push.Direction, Character);
             bool CanFollow = Fight.Acting == Character && GetManualUser(Character) != null && !Character.Combat.Prone && !Character.Combat.Immobilized;
             if (Push.CanBeFollowed && Result.MovedSteps > 0 && CanFollow)
             {
@@ -1940,11 +1943,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Fight.Report(new CombatLogLine().AddCombatant(Displacement.Mover).AddText(" moves ").AddCombatant(MovedCreature).AddText("."));
         }
 
-        private CombatPushResult ApplyCombatPush(PlayerCharacter Target, int Steps, float StepDistance, Vector3 Direction)
+        private CombatPushResult ApplyCombatPush(PlayerCharacter Target, int Steps, float StepDistance, Vector3 Direction, PlayerCharacter Mover)
         {
             Vector3 Landing;
             CombatPushResult Result = PlanCombatPush(Target, Steps, StepDistance, Direction, out Landing);
-            if (Result.MovedSteps > 0)
+            bool IsPulledBeside = Result.BlockingCombatant != null && Result.BlockingCombatant == Mover;
+            if (IsPulledBeside)
+            {
+                Landing = GetPlaceBesidePuller(Target, Landing, Direction * StepDistance);
+            }
+
+            if (Result.MovedSteps > 0 || IsPulledBeside)
             {
                 MoveDisplacedCombatant(Target, Landing);
             }
@@ -1969,6 +1978,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Vector3 Next = Target.Position + Direction * (StepDistance * S);
                 Next.Z = TraversalSurfaces.GetHeightAlong(Target, Landing, Next);
+                if (CreatureLeashes.Stops(Target, Next))
+                {
+                    break;
+                }
+
                 if (Target.Movement.PhysicsDriven)
                 {
                     ParkourHit Hit = Target.Movement.Physics.GetGroundTravelHit(Target, Landing, Next, null);
@@ -2000,6 +2014,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return new CombatPushResult(Target, Steps, MovedSteps, BlockingCombatant, HitSolid);
+        }
+
+        // Where a creature pulled to another one stops, at the edge of its space. LastStep: the step the other one is in the way of.
+        private Vector3 GetPlaceBesidePuller(PlayerCharacter PulledCreature, Vector3 From, Vector3 LastStep)
+        {
+            float StepPart;
+            GetPushBlockingCombatant(PulledCreature, From, From + LastStep, out StepPart);
+            Vector3 Beside = From + LastStep * StepPart;
+            Beside.Z = TraversalSurfaces.GetHeightAlong(PulledCreature, From, Beside);
+            if (PulledCreature.Movement.PhysicsDriven)
+            {
+                PulledCreature.Movement.Physics.GetRestingPoint(PulledCreature, Beside, out Beside);
+            }
+
+            return Beside;
         }
 
         private PlayerCharacter GetGridPushBlocker(PlayerCharacter Target, Vector3 From, Vector3 To, List<BoxVolume> ListSolid, out bool HitSolid)
@@ -2967,7 +2996,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal bool HoldSurfaceStrideForPhysics(PlayerCharacter Character, PhysicsManager Physics)
         {
-            return IsSurfaceStriding(Character) && Fight.GetAct(Character).ActiveSurfaceStride.HoldForPhysics(Physics);
+            if (IsSurfaceStriding(Character))
+            {
+                return Fight.GetAct(Character).ActiveSurfaceStride.HoldForPhysics(Physics);
+            }
+
+            return !IsMoving(Character) && WaterFooting.Hold(Character, Physics);
         }
 
         internal bool IsSurfaceStriding(PlayerCharacter Character)
@@ -3021,6 +3055,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            if (!IsDecoy && PlanarBars.StopsSummoning(Fight, SummonPosition, CombatFrame.FrameOf(SpellUser), SummoningSpell))
+            {
+                return;
+            }
+
             PlayerCharacter Summoned = PlaceCreature(SpellUser, Creature, SummoningSpell, SummonPosition, IsDecoy);
             if (Fight.CanCommandMinion(Summoned))
             {
@@ -3029,10 +3068,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // An image a spell makes stands at the point, or in the free space nearest to it. It acts when the spell is Sustained, if it can strike.
-        public PlayerCharacter BringImage(ActiveSpell CallingSpell, BestiaryEntry ImageEntry, Vector3 Point, bool CanStrike)
+        public PlayerCharacter BringImage(ActiveSpell CallingSpell, BestiaryEntry ImageEntry, Vector3 Point, bool CanStrike, bool IsUnderfoot)
         {
             PlayerCharacter Image = PlaceCreature(CallingSpell.SpellUser, ImageEntry, CallingSpell, Point, !CanStrike);
             Image.Combat.IsImage = true;
+            Image.Combat.IsUnderfoot = IsUnderfoot;
             Vector3 FreeSpace;
             // Past a border, it stands in the next chunk already: its own position is in the frame of that one.
             if (LandingSpace.GetNearestArrival(Fight, Image, Image.Position, out FreeSpace))
@@ -3192,6 +3232,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Several images: the blow that hits one only ends the others on a failed flat check.
         private bool KeepsOtherImages(ActiveSpell CallingSpell, PlayerCharacter HitImage)
         {
+            if (CallingSpell.ImagesFallAlone && CallingSpell.ListSummoned.Count > 1)
+            {
+                return true;
+            }
+
             if (CallingSpell.ImageShatterDifficulty == 0 || CallingSpell.ListSummoned.Count < 2)
             {
                 return false;
@@ -3214,12 +3259,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // A summoned creature reduced to 0 Hit Points ends its spell, and the creatures whose spell ended leave the field.
-        private void ProcessBanishments()
+        private void ProcessBanishments(bool WaitsForActs)
         {
             foreach (PlayerCharacter Body in new List<PlayerCharacter>(Fight.Bodies))
             {
                 ActiveSpell SummoningSpell = Body.ActiveSpells.SummoningSpell;
-                if (SummoningSpell == null || Body.CurrentHP > 0)
+                if (SummoningSpell == null || Body.CurrentHP > 0 || ListPendingBanishment.Contains(Body))
                 {
                     continue;
                 }
@@ -3243,8 +3288,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            foreach (PlayerCharacter Summoned in ListPendingBanishment)
+            foreach (PlayerCharacter Summoned in GetLeavingCreatures(WaitsForActs))
             {
+                ListPendingBanishment.Remove(Summoned);
                 AIObjective Objective;
                 if (DicCombatObjectiveByCharacter.TryGetValue(Summoned, out Objective))
                 {
@@ -3288,8 +3334,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Fight.Report(new CombatLogLine().AddCombatant(Summoned).AddText(" is banished."));
             }
+        }
 
-            ListPendingBanishment.Clear();
+        // The creatures that leave the field now. WaitsForActs: not the one whose own action still plays, as a spell on its way when it fell.
+        private List<PlayerCharacter> GetLeavingCreatures(bool WaitsForActs)
+        {
+            List<PlayerCharacter> ListLeavingCreature = new List<PlayerCharacter>();
+            foreach (PlayerCharacter BanishedCreature in ListPendingBanishment)
+            {
+                if (!WaitsForActs || !Fight.GetAct(BanishedCreature).HasSequenceOf(BanishedCreature))
+                {
+                    ListLeavingCreature.Add(BanishedCreature);
+                }
+            }
+
+            return ListLeavingCreature;
         }
 
         // True for a companion farther from the master it lives by than its tether reaches.
@@ -3324,6 +3383,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Character.Combat.SpendEncounterActions(SustainCost);
+            // In an action fight the body goes on with what it is doing.
+            if (!RealTime)
+            {
+                Character.Animation.PlaySpellGesture(GestureNames.SustainSpell, SustainedSpell.CastSpell, SustainedSpell.Look);
+            }
+
             CreatureAction SustainAction = CreatureAction.CreateConcentration(Character, "Sustain");
             if (SustainedSpell.SustainRules.ChangesOption && Order.Choice.Length > 0)
             {
@@ -3482,6 +3547,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return IsHoldingFlight(Character);
             }
+
+            if (CreatureLeashes.Stops(Character, Destination))
+            {
+                return false;
+            }
+
             EncounterFlightRule Rule = Character.Combat.Flight.Rule;
             if (GetFlightCost(Character, Destination) > GetFlyDistance(Character) + .01f)
             {
@@ -3502,11 +3573,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal bool HoldFlightForPhysics(PlayerCharacter Character, PhysicsManager Physics)
         {
+            if (!IsHoldingFlight(Character) && CreatureLeashes.HoldsInAir(Character))
+            {
+                Physics.MoveTraversalBody(Character, Character.Position);
+                return true;
+            }
+
             EncounterFlight Flight = Character.Combat.Flight;
             if (Flight == null)
             {
                 return false;
             }
+
             return Flight.HoldForPhysics(Character, Physics);
         }
 
@@ -3515,6 +3593,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal static void EndActiveSpells(PlayerCharacter Character)
         {
             Character.Combat.EndFlights();
+            Character.Combat.IsInConjuredWater = false;
+            Character.Combat.Breath.End();
             Character.ActiveSpells.LeavePermanentBarriers();
             Character.ActiveSpells.EndFight();
         }
@@ -4261,6 +4341,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            if (CreatureLeashes.Stops(Character, Target))
+            {
+                Fight.LastResult = "Something holds you back.";
+                return false;
+            }
+
             if (!CanLeapHere(Character))
             {
                 Fight.LastResult = "Choose a jump from solid ground.";
@@ -4326,7 +4412,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public EncounterSequence BeginLeap(PlayerCharacter Character, EncounterJump Leap, Vector3 Target, bool ProvokesReactions)
         {
             EncounterJumpStep Step = new EncounterJumpStep(Character, this, "Leap", Leap, null, 0f, Target, null, false, null);
-            if (!Step.CheckStandingLanding())
+            if (CreatureLeashes.Stops(Character, Target) || !Step.CheckStandingLanding())
             {
                 Fight.ShowPrompt("Choose a clear landing within reach.");
                 return null;
@@ -4914,25 +5000,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public StrikeContact StartSpellMotion(CastableSpell SpellToCast, List<PlayerCharacter> ListTarget, LifeSimSpellCastContext SpellCastContext, bool IsReaction)
         {
             PlayerCharacter SpellUser = SpellToCast.GetPerformer();
-            SpellCastMotion Motion = SpellCastMotion.GetMotion(SpellCastContext, SpellUser.Animation.GetHandsName());
+            Gesture CastGesture = SpellToCast.GetCastGesture(ListTarget, SpellCastContext);
+            SpellUser.Animation.HeldSpell.End();
             float NoticeSeconds = 0f;
             if (!IsReaction)
             {
                 NoticeSeconds = GetAreaNoticeSeconds(SpellUser, SpellCastContext);
             }
 
-            if (Motion == null || !JumpMotion.UsesGroundBody(SpellUser) || SpellUser.Movement.CurrentPose == Pose.MidAir || IsMoving(SpellUser))
+            if (CastGesture == null || !JumpMotion.UsesGroundBody(SpellUser) || SpellUser.Movement.CurrentPose == Pose.MidAir || IsMoving(SpellUser))
             {
                 return StartRelease(SpellToCast, ListTarget, SpellCastContext, null, NoticeSeconds);
             }
 
             if (ThrowsTargetAbout(SpellCastContext) && ListTarget.Count > 0)
             {
-                return StartManeuverMotion(SpellUser, ManeuverMotion.Reposition, ListTarget[0]);
+                return StartManeuverMotion(SpellUser, ManeuverNames.Reposition, ListTarget[0]);
             }
 
             SpellToCast.FaceAim(ListTarget);
-            float ReleaseSeconds = SpellUser.Animation.PlaySpellCast(Motion);
+            GestureMotion Motion = CastGesture.GetMotion(SpellUser.Animation.GetHandsName());
+            float ReleaseSeconds = SpellUser.Animation.PlaySpellCast(CastGesture);
             if (IsReaction)
             {
                 ReleaseSeconds = 0f;
@@ -4943,7 +5031,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // The spell leaves the hands of its user in that many seconds: what it does is shown until then, and it takes effect once it is there. 0 for a spell that does at once.
         // Motion: null for a body that keeps its own.
-        private StrikeContact StartRelease(CastableSpell SpellToCast, List<PlayerCharacter> ListTarget, LifeSimSpellCastContext SpellCastContext, SpellCastMotion Motion,
+        private StrikeContact StartRelease(CastableSpell SpellToCast, List<PlayerCharacter> ListTarget, LifeSimSpellCastContext SpellCastContext, GestureMotion Motion,
             float ReleaseSeconds)
         {
             PlayerCharacter SpellUser = SpellToCast.GetPerformer();
@@ -5009,9 +5097,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // The creature turns to the target of its maneuver and makes the motion of it. Returns the moment it reaches the target: at once
         // for a maneuver without a motion. A body that walks, falls, swims or sits keeps its motion.
-        public StrikeContact StartManeuverMotion(PlayerCharacter ManeuverUser, ManeuverMotion Motion, PlayerCharacter Target)
+        public StrikeContact StartManeuverMotion(PlayerCharacter ManeuverUser, string ManeuverName, PlayerCharacter Target)
         {
-            if (Motion == null || !JumpMotion.UsesGroundBody(ManeuverUser) || ManeuverUser.Movement.CurrentPose == Pose.MidAir || IsMoving(ManeuverUser))
+            if (ManeuverName == null || !JumpMotion.UsesGroundBody(ManeuverUser) || ManeuverUser.Movement.CurrentPose == Pose.MidAir || IsMoving(ManeuverUser))
             {
                 return new StrikeContact(0d);
             }
@@ -5021,23 +5109,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 FaceStrikeTarget(ManeuverUser, Target);
             }
 
-            float ContactSeconds = ManeuverUser.Animation.PlayManeuver(Motion);
+            float ContactSeconds = ManeuverUser.Animation.PlayManeuver(ManeuverName, Target);
             StrikeContact Contact = new StrikeContact(ContactSeconds);
             ListStrikeContact.Add(Contact);
             return Contact;
         }
 
         // The maneuver took effect: a hand that took hold of its target keeps it, and one that moves its target waits on it while its player chooses where to.
-        public void FollowManeuverResult(PlayerCharacter ManeuverUser, ManeuverMotion Motion, PlayerCharacter Target)
+        public void FollowManeuverResult(PlayerCharacter ManeuverUser, string ManeuverName, PlayerCharacter Target)
         {
-            if (Motion == null || Target == null)
+            if (ManeuverName == null || Target == null)
             {
                 return;
             }
 
             if (Target.Combat.IsHeldByHand(ManeuverUser))
             {
-                ManeuverUser.Animation.KeepManeuverGrip(Motion);
+                ManeuverUser.Animation.KeepManeuverGrip();
             }
 
             if (!RealTime && PendingDisplacement != null && PendingDisplacement.Chooser == ManeuverUser)
@@ -6261,8 +6349,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
             }
-            ProcessBanishments();
+            ProcessBanishments(true);
             Fight.UpdateSpellZones();
+            LightCondition.Follow(Fight);
+            UserMeld.Follow(Fight);
+            EncounterWater.Follow(Fight);
             BlockBarrierRules.CrumbleFarBlocks(Fight);
             ConditionRules.EndConditionsOnMove(Fight.Bodies);
             foreach (PlayerCharacter Combatant in Fight.Bodies)
@@ -6271,6 +6362,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             CompanionShelter.MoveCarriedCompanions(Fight);
+            CreatureLeashes.Follow(this);
             SpaceSharing.Follow(this);
             Cover.Update(this);
             Fight.Awareness.ExposeUncovered(Fight);
@@ -6564,7 +6656,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Objective.ChosenBehavior = Chosen;
-            Objective.ListRemainingStep = Chosen.GetAIExecutionPlan(Active.SharedMapContex.RootMapContainer);
+            Objective.ListRemainingStep = Chosen.GetChosenPlan(Active.SharedMapContex.RootMapContainer);
             Active.Orders.ListCurrentAIObjectiveStep = Objective.ListRemainingStep;
             RecordAIPlan(DecisionRecord, Objective.ListRemainingStep);
             if (Objective.ListRemainingStep.Count == 0)
@@ -6788,7 +6880,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ReleaseFromFight(CombatObjectiveEntry.Key, CombatObjectiveEntry.Value);
             }
 
-            ProcessBanishments();
+            ProcessBanishments(false);
         }
 
         private void EndActs()
@@ -6807,7 +6899,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void TakeOver(OverworldEncounter MetEncounter)
         {
             MetEncounter.EndActs();
-            MetEncounter.ProcessBanishments();
+            MetEncounter.ProcessBanishments(false);
             // What was used once this round goes by its number, which must not come back.
             int NextRound = Math.Max(Fight.Round, MetEncounter.Fight.Round);
             Fight.MoveToRound(NextRound);
@@ -6954,6 +7046,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The creature goes no farther, as one a spell sent somewhere else on its way.
+        public void StopMove(PlayerCharacter Creature)
+        {
+            if (IsMoving(Creature))
+            {
+                CancelPlan(Creature);
+            }
+        }
+
         private void CancelPlan(PlayerCharacter Character)
         {
             AIObjective Objective = DicCombatObjectiveByCharacter[Character];
@@ -7047,7 +7148,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (PlayerCharacter Combatant in Fight.Bodies)
             {
-                if (Combatant == Mover || Combatant.Combat.Dead || Combatant.Combat.HasFlag(ConditionRules.TakesNoSpaceFlag))
+                bool IsUnderfoot = Combatant.Combat.IsUnderfoot && !Mover.Combat.IsUnderfoot;
+                if (Combatant == Mover || Combatant.Combat.Dead || IsUnderfoot || Combatant.Combat.HasFlag(ConditionRules.TakesNoSpaceFlag))
                 {
                     continue;
                 }

@@ -28,6 +28,8 @@ namespace ProjectEternity.Editors.SceneEditor
             NewFace.LookAtNodeIndex = ShownFace.LookAtNodeIndex;
             NewFace.LookYaw = ShownFace.LookYaw;
             NewFace.LookPitch = ShownFace.LookPitch;
+            NewFace.LookAtPosition = ShownFace.LookAtPosition;
+            NewFace.HeadTurn = ShownFace.HeadTurn;
         }
 
         /// <summary>

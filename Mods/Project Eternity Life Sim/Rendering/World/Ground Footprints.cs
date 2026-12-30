@@ -187,7 +187,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
             Vector4 Blend = Map.Heights.ReadBlend(Local.X, Local.Y);
-            Vector4 Soil = TerrainMaterials.SoilMix(Height, 1f / MathF.Sqrt(1 + SlopeX * SlopeX + SlopeY * SlopeY), Climate.Now.WetGround);
+            Vector4 Soil = TerrainMaterials.SoilMix(Height, 1f / MathF.Sqrt(1 + SlopeX * SlopeX + SlopeY * SlopeY), Climate.Now.WetGround, TerrainMaterials.GetShoreScale(Map.Heights));
             float Sand = Blend.Y * (Soil.Y + Soil.Z + Soil.W);
             if ((Sand < 0.5f && Snow < 0.125f) || Height <= Ocean.Level + 0.15f)
             {
@@ -398,6 +398,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             HeightVertex Point = new HeightVertex((First.Position + Second.Position) * 0.5f, Vector3.Normalize(First.Normal + Second.Normal), (First.Blend + Second.Blend) * 0.5f);
             Point.Wet = (First.Wet + Second.Wet) * 0.5f;
+            Point.WaterDepth = (First.WaterDepth + Second.WaterDepth) * 0.5f;
+            Point.Gravel = (First.Gravel + Second.Gravel) * 0.5f;
             Point.Shade = (First.Shade + Second.Shade) * 0.5f;
             Point.Open = (First.Open + Second.Open) * 0.5f;
             return Point;

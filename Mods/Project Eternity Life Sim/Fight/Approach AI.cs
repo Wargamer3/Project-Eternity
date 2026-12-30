@@ -127,7 +127,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static Vector3 GetDestination(PlayerCharacter Combatant, PlayerCharacter Target)
         {
             Vector3 Destination;
-            if (Combatant.Combat.CombatEncounter.RealTime && !IsInSight(Combatant, Target))
+            if (FightsFromWithin(Combatant))
+            {
+                Destination = CombatFrame.PositionSeenBy(Combatant, Target);
+            }
+            else if (Combatant.Combat.CombatEncounter.RealTime && !IsInSight(Combatant, Target))
             {
                 Destination = FightStand.FreePoint(Combatant, Target, OverworldEncounter.GetAdjacentDistanceUnits(Combatant, Target));
             }
@@ -145,6 +149,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Destination;
+        }
+
+        // A swarm doesn't Strike: it crawls over the creatures whose space it shares.
+        private static bool FightsFromWithin(PlayerCharacter Combatant)
+        {
+            return Combatant.Combat.SpaceSharing.GoesThroughEveryone() && Combatant.Combat.HasFlag(ConditionRules.CannotStrikeFlag);
         }
 
         /// <summary>

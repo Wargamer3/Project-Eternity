@@ -10,7 +10,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const string SleepBehaviorName = "Sleep In Bed";
 
         public SleepInBedBehavior()
-            : base(SleepGoalName, SleepBehaviorName)
+            : this(SleepBehaviorName)
+        {
+        }
+
+        protected SleepInBedBehavior(string BehaviorName)
+            : base(SleepGoalName, BehaviorName)
         {
         }
 
@@ -61,7 +66,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TownPerson Resident = GetResidentAtHomeTown();
             if (Resident != null)
             {
-                AddHomeSleepSteps(Resident, ListSteps);
+                AddHomeSleepSteps(ListSteps);
                 return StanceSequence.Splice(Owner.Movement.CurrentPose, ListSteps);
             }
 
@@ -90,7 +95,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return StanceSequence.Splice(Owner.Movement.CurrentPose, ListSteps);
         }
 
-        private bool KnowsFreeBed()
+        protected bool KnowsFreeBed()
         {
             TownPerson Resident = GetResidentAtHomeTown();
             if (Resident == null)
@@ -98,7 +103,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return FindReachableBed(out BelievedObject KnownBed, out int BedComfort);
             }
 
-            BelievedObject HomeBed = GetHomeBed(Resident);
+            BelievedObject HomeBed = HomeWalk.GetHomeBed(Params.Owner);
             if (HomeBed == null)
             {
                 return false;
@@ -116,7 +121,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// <summary>
         /// Null when the owner is not a town resident currently living in its home town.
         /// </summary>
-        private TownPerson GetResidentAtHomeTown()
+        protected TownPerson GetResidentAtHomeTown()
         {
             PlayerCharacter Owner = Params.Owner;
             if (Owner == null || TownLife.Book == null || WorldStream.Lots == null || string.IsNullOrEmpty(Owner.TownPersonId))
@@ -139,62 +144,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Resident;
         }
 
-        private BelievedObject GetHomeBed(TownPerson Resident)
-        {
-            PlayerCharacter Owner = Params.Owner;
-            Structure HomeStructure = WorldStream.Lots.Find(Resident.HomeLotId).Structure;
-            if (HomeStructure == null)
-            {
-                return null;
-            }
-
-            Vector2 HomeOrigin = HomeStructure.Origin;
-            if (!HomeStructure.PiecesLoaded)
-            {
-                MapInfo BedChunk = ChunkCross.At(HomeOrigin.X + Resident.HomeBedPosition.X, HomeOrigin.Y + Resident.HomeBedPosition.Y);
-                if (BedChunk == null || BedChunk.Heights == null)
-                {
-                    return null;
-                }
-
-                StructureFile.LoadPieces(WorldStream.Slot, WorldStream.Structures, HomeStructure);
-            }
-
-            FurnitureItem HomeBedFurniture = Resident.GetHomeBed(WorldStream.Lots);
-            if (HomeBedFurniture == null)
-            {
-                return null;
-            }
-
-            Vector3 ApproachPosition = BedMotion.Approach(Owner, HomeBedFurniture);
-            MapInfo ApproachChunk = ChunkCross.At(HomeOrigin.X + ApproachPosition.X, HomeOrigin.Y + ApproachPosition.Y);
-            if (ApproachChunk == null)
-            {
-                return null;
-            }
-
-            BelievedObject HomeBed = new BelievedObject();
-            HomeBed.Furniture = HomeBedFurniture;
-            HomeBed.Tag = HomeBedFurniture.Interaction;
-            HomeBed.Chunk = ApproachChunk;
-            HomeBed.Width = HomeBedFurniture.Width;
-            HomeBed.Length = HomeBedFurniture.Length;
-            HomeBed.Angle = HomeBedFurniture.Angle;
-            HomeBed.Floor = HomeBedFurniture.Floor;
-            HomeBed.LocalPosition = ChunkOrigin.PieceToChunk(ApproachChunk, HomeBedFurniture, HomeBedFurniture.Position);
-            HomeBed.ApproachPosition = ChunkOrigin.PieceToChunk(ApproachChunk, HomeBedFurniture, ApproachPosition);
-            HomeBed.Kind = WorldMarkerKind.Object;
-
-            return HomeBed;
-        }
-
         /// <summary>
         /// Leaves the list empty when the home bed is taken or cannot be reached.
         /// </summary>
-        private void AddHomeSleepSteps(TownPerson Resident, List<AutomatedAction> ListSteps)
+        private void AddHomeSleepSteps(List<AutomatedAction> ListSteps)
         {
             PlayerCharacter Owner = Params.Owner;
-            BelievedObject HomeBed = GetHomeBed(Resident);
+            BelievedObject HomeBed = HomeWalk.GetHomeBed(Params.Owner);
             if (HomeBed == null)
             {
                 return;
@@ -206,31 +162,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Structure HomeStructure = HomeBed.Furniture.Structure;
-            Vector3 HomeEntrance = HomeStructure.Lot.Door;
-            Vector3 OwnerPosition = ChunkOrigin.Rebase(Owner.Position, Owner.SharedMapContex.CurrentMapInfo, HomeBed.Chunk);
-            FurnitureItem FrontDoor = null;
-            float NearestDoorDistanceSquared = float.MaxValue;
-            foreach (FurnitureItem HomeFurniture in HomeStructure.Furniture)
+            if (!HomeWalk.AppendStepsToBed(Owner, HomeBed, ListSteps))
             {
-                if (HomeFurniture.Kind == BoxKind.DoorLeaf && Vector3.DistanceSquared(HomeFurniture.Position, HomeEntrance) < NearestDoorDistanceSquared)
-                {
-                    NearestDoorDistanceSquared = Vector3.DistanceSquared(HomeFurniture.Position, HomeEntrance);
-                    FrontDoor = HomeFurniture;
-                }
-            }
-
-            List<NavCut> ListBedNavigationCut = FurnitureUse.GetFurnitureNavigationCuts(HomeBed.Furniture, HomeBed.Chunk);
-            if (FrontDoor != null && BuiltDoor.Separates(FrontDoor, HomeBed.Chunk, OwnerPosition, HomeBed.ApproachPosition))
-            {
-                if (!BuiltDoor.AppendEntranceWalk(Owner, FrontDoor, HomeBed.Chunk, OwnerPosition, HomeBed.ApproachPosition, ListBedNavigationCut, ListSteps))
-                {
-                    return;
-                }
-            }
-            else if (!CharacterJourney.AppendTravelSteps(Owner, HomeBed.Chunk, HomeBed.ApproachPosition, ListSteps, ListBedNavigationCut))
-            {
-                ListSteps.Clear();
                 return;
             }
 

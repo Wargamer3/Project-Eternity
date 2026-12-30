@@ -1,7 +1,6 @@
 float SnowSeason;
 float SnowOceanLevel;
 matrix WorldViewProj;
-float TileMeters;
 float ShoreScale = 1;
 float3 ChunkOrigin;
 float2 MaterialAnchor;
@@ -24,12 +23,7 @@ float3 NightKey = float3(0.2, 1.0, 0.15);
 float3 FogColor = float3(0.76, 0.81, 0.84);
 float FogStart = 520.0;
 float FogSpan = 1400.0;
-float4 Lamps[64];
-int LampCount;
-float2 LampGrid = float2(1.0, 1.0);
-float2 LampOrigin = float2(0.0, 0.0);
-// Each lamp's color times its intensity in rgb; w is 1 when the ground maps bake the lamp.
-float4 LampColors[64];
+#include "Lamp Cells.fxh"
 float4 Contacts[24];
 int ContactCount;
 // How hard it rains right now, from 0 to 1, for the rings on standing water.
@@ -89,7 +83,11 @@ sampler FarWaterLookSampler = sampler_state
 };
 float4 FarWaterShallow[8];
 float4 FarWaterDeep[8];
+// How much each look is a stream.
+float FarWaterStream[8];
 float FarWaterTime;
+// The sky overhead, which the far water mirrors where the eye looks down on it.
+float3 FarZenith;
 // How much the trees shade the ground, one texel per cell of the canopy's shade grid.
 texture CanopyShade;
 sampler CanopyShadeSampler = sampler_state
@@ -116,6 +114,40 @@ sampler MeadowLookSampler = sampler_state
 float4 FarSheet;
 float4 CanopyShadeFrame;
 float4 MeadowLookFrame;
+// The same looks in finer cells around the eye, for what is too narrow for the cells of the whole world.
+texture MeadowLookNear;
+sampler MeadowLookNearSampler = sampler_state
+{
+    Texture = (MeadowLookNear);
+    MinFilter = Linear;
+    MagFilter = Linear;
+    MipFilter = None;
+    AddressU = Clamp;
+    AddressV = Clamp;
+};
+float4 MeadowLookNearFrame;
+// Each of the two textures holds the looks in its first half and the shares of moss and sand in its second. Half a row of each, as a share of the texture:
+// 0 when the looks of the whole world have no second half.
+float2 MeadowHalfRow;
+// The stains of old moss over sixteen meters of meadow, at half strength, and in alpha how light the stones under its waters are over ten meters.
+texture Moss;
+sampler MossSampler = sampler_state
+{
+    Texture = (Moss);
+    MinFilter = Anisotropic;
+    MaxAnisotropy = 8;
+    MagFilter = Linear;
+    MipFilter = Linear;
+    AddressU = Wrap;
+    AddressV = Wrap;
+};
+static const float MossScale = 1.0 / 512.0;
+static const float StreambedScale = 1.0 / 176.0;
+static const float GravelScale = 1.0 / 64.0;
+static const float GravelStoneScale = 0.47;
+static const float3 GravelOcher = float3(0.280, 0.302, 0.164);
+static const float3 GravelGray = float3(0.268, 0.318, 0.212);
+static const float3 GravelPale = float3(0.344, 0.392, 0.268);
 // The first and last sample of the sheet across the ground, in xy and zw. The patches stop at them.
 float4 FarBounds;
 // How many cells cross a patch's side, and the sides of a level 0 patch across the ground. Each level doubles them.
@@ -173,17 +205,6 @@ float3 BakedColor(float Luminance, float2 RedBlue)
     return max(float3(RedBlue.x, Green, RedBlue.y), 0.0);
 }
 
-texture LampTiles;
-sampler LampTileSampler = sampler_state
-{
-    Texture = (LampTiles);
-    MinFilter = Point;
-    MagFilter = Point;
-    MipFilter = Point;
-    AddressU = Clamp;
-    AddressV = Clamp;
-};
-
 texture ColorAtlas;
 sampler ColorSampler = sampler_state
 {
@@ -217,6 +238,27 @@ sampler RoughSampler = sampler_state
     AddressV = Clamp;
 };
 
+// The cobbles of the village streets: their color, and the height of the stones in alpha.
+texture Cobbles;
+sampler CobbleSampler = sampler_state
+{
+    Texture = (Cobbles);
+    MinFilter = Anisotropic;
+    MagFilter = Linear;
+    MipFilter = Linear;
+    MaxAnisotropy = 8;
+    AddressU = Wrap;
+    AddressV = Wrap;
+};
+// How high the dirt stands between the stones of the road being drawn. At 2 it covers them all, as everywhere but on a street.
+static float StoneSoil = 2.0;
+// How much of the ground has stains of old moss, and what color they give its earth.
+static float MossedShare = 0.0;
+static const float3 MossedEarth = float3(0.80, 0.94, 0.60);
+// One picture covers 2.56 meters.
+static const float CobbleScale = 1.0 / 81.92;
+static const float CobbleTexel = 1.0 / 1024.0;
+
 static const float2 GrassTile = float2(0, 0);
 static const float2 DirtTile = float2(1, 0);
 static const float2 CliffTile = float2(2, 0);
@@ -229,7 +271,10 @@ static const float2 SnowTile = float2(3, 1);
 // Terrain layer repeats in world units, at 32 units per source meter.
 static const float2 GrassScale = float2(1.0 / 54.0, 1.0 / 60.0);
 static const float2 DirtScale = float2(1.0 / 96.0, 1.0 / 96.0);
+static const float2 SandScale = float2(1.0 / 80.0, 1.0 / 80.0);
+// The shapes of a whole mountain, on fifty meters, then the rock itself, on seven.
 static const float2 CliffScale = float2(1.0 / 1600.0, 1.0 / 1600.0);
+static const float2 CliffFaceScale = float2(1.0 / 224.0, 1.0 / 224.0);
 static const float2 SnowScale = float2(1.0 / 64.0, 1.0 / 64.0);
 static const float CellPad = 32.0 / 1024.0;
 static const float CellSpan = (1024.0 - 64.0) / 1024.0;
@@ -244,6 +289,10 @@ struct VSInput
     float Open : TEXCOORD3;
     // How much of the sky the rock over a dug place hides: 0 on open ground.
     float UnderRock : TEXCOORD4;
+    // How deep the water stands over it, in samples of the ground, under 0 on dry ground: HeightVertex.WaterDepth.
+    float WaterDepth : TEXCOORD5;
+    // How far inside the gravel along a river it lies, in units, under 0 past it: HeightVertex.Gravel.
+    float Gravel : TEXCOORD6;
 };
 
 struct VSOutput
@@ -257,6 +306,8 @@ struct VSOutput
     float Open : TEXCOORD5;
     float2 GroundXZ : TEXCOORD6;
     float UnderRock : TEXCOORD7;
+    float WaterDepth : TEXCOORD8;
+    float Gravel : TEXCOORD9;
 };
 
 VSOutput VS(VSInput input)
@@ -272,6 +323,8 @@ VSOutput VS(VSInput input)
     output.Shade = input.Shade;
     output.Open = input.Open;
     output.UnderRock = input.UnderRock;
+    output.WaterDepth = input.WaterDepth;
+    output.Gravel = input.Gravel;
     return output;
 }
 
@@ -382,7 +435,7 @@ float Burley(float NdotL, float NdotV, float LdotH, float Rough)
 }
 
 // Mapped leaves out the lamps the chunk's ground map already holds, so only the night lamps add their light there.
-float3 LampGlow(float3 World, float3 Normal, float3 Albedo, float Rough, float Lift, float2 Screen, bool Mapped)
+float3 LampGlow(float3 World, float3 Normal, float Rough, float Lift, bool Mapped)
 {
     if (LampCount < 1)
     {
@@ -394,29 +447,29 @@ float3 LampGlow(float3 World, float3 Normal, float3 Albedo, float Rough, float L
     float3 View = normalize(Eye - World);
     float NdotV = saturate(dot(Normal, View));
     float R = saturate(Rough);
-    float2 Tile = floor((Screen - LampOrigin) / 16.0);
+    float4 Cell = GetLampCell(World);
     [loop]
-    for (int Packet = 0; Packet < 4; Packet++)
+    for (int Place = 0; Place < LampsPerCell; Place++)
     {
-        float2 PackedUv = (Tile * float2(4.0, 1.0) + float2(Packet + 0.5, 0.5)) / max(LampGrid * float2(4.0, 1.0), float2(4.0, 1.0));
-        float4 Ids = tex2Dlod(LampTileSampler, float4(PackedUv, 0.0, 0.0));
-        if (all(Ids < 0.5 / 255.0)) break;
-        [unroll]
-        for (int i = 0; i < 4; i++)
+        float Number = GetLampNumber(Cell, Place);
+        if (Number < 0.5)
         {
-            float Packed = i == 0 ? Ids.r : (i == 1 ? Ids.g : (i == 2 ? Ids.b : Ids.a));
-            int Index = (int)round(Packed * 255.0) - 1;
-            if (Index < 0 || Index >= LampCount) continue;
-            if (Mapped && LampColors[Index].w > 0.5) continue;
-            float3 To = Lamps[Index].xyz - World;
-            float Dist = length(To);
-            float Fall = saturate(1.0 - Dist / max(Lamps[Index].w, 0.01));
+            break;
+        }
+
+        float4 Lamp = GetLampPlace(Number);
+        float4 LampColor = GetLampColor(Number);
+        float3 To = Lamp.xyz - World;
+        float Dist = length(To);
+        if (Dist < Lamp.w && !(Mapped && LampColor.w > 0.5))
+        {
+            float Fall = saturate(1.0 - Dist / max(Lamp.w, 0.01));
             Fall *= Fall;
             float3 Light = To / max(Dist, 0.001);
             float NdotL = saturate(dot(Normal, Light));
             float3 Half = normalize(Light + View + float3(0.0, 0.00001, 0.0));
             float Body = Burley(NdotL, NdotV, saturate(dot(Light, Half)), R);
-            Add += Albedo * LampColors[Index].rgb * Fall * (0.4 + 0.6 * Body);
+            Add += LampColor.rgb * Fall * (0.4 + 0.6 * Body);
         }
     }
 
@@ -448,10 +501,12 @@ bool GroundMapAt(float3 World, out float3 Sky, out float3 SunBounce, out float3 
 }
 
 #include "Sun Shadows.fxh"
+#include "Screen Light.fxh"
+#include "Shade Light.fxh"
 #include "Sky Occlusion.fxh"
 
 // The faint light a cave keeps with no lamp, so its shapes do not vanish.
-static const float CaveGloom = 0.04;
+static const float CaveGloom = 0.001;
 
 // The share of the sky light a dug place keeps past the rock over it.
 float RockSky(float UnderRock)
@@ -606,10 +661,28 @@ void ReadSurface(float2 Tile, VSOutput Input, float3 Normal, float3 Weight, floa
 }
 #define ADD_SURFACE(Tile, Amount, Scale, GroundUv) \
     if (Amount > 0.002) { float3 C, N; float R; ReadSurface(Tile, input, normal, weight, Scale, GroundUv, detailFade, C, N, R); albedo += C * Amount; bumped += N * Amount; rough += R * Amount; }
+#define ADD_SAND(Tile, Amount) \
+    if (Amount > 0.002) { float3 C, N; float R; ReadSand(Tile, input, normal, weight, detailFade, C, N, R); albedo += C * Amount; bumped += N * Amount; rough += R * Amount; }
 
-float RockCliffWeight(float Up)
+// The light and dark shapes of a mountain around their mean, which give its cliffs their variety from far. Near, the rock itself is seen.
+float3 CliffShapes(float3 Shapes, float3 Place)
 {
-    return 1.0 - smoothstep(0.82, 0.95, Up);
+    float3 Mean = max(tex2Dlod(ColorSampler, AtlasAddress(float2(0.5, 0.5), CliffTile, 10.0)).rgb, 0.02);
+    return lerp(1.0, Shapes / Mean, lerp(0.3, 1.0, smoothstep(600.0, 2600.0, length(Place - Eye))));
+}
+
+// The color of a ground picture laid from above and from the two sides, so that it never stretches along a cliff.
+float3 ColorFromSides(float2 Tile, float2 Scale, float2 GroundXZ, float Height, float3 Weight)
+{
+    float3 Color = SAMPLE_ATLAS(ColorSampler, GroundXZ * Scale, Tile).rgb * Weight.y;
+    Color += SAMPLE_ATLAS(ColorSampler, float2(GroundXZ.y, Height) * Scale, Tile).rgb * Weight.x;
+    return Color + SAMPLE_ATLAS(ColorSampler, float2(GroundXZ.x, Height) * Scale, Tile).rgb * Weight.z;
+}
+
+void ReadCliff(VSOutput Input, float3 Normal, float3 Weight, float Detail, out float3 Color, out float3 Bumped, out float Rough)
+{
+    ReadSurface(RockCliffTile, Input, Normal, Weight, CliffFaceScale, Input.GroundXZ, Detail, Color, Bumped, Rough);
+    Color *= CliffShapes(ColorFromSides(CliffTile, CliffScale, Input.GroundXZ, Input.World.y, Weight), Input.World);
 }
 
 // Standing water on flat ground soaked by rain, gathering first in the low spots of a slow noise. Ground under a lake or river
@@ -689,6 +762,24 @@ void ReadEarth(VSOutput Input, float3 Normal, float3 Weight, float2 GroundUv, fl
     {
         ReadSurface(DirtTile, Input, Normal, Weight, DirtScale, GroundUv, Detail, Color, Bumped, Rough);
     }
+
+    Color *= lerp(1.0, MossedEarth, MossedShare);
+}
+
+// Sand of any kind, scattered like the earth: a beach is wide and even enough for the least repeat to show.
+void ReadSand(float2 Tile, VSOutput Input, float3 Normal, float3 Weight, float Detail, out float3 Color, out float3 Bumped, out float Rough)
+{
+    if (Weight.y > 0.86)
+    {
+        float3 Tangent;
+        ScatteredSurface(Input.GroundXZ * SandScale, Tile, Detail, Color, Tangent);
+        Bumped = FlatNormal(Tangent, Normal);
+        Rough = 0.88;
+    }
+    else
+    {
+        ReadSurface(Tile, Input, Normal, Weight, SandScale, Input.GroundXZ, Detail, Color, Bumped, Rough);
+    }
 }
 
 float3 HumusColor(float3 Dirt)
@@ -711,47 +802,185 @@ float ForestFloorShare(float2 Ground)
 }
 
 // The tint of the grass in rgb and how much of it gives way to earth in a, in uneven patches. The common grass where no zone is bound.
-float4 MeadowLookAt(float2 Ground)
+// Depth is how deep the water stands over the ground, as in VSInput. Shares is how much of the grass has stains of moss in x and gives way to sand in y, and
+// how much of the ground is the mossy stones under its waters in z.
+float4 MeadowLookAt(float2 Ground, float Depth, out float3 Shares)
 {
+    Shares = 0;
     if (MeadowLookFrame.z <= 0)
     {
         return float4(1, 1, 1, 0);
     }
 
-    float4 Look = tex2Dlod(MeadowLookSampler, float4((Ground - MeadowLookFrame.xy) * MeadowLookFrame.zw, 0, 0));
+    float2 Uv = (Ground - MeadowLookFrame.xy) * MeadowLookFrame.zw;
+    float4 Look;
+    if (MeadowHalfRow.x > 0)
+    {
+        Uv.y = clamp(Uv.y * 0.5, MeadowHalfRow.x, 0.5 - MeadowHalfRow.x);
+        Look = tex2Dlod(MeadowLookSampler, float4(Uv, 0, 0));
+        Shares = tex2Dlod(MeadowLookSampler, float4(Uv.x, Uv.y + 0.5, 0, 0)).rgb * float3(1, 1, 0);
+    }
+    else
+    {
+        Look = tex2Dlod(MeadowLookSampler, float4(Uv, 0, 0));
+    }
+    float2 NearUv = (Ground - MeadowLookNearFrame.xy) * MeadowLookNearFrame.zw;
+    float NearShare = MeadowLookNearFrame.z > 0 ? saturate(min(min(NearUv.x, NearUv.y), min(1.0 - NearUv.x, 1.0 - NearUv.y)) * 24.0) : 0.0;
+    if (NearShare > 0)
+    {
+        NearUv.y = clamp(NearUv.y * 0.5, MeadowHalfRow.y, 0.5 - MeadowHalfRow.y);
+        Look = lerp(Look, tex2Dlod(MeadowLookNearSampler, float4(NearUv, 0, 0)), NearShare);
+        Shares = lerp(Shares, tex2Dlod(MeadowLookNearSampler, float4(NearUv.x, NearUv.y + 0.5, 0, 0)).rgb * float3(1, 1, 0), NearShare);
+    }
     float Patches = (FadeNoise(Ground * 0.03) - 0.5) * 0.4 + (FadeNoise(Ground * 0.11) - 0.5) * 0.25;
+    Shares.y = smoothstep(0.35, 0.65, Shares.y + Patches * step(0.01, Shares.y));
+    float Drowned = Depth + Patches * 0.10;
+    Shares.z = smoothstep(0.0, 0.16, Drowned) * Shares.x;
     return float4(Look.rgb * (255.0 / 128.0), smoothstep(0.35, 0.65, Look.a + Patches * step(0.01, Look.a)));
+}
+
+// The mossy stones of a stream's bed, from the dark of their gaps to their pale tops.
+float3 StreambedColor(float2 Ground, float Share)
+{
+    float2 Uv = Ground * StreambedScale;
+    float2 Dx = ddx(Uv);
+    float2 Dy = ddy(Uv);
+    float3 Shown = 0.0;
+    [branch]
+    if (Share > 0.002)
+    {
+        float Light = tex2Dgrad(MossSampler, Uv, Dx, Dy).a;
+        float3 Low = lerp(float3(0.070, 0.165, 0.118), float3(0.180, 0.290, 0.205), saturate(Light * 2.0));
+        Shown = lerp(Low, float3(0.385, 0.430, 0.330), saturate(Light * 2.0 - 1.0));
+    }
+
+    return Shown;
+}
+
+// The color the gravel takes under the edge of the water.
+static const float3 SunkenGravel = float3(0.78, 0.93, 0.97);
+
+// The gravel of a bank goes on under the edge of the water, and only gives way to the stones of the bed farther in. All of the bed for a river without gravel.
+float BedShare(float Inside)
+{
+    return Inside < -900.0 ? 1.0 : smoothstep(15.0, 36.0, Inside);
+}
+
+// The gravel along the water: small pebbles from ocher to gray, with paler stones among them. It comes apart where it meets the grass: how much of it stays is in w.
+float4 GravelColor(float2 Ground, float Inside)
+{
+    float2 Uv = Ground * GravelScale;
+    float2 Dx = ddx(Uv);
+    float2 Dy = ddy(Uv);
+    // The pebbles leave the edge within a few units of it.
+    float Share = smoothstep(-3.0, 8.0, Inside);
+    float4 Shown = 0.0;
+    [branch]
+    if (Share > 0.002)
+    {
+        float2 WideUv = Uv.yx * GravelStoneScale + 0.37;
+        float2 WideDx = Dx.yx * GravelStoneScale;
+        float2 WideDy = Dy.yx * GravelStoneScale;
+        float Light = tex2Dgrad(MossSampler, Uv, Dx, Dy).a;
+        float Stone = tex2Dgrad(MossSampler, WideUv, WideDx, WideDy).a;
+        float Gray = tex2Dgrad(MossSampler, WideUv.yx * 0.53 + 0.71, WideDx.yx * 0.53, WideDy.yx * 0.53).a;
+        // The small pebbles fill the gaps between the stones and don't show through them.
+        float Pebble = lerp(Light, Stone, smoothstep(0.42, 0.54, Stone));
+        float3 Color = lerp(GravelOcher, GravelGray, smoothstep(0.32, 0.62, Gray)) * lerp(0.58, 1.34, smoothstep(0.12, 0.85, Pebble));
+        Color = lerp(Color, GravelPale * (0.60 + 0.55 * Stone), smoothstep(0.66, 0.78, Stone));
+        Shown = float4(Color, smoothstep(0.0, 0.30, Share * 1.9 - 1.15 + Pebble));
+    }
+
+    return Shown;
+}
+
+// The light and dark of old moss, laid twice across itself so that its repeats don't show.
+float3 MossStains(float2 Ground, float Share)
+{
+    float2 Uv = Ground * MossScale;
+    float2 Dx = ddx(Uv);
+    float2 Dy = ddy(Uv);
+    float3 Shown = 1.0;
+    [branch]
+    if (Share > 0.002)
+    {
+        float3 Along = tex2Dgrad(MossSampler, Uv, Dx, Dy).rgb;
+        float3 Across = tex2Dgrad(MossSampler, Uv.yx * 0.83 + 0.37, Dx.yx * 0.83, Dy.yx * 0.83).rgb;
+        Shown = lerp(1.0, lerp(Along, Across, smoothstep(0.38, 0.62, FadeNoise(Ground * 0.0043))) * 2.0, Share);
+    }
+
+    return Shown;
 }
 
 // From where to where the lighting of the near ground turns into that of the far ground. NavMapGameManager.DrawChunkRadius is a little past the end.
 static const float PlainStart = 256.0;
 static const float PlainEnd = 720.0;
 
+// How far under the edge of the water the ground is soaked whole, in samples: the first row of a bank.
+static const float SoakReach = 0.2;
+
+// How much a river or a lake soaks the ground under it, from its depth at each pixel. Marked at the vertices, it would darken whole faces, as long as the
+// ground's samples are apart, and leak on the dry side of the bank.
+float SoakUnderWater(VSOutput input, float3 normal)
+{
+    float slope = sqrt(saturate(1.0 - normal.y * normal.y)) / max(normal.y, 0.05);
+    return smoothstep(0.0, 1.0, input.WaterDepth / max(slope, 0.02) / SoakReach);
+}
+
+// How wet the ground is, from the rain and from the water over it.
+float SoakedWetness(float Wet, float Soaked, float3 World, float4 Blend)
+{
+    return max(GroundWetness(Wet, World, Blend), Soaked * (1 - Blend.z) * (1 - Blend.w * 0.65));
+}
+
+float3 SoakedTint(float Wet, float Soaked)
+{
+    return lerp(WetTint(Wet), WetTint(1.0), Soaked);
+}
+
+// How much of the sun or of the moon ground gets where its relief is too far to show. It is what PS gives up close without the relief: a low sun would draw a line where the two meet.
+float EvenSunlight(float3 Normal, float Lift)
+{
+    float3 LightDir = normalize(lerp(NightKey, SunDir, Lift));
+    float SunLength = length(SunDir);
+    float3 Sun = SunLength > 0.001 ? SunDir / SunLength : LightDir;
+    return lerp(saturate(dot(Normal, LightDir)), saturate(dot(Normal, Sun)), Lift);
+}
+
 float4 PS(VSOutput input) : COLOR0
 {
     float3 normal = normalize(input.Normal);
+    float soaked = SoakUnderWater(input, normal);
     float3 weight = pow(abs(normal), 4);
     weight /= max(weight.x + weight.y + weight.z, 0.0001);
-    float scale = TileMeters > 0.01 ? 1.0 / TileMeters : 0.06;
     float4 blend = max(input.Blend, 0);
     float sum = dot(blend, 1.0);
     blend = sum > 0.001 ? blend / sum : float4(1, 0, 0, 0);
-    float wet = GroundWetness(input.Wet, input.World, blend);
-    float pool = PoolAt(input.Wet, input.GroundXZ, normal.y, blend);
+    float wet = SoakedWetness(input.Wet, soaked, input.World, blend);
+    float pool = PoolAt(input.Wet, input.GroundXZ, normal.y, blend) * (1.0 - soaked);
     wet = max(wet, pool);
     float4 soil = SoilMix(input.World.y, normal.y, wet) * blend.y;
     float detailFade = 1 - smoothstep(1024.0, 1536.0, length(input.World - Eye));
     float3 albedo = 0, bumped = 0;
     float rough = 0;
-    float rockCliff = RockCliffWeight(normal.y);
     float2 organicUv = MeadowCoordinates(input.GroundXZ);
     float variation = MeadowVariation(input.GroundXZ);
     float meadow = soil.x * MeadowCover(input.World.y, normal.y);
     soil.x -= meadow;
-    float4 look = MeadowLookAt(input.GroundXZ);
+    float3 shares;
+    float4 look = MeadowLookAt(input.GroundXZ, input.WaterDepth, shares);
+    shares.z *= BedShare(input.Gravel);
+    MossedShare = shares.x;
     soil.x += (blend.x + meadow) * look.a;
     blend.x *= 1.0 - look.a;
     meadow *= 1.0 - look.a;
+    soil.y += (blend.x + meadow) * shares.y;
+    blend.x *= 1.0 - shares.y;
+    meadow *= 1.0 - shares.y;
+    float3 stains = MossStains(input.GroundXZ, shares.x);
+    float3 streambed = StreambedColor(input.GroundXZ, shares.z);
+    float4 gravel = GravelColor(input.GroundXZ, input.Gravel);
+    gravel.rgb *= lerp(1.0, SunkenGravel, smoothstep(-0.02, 0.14, input.WaterDepth));
     float floorShare = ForestFloorShare(input.GroundXZ);
     float forestFloor = (blend.x + meadow) * floorShare;
     meadow *= 1.0 - floorShare;
@@ -780,7 +1009,7 @@ float4 PS(VSOutput input) : COLOR0
         {
             ReadSurface(GrassTile, input, normal, weight, GrassScale, organicUv, detailFade, C, N, R);
         }
-        albedo += grass * look.rgb * MeadowColor(C, variation, meadow / grass) * MeadowWindShade(input, variation);
+        albedo += grass * look.rgb * stains * MeadowColor(C, variation, meadow / grass) * MeadowWindShade(input, variation);
         bumped += grass * N;
         rough += grass * R;
     }
@@ -792,12 +1021,37 @@ float4 PS(VSOutput input) : COLOR0
         bumped += N * soil.x;
         rough += R * soil.x;
     }
-    ADD_SURFACE(SandTile, soil.y, scale, input.GroundXZ)
-    ADD_SURFACE(BeachTile, soil.z, scale, input.GroundXZ)
-    ADD_SURFACE(DampTile, soil.w, scale, input.GroundXZ)
-    ADD_SURFACE(CliffTile, blend.z * (1.0 - rockCliff), CliffScale, input.GroundXZ)
-    ADD_SURFACE(RockCliffTile, blend.z * rockCliff, CliffScale, input.GroundXZ)
+    ADD_SAND(SandTile, soil.y)
+    ADD_SAND(BeachTile, soil.z)
+    ADD_SAND(DampTile, soil.w)
+    if (blend.z > 0.002)
+    {
+        float3 C, N; float R;
+        ReadCliff(input, normal, weight, detailFade, C, N, R);
+        albedo += C * blend.z;
+        bumped += N * blend.z;
+        rough += R * blend.z;
+    }
+    [branch]
+    if (StoneSoil < 1.5)
+    {
+        float2 StoneUv = input.GroundXZ * CobbleScale;
+        float2 AcrossUv = ddx(input.GroundXZ) * CobbleScale;
+        float2 DownUv = ddy(input.GroundXZ) * CobbleScale;
+        float4 Stone = tex2Dgrad(CobbleSampler, StoneUv, AcrossUv, DownUv);
+        float Bare = smoothstep(StoneSoil - 0.07, StoneSoil + 0.07, Stone.a) * (1.0 - blend.w);
+        float2 Rise = float2(tex2Dgrad(CobbleSampler, StoneUv + float2(CobbleTexel * 1.5, 0), AcrossUv, DownUv).a,
+            tex2Dgrad(CobbleSampler, StoneUv + float2(0, CobbleTexel * 1.5), AcrossUv, DownUv).a) - Stone.a;
+        float3 StoneNormal = normalize(float3(normal.x - Rise.x * 1.6, normal.y, normal.z - Rise.y * 1.6));
+        albedo = lerp(albedo, Stone.rgb, Bare);
+        bumped = lerp(bumped, StoneNormal, Bare);
+        rough = lerp(rough, 0.72, Bare);
+    }
     ADD_SURFACE(SnowTile, blend.w, SnowScale, input.GroundXZ)
+    // The gravel and the stones under the water take the place of all but the snow. Their picture is already wet.
+    albedo = lerp(albedo, gravel.rgb, gravel.w * (1.0 - blend.w));
+    albedo = lerp(albedo, streambed, shares.z * (1.0 - blend.w));
+    wet *= 1.0 - shares.x * saturate(1.0 + input.WaterDepth * 6.0);
     bumped = normalize(bumped);
     if (pool > 0.001)
     {
@@ -809,29 +1063,33 @@ float4 PS(VSOutput input) : COLOR0
     if (weight.y > 0.86 && detailFade < 0.001)
     {
         float lift = saturate(SunDir.y * 1.6 + 0.05);
-        float3 sun = normalize(lerp(NightKey, SunDir, lift));
         float clouds = CloudSunlight(input.World);
         float shade = GroundSunlight(input.Shade, input.World, normal) * clouds;
         float3 open;
         float3 sunBounce;
         float3 bakedLamp;
         bool mapped = GroundMapAt(input.World, open, sunBounce, bakedLamp);
-        if (!mapped)
+        if (mapped)
         {
-            open = SkyOpenOr(input.Open, input.World);
+            open *= ShadeShare(normal, 1.0);
+        }
+        else
+        {
+            open = ShadeShare(normal, SkyOpenOr(input.Open, input.World));
         }
         open *= RockSky(input.UnderRock);
 
-        float3 color = albedo * (SkyLight * open * lerp(0.9, 1.0, clouds) + (saturate(dot(normal, sun)) * shade + sunBounce * clouds) * SunLight);
-        color = lerp(color, color * WetTint(input.Wet), wet);
         // Daylight drowns the lamps only where it reaches: under rock they keep their whole light, as on models.
         float lampLift = lift * RockSky(input.UnderRock);
+        float3 lamps = LampGlow(input.World, normal, 0.82, lampLift, mapped);
         if (mapped)
         {
-            color += albedo * bakedLamp * lerp(1.0, 0.12, lampLift);
+            lamps += bakedLamp * lerp(1.0, 0.12, lampLift);
         }
 
-        color += LampGlow(input.World, normal, albedo, 0.82, lampLift, input.Position.xy, mapped);
+        float3 light = SkyLight * open * lerp(0.9, 1.0, clouds) + (EvenSunlight(normal, lift) * shade + sunBounce * clouds) * SunLight + LightFromScreen(lamps);
+        float3 color = albedo * LightToScreen(light);
+        color = lerp(color, color * SoakedTint(input.Wet, soaked), wet);
         color = PoolSurface(color, input.World, normal, pool, lift, clouds);
         float haze = saturate((length(input.World - Eye) - FogStart) / max(FogSpan, 1.0));
         return float4(lerp(color, FogColor, haze * haze), 1);
@@ -860,23 +1118,28 @@ float4 PS(VSOutput input) : COLOR0
     float3 sunBounce;
     float3 bakedLamp;
     bool mapped = GroundMapAt(input.World, open, sunBounce, bakedLamp);
-    if (!mapped)
+    if (mapped)
     {
-        open = SkyOpenOr(input.Open, input.World);
+        open *= ShadeShare(bumped, 1.0);
+    }
+    else
+    {
+        open = ShadeShare(bumped, SkyOpenOr(input.Open, input.World));
     }
     open *= RockSky(input.UnderRock);
 
-    float3 color = albedo * SkyLight * lerp(0.9, 1.0, clouds) * open + albedo * (light + sunBounce * clouds) * SunLight;
-    color += shine * (1.0 - saturate(rough)) * 0.32 * lift * sunShade * clouds;
-    color = lerp(color, color * WetTint(input.Wet), wet);
     // Daylight drowns the lamps only where it reaches: under rock they keep their whole light, as on models.
     float lampLift = lift * RockSky(input.UnderRock);
+    float3 lamps = LampGlow(input.World, bumped, rough, lampLift, mapped);
     if (mapped)
     {
-        color += albedo * bakedLamp * lerp(1.0, 0.12, lampLift);
+        lamps += bakedLamp * lerp(1.0, 0.12, lampLift);
     }
 
-    color += LampGlow(input.World, bumped, albedo, rough, lampLift, input.Position.xy, mapped);
+    float3 received = SkyLight * lerp(0.9, 1.0, clouds) * open + (light + sunBounce * clouds) * SunLight + LightFromScreen(lamps);
+    float3 color = albedo * LightToScreen(received);
+    color += shine * (1.0 - saturate(rough)) * 0.32 * lift * sunShade * clouds;
+    color = lerp(color, color * SoakedTint(input.Wet, soaked), wet);
 
     color = PoolSurface(color, input.World, bumped, pool, lift, clouds);
     float haze = saturate((away - FogStart) / max(FogSpan, 1.0));
@@ -884,7 +1147,7 @@ float4 PS(VSOutput input) : COLOR0
     return float4(color, 1);
 }
 
-// A dirt road strip lying on the ground. Lateral runs from 0 on the centre line to 1 on the shoulders.
+// A road strip lying on the ground. Lateral runs from 0 on the centre line to 1 on the shoulders.
 struct RoadInput
 {
     float3 Position : POSITION0;
@@ -894,6 +1157,8 @@ struct RoadInput
     float Shade : TEXCOORD2;
     float Open : TEXCOORD3;
     float Snow : TEXCOORD4;
+    // 1 on cobbles, 0 on bare dirt.
+    float Cobbled : TEXCOORD5;
 };
 
 struct RoadOutput
@@ -906,7 +1171,7 @@ struct RoadOutput
     float Shade : TEXCOORD4;
     float Open : TEXCOORD5;
     float2 GroundXZ : TEXCOORD6;
-    float Lateral : TEXCOORD7;
+    float2 Lateral : TEXCOORD7;
 };
 
 RoadOutput RoadVS(RoadInput input)
@@ -921,11 +1186,11 @@ RoadOutput RoadVS(RoadInput input)
     output.Wet = input.Wet;
     output.Shade = input.Shade;
     output.Open = input.Open;
-    output.Lateral = input.Lateral;
+    output.Lateral = float2(input.Lateral, input.Cobbled);
     return output;
 }
 
-// The road is shaded as dirt ground, then its shoulders wear away into the ground beside it along a noisy line.
+// The road is shaded as dirt ground, with stones over it on a street, then its shoulders wear away into the ground beside it along a noisy line.
 float4 RoadPS(RoadOutput input) : COLOR0
 {
     VSOutput ground;
@@ -938,9 +1203,19 @@ float4 RoadPS(RoadOutput input) : COLOR0
     ground.Open = input.Open;
     ground.GroundXZ = input.GroundXZ;
     ground.UnderRock = 0;
-    float3 color = PS(ground).rgb;
+    ground.WaterDepth = -1000.0;
+    ground.Gravel = -1000.0;
     float wear = (FadeNoise(input.GroundXZ * 0.08) - 0.5) * 0.34 + (FadeNoise(input.GroundXZ * 0.42) - 0.5) * 0.16;
-    float cover = 1.0 - smoothstep(0.62, 0.92, input.Lateral + wear);
+    float side = input.Lateral.x + wear;
+    if (input.Lateral.y > 0.5)
+    {
+        StoneSoil = lerp(0.16 + 0.22 * FadeNoise(input.GroundXZ * 0.03), 1.05, smoothstep(0.52, 0.95, side));
+    }
+    float3 color = PS(ground).rgb;
+    float cover = 1.0 - smoothstep(0.62 + 0.10 * input.Lateral.y, 0.92 + 0.04 * input.Lateral.y, side);
+    // Where old moss stains the ground, a dirt road is two ruts, with grass left between them in long patches.
+    float between = 1.0 - smoothstep(0.12, 0.34, input.Lateral.x + wear * 0.7);
+    cover *= 1.0 - between * MossedShare * step(input.Lateral.y, 0.5) * smoothstep(0.30, 0.52, FadeNoise(input.GroundXZ * 0.018));
     return float4(color * cover, cover);
 }
 
@@ -949,9 +1224,18 @@ float4 DepthPS(VSOutput input) : SV_Target0
     return input.Position.z;
 }
 
-float4 PlainPS(VSOutput input) : COLOR0
+float3 PlainSand(float2 Ground, float2 Tile)
+{
+    float3 Color, Tangent;
+    ScatteredSurface(Ground * SandScale, Tile, 0, Color, Tangent);
+    return Color;
+}
+
+// HasBeds is false for the far ground, which shows neither the stones under its waters nor the gravel along them.
+float4 ShadePlain(VSOutput input, bool HasBeds)
 {
     float3 normal = normalize(input.Normal);
+    float soaked = SoakUnderWater(input, normal);
     float4 blend = input.Blend;
     float sum = blend.x + blend.y + blend.z + blend.w;
     if (sum < 0.001)
@@ -961,20 +1245,25 @@ float4 PlainPS(VSOutput input) : COLOR0
     }
 
     blend /= sum;
-    float scale = TileMeters > 0.01 ? 1.0 / TileMeters : 0.06;
-    float2 uv = input.GroundXZ * scale;
     float3 albedo = 0;
-    float pool = PoolAt(input.Wet, input.GroundXZ, normal.y, blend);
-    float plainWet = max(GroundWetness(input.Wet, input.World, blend), pool);
+    float pool = PoolAt(input.Wet, input.GroundXZ, normal.y, blend) * (1.0 - soaked);
+    float plainWet = max(SoakedWetness(input.Wet, soaked, input.World, blend), pool);
     float4 Soil = SoilMix(input.World.y, normal.y, plainWet) * blend.y;
     float2 organicUv = MeadowCoordinates(input.GroundXZ);
     float variation = MeadowVariation(input.GroundXZ);
     float meadow = Soil.x * MeadowCover(input.World.y, normal.y);
     Soil.x -= meadow;
-    float4 look = MeadowLookAt(input.GroundXZ);
+    float3 shares;
+    float4 look = MeadowLookAt(input.GroundXZ, input.WaterDepth, shares);
+    shares.z *= BedShare(input.Gravel);
+    MossedShare = shares.x;
     Soil.x += (blend.x + meadow) * look.a;
     blend.x *= 1.0 - look.a;
     meadow *= 1.0 - look.a;
+    Soil.y += (blend.x + meadow) * shares.y;
+    blend.x *= 1.0 - shares.y;
+    meadow *= 1.0 - shares.y;
+    float3 stains = MossStains(input.GroundXZ, shares.x);
     float floorShare = ForestFloorShare(input.GroundXZ);
     float forestFloor = (blend.x + meadow) * floorShare;
     meadow *= 1.0 - floorShare;
@@ -987,40 +1276,59 @@ float4 PlainPS(VSOutput input) : COLOR0
     {
         float3 baseColor, tangent;
         ScatteredSurface(organicUv * GrassScale, GrassTile, 0, baseColor, tangent);
-        albedo += grass * look.rgb * MeadowColor(baseColor, variation, meadow / grass) * MeadowWindShade(input, variation);
+        albedo += grass * look.rgb * stains * MeadowColor(baseColor, variation, meadow / grass) * MeadowWindShade(input, variation);
     }
-    if (blend.y > 0.002 || look.a > 0.002)
+    if (blend.y > 0.002 || look.a > 0.002 || shares.y > 0.002)
     {
-        if (Soil.x > 0.002) albedo += SAMPLE_ATLAS(ColorSampler, lerp(input.GroundXZ, organicUv, MeadowEnabled) * DirtScale, DirtTile).rgb * Soil.x;
-        if (Soil.y > 0.002) albedo += SAMPLE_ATLAS(ColorSampler, uv, SandTile).rgb * Soil.y;
-        if (Soil.z > 0.002) albedo += SAMPLE_ATLAS(ColorSampler, uv, BeachTile).rgb * Soil.z;
-        if (Soil.w > 0.002) albedo += SAMPLE_ATLAS(ColorSampler, uv, DampTile).rgb * Soil.w;
+        if (Soil.x > 0.002) albedo += SAMPLE_ATLAS(ColorSampler, lerp(input.GroundXZ, organicUv, MeadowEnabled) * DirtScale, DirtTile).rgb * lerp(1.0, MossedEarth, MossedShare) * Soil.x;
+        if (Soil.y > 0.002) albedo += PlainSand(input.GroundXZ, SandTile) * Soil.y;
+        if (Soil.z > 0.002) albedo += PlainSand(input.GroundXZ, BeachTile) * Soil.z;
+        if (Soil.w > 0.002) albedo += PlainSand(input.GroundXZ, DampTile) * Soil.w;
     }
 
     if (blend.z > 0.02)
     {
-        float rockCliff = RockCliffWeight(normal.y);
-        float2 rockUv = input.GroundXZ * CliffScale;
-        if (rockCliff < 0.998) albedo += SAMPLE_ATLAS(ColorSampler, rockUv, CliffTile).rgb * blend.z * (1.0 - rockCliff);
-        if (rockCliff > 0.002) albedo += SAMPLE_ATLAS(ColorSampler, rockUv, RockCliffTile).rgb * blend.z * rockCliff;
+        float3 sides = pow(abs(normal), 4);
+        sides /= sides.x + sides.y + sides.z;
+        float3 face = ColorFromSides(RockCliffTile, CliffFaceScale, input.GroundXZ, input.World.y, sides);
+        albedo += face * CliffShapes(ColorFromSides(CliffTile, CliffScale, input.GroundXZ, input.World.y, sides), input.World) * blend.z;
     }
     if (blend.w > 0.002)
     {
         albedo += SAMPLE_ATLAS(ColorSampler, input.GroundXZ * SnowScale, SnowTile).rgb * blend.w;
     }
+    if (HasBeds)
+    {
+        float3 streambed = StreambedColor(input.GroundXZ, shares.z);
+        float4 gravel = GravelColor(input.GroundXZ, input.Gravel);
+        gravel.rgb *= lerp(1.0, SunkenGravel, smoothstep(-0.02, 0.14, input.WaterDepth));
+        albedo = lerp(albedo, gravel.rgb, gravel.w * (1.0 - blend.w));
+        albedo = lerp(albedo, streambed, shares.z * (1.0 - blend.w));
+    }
+
+    plainWet *= 1.0 - shares.x * saturate(1.0 + input.WaterDepth * 6.0);
     // Lit as the near ground is, so the two meet without a seam: the clouds' shadows, the sky's openness and the same patchy brightness.
     albedo *= lerp(0.9, 1.06, FadeNoise(input.GroundXZ * 0.007));
-    float3 sun = normalize(lerp(NightKey, SunDir, saturate(SunDir.y * 1.6 + 0.05)));
     float clouds = CloudSunlight(input.World);
-    float ndotl = saturate(dot(normal, sun)) * GroundSunlight(input.Shade, input.World, normal) * clouds;
-    float open = SkyOpenOr(input.Open, input.World) * RockSky(input.UnderRock);
-    float3 color = albedo * SheetTint * (SkyLight * open * lerp(0.9, 1.0, clouds) + ndotl * SunLight);
-    color = lerp(color, color * WetTint(input.Wet), plainWet);
+    float ndotl = EvenSunlight(normal, saturate(SunDir.y * 1.6 + 0.05)) * GroundSunlight(input.Shade, input.World, normal) * clouds;
+    float3 open = ShadeShare(normal, SkyOpenOr(input.Open, input.World)) * RockSky(input.UnderRock);
+    float3 color = albedo * SheetTint * LightToScreen(SkyLight * open * lerp(0.9, 1.0, clouds) + ndotl * SunLight);
+    color = lerp(color, color * SoakedTint(input.Wet, soaked), plainWet);
     color = PoolSurface(color, input.World, normal, pool, saturate(SunDir.y * 1.6 + 0.05), clouds);
     float away = length(input.World - Eye);
     float haze = saturate((away - FogStart) / max(FogSpan, 1.0));
     color = lerp(color, FogColor, haze * haze);
     return float4(color, 1);
+}
+
+float4 PlainPS(VSOutput input) : COLOR0
+{
+    return ShadePlain(input, true);
+}
+
+float4 FarPS(VSOutput input) : COLOR0
+{
+    return ShadePlain(input, false);
 }
 
 struct FarInput
@@ -1053,6 +1361,12 @@ float2 FarGroundAt(FarInput input, out float Lod, out float2 Reach)
     return clamp(input.Patch.xy + Grid * Cell, FarBounds.xy, FarBounds.zw);
 }
 
+// How far apart the samples of the far ground are, in units.
+float FarSampleStep()
+{
+    return FarLeaf.x / FarGridCells;
+}
+
 VSOutput FarVS(FarInput input)
 {
     VSOutput output;
@@ -1072,18 +1386,36 @@ VSOutput FarVS(FarInput input)
     output.GroundXZ = World.xz + MaterialAnchor;
     output.Normal = Normal;
     output.Blend = lerp(Paint, float4(0, 0, 0, 1), SnowSeason * saturate((Normal.y - 0.45) / 0.45) * step(SnowOceanLevel + 0.15, Height));
-    // Ground under a river or lake is soaked, as the near ground's water volumes mark it; the shore's band is added in the pixel.
     float WaterLevel = tex2Dlod(FarWaterSampler, float4((Ground - FarSheet.xy) * FarSheet.zw, 0, Lod)).r;
     output.Shade = tex2Dlod(CanopyShadeSampler, float4((Ground - CanopyShadeFrame.xy) * CanopyShadeFrame.zw, 0, 0)).r;
     // The crowns keep a part of the rain, and the ground just short of the 1 that marks what is under a lake or river (HeightDraw.Soaked).
     float Rained = min(RainWet * lerp(0.45, 1.0, saturate((output.Shade - DeepestGroundShade) / (1.0 - DeepestGroundShade))), 0.98);
-    output.Wet = max(Rained, step(Height, WaterLevel));
+    output.Wet = Rained;
     output.Open = 1;
     output.UnderRock = 0;
+    output.WaterDepth = (WaterLevel - Height) / FarSampleStep();
+    output.Gravel = -1000.0;
+    return output;
+}
+
+// A strip laid beside the ground's samples, such as the grass over a cliff, with the shade and the rain of the far ground around it.
+VSOutput FarStripVS(VSInput input)
+{
+    VSOutput output = VS(input);
+    float2 Ground = input.Position.xz;
+    output.Shade = tex2Dlod(CanopyShadeSampler, float4((Ground - CanopyShadeFrame.xy) * CanopyShadeFrame.zw, 0, 0)).r;
+    output.Wet = min(RainWet * lerp(0.45, 1.0, saturate((output.Shade - DeepestGroundShade) / (1.0 - DeepestGroundShade))), 0.98);
+    output.Open = 1;
+    output.UnderRock = 0;
+    float WaterLevel = tex2Dlod(FarWaterSampler, float4((Ground - FarSheet.xy) * FarSheet.zw, 0, 0)).r;
+    output.WaterDepth = (WaterLevel - input.Position.y) / FarSampleStep();
+    output.Gravel = -1000.0;
     return output;
 }
 
 #include "Broken Light.fxh"
+#include "Stream.fxh"
+#include "Water Wakes.fxh"
 
 struct FarWaterOutput
 {
@@ -1109,6 +1441,19 @@ FarWaterOutput FarWaterVS(FarInput input)
     return output;
 }
 
+// How far each way the drop of a fall is read, and how much of it makes the water white, as in Water Mesh.cs.
+static const float FallReach = 75.0;
+static const float WhiteFall = 28.0;
+// How deep the water must stand to hide its bed, as in Water Mesh.cs, and how deep it starts to show over its shore, as in Water Surface.fx.
+static const float OpaqueDepth = 24.0;
+static const float ThinDepth = 2.0;
+
+// The level of the far water at a place across the ground, from its samples themselves.
+float FarLevelAt(float2 Ground)
+{
+    return tex2Dlod(FarWaterSampler, float4((Ground - FarSheet.xy) * FarSheet.zw, 0, 0)).r;
+}
+
 // Shades the far water as a still surface: the body of the deep water of each look, as Water Surface.fx shades it near the eye,
 // that reflects the hazy sky more as the eye looks across it, with the sun's glint.
 float4 FarWaterPS(FarWaterOutput input) : COLOR0
@@ -1126,23 +1471,51 @@ float4 FarWaterPS(FarWaterOutput input) : COLOR0
     float4 shallow = FarWaterShallow[look];
     float4 deep = FarWaterDeep[look];
     float3 body = lerp(deep.rgb, shallow.rgb, lerp(0.11, 0.36, saturate(view.y)));
-    float3 light = SkyLight + SunLight * saturate(SunDir.y);
-    body *= SkyLight + SunLight * saturate(SunDir.y) * 0.75;
-    body *= 1.0 + BrokenLight(ground, FarWaterTime) * deep.w * saturate(1.5 - away / 6000.0);
+    float stream = FarWaterStream[look];
+    float depthShare = saturate(input.Depth / OpaqueDepth);
+    body = lerp(body, StreamFarColor, stream);
+    float clouds = CloudSunlight(input.World);
+    float3 light = LightToScreen(SkyLight + SunLight * saturate(SunDir.y) * clouds);
+    body *= LightToScreen(SkyLight + SunLight * saturate(SunDir.y) * clouds * 0.75);
     float fresnel = 0.02 + 0.98 * pow(1.0 - saturate(view.y), 5.0);
-    float3 color = lerp(body, FogColor, fresnel * 0.85);
+    body *= 1.0 + BrokenLight(ground, FarWaterTime) * deep.w * (1.0 - fresnel);
+    // The sky and the banks it mirrors, as Water Surface.fx mirrors them near the eye: no line shows where one takes over from the other. Far away,
+    // the banks are too small to color the water.
+    float3 shore = float3(0.46, 0.38, 0.26) * light * 0.8;
+    float bank = saturate(0.85 - view.y * 1.35) * 0.7 * saturate(2.0 - away / 6000.0);
+    // Only the thin rim near the shore takes the bank's tint, as near the eye.
+    float edge = saturate((0.25 - depthShare * 0.7) / 0.25) * (1.0 - stream);
+    float3 mirror = lerp(lerp(FogColor, FarZenith, pow(saturate(view.y), 0.55)), shore, saturate(bank + edge));
+    body = lerp(body, shore, edge * 0.55);
+    float3 color = lerp(body, mirror, saturate(fresnel + edge * 0.35));
     float3 sun = normalize(SunDir + float3(0, 0.00001, 0));
-    // The froth along the banks, and on the slope of a fall, where the water stays as deep. Beside a bank, the sheet slopes to a dry sample instead.
-    float slope = (length(lie) - abs(lie.y)) / max(length(lie), 0.00001);
-    float fall = saturate((slope - 0.02) * 40.0) * saturate((input.Depth - 45.0) / 15.0);
-    float froth = shallow.w * max(saturate(1.0 - input.Depth / 9.0), fall) * (0.8 + 0.3 * BrokenLight(ground * 1.7, FarWaterTime));
-    color = lerp(color, float3(0.84, 0.89, 0.92) * light, saturate(froth));
+    // The froth over the last shallows of the banks, as thick and as torn as Water Mesh.cs and Water Surface.fx make it near the eye.
+    float wash = shallow.w * saturate(1.6 - input.Depth / 8.6);
+    // The froth of a fall, where the water stays as deep and drops, as Water Surface.fx shades it near the eye. Beside a bank, the sheet slopes to a
+    // dry sample instead.
+    [branch]
+    if (input.Depth > 45.0 && shallow.w > 0.0)
+    {
+        float2 drop = float2(FarLevelAt(ground + float2(FallReach, 0)) - FarLevelAt(ground - float2(FallReach, 0)),
+            FarLevelAt(ground + float2(0, FallReach)) - FarLevelAt(ground - float2(0, FallReach)));
+        wash = max(wash, 0.55 * saturate(length(drop) / WhiteFall) * saturate((input.Depth - 45.0) / 15.0));
+    }
+
+    float washMip = WakeLevel(ground, WashTexels, WashWidth);
+    [branch]
+    if (wash > 0.004)
+    {
+        color = lerp(color, float3(0.84, 0.89, 0.92) * light, WashFoam(ground, wash, washMip, FarWaterTime) * 0.95);
+    }
+
     float glint = pow(saturate(normalize(sun + view).y), 600.0) * lift;
-    color += glint * 2.0;
+    color += glint * 2.0 * clouds;
     color *= Flash;
     float haze = saturate((away - FogStart) / max(FogSpan, 1.0));
     color = lerp(color, FogColor, haze * haze);
-    return float4(color, 1);
+    // The bed shows through the shallows, as near the eye. Far away, the samples no longer tell how deep they are.
+    float alpha = lerp(lerp(0.25, 0.94, stream), 0.94, depthShare * depthShare * (3.0 - 2.0 * depthShare)) * saturate(input.Depth / ThinDepth);
+    return float4(color, lerp(alpha, 1.0, saturate(away / 6000.0 - 1.0)));
 }
 
 technique FarWater
@@ -1159,7 +1532,39 @@ technique FarGround
     pass
     {
         VertexShader = compile vs_4_0 FarVS();
-        PixelShader = compile ps_4_1 PlainPS();
+        PixelShader = compile ps_4_1 FarPS();
+    }
+}
+
+// The far ground for the depth alone.
+float4 FarDepthVS(FarInput input) : SV_Position
+{
+    float Lod;
+    float2 Reach;
+    float2 Ground = FarGroundAt(input, Lod, Reach);
+    return mul(float4(float3(Ground.x, FarHeightAt(Ground, Lod), Ground.y) + ChunkOrigin, 1), WorldViewProj);
+}
+
+float4 NoColorPS() : COLOR0
+{
+    return 0;
+}
+
+technique FarDepth
+{
+    pass
+    {
+        VertexShader = compile vs_4_0 FarDepthVS();
+        PixelShader = compile ps_4_1 NoColorPS();
+    }
+}
+
+technique FarStrip
+{
+    pass
+    {
+        VertexShader = compile vs_4_0 FarStripVS();
+        PixelShader = compile ps_4_1 FarPS();
     }
 }
 
@@ -1181,7 +1586,7 @@ technique Height
     }
 }
 
-technique DirtRoad
+technique Road
 {
     pass P0
     {

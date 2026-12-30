@@ -231,6 +231,7 @@
     <Compile Include="Life Sim Turnaround Tests.cs" />
     <Compile Include="Life Sim Jumping Tests.cs" />
     <Compile Include="Life Sim Start Stop Tests.cs" />
+    <Compile Include="Life Sim Weapon Grip Tests.cs" />
     <Compile Include="Life Sim Weapon Locomotion Tests.cs" />
     <Compile Include="Life Sim Ranged Strike Motion Tests.cs" />
     <Compile Include="Life Sim Dropped Weapon Tests.cs" />
@@ -358,6 +359,16 @@
     <Compile Include="Life Sim Melee Strike Animation Tests.cs" />
     <Compile Include="Life Sim Whole Body Motion Tests.cs" />
     <Compile Include="Life Sim Ground Moves Tests.cs" />
+    <Compile Include="Life Sim Rest Tests.cs" />
+    <Compile Include="Life Sim Wall Clearance Tests.cs" />
+    <Compile Include="Life Sim Weapon Model Tests.cs" />
+    <Compile Include="Life Sim Body Load Tests.cs" />
+    <Compile Include="Life Sim Gesture Tests.cs" />
+    <Compile Include="Life Sim Gesture Timeline Tests.cs" />
+    <Compile Include="Life Sim Chain Preview Tests.cs" />
+    <Compile Include="Life Sim Gesture Choice Tests.cs" />
+    <Compile Include="Life Sim Technique Motions.cs" />
+    <Compile Include="Life Sim Weapon Technique Tests.cs" />
     <Compile Include="Life Sim Climb Moves Tests.cs" />
     <Compile Include="Life Sim Jump Pose Tests.cs" />
     <Compile Include="Life Sim Beam Tests.cs" />
@@ -380,6 +391,7 @@
     <Compile Include="Core glTF Loader Tests.cs" />
     <Compile Include="Joint Pose Corrective Tests.cs" />
     <Compile Include="Life Sim Arena Tests.cs" />
+    <Compile Include="Life Sim Arena Blow Tests.cs" />
     <Compile Include="Life Sim Match Tests.cs" />
     <Compile Include="Life Sim Practice Tests.cs" />
     <Compile Include="Life Sim Bestiary Tests.cs" />
@@ -428,8 +440,14 @@
     <Compile Include="Life Sim Dungeon World Floor Tests.cs" />
     <Compile Include="Life Sim Dungeon Styles.cs" />
     <Compile Include="Life Sim Dungeon Style Tests.cs" />
+    <Compile Include="Life Sim Beach Tests.cs" />
+    <Compile Include="Life Sim Patrol Tests.cs" />
+    <Compile Include="Life Sim Shadow Map Tests.cs" />
     <Compile Include="Life Sim Open Land Tests.cs" />
     <Compile Include="Life Sim Open Place Tests.cs" />
+    <Compile Include="Life Sim Screen Light Tests.cs" />
+    <Compile Include="Life Sim Ground Glow Tests.cs" />
+    <Compile Include="Life Sim Wild Tree Tests.cs" />
     <Compile Include="Life Sim Drawn Dungeons.cs" />
     <Compile Include="Life Sim Dungeon Drawing Table Tests.cs" />
     <Compile Include="Life Sim Dungeon Drawing Tests.cs" />

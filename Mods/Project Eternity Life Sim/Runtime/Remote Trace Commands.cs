@@ -94,7 +94,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Line.Append(ElapsedSeconds.ToString("0.000") + "  " + RemoteControlServer.FormatVector(Character.Position));
             Line.Append("  yaw " + MathHelper.ToDegrees(ThirdPersonRig.YawOf(Character.RotationMatrix)).ToString("0"));
             Line.Append("  speed " + Character.Animation.GroundSpeed.ToString("0.0"));
-            Line.Append("  wet " + Character.Movement.WetLine.ToString("0.0"));
+            Line.Append("  wet " + Character.Movement.Wetness.Line.ToString("0.0"));
             if (Character.Movement.WasInWater)
             {
                 Line.Append(" in water");

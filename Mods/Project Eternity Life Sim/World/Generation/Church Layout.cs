@@ -22,6 +22,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const string Altar = Abandoned + "Props/Stone Wall 01.glb";
         const string Stool = Abandoned + "Residential/Stool.glb";
         const string Lantern = Models + "Church/Church Lantern.glb";
+        const string StoneFloor = "Content/Life Sim/Assets/Models/Building Mode/Hearthvale/Stone Tile Floor.glb";
 
         internal readonly List<BuildingItem> Buildings;
         internal readonly List<FurnitureItem> Furniture;
@@ -112,7 +113,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 for (float Z = -7.5f; Z < HalfDepth; Z += 3f)
                 {
-                    Buildings.Add(FarmsteadLayout.FloorAt(X, Z, 3f, 3f, 0.018f));
+                    AddBuilding(StoneFloor, new Vector3(X, 0.018f, Z), new Vector3(-1.5f, 0f, -1.5f), new Vector3(1.5f, 0.001f, 1.5f), 0f, BuildingKind.Floor);
                 }
             }
 

@@ -22,9 +22,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.DepthStencilState = DepthStencilState.Default;
             Device.RasterizerState = RasterizerState.CullCounterClockwise;
             BoxVolume Volume = Box.VisibleBody();
-            if (Prop(Box.Model, Box.ModelMeters, Box.ModelShift, Volume, View, Projection, Vector3.Zero)
-                || Mesh(Box.Model, Box.ModelMeters, Box.ModelShift, Volume, View, Projection, Vector3.Zero, false, SecretaryDeskInteraction.Opening(Box),
-                    HangingLod(Box, Vector3.Zero, View, Projection, GraphicsDevice.Viewport.Height)))
+            if (Mesh(Box.Model, Box.ModelMeters, Box.ModelShift, Volume, View, Projection, Vector3.Zero, false, SecretaryDeskInteraction.Opening(Box),
+                HangingLod(Box, Vector3.Zero, View, Projection, GraphicsDevice.Viewport.Height)))
             {
                 LifeSimRenderResources.Get(GraphicsDevice).TavernEffects.Preview(GraphicsDevice, Box, View, Projection);
                 return;
@@ -45,8 +44,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
             Device.RasterizerState = RasterizerState.CullCounterClockwise;
-            if (Prop(Box.Model, Box.ModelMeters, Box.ModelShift, Box.Body, View, Projection, Vector3.Zero)
-                || Mesh(Box.Model, Box.ModelMeters, Box.ModelShift, Box.Body, View, Projection, Vector3.Zero, Box.Kind == BuildingKind.OverheadBeam))
+            if (Mesh(Box.Model, Box.ModelMeters, Box.ModelShift, Box.Body, View, Projection, Vector3.Zero, Box.Kind == BuildingKind.OverheadBeam))
             {
                 return;
             }
@@ -200,7 +198,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.BlendState = BlendState.AlphaBlend;
             Device.DepthStencilState = DepthStencilState.None;
             Device.RasterizerState = RasterizerState.CullNone;
-            if (Valid && (Prop(Model, ModelMeters, ModelShift, Box, View, Projection, Shift) || Mesh(Model, ModelMeters, ModelShift, Box, View, Projection, Shift, Overhead, FurnitureOpening, AuthoredLod)))
+            if (Valid && Mesh(Model, ModelMeters, ModelShift, Box, View, Projection, Shift, Overhead, FurnitureOpening, AuthoredLod))
             {
                 Device.BlendState = BlendState.Opaque;
                 Device.DepthStencilState = DepthStencilState.Default;

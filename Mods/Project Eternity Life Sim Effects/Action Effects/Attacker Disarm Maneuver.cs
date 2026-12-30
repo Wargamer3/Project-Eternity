@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly Weapon StrikeWeapon;
 
         public AttackerDisarmManeuver(string DisarmTraitPath, ReactionTrigger Trigger)
-            : base(true, false, false, false, ManeuverMotion.Disarm)
+            : base(true, false, false, false, ManeuverNames.Disarm)
         {
             this.DisarmTraitPath = DisarmTraitPath;
             if (Trigger != null)

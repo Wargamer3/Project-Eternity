@@ -299,6 +299,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return TotalDamage;
         }
 
+        // True when the target has an effect the spell could counteract.
+        public bool HasCounteractTarget(PlayerCharacter SpellUser, PlayerCharacter Target, SpellCounteract Counteract)
+        {
+            return GetCounteractTargets(SpellUser, Target, Counteract).Count > 0;
+        }
+
         /// <summary>
         /// Casts a spell that restores Hit Points to a creature, such as Heal.
         /// </summary>
@@ -347,6 +353,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Field.LastDegree = CounteractedDegree;
+            Counteract.HasCounteracted = true;
             int ExtraEffectsLeft = Counteract.ExtraEffects;
             foreach (CounteractTarget ActiveTarget in ListTarget)
             {
@@ -610,7 +617,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float HorizontalDistance = Vector2.Distance(new Vector2(BodyPosition.X, BodyPosition.Y), new Vector2(Point.X, Point.Y));
                 float Adjacent = Body.CreatureSize.GetSpaceRadiusUnits() + ArrivingRadius - 1f;
                 bool TakesSpace = Body != ArrivingCreature && Body.CurrentHP > 0 && !Body.Combat.HasFlag(ConditionRules.TakesNoSpaceFlag) && !ListLeavingCreature.Contains(Body);
-                bool IsInTheWay = TakesSpace && HorizontalDistance < Adjacent && Math.Abs(BodyPosition.Z - Point.Z) < PhysicsManager.CharacterLength;
+                bool IsUnderfoot = Body.Combat.IsUnderfoot && ArrivingCreature != null && !ArrivingCreature.Combat.IsUnderfoot;
+                bool IsInTheWay = TakesSpace && !IsUnderfoot && HorizontalDistance < Adjacent && Math.Abs(BodyPosition.Z - Point.Z) < PhysicsManager.CharacterLength;
                 if (IsInTheWay && (ArrivingCreature == null || !SpaceSharing.CanShare(Field, ArrivingCreature, Body)))
                 {
                     return false;
@@ -646,8 +654,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// <summary>
         /// Teleports the spell user or its target to the destination the spell user chose, or swaps their places. A destination it cannot reach loses the spell.
         /// </summary>
-        public void CastTeleport(PlayerCharacter SpellUser, PlayerCharacter Target, SpellTeleport Teleport, bool HasDestination, Vector3 Destination, int RangeFeet)
+        public void CastTeleport(ActiveSpell TeleportSpell, PlayerCharacter Target, SpellTeleport Teleport, bool HasDestination, Vector3 Destination, int RangeFeet)
         {
+            PlayerCharacter SpellUser = TeleportSpell.SpellUser;
             if (Teleport.Mover == SpellTeleport.Movers.Swap)
             {
                 if (Target == null || !OverworldEncounter.IsWithinRange(SpellUser, Target, RangeFeet))
@@ -656,7 +665,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
-                SwapPlaces(SpellUser, Target);
+                SwapPlaces(SpellUser, Target, TeleportSpell);
                 return;
             }
 
@@ -673,7 +682,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Mover.Movement.PlaceAt(LandingSpace.GetRestingPlace(Mover, CombatFrame.PointForCreature(Mover, Destination, CombatFrame.FrameOf(SpellUser))));
+            Vector3 Arrival = LandingSpace.GetRestingPlace(Mover, CombatFrame.PointForCreature(Mover, Destination, CombatFrame.FrameOf(SpellUser)));
+            if (PlanarBars.StopsTeleport(Field, Mover, Arrival, TeleportSpell))
+            {
+                return;
+            }
+
+            Mover.Movement.PlaceAt(Arrival);
             Field.ReportOutcome(new CombatLogLine().AddCombatant(Mover).AddText(" teleports."));
             foreach (PlayerCharacter CarriedCompanion in ListCarriedCompanion)
             {
@@ -706,17 +721,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public void SwapPlaces(PlayerCharacter SpellUser, PlayerCharacter Target)
+        public void SwapPlaces(PlayerCharacter SpellUser, PlayerCharacter Target, ActiveSpell SwapSpell)
         {
             Vector3 TargetPlace = CombatFrame.PositionSeenBy(SpellUser, Target);
             Vector3 SpellUserPlace = CombatFrame.PositionSeenBy(Target, SpellUser);
+            if (PlanarBars.StopsTeleport(Field, SpellUser, TargetPlace, SwapSpell) || PlanarBars.StopsTeleport(Field, Target, SpellUserPlace, SwapSpell))
+            {
+                return;
+            }
+
             SpellUser.Movement.PlaceAt(TargetPlace);
             Target.Movement.PlaceAt(SpellUserPlace);
             Field.ReportOutcome(new CombatLogLine().AddCombatant(SpellUser).AddText(" and ").AddCombatant(Target).AddText(" swap places."));
         }
 
         // The creature appears up to the distance closer to the destination creature, over what lies between, and no closer than beside it, as a teleporting pull.
-        public void TeleportToward(PlayerCharacter Creature, PlayerCharacter Destination, int DistanceFeet)
+        public void TeleportToward(PlayerCharacter Creature, PlayerCharacter Destination, int DistanceFeet, ActiveSpell TeleportSpell)
         {
             Vector3 Toward = CombatFrame.PositionSeenBy(Creature, Destination) - Creature.Position;
             Toward.Z = 0f;
@@ -727,6 +747,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Toward.Normalize();
+            if (PlanarBars.StopsTeleport(Field, Creature, Creature.Position + Toward * Distance, TeleportSpell))
+            {
+                return;
+            }
+
             Creature.Movement.PlaceAt(Creature.Position + Toward * Distance);
             Field.ReportOutcome(new CombatLogLine().AddCombatant(Creature).AddText(" teleports ").AddNumber(Convert.ToInt32(Distance / PracticeMath.ToUnits(1f))).AddText(" feet toward ")
                 .AddCombatant(Destination).AddText("."));
@@ -1103,7 +1128,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Roll.SpellOutcome.GiveRest(AffectedCreature, Field);
-            Roll.SpellOutcome.Nourish(AffectedCreature);
+            Roll.SpellOutcome.CareFor(SpellUser, AffectedCreature);
             Roll.SpellOutcome.IncreaseConditions(SpellUser, AffectedCreature, Degree, Field);
             Roll.SpellOutcome.GrowZones(Degree);
             Roll.SpellOutcome.RaiseBarriers(AffectedCreature, Degree, Field);
@@ -1126,6 +1151,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roll.SpellOutcome.BlockObservation(SpellUser, AffectedCreature, Degree, Field);
             Roll.SpellOutcome.FlySpellUserAway(SpellUser, AffectedCreature, Degree, Field);
             Roll.SpellOutcome.GiveLastingEffect(AffectedCreature, Degree, Field);
+            Roll.SpellOutcome.TieCreature(AffectedCreature, Degree);
+            Roll.SpellOutcome.StealBreath(AffectedCreature, Degree, Field);
             Roll.SpellOutcome.GiveTimedOutcome(AffectedCreature, Degree, Field);
             Roll.SpellOutcome.WasteAction(Degree);
             Roll.SpellOutcome.DropHandledWeapon(AffectedCreature, Degree, Field);

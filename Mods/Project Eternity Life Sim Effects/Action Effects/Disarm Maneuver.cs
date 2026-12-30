@@ -14,7 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly string DisarmTraitPath;
 
         public DisarmManeuver(string AthleticsProficiency, string DisarmTraitPath)
-            : base(Targets.Held, ManeuverMotion.Disarm)
+            : base(Targets.Held, ManeuverNames.Disarm)
         {
             this.AthleticsProficiency = AthleticsProficiency;
             this.DisarmTraitPath = DisarmTraitPath;

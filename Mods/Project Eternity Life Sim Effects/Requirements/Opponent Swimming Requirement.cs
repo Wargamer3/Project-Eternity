@@ -37,7 +37,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return Params.BattleContext.Opponent.Movement.Swimming.Active != _Excluded;
+            return EncounterWater.IsInWater(Params.BattleContext.Opponent) != _Excluded;
         }
 
         public override BaseSkillRequirement Copy()

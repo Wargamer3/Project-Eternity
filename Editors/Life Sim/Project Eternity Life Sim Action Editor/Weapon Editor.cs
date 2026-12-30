@@ -12,6 +12,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
     {
         private enum ItemSelectionChoices { Trait, Capability, Skill, Skin, BaseWeapon };
 
+        // The first line of the list of the techniques, for a weapon that names none.
+        private const string UsualTechniqueText = "As its base weapon, or as its group";
+
         private ItemSelectionChoices ItemSelectionChoice;
         private WeaponVisual Visual;
 
@@ -24,6 +27,13 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             : this()
         {
             this.FilePath = FilePath;
+            cboTechnique.Items.Add(UsualTechniqueText);
+            foreach (string TechniqueName in WeaponTechniqueNameConverter.GetNames())
+            {
+                cboTechnique.Items.Add(TechniqueName);
+            }
+
+            cboTechnique.SelectedIndex = 0;
             if (!File.Exists(FilePath))
             {
                 FileStream fs = File.Create(FilePath);
@@ -97,6 +107,14 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             {
                 Visual.Write(BW);
             }
+
+            string TechniqueName = string.Empty;
+            if (cboTechnique.SelectedIndex > 0)
+            {
+                TechniqueName = cboTechnique.Text;
+            }
+
+            BW.Write(TechniqueName);
         }
 
         private void EditVisual(object Sender, EventArgs Args)
@@ -150,6 +168,10 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             txtReload.Value = LoadedWeapon.Reload;
             txtMaterial.Text = LoadedWeapon.Material;
             txtBaseWeapon.Text = LoadedWeapon.BaseWeaponPath;
+            if (LoadedWeapon.TechniqueName.Length > 0)
+            {
+                cboTechnique.SelectedItem = LoadedWeapon.TechniqueName;
+            }
 
             for (int A = 0; A < LoadedWeapon.ArrayCapabilityPath.Length; ++A)
             {

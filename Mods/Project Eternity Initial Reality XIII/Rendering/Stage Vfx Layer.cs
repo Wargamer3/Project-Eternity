@@ -32,6 +32,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly StageVfxCurve Color;
         // It goes on when the layer starts over; null for a colour that doesn't hesitate.
         private readonly StageVfxCurve Blink;
+        // A move that both pictures have before their own; null when there is none.
+        private readonly StageVfxPicturePlace BasePlace;
         private readonly StageVfxPicturePlace PicturePlace;
         private readonly StageVfxPicturePlace PushPlace;
         private readonly StageVfxCurve Push;
@@ -160,6 +162,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             BeamEdge = ReadVector(Settings, "Beam");
             StreakWidth = ReadNumber(Settings, "Width");
             IsEachWhole = ReadNumber(Settings, "IsEachWhole") > 0;
+            if (Settings["BaseUv"] != null)
+            {
+                BasePlace = new StageVfxPicturePlace(Settings["BaseUv"]);
+            }
+
             if (Settings["Uv"] != null)
             {
                 PicturePlace = new StageVfxPicturePlace(Settings["Uv"]);
@@ -587,6 +594,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
         private void ReadPicturePlaces(float CurveTime)
         {
+            if (BasePlace != null)
+            {
+                BasePlace.Read(CurveTime);
+            }
+
             if (PicturePlace != null)
             {
                 PicturePlace.Read(CurveTime);
@@ -619,14 +631,23 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 StageVfxVertex ModelVertex = ArrayModelVertex[FirstVertex + V];
                 Vector2 Uv = new Vector2(ModelVertex.Uv.X, ModelVertex.Uv.Y);
                 Vector2 PushUv = Vector2.Zero;
-                if (PicturePlace != null)
+                if (BasePlace != null)
                 {
-                    Uv = PicturePlace.Move(Uv);
+                    Vector2 BaseUv = BasePlace.Move(Uv);
+                    Uv = PicturePlace.Move(BaseUv);
+                    PushUv = PushPlace.Move(BaseUv);
                 }
-
-                if (PushPlace != null)
+                else
                 {
-                    PushUv = PushPlace.Move(Uv);
+                    if (PicturePlace != null)
+                    {
+                        Uv = PicturePlace.Move(Uv);
+                    }
+
+                    if (PushPlace != null)
+                    {
+                        PushUv = PushPlace.Move(Uv);
+                    }
                 }
 
                 ModelVertex.Position = Vector3.Transform(ModelVertex.Position, World);
@@ -696,6 +717,12 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             {
                 World.Translation = Position;
                 return World * CarrierWorld;
+            }
+
+            if (Facing == StageVfxView.Facings.OnCamera)
+            {
+                World.Translation = Position;
+                return World * View.CameraWorld;
             }
 
             Position = Vector3.Transform(Position, CarrierWorld);

@@ -51,6 +51,8 @@ cbuffer Finish
     float4 SunSkyColor;
     // How much of the first step of the rays a pixel takes, how much of that each step keeps, how far the rays are turned, then how much of them is seen.
     float4 SunStrength;
+    // How much the blue and the red of the air follow the light of the picture: 0 when they are the same everywhere, 1 when what is dark takes less of them.
+    float4 AirTint;
 };
 
 struct FinishPixel
@@ -223,9 +225,15 @@ float3 PutBehindAir(float3 Color, float AirShare)
 {
     float Light = dot(Color, float3(0.299, 0.587, 0.114));
     float2 BlueRed = (Color.br - Light) * float2(0.492, 0.877);
-    BlueRed = lerp(BlueRed, BlueRed * AirSettings.x + AirSettings.yz, AirShare);
     Light *= lerp(1, AirSettings.w, AirShare);
+    BlueRed = lerp(BlueRed, BlueRed * AirSettings.x + AirSettings.yz * lerp(1, Light, AirTint.x), AirShare);
     return max(Light + float3(1.14025 * BlueRed.y, -0.39473 * BlueRed.x - 0.58081 * BlueRed.y, 2.03252 * BlueRed.x), 0);
+}
+
+// The air alone, for a place whose effects shine over it. It keeps the light the stage is drawn with.
+float4 AirPS(FinishPixel Input) : SV_TARGET0
+{
+    return float4(PutBehindAir(ReadScene(Input.Uv), tex2D(AirSampler, Input.Uv).r) / PictureSettings.x, 1);
 }
 
 float4 GetFinished(float3 Color, FinishPixel Input, uniform bool HasCube)
@@ -302,6 +310,15 @@ technique Copy
     {
         VertexShader = compile vs_4_0 FinishVS();
         PixelShader = compile ps_4_0 CopyPS();
+    }
+}
+
+technique Air
+{
+    pass P0
+    {
+        VertexShader = compile vs_4_0 FinishVS();
+        PixelShader = compile ps_4_0 AirPS();
     }
 }
 

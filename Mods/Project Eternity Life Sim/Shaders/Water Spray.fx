@@ -14,6 +14,8 @@ float2 HullHalf;
 float FogStart = 520;
 float FogSpan = 24000;
 float3 FogColor;
+#include "Screen Light.fxh"
+
 float3 SkyLight;
 float3 SunLight;
 float3 SunDir = float3(0.35, 0.86, 0.25);
@@ -100,7 +102,7 @@ SprayOutput SprayVS(SprayInput input)
     float Fog = saturate((Distance - FogStart) / FogSpan);
     // Drops between the eye and the sun light up as they scatter it forward.
     float Glow = pow(saturate(dot((Center - Eye) / max(Distance, 0.001), normalize(SunDir))), 4.0);
-    float3 Light = SkyLight + SunLight * (saturate(SunDir.y) * 0.75 + 0.2 + Glow * 0.6);
+    float3 Light = LightToScreen(SkyLight + SunLight * (saturate(SunDir.y) * 0.75 + 0.2 + Glow * 0.6));
     // Too close to the eye, one particle would cover the view.
     float Near = smoothstep(Radius, Radius * 3.0, Distance);
     output.Clip = mul(float4(World, 1), ViewProjection);

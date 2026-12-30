@@ -363,6 +363,60 @@ namespace ProjectEternity.Editors.BrightSkyImport
             return ListFootStep;
         }
 
+        /// <summary>
+        /// The same lines of an event character's cfg, with the EVENT lines of kind 1, a sound of their own number.
+        /// </summary>
+        public static List<DungeonMotionSound> ReadMotionSounds(byte[] ArrayConfig)
+        {
+            List<DungeonMotionSound> ListMotionSound = new List<DungeonMotionSound>();
+            string Config = Encoding.Latin1.GetString(ArrayConfig);
+            foreach (string ActiveLine in Config.Split('\n'))
+            {
+                string Line = ActiveLine;
+                int CommentIndex = Line.IndexOf("//");
+                if (CommentIndex >= 0)
+                {
+                    Line = Line.Substring(0, CommentIndex);
+                }
+
+                Line = Line.Trim();
+                bool IsFootLine = Line.StartsWith("FOOT") && Line.Length > 4 && char.IsWhiteSpace(Line[4]);
+                bool IsEventLine = Line.StartsWith("EVENT") && Line.Length > 5 && char.IsWhiteSpace(Line[5]);
+                if (IsFootLine)
+                {
+                    string[] ArrayFootFrame = Line.Substring(FootLineStart).Split(',');
+                    for (int F = 0; F < ArrayFootFrame.Length && F < 2; ++F)
+                    {
+                        AddMotionSound(ListMotionSound, ParseFloat(ArrayFootFrame[F]), DungeonMotionSound.SoundKinds.FootLine, F);
+                    }
+                }
+                else if (IsEventLine)
+                {
+                    string[] ArrayValue = Line.Substring(EventLineStart).Split(',');
+                    if (ArrayValue.Length >= 3)
+                    {
+                        DungeonMotionSound.SoundKinds Kind = DungeonMotionSound.SoundKinds.SoundEffect;
+                        if ((int)ParseFloat(ArrayValue[1]) == EventFootSound)
+                        {
+                            Kind = DungeonMotionSound.SoundKinds.FootStep;
+                        }
+
+                        AddMotionSound(ListMotionSound, ParseFloat(ArrayValue[0]), Kind, (int)ParseFloat(ArrayValue[2]));
+                    }
+                }
+            }
+
+            return ListMotionSound;
+        }
+
+        private static void AddMotionSound(List<DungeonMotionSound> ListMotionSound, float Frame, DungeonMotionSound.SoundKinds Kind, int Number)
+        {
+            if (Frame >= 0f)
+            {
+                ListMotionSound.Add(new DungeonMotionSound(Frame, Kind, Number));
+            }
+        }
+
         private static void AddFootStep(List<PlayerFootStep> ListFootStep, float Frame, int Foot, bool IsFootLine)
         {
             if (Frame >= 0f)

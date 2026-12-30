@@ -142,6 +142,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 foreach (RollCondition GivenCondition in SpellResultAI.GetAIGivenConditions(Creature, SpellCastContext, RolledDegree))
                 {
+                    // One kept apart from the others is as safe from them as they are from it.
+                    if (BattleCondition.Listed(GivenCondition.Flag, ConditionRules.IsolatedFlag))
+                    {
+                        continue;
+                    }
+
                     WeakenedCreature.AddCondition(GivenCondition);
                     if (BattleCondition.Listed(GivenCondition.Flag, ConditionRules.OffGuardToSourceFlag))
                     {

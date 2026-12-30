@@ -306,7 +306,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 for (int N = 0; N < ListNodes.Count; N++)
                 {
-                    Armature.SetLocalMatrix(ListNodes[N].Name, ListCurrent[N]);
+                    ListNodes[N].LocalMatrix = ListCurrent[N];
                 }
             }
 
@@ -347,7 +347,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int N = 0; N < ListNodes.Count; N++)
                 {
                     NodeInstance Bone = ListNodes[N];
-                    Armature.SetLocalMatrix(Bone.Name, FootPlant.BlendPose(Bone.LocalMatrix, ListPoseLocals[N], Weight));
+                    Bone.LocalMatrix = FootPlant.BlendPose(Bone.LocalMatrix, ListPoseLocals[N], Weight);
                 }
             }
         }

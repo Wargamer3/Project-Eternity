@@ -171,6 +171,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Offset;
         }
 
+        // True when the two hold the same space around their origin.
+        public bool HasFormOf(SpellDamageArea OtherArea)
+        {
+            if (Shape != OtherArea.Shape || Direction != OtherArea.Direction || Size != OtherArea.Size || HalfWidth != OtherArea.HalfWidth || IsSwept != OtherArea.IsSwept)
+            {
+                return false;
+            }
+
+            if ((IsSwept && SweptFrom - Origin != OtherArea.SweptFrom - OtherArea.Origin) || ListPlacedArea.Count != OtherArea.ListPlacedArea.Count)
+            {
+                return false;
+            }
+
+            for (int A = 0; A < ListPlacedArea.Count; A++)
+            {
+                SpellDamageArea PlacedArea = ListPlacedArea[A];
+                SpellDamageArea OtherPlacedArea = OtherArea.ListPlacedArea[A];
+                if (PlacedArea.Origin - Origin != OtherPlacedArea.Origin - OtherArea.Origin || !PlacedArea.HasFormOf(OtherPlacedArea))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         // The same area at another size.
         public SpellDamageArea CreateWithSize(float OtherSize)
         {

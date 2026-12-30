@@ -77,25 +77,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             switch (Theme)
             {
                 case VillageTheme.Demonic:
-                    ListWorks.Add(SmithyLayout.WorkName);
-                    ListWorks.Add(SawmillLayout.WorkName);
-                    ListWorks.Add(BellTowerLayout.WorkName);
+                    ListWorks.Add(VillageHouses.SmithyWork);
+                    ListWorks.Add(VillageHouses.SawmillWork);
+                    ListWorks.Add(VillageHouses.BellTowerWork);
                     if (Street)
                     {
-                        ListWorks.Add(PotterShopLayout.WorkName);
+                        ListWorks.Add(VillageHouses.PotterWork);
                     }
                     break;
 
                 case VillageTheme.Tavern:
-                    ListWorks.Add(BakeryLayout.WorkName);
-                    ListWorks.Add(InnLayout.WorkName);
-                    ListWorks.Add(ApothecaryLayout.WorkName);
+                    ListWorks.Add(VillageHouses.BakeryWork);
+                    ListWorks.Add(VillageHouses.InnWork);
+                    ListWorks.Add(VillageHouses.ApothecaryWork);
                     break;
 
                 default:
-                    ListWorks.Add("Mill");
-                    ListWorks.Add(FarmsteadLayout.WorkName);
-                    ListWorks.Add(CoveredMarketLayout.WorkName);
+                    ListWorks.Add(VillageHouses.MillWork);
+                    ListWorks.Add(VillageHouses.StableWork);
+                    ListWorks.Add(VillageHouses.MarketWork);
                     break;
             }
             return ListWorks;

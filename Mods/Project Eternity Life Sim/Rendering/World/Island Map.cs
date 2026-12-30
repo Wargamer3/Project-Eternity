@@ -107,7 +107,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return new Vector2(Map.X + Across * Map.Width, Map.Y + Down * Map.Height);
         }
 
-        public static void Draw(CustomSpriteBatch g, Rectangle Map, PlayerCharacter Who, float MarkX, float MarkZ, bool Marked, string MarkName)
+        public static void Draw(CustomSpriteBatch g, Rectangle Map, PlayerCharacter Who, float MarkX, float MarkZ, bool Marked, string MarkName, string MarkNote)
         {
             if (g == null || Map.Width < 8 || Map.Height < 8)
             {
@@ -199,7 +199,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Cross(g, Pixel, At, 8, Color.White);
             Cross(g, Pixel, At, 6, new Color(255, 196, 64));
-            NameAt(g, At, Map, MarkName);
+            string MarkText = MarkName;
+            if (MarkNote.Length > 0)
+            {
+                MarkText += "\n" + MarkNote;
+            }
+            NameAt(g, At, Map, MarkText);
         }
 
         static void NameAt(CustomSpriteBatch g, Vector2 At, Rectangle Map, string Called)
@@ -279,13 +284,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Picture = null;
             Loaded = null;
-            Picture = FromFile(Device, Slot.MinimapPath);
+            Picture = FromFile(Device, Slot.GetReadPath(Slot.MinimapPath));
             if (Picture == null)
             {
                 Picture = FromHorizon(Device, X, Z, Wide, Deep);
             }
 
-            if (Picture != null || File.Exists(Slot.MinimapPath))
+            if (Picture != null || File.Exists(Slot.GetReadPath(Slot.MinimapPath)))
             {
                 Loaded = Slot.Folder;
             }

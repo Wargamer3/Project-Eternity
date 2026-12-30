@@ -12,10 +12,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static StructureWorld Structures;
         public static LotWorld Lots;
         public static readonly DungeonPlaces DungeonPlaces;
+        public static readonly DistantResidents DistantResidents;
+        public static readonly SharedPathMesh Paths;
         public static Dictionary<long, MapInfo> ByCoord;
         internal const float DetailPreviewReach = NavMapGameManager.DrawChunkRadius + 640f;
 
         // Keep nearby buildings at full detail independently of the character simulation radius.
+        // How near the ground of a chunk has to be for its collision to be built. A smaller ground, in indices, is built when it is needed.
+        const float GroundMeshReach = 96f * PracticeMath.UnitsPerMeter;
+        const int SmallestPreparedGround = 24576;
         internal const float BuildingDetailReach = 32f * PracticeMath.UnitsPerMeter;
         internal const float BuildingReleaseReach = BuildingDetailReach + NavMapGameManager.SimReleaseRadius - NavMapGameManager.SimChunkRadius;
 
@@ -58,6 +63,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static WorldStream()
         {
             DungeonPlaces = new DungeonPlaces();
+            DistantResidents = new DistantResidents();
+            Paths = new SharedPathMesh(new PathWorld());
             ByCoord = new Dictionary<long, MapInfo>();
             ConsideredLandmarks = new HashSet<MapInfo>();
             OpenLandmarkChunks = new List<MapInfo>();
@@ -126,6 +133,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Lots = Manager.Lots;
             Lots.Reset();
             DungeonPlaces.Reset();
+            DistantResidents.Reset();
+            Paths.Reset();
+            LocalPathQuery.ForgetApartGround();
             if (Manager.AllChunks == null)
             {
                 Manager.AllChunks = new List<MapInfo>();
@@ -141,6 +151,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LotFile.Load(Slot, Lots);
             LifeSimLoadScreen.Report("Loading buildings");
             StructureFile.Load(Slot, Structures, Lots);
+            CliffModelFolder.DeleteUnusedFiles(Slot, Structures);
             LifeSimLoadScreen.Report("Loading the ground");
             MapInfo Root = ChunkAt(0, 0, true);
             Root.Physics = Manager.Physics;
@@ -269,6 +280,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.ChunkBody);
                     ChunkFile.Read(Slot, Info, true, false);
+                    if (Info.Heights != null && Info.Water.Count > 0)
+                    {
+                        WaterDraw.Prepare(Info.Water, Info.Heights);
+                    }
+
                     LifeSimPassTimings.EndUpdatePass();
                 }
                 FreshBody = Info.Kind == GroundKind.Heightmap && Info.Heights != null;
@@ -407,7 +423,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Info.Heights.Weld(Other.Heights, Side);
+            if (Info.Heights.Spacing < Other.Heights.Spacing)
+            {
+                JoinFinerGround(Info, Other, Side);
+            }
+            else if (Info.Heights.Spacing > Other.Heights.Spacing)
+            {
+                JoinFinerGround(Other, Info, Side ^ 1);
+            }
+            else
+            {
+                Info.Heights.Weld(Other.Heights, Side);
+            }
+        }
+
+        // The ground with the closer samples follows the border of the other one.
+        static void JoinFinerGround(MapInfo Finer, MapInfo Coarser, int Side)
+        {
+            if (Finer.Heights.FitCoarserSide(Coarser.Heights, Side))
+            {
+                Finer.Heights.RebuildStamped();
+                Submit(Finer);
+            }
+
+            Finer.Heights.WeldCoarserSide(Coarser.Heights, Side);
         }
 
         static void LoadAround(NavMapGameManager Manager, Vector3 Eye)
@@ -505,6 +544,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Info.ViewReady = true;
         }
 
+        // Builds in the background the collision of the grounds the players come near, so the frame that wakes a chunk doesn't wait for it.
+        public static void PrepareGroundMeshes(PhysicsManager Physics, IList<Vector3> Eyes)
+        {
+            foreach (MapInfo ActiveChunk in ByCoord.Values)
+            {
+                if (ActiveChunk.MapMapContainer == null || ActiveChunk.Heights == null || ActiveChunk.Heights.PhysicsIndices == null
+                    || ActiveChunk.Heights.PhysicsIndices.Length < SmallestPreparedGround)
+                {
+                    continue;
+                }
+
+                bool IsNear = NavMapGameManager.ChunkDistance(ActiveChunk, Eyes) <= GroundMeshReach;
+                if (!IsNear || Physics.HoldsChunk(ActiveChunk))
+                {
+                    ActiveChunk.GroundMesh = null;
+                }
+                else if (ActiveChunk.GroundMesh == null || !ActiveChunk.GroundMesh.IsMadeFrom(ActiveChunk.Heights))
+                {
+                    ActiveChunk.GroundMesh = new PreparedGroundMesh(ActiveChunk.Heights);
+                }
+            }
+        }
+
         public static void Submit(MapInfo Info)
         {
             if (Info == null || Info.Physics == null)
@@ -516,7 +578,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Info.Physics.ClearChunkMeshes(Info);
             if (Info.Heights != null && Info.Heights.PhysicsVertices != null && Info.Heights.PhysicsIndices != null && Info.Heights.PhysicsIndices.Length >= 3)
             {
-                Info.Physics.AddChunkMesh(Info, Info.Heights.PhysicsVertices, Info.Heights.PhysicsIndices, Shift);
+                if (Info.GroundMesh != null && Info.GroundMesh.IsMadeFrom(Info.Heights))
+                {
+                    Info.Physics.AddPreparedGround(Info, Info.GroundMesh, Shift);
+                }
+                else
+                {
+                    Info.Physics.AddChunkMesh(Info, Info.Heights.PhysicsVertices, Info.Heights.PhysicsIndices, Shift);
+                }
             }
 
             if (Info.MeshVertices != null && Info.MeshIndices != null && Info.MeshIndices.Length >= 3)
@@ -710,6 +779,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
             }
+            if (UpcomingGround == null)
+            {
+                UpcomingGround = DistantResidents.GetGroundToPrepare();
+            }
+
             // Prepare at most one stage per update. Views and physics still open at their normal distances.
             if (UpcomingGround != null && UpcomingGround.Scatter == null)
             {
@@ -802,7 +876,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Distance = Math.Min(Distance, (float)Math.Sqrt(DX * DX + DY * DY));
                 }
 
-                if (!ActiveStructure.PiecesLoaded && Distance < BuildingReleaseReach)
+                if (Distance <= BuildingDetailReach)
+                {
+                    ActiveStructure.IsFarFromPlayers = false;
+                }
+                else if (Distance >= BuildingReleaseReach)
+                {
+                    ActiveStructure.IsFarFromPlayers = true;
+                }
+
+                bool IsAmongResidents = DistantResidents.IsAmongResidents(ActiveStructure);
+                if (!ActiveStructure.PiecesLoaded && (Distance < BuildingReleaseReach || IsAmongResidents))
                 {
                     LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.StructurePieces);
                     if (Distance <= NavMapGameManager.SimChunkRadius)
@@ -812,12 +896,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     else
                     {
                         StructureFile.BeginPieceRead(Slot, ActiveStructure);
-                        if (Distance <= BuildingDetailReach && ActiveStructure.PieceRead.IsCompleted)
+                        if ((Distance <= BuildingDetailReach || IsAmongResidents) && ActiveStructure.PieceRead.IsCompleted)
                         {
                             StructureFile.LoadPieces(Slot, Structures, ActiveStructure);
                         }
                     }
                     LifeSimPassTimings.EndUpdatePass();
+                }
+                else if (IsAmongResidents)
+                {
+                    continue;
                 }
                 else if (Distance >= BuildingReleaseReach && ActiveStructure.PieceRead != null && ActiveStructure.PieceRead.IsCompleted)
                 {
@@ -837,6 +925,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.StructurePieces);
             foreach (Structure StructureToUnload in ListStructureToUnload)
             {
+                if (GameScreen.GraphicsDevice != null)
+                {
+                    LifeSimRenderResources.Get(GameScreen.GraphicsDevice).LeftPlaceModels.NotePlace(StructureToUnload);
+                }
+
                 Structures.UnloadPieces(StructureToUnload);
             }
             LifeSimPassTimings.EndUpdatePass();
@@ -1037,7 +1130,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             try
             {
-                WorldSaveJournal.Keep(Slot, GetSavedFiles());
+                List<string> ListSavedPath = GetSavedFiles();
+                WorldSaveJournal.Keep(Slot, ListSavedPath);
                 foreach (MapInfo EditedChunk in Slot.SetEditedChunk)
                 {
                     WriteChunk(EditedChunk);
@@ -1057,7 +1151,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     LotFile.Save(Slot, Lots);
                     if (Slot.LotsNeedSave)
                     {
-                        File.Delete(Slot.CanopyPath);
+                        Slot.DropCanopy();
                     }
                 }
                 if (Slot.RoadsNeedSave)
@@ -1065,6 +1159,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     RoadRibbon.Write(Slot);
                 }
                 Slot.Write();
+                Slot.DropUnchangedFiles(ListSavedPath);
                 WorldSaveJournal.Discard(Slot);
                 Slot.RoadsNeedSave = false;
                 Slot.SetEditedChunk.Clear();
@@ -1092,6 +1187,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Structures != null && Directory.Exists(Slot.StructureFolder))
             {
                 ListSavedPath.AddRange(Directory.GetFiles(Slot.StructureFolder));
+            }
+            if (Structures != null && Slot.OriginalFolder.Length > 0)
+            {
+                // A saved game does not hold these files before its first change to them.
+                ListSavedPath.Add(Slot.StructureIndexPath);
+                foreach (Structure SavedStructure in Structures.Structures)
+                {
+                    if (SavedStructure.PiecesLoaded && SavedStructure.SavedRevision != SavedStructure.Revision)
+                    {
+                        ListSavedPath.Add(Slot.StructurePath(SavedStructure.Id));
+                    }
+                }
             }
             ListSavedPath.Add(Slot.LotsPath);
             ListSavedPath.Add(Slot.RoadsPath);
@@ -1160,6 +1267,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 if (LoadedChunk.People != null && LoadedChunk.People.Count > 0)
+                {
+                    continue;
+                }
+
+                if (DistantResidents.IsSurrounding(LoadedChunk))
                 {
                     continue;
                 }

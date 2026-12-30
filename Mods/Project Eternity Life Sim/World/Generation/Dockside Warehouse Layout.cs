@@ -17,6 +17,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float Rear = 3.75f;
         const float Eaves = 3f;
         const float HalfWidth = 2.5f;
+        const float FloorTile = 2.5f;
+        const float FloorTop = 0.018f;
         const string Pack = "Content/Life Sim/Assets/Models/Imported/Abandoned Village/Props/";
         const string Crate = Pack + "Crate 01.glb";
         const string SmallCrate = Pack + "Crate 02.glb";
@@ -77,6 +79,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void BuildShell()
         {
+            for (float X = -FloorTile * 0.5f; X < HalfWidth; X += FloorTile)
+            {
+                for (float Z = Front + FloorTile * 0.5f; Z < Rear; Z += FloorTile)
+                {
+                    ListBuildings.Add(FarmsteadLayout.FloorAt(X, Z, FloorTile, FloorTile, FloorTop));
+                }
+            }
+
             AddBuilding(FarmsteadLayout.Doorway, FarmsteadLayout.DoorwayBounds, new Vector3(0f, 0f, Front), MathHelper.PiOver2, BuildingKind.Door);
             AddBuilding(FarmsteadLayout.TimberWall, FarmsteadLayout.TimberWallBounds, new Vector3(HalfWidth, 0f, Rear), MathHelper.PiOver2, BuildingKind.Wall);
             for (int Z = 0; Z < 3; Z++)

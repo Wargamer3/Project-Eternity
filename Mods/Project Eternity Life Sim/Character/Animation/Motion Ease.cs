@@ -23,6 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             { "Slide ", .12f },
             { "Crawl ", .3f },
             { "Belly Idle", .35f },
+            { "Ground Sitting Idle", .35f },
+            { "Back Lying Idle", .35f },
             { "Fatigued Stance", .35f },
             { "Frightened Stance", .3f },
             { "Sickened Stance", .35f },

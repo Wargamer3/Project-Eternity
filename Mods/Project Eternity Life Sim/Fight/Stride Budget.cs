@@ -20,6 +20,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The zones the mover can't move into, and those of them it is in, which it can leave.
         private readonly List<SpellZone> ListBarringZone;
         private readonly List<SpellZone> ListLeavableZone;
+        // What keeps the mover from going farther from something, as a chain.
+        private readonly List<CreatureLeash> ListLeash;
+        // The way the stretch of the path being measured goes, which a current can go against.
+        private Vector3 MeasuredWay;
         // The extra feet per foot moved that difficult terrain doesn't cost the mover (IgnoredTerrain).
         private readonly int IgnoredMoveCost;
         // Those the ground of the world alone doesn't cost it, in the terrain it favors.
@@ -70,6 +74,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListEnteredZone = new List<SpellZone>();
             ListBarringZone = new List<SpellZone>();
             ListLeavableZone = new List<SpellZone>();
+            ListLeash = CreatureLeashes.GetStoppingLeashes(Mover);
             foreach (SpellZone ActiveZone in ListZone)
             {
                 if (ActiveZone.Bars(Mover))
@@ -106,6 +111,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal float Advance(Vector3 From, Vector3 To, bool Ground)
         {
             Vector3 Offset = To - From;
+            MeasuredWay = Offset;
             float Length = Offset.Length();
             if (!Ground)
             {
@@ -175,7 +181,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Off a grid, only spells make the ground difficult. The move is measured foot by foot while there are zones, or while every ground is difficult for the mover.
         private float AdvanceOffGrid(Vector3 From, Vector3 Offset, float Length)
         {
-            if (ListZone.Count == 0 && ListHinderingCreature.Count == 0 && !Mover.Combat.HasFlag(ConditionRules.DifficultGroundFlag))
+            if (ListZone.Count == 0 && ListLeash.Count == 0 && ListHinderingCreature.Count == 0 && !Mover.Combat.HasFlag(ConditionRules.DifficultGroundFlag))
             {
                 return Spend(Length, 0);
             }
@@ -240,7 +246,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (ActiveZone.SlowsMovement() && !IsLeveled(ListLeveling, ActiveZone.SourceSpell))
                 {
-                    int ZoneCost = ActiveZone.GetExtraMoveCost(Mover, false, Point, Frame);
+                    int ZoneCost = Math.Max(ActiveZone.GetExtraMoveCost(Mover, false, Point, Frame), ActiveZone.GetCurrentCost(Mover, MeasuredWay, Point, Frame));
                     if (ActiveZone.WorsensTerrain)
                     {
                         WorseningCost = Math.Max(WorseningCost, ZoneCost);
@@ -301,9 +307,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // True when the point is in a zone the mover can't move into. It can still leave one it is in.
+        // True when the point is in a zone the mover can't move into, or out of what holds it. It can still leave a zone it is in.
         private bool IsBarredAt(Vector3 Point)
         {
+            foreach (CreatureLeash ActiveLeash in ListLeash)
+            {
+                if (ActiveLeash.Stops(Start, Point, Frame))
+                {
+                    return true;
+                }
+            }
+
             foreach (SpellZone BarringZone in ListBarringZone)
             {
                 if (!BarringZone.ContainsSpaceAt(Point, Frame, LargerSpaceUnits))

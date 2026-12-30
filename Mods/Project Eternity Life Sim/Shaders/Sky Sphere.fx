@@ -132,15 +132,19 @@ float4 PS(VSOutput input) : SV_Target0
     // Stars: at most one per cell of the sky seen from below, a dot about a pixel wide placed inside its cell, many faint and a few
     // bright, slightly blue or warm. They come out as the sun sets and fade toward the horizon haze.
     float2 StarPlace = Dir.xz / (1.0 + Up) * 420.0;
-    float2 StarCell = floor(StarPlace);
-    float2 StarSpot = float2(Hash12(StarCell + 3.7), Hash12(StarCell + 9.1)) * 0.7 + 0.15;
     float PixelSpan = max(max(fwidth(StarPlace.x), fwidth(StarPlace.y)), 0.0001);
-    float StarDistance = length(frac(StarPlace) - StarSpot) / PixelSpan;
-    float StarShown = step(0.93, Hash12(StarCell));
-    float StarBrightness = lerp(0.12, 1.0, pow(Hash12(StarCell + 5.3), 5.0));
-    float3 StarTint = lerp(float3(0.78, 0.86, 1.0), float3(1.0, 0.9, 0.78), Hash12(StarCell + 1.9));
-    float StarLight = StarShown * StarBrightness * exp(-StarDistance * StarDistance * 1.4);
-    Color += StarTint * StarLight * Night * (1.0 - Cover) * saturate(Up * 4.0) * 0.9 * (1.0 - MoonDisc * MoonUp);
+    [branch]
+    if (Night > 0.0)
+    {
+        float2 StarCell = floor(StarPlace);
+        float2 StarSpot = float2(Hash12(StarCell + 3.7), Hash12(StarCell + 9.1)) * 0.7 + 0.15;
+        float StarDistance = length(frac(StarPlace) - StarSpot) / PixelSpan;
+        float StarShown = step(0.93, Hash12(StarCell));
+        float StarBrightness = lerp(0.12, 1.0, pow(Hash12(StarCell + 5.3), 5.0));
+        float3 StarTint = lerp(float3(0.78, 0.86, 1.0), float3(1.0, 0.9, 0.78), Hash12(StarCell + 1.9));
+        float StarLight = StarShown * StarBrightness * exp(-StarDistance * StarDistance * 1.4);
+        Color += StarTint * StarLight * Night * (1.0 - Cover) * saturate(Up * 4.0) * 0.9 * (1.0 - MoonDisc * MoonUp);
+    }
 
     return float4(Color, 1);
 }

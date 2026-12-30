@@ -21,6 +21,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How many bodies it is made of, as an army that fights as one, and their size. 1 for a single body, of the size of the being.
         public readonly int BodyCount;
         public readonly CharacterAncestry.CharacterSizes BodySize;
+        // It stands in the spaces of others, as a swarm.
+        public bool SharesSpaces;
 
         public IncarnateRules(string BeingName, string LikenessPath, CharacterAncestry.CharacterSizes Size, int SpeedFeet, bool Flies, bool ReturnsToSpellUser,
             bool RunsAlongLines, int BodyCount, CharacterAncestry.CharacterSizes BodySize)

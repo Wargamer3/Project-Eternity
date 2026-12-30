@@ -197,6 +197,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        public void PickLockByMagic(DungeonLock GateLock, PlayerCharacter SpellUser)
+        {
+            SpellUser.Logs.AddLog(DungeonLockRules.PickByMagic(SpellUser, GateLock));
+            if (DungeonLockRules.IsPicked(GateLock))
+            {
+                Place.OpenLock(GateLock);
+            }
+        }
+
         // It makes a noise, whether the gate gives in or not.
         public void LiftGate(FurnitureItem Gate, PlayerCharacter Lifter)
         {
@@ -228,6 +237,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Captive.AI.SeedBelief();
             ListMember.Add(new DungeonMember(Captive, Vector3.Zero, FreedSpawn));
             Saver.Logs.AddLog("Freed " + Captive.Name + ", who follows you out of the dungeon and joins the household.");
+            if (TownLife.Game.HasCrimes)
+            {
+                TownFavors.NoteRescue(Saver);
+            }
         }
 
         public void Update(double ElapsedSeconds)

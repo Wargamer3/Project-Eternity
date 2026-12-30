@@ -1335,6 +1335,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The check of a creature that tries to counteract an effect with its magic.
+        public static StrikeDegree RollCounteractCheck(PlayerCharacter Creature, int Modifier, int DifficultyClass)
+        {
+            return PracticeMath.Degree(RollCheckNatural(Creature, "Counteract", RandomHelper.Next(20) + 1), Modifier, 0, DifficultyClass);
+        }
+
         // The degree of a check, whose natural 1 can be only a 1 (CharacterActiveSpells.SteadiesRoll).
         public static StrikeDegree GetCheckDegree(PlayerCharacter Creature, string RollName, int Natural, int Bonus, int Penalty, int DC)
         {
@@ -1368,7 +1374,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             bool HasMisfortune = EndMisfortuneConditions(Creature, RollName);
-            bool HasFortune = Creature.ActiveSpells.UseRollFortune(RollName, HasMisfortune);
+            bool HasFortune = Creature.ActiveSpells.UseRollFortune(RollName, HasMisfortune) || Creature.ActiveSpells.UseTurnFate(Opponent);
             bool IsTwisted = HasMisfortune || HasFortune;
             if (HasFortune != HasMisfortune)
             {
@@ -2028,6 +2034,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Copy.FarRange = Source.FarRange;
             Copy.Reload = Source.Reload;
             Copy.Material = Source.Material;
+            Copy.TechniqueName = Source.GetTechnique().Name;
             Copy.ListTraits = Source.ListTraits;
             if (Source.ListTraitsRelativePath != null)
             {

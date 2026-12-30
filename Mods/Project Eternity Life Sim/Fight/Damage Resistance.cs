@@ -22,6 +22,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.DoubledAgainstNonmagical = DoubledAgainstNonmagical;
         }
 
+        // Every resistance of the list is lowered by the amount. Those left at 0 go.
+        public static void LowerAll(List<DamageResistance> ListResistance, int Loss)
+        {
+            if (Loss <= 0)
+            {
+                return;
+            }
+
+            for (int R = ListResistance.Count - 1; R >= 0; R--)
+            {
+                DamageResistance LoweredResistance = ListResistance[R];
+                if (LoweredResistance.Amount <= Loss)
+                {
+                    ListResistance.RemoveAt(R);
+                }
+                else
+                {
+                    ListResistance[R] = new DamageResistance(LoweredResistance.DamageType, LoweredResistance.Amount - Loss, LoweredResistance.Exceptions, LoweredResistance.DoubledAgainstNonmagical);
+                }
+            }
+        }
+
         // Takes the greatest resistance out of the list.
         public static void RemoveGreatest(List<DamageResistance> ListResistance)
         {

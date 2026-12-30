@@ -1,0 +1,35 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // Lists the gestures an editor can choose from.
+    public sealed class GestureNameConverter : StringConverter
+    {
+        public static List<string> GetNames()
+        {
+            List<string> ListName = new List<string>();
+            foreach (string GesturePath in Directory.GetFiles(Gesture.ContentFolder, "*" + Gesture.FileExtension, SearchOption.AllDirectories))
+            {
+                ListName.Add(Path.ChangeExtension(Path.GetRelativePath(Gesture.ContentFolder, GesturePath), null).Replace('\\', '/'));
+            }
+
+            ListName.Sort(StringComparer.OrdinalIgnoreCase);
+            return ListName;
+        }
+
+        public override bool GetStandardValuesSupported(ITypeDescriptorContext context)
+        {
+            return true;
+        }
+
+        public override StandardValuesCollection GetStandardValues(ITypeDescriptorContext context)
+        {
+            List<string> ListName = GetNames();
+            ListName.Insert(0, string.Empty);
+            return new StandardValuesCollection(ListName);
+        }
+    }
+}

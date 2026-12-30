@@ -98,7 +98,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Speed += Who.AutomaticBonuses.GetSpeedBonusFeet();
-                if (Who.Movement.Swimming.Active)
+                if (EncounterWater.IsInWater(Who))
                 {
                     Speed = GetSwimSpeedFeet(Who, Speed);
                 }
@@ -206,15 +206,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Proficiency.ProficiencyRanks Rank = GetWeaponProficiencyRank(Who, Weapon);
             if (Rank == Proficiency.ProficiencyRanks.None && Who.Combat.AddsLevelWhenUntrained)
             {
-                return Ability + Who.Level + Who.AutomaticBonuses.AttackBonus;
+                return Ability + Who.Level + Who.AutomaticBonuses.AttackBonus + Who.ActiveSpells.GetMythicBonus(RollNames.Attack, Who.Level);
             }
 
             if (Rank == Proficiency.ProficiencyRanks.None)
             {
-                return Ability + Who.AutomaticBonuses.AttackBonus;
+                return Ability + Who.AutomaticBonuses.AttackBonus + Who.ActiveSpells.GetMythicBonus(RollNames.Attack, 0);
             }
 
-            return Ability + Who.Level + RankBonus(Rank) + Who.AutomaticBonuses.AttackBonus;
+            int TrainedBonus = Who.Level + RankBonus(Rank);
+            return Ability + TrainedBonus + Who.AutomaticBonuses.AttackBonus + Who.ActiveSpells.GetMythicBonus(RollNames.Attack, TrainedBonus);
         }
 
         // The best modifier of the character for an attack at range, without a weapon: with the ranged weapons it is the most proficient with, or with the spells it casts.

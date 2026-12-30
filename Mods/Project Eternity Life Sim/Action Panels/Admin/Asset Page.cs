@@ -47,8 +47,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListChoiceValues = new List<string>();
             ListRowDetails = new List<string>();
             Folders = new TagFolders();
-            ListAssets.Add(new AssetEntry(CatalogLayout.Cottage, HouseCategory));
-            ListAssets.Add(new AssetEntry(CatalogLayout.Tavern, HouseCategory));
+            foreach (string HouseName in CatalogLayout.ArrayHouse)
+            {
+                ListAssets.Add(new AssetEntry(HouseName, HouseCategory));
+            }
             foreach (CatalogPage CatalogCategory in BuildCatalog.Pages)
             {
                 foreach (CatalogItem Item in BuildCatalog.In(CatalogCategory))

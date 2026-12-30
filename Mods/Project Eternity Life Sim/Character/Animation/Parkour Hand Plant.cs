@@ -163,7 +163,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
                 Matrix4x4 Pelvis = ListNodes[Hips].ModelMatrix;
                 Pelvis.Translation += Shift;
-                Armature.SetModelMatrix(ListNodes[Hips].Name, Pelvis);
+                ListNodes[Hips].ModelMatrix = Pelvis;
                 Array.Clear(ArrayPosed, 0, ArrayPosed.Length);
                 ArrayPosed[Hips] = true;
                 FootPlant.SettleChildren(Armature, ListNodes, ArrayPosed);
@@ -173,7 +173,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Matrix4x4 Pelvis = ListNodes[Hips].ModelMatrix;
                 Pelvis.Translation = Vector3.Lerp(ApproachStart, Pelvis.Translation, Smooth(Motion.AnimationProgress / .16f));
-                Armature.SetModelMatrix(ListNodes[Hips].Name, Pelvis);
+                ListNodes[Hips].ModelMatrix = Pelvis;
                 Array.Clear(ArrayPosed, 0, ArrayPosed.Length);
                 ArrayPosed[Hips] = true;
                 FootPlant.SettleChildren(Armature, ListNodes, ArrayPosed);

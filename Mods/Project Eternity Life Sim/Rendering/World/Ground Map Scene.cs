@@ -199,8 +199,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Blend = new Vector4(1f, 0f, 0f, 0f);
             }
 
-            Vector4 Soil = TerrainMaterials.SoilMix(Vertex.Position.Y, Vertex.Normal.Y, 0f) * Blend.Y;
-            float Meadow = Soil.X * TerrainMaterials.MeadowWeight(Vertex.Position.Y, Vertex.Normal.Y);
+            float ShoreScale = TerrainMaterials.GetShoreScale(Field);
+            Vector4 Soil = TerrainMaterials.SoilMix(Vertex.Position.Y, Vertex.Normal.Y, 0f, ShoreScale) * Blend.Y;
+            float Meadow = Soil.X * TerrainMaterials.MeadowWeight(Vertex.Position.Y, Vertex.Normal.Y, ShoreScale);
             return TerrainMaterials.GrassGroundColor(Corner.X + Vertex.Position.X, Corner.Z + Vertex.Position.Z, ArrayMaterials, Blend, Soil, Meadow);
         }
 

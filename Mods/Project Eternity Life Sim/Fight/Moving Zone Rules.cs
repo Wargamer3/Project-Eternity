@@ -113,12 +113,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListCarried;
             }
 
+            SpellDamageArea ZoneArea = MovedSpell.ListZone[0].GetArea(CombatFrame.FrameOf(MovedSpell.SpellUser));
             foreach (PlayerCharacter Combatant in Fight.Bodies)
             {
+                // The area of the spell catches a creature whose space it only touches.
+                bool IsCaught = MovedSpell.ListZone[0].Contains(Fight, Combatant) || ZoneArea.Contains(Combatant);
                 foreach (ActiveCondition HeldCondition in Combatant.Combat.Conditions)
                 {
-                    if (HeldCondition.Name == CarriedCondition && HeldCondition.OriginSpell == MovedSpell && !ListCarried.Contains(Combatant)
-                        && MovedSpell.ListZone[0].Contains(Fight, Combatant))
+                    if (IsCaught && HeldCondition.Name == CarriedCondition && HeldCondition.OriginSpell == MovedSpell && !ListCarried.Contains(Combatant))
                     {
                         ListCarried.Add(Combatant);
                     }

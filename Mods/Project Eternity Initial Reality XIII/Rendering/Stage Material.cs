@@ -73,8 +73,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public readonly bool IsTwoSided;
         public readonly Texture AlphaPicture;
         public readonly Vector4 AlphaChannel;
+        public readonly Vector4 AlphaPlace;
 
-        public StageMaterial(Material FileMaterial, string FolderPath, StagePictures Pictures, StageEffect DrawEffect)
+        public StageMaterial(Material FileMaterial, string TechniqueName, string FolderPath, StagePictures Pictures, StageEffect DrawEffect)
         {
             this.Pictures = Pictures;
             this.DrawEffect = DrawEffect;
@@ -85,7 +86,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             ListWeatherSetting = new List<EffectParameter>();
             ListWeatherRole = new List<string>();
             MaterialIndex = FileMaterial.LogicalIndex;
-            TechniqueName = FileMaterial.Extras["Shader"].GetValue<string>();
+            this.TechniqueName = TechniqueName;
             Coverage = GetCoverage(FileMaterial.Alpha);
             AlphaCutoff = FileMaterial.AlphaCutoff;
 
@@ -93,6 +94,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             JsonNode Textures = FileMaterial.Extras["Textures"];
             IsTwoSided = ReadValue(Values, "TwoSided").X > 0;
             AlphaChannel = ReadValue(Values, "AlphaChannel");
+            AlphaPlace = ReadValue(Values, "AlphaPlace");
             SurroundingsIndex = ReadSurroundingsIndex(Values);
             SeesPlace = ReadValue(Values, "SeesPlace").X > 0;
             AlphaPicture = ReadPicture(Textures, "Alpha", FolderPath, Pictures);

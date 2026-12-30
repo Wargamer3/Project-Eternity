@@ -147,6 +147,8 @@ namespace ProjectEternity.Core.Editor
         public const string GUIRootPathLifeSimBehaviorSets = "LifeSim/Behavior Sets";
         public const string GUIRootPathLifeSimCapabilities = "LifeSim/Capabilities";
         public const string GUIRootPathLifeSimEffectChains = "LifeSim/Effect Chains";
+        public const string GUIRootPathLifeSimGestures = "LifeSim/Gestures";
+        public const string GUIRootPathLifeSimWeaponTechniques = "LifeSim/Weapon Techniques";
         public const string GUIRootPathLifeSimPortraitSprites = "LifeSim/Shop Sprites";
         public const string GUIRootPathLifeSimMapSprites = "LifeSim/Map Sprites";
         public const string GUIRootPathLifeSimCharacterModels = "LifeSim/Models/Characters";

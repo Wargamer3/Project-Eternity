@@ -25,6 +25,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicSmokeAnimationByModel.Add("Imported/Medieval Tavern/Modular Parts/Chimney.glb", "Hearthvale Chimney Smoke");
         }
 
+        // The smoke animations of the loose chimneys, which the roof modules share.
+        public static IEnumerable<string> GetSmokeAnimations()
+        {
+            return DicSmokeAnimationByModel.Values;
+        }
+
         // The smoke animation the model gives off, or null when it does not smoke.
         public static string GetSmokeAnimation(string Model)
         {
@@ -63,7 +69,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Array.Empty<Matrix>();
             }
 
-            ModelRoot Model = ModelRoot.Load(FilePath);
+            ModelRoot Model = ModelShapeReader.Read(FilePath);
             List<Matrix> ListOutlets = new List<Matrix>();
             foreach (Node Outlet in Node.Flatten(Model.DefaultScene))
             {

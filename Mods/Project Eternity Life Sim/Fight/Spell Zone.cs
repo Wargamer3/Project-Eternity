@@ -66,6 +66,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public SpellZoneLeveling Leveling;
         // What the zone does to the ranged attacks that pass through it. Null for a zone that lets them pass.
         public SpellZoneShots Shots;
+        // The zone is full of water, which goes over the head of those in it.
+        public bool IsWater;
+        // There is nothing to breathe in the zone.
+        public bool IsAirless;
+        // The way its water flows. Null for still water and for another zone.
+        public SpellZoneCurrent Current;
+        // Its two pieces lead to each other. Null for another zone.
+        public SpellLinkedOpenings Openings;
         // How far the zone goes away from the spell user as each of its turns starts, as a cloud the wind takes. 0 for one that stays.
         public int DriftFeet;
         // The option of the spell its user Sustains it with for the zone to grow, and how many times it grew. Empty for a zone that grows at each Sustain.
@@ -291,6 +299,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            if (FightIsolation.Separates(SourceSpell.SpellUser, Creature) || SpellGlobes.Shields(SourceSpell.ListStoppingGlobe, Creature) || SpellGlobes.KeepsOut(Fight, SourceSpell, Creature))
+            {
+                return false;
+            }
+
             if (!ContainsSpaceAt(Creature.Position, CombatFrame.FrameOf(Creature), SpellDamageArea.GetLargerSpaceUnits(Creature)))
             {
                 return false;
@@ -443,6 +456,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ExtraCost;
         }
 
+        // True when the creature can't breathe because it stands in the zone.
+        public bool TakesAirFrom(Skirmish Fight, PlayerCharacter Creature)
+        {
+            if (!IsAirless && (!IsWater || BreathingRules.BreathesInWater(Creature)))
+            {
+                return false;
+            }
+
+            return Contains(Fight, Creature);
+        }
+
+        // The extra cost of a move in the water of the zone against its current: that of difficult terrain. The point is in the frame.
+        public int GetCurrentCost(PlayerCharacter Mover, Vector3 Way, Vector3 Position, MapInfo Frame)
+        {
+            if (Current == null || !EncounterWater.IsInWater(Mover) || !ContainsPoint(Position, Frame) || !Current.IsAgainst(GetArea(Frame), Way))
+            {
+                return 0;
+            }
+
+            return 1;
+        }
+
         // True when the terrain a spell of this kind makes doesn't slow the creature.
         private bool IsIgnoredBy(PlayerCharacter Mover)
         {
@@ -459,7 +494,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool SlowsMovement()
         {
-            return ExtraStrideCost > 0 || DicStateByCreature.Count > 0;
+            return ExtraStrideCost > 0 || DicStateByCreature.Count > 0 || Current != null;
         }
 
         // What the zone is for the creature from now on: the zone keeps it, and the result of the creature's save changes it.

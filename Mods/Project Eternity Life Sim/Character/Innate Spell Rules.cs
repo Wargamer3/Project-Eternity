@@ -6,7 +6,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // How a character casts an innate spell of a pool: what its uses are counted with, when they come back, on whom, and with which of its options.
     public sealed class InnateSpellRules
     {
-        public enum Aims : byte { Anyone, SpellUserOnly, OthersOnly }
+        // WithSpellUser: its user is one of the creatures it affects, whoever the others are.
+        public enum Aims : byte { Anyone, SpellUserOnly, OthersOnly, WithSpellUser }
 
         // The spells with the same pool name share their uses.
         public readonly string PoolName;

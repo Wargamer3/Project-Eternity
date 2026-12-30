@@ -81,6 +81,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The same for one ground: the land of an open dungeon floor has its own.
+        public static float GetShoreScale(HeightField Ground)
+        {
+            if (Ground.Land != null)
+            {
+                return Ground.Land.ShoreScale;
+            }
+
+            return ShoreScale;
+        }
+
         // One unmixed albedo per terrain material, in the color atlas's order: the atlas mip where each material is a single texel.
         public static void ReadMaterialColors(GraphicsDevice Device, Color[] ArrayMaterials)
         {
@@ -96,9 +107,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public static Vector4 SoilMix(float WorldHeight, float NormalY, float Wet)
+        // Scale is the ground's own, as GetShoreScale gives it.
+        public static Vector4 SoilMix(float WorldHeight, float NormalY, float Wet, float Scale)
         {
-            float Scale = ShoreScale;
             float H = Ocean.Level + (WorldHeight - Ocean.Level) / Scale;
             float Slope = (float)Math.Sqrt(Math.Max(0, 1 - NormalY * NormalY)) / Math.Max(NormalY, 0.001f);
             float Sand = (1 - Smooth(Ocean.Level + 4.5f, Ocean.Level + 8f, H)) * (1 - Smooth(0.1f, 0.38f, Slope));
@@ -106,9 +117,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Damp = MathHelper.Clamp(Wet, 0, 1);
             return new Vector4(1 - Sand, Sand * (1 - Beach), Sand * Beach * (1 - Damp), Sand * Beach * Damp);
         }
-        public static float MeadowWeight(float WorldHeight, float NormalY)
+        public static float MeadowWeight(float WorldHeight, float NormalY, float Scale)
         {
-            float Elevation = Ocean.Level + (WorldHeight - Ocean.Level) / ShoreScale;
+            float Elevation = Ocean.Level + (WorldHeight - Ocean.Level) / Scale;
             return Smooth(13f, 17f, Elevation) * Smooth(0.84f, 0.96f, NormalY);
         }
 
@@ -147,7 +158,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Ground += ArrayMaterials[4].ToVector3() * Soil.Z + ArrayMaterials[5].ToVector3() * Soil.W + ArrayMaterials[7].ToVector3() * Blend.W;
             return new Color(Ground);
         }
-        public static float Relief(Vector2 World, HeightVertex Vertex)
+        public static float Relief(Vector2 World, HeightVertex Vertex, float Scale)
         {
             EnsureHeights();
             if (Heights == null)
@@ -155,8 +166,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0;
             }
         
-            Vector4 Soil = SoilMix(Vertex.Position.Y, Vertex.Normal.Y, Vertex.Wet);
-            float Meadow = Soil.X * MeadowWeight(Vertex.Position.Y, Vertex.Normal.Y);
+            Vector4 Soil = SoilMix(Vertex.Position.Y, Vertex.Normal.Y, Vertex.Wet, Scale);
+            float Meadow = Soil.X * MeadowWeight(Vertex.Position.Y, Vertex.Normal.Y, Scale);
             float Value = Sample(0, World) * (Vertex.Blend.X + Vertex.Blend.Y * Meadow) + Sample(2, World) * Vertex.Blend.Z;
             Value += Vertex.Blend.Y * (Sample(1, World) * (Soil.X - Meadow) + Sample(3, World) * Soil.Y + Sample(4, World) * Soil.Z + Sample(5, World) * Soil.W);
             return MathHelper.Clamp(Value * 2, -1, 1);

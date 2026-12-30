@@ -8,7 +8,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly Weapon UnarmedAttack;
 
         public EscapeManeuver(EncounterEscapeEffect.CheckTypes Check, string CooldownKey, Weapon UnarmedAttack)
-            : base(true, true, false, true, ManeuverMotion.Escape)
+            : base(true, true, false, true, ManeuverNames.Escape)
         {
             this.Check = Check;
             this.CooldownKey = CooldownKey;

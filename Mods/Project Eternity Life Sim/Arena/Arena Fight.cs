@@ -28,6 +28,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListFighter.Add(NewFighter);
             DicFighterByCharacter.Add(Character, NewFighter);
             Character.Combat.CombatFactionId = Team;
+            Character.RealTimeAction.TakePart(true);
             Character.Combat.Equip(StartingWeapon.CreateHeldWeapon());
             return NewFighter;
         }
@@ -37,6 +38,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ListFighter.Remove(Fighter);
             DicFighterByCharacter.Remove(Fighter.Character);
+            Fighter.Character.RealTimeAction.TakePart(false);
         }
 
         public ArenaFighter GetFighter(PlayerCharacter Character)
@@ -58,7 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            Character.RealTimeAction.BeginStrike(null, Attacker.Weapon.SwingSeconds);
+            Character.RealTimeAction.BeginStrike(Attacker.Weapon.SwingSeconds);
             return true;
         }
 
@@ -70,17 +72,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CharacterRealTimeAction Action = ActiveFighter.Character.RealTimeAction;
                 if (Action.AdvanceWindup(Seconds))
                 {
-                    Action.EndWindup();
+                    Action.FinishStrike();
                     HitArc(ActiveFighter);
                     ListImpact.Add(ActiveFighter);
-                    Action.FinishStrike();
                 }
-                else if (!Action.IsWindingUp())
+                else if (ActiveFighter.Character.Animation.IsMovingOnGround())
                 {
-                    Action.AdvanceRecovery(Seconds);
+                    Action.MoveOn();
                 }
-
-                Action.EndFinishedStrikeAnimation();
             }
         }
 
@@ -108,12 +107,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Body.CurrentHP == 0)
             {
                 Body.Combat.Dead = true;
-                if (Body.RealTimeAction.IsWindingUp())
-                {
-                    Body.RealTimeAction.CancelWindup();
-                }
-
-                Body.RealTimeAction.EndStrikeAnimation();
+                Body.RealTimeAction.DropStrike();
             }
 
             Body.Animation.ReactToCombatHit();

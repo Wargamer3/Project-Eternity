@@ -19,6 +19,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// "Osmond.r_hand1" hides that part of the character's model at 0 and shows it again above (_CHARA_OBJ_DRAW), such as the shapes of a hand;
     /// one for "e120p24a.Face 2" plays a texture animation of the character (_SET_NPC_ANIME), such as eyes that blink, at 100, stops it at 0, and at
     /// 50 plays it only while the text of a page is being written, for the mouth of the one who speaks;
+    /// one for "Depth Blur" turns a town's depth of field off at 0 and on again above (_SET_DOF_LEVEL);
     /// one for "Map" hides the map at 0; a part of it that moves is a model of the scene of its own (EditedScenePart);
     /// one for "Villagers.0" hides the villager of that slot of the map, whose place a character of the scene takes (_LOAD_NPC).
     /// In its texts {{Name:Toan}}, and the same with Xiao, Goro, Ruby, Ungaga and Osmond, stands for the name the player gave the character.
@@ -33,6 +34,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string VillagersName = "Villagers";
         private const string MapName = "Map";
         private const string WaterNameStart = "Water ";
+        private const string DepthBlurName = "Depth Blur";
         private const int NoFrame = -1;
 
         private readonly IEditedSceneWorld World;
@@ -64,7 +66,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly List<SceneOpacity> ListPartCue;
 
         /// <summary>
-        /// The cues of the map ("Map") and of its water surfaces ("Water 0"): at 0 they are not drawn.
+        /// The cues of the map ("Map"), of its water surfaces ("Water 0") and of its depth of field ("Depth Blur"): at 0 they are not drawn.
         /// </summary>
         private readonly List<SceneOpacity> ListMapCue;
         private readonly List<string> ListHiddenVillager;
@@ -213,6 +215,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         return ScenePath + " asks the game for the character " + WorldModel.WorldName;
                     }
 
+                    NewCharacter.IsSilent = WorldModel.WorldName.EndsWith(EditedSceneCharacter.CopySeparator + EditedSceneCharacter.SilentCopyName);
+
                     DicCharacter.Add(WorldModel.WorldName, NewCharacter);
                 }
 
@@ -248,7 +252,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListMapCue.Clear();
             foreach (SceneOpacity ActiveCue in PlayedRoute.ListOpacity)
             {
-                if (ActiveCue.ObjectName == MapName || ActiveCue.ObjectName.StartsWith(WaterNameStart))
+                if (ActiveCue.ObjectName == MapName || ActiveCue.ObjectName == DepthBlurName || ActiveCue.ObjectName.StartsWith(WaterNameStart))
                 {
                     ListMapCue.Add(ActiveCue);
                 }
@@ -279,6 +283,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             get
             {
                 return IsPlaying && IsMapCueHidden(MapName);
+            }
+        }
+
+        /// <summary>
+        /// Whether the scene turns the depth of field off on the frame reached, as _SET_DOF_LEVEL does below 0.
+        /// </summary>
+        public bool IsDepthBlurHidden
+        {
+            get
+            {
+                return IsPlaying && IsMapCueHidden(DepthBlurName);
             }
         }
 
@@ -438,6 +453,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 EditedSceneCharacter ActiveCharacter = DicCharacter[LentCharacter.Name];
                 ActiveCharacter.Place(LentCharacter.Position, LentCharacter.Rotation, LentCharacter.Scale, LentCharacter.Opacity);
                 ActiveCharacter.StepCloths(World.GetClothWind(), ClothTicks);
+                if (ClothTicks > 0 && ActiveCharacter.Character.IsDrawn)
+                {
+                    ActiveCharacter.Character.ReadSceneFrames();
+                    World.PlayCharacterSounds(ActiveCharacter.Character, ActiveCharacter.IsSilent, ClothTicks);
+                }
             }
 
             ClothTicks = 0;

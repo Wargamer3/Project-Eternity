@@ -55,6 +55,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimRequirement.AllyRollFailsRequirementName,
             LifeSimRequirement.FateTwistedRequirementName,
             LifeSimRequirement.GrowsRequirementName,
+            LifeSimRequirement.AllyTransformsRequirementName,
             LifeSimRequirement.SeekFailsRequirementName,
             LifeSimRequirement.SeekFindsRequirementName,
             LifeSimRequirement.WouldBeMovedRequirementName,
@@ -257,7 +258,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool StrikesMover = ReactionSpell != null && ReactionSpell.HarmsReactionTarget(Trigger);
             if (Trigger.Move != null && !StrikesMover)
             {
-                return GrantedMoveAI.IsWorthFollowing(Reactor, Trigger.Move);
+                bool OnlyMoves = GivingSpell == null || GivingSpell.SourceCastableSpell.OnlyMovesReactor(GivingSpell, ReactionSkill, Reactor, MomentRequirementName, Trigger);
+                if (OnlyMoves)
+                {
+                    return GrantedMoveAI.IsWorthFollowing(Reactor, Trigger.Move);
+                }
             }
 
             // What a creature does after a fall that didn't hurt it is a move.

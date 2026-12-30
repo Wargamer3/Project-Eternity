@@ -106,8 +106,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ParticleEffect.Parameters["FogSpan"].SetValue(SkyDraw.FogSpan);
             ParticleEffect.Parameters["FogColor"].SetValue(SkyDraw.FogColor);
             float Night = MathHelper.Lerp(0.3f, 1f, SkyDraw.Daylight);
-            ParticleEffect.Parameters["SkyLight"].SetValue(SkyDraw.SkyAmbient * 1.6f * WeatherDraw.Light * Night);
-            ParticleEffect.Parameters["SunLight"].SetValue(SkyDraw.KeyColor * 0.9f * Night);
+            ParticleEffect.Parameters["SkyLight"].SetValue(ScreenLight.ToScreen(SkyDraw.SkyAmbient) * 1.1f * WeatherDraw.Light * Night);
+            ParticleEffect.Parameters["SunLight"].SetValue(SkyDraw.KeyTint * 0.9f * Night);
             ParticleEffect.Parameters["SunDir"].SetValue(SkyDraw.SunDirection);
             ParticleEffect.Parameters["RoofMap"].SetValue(PrecipitationShelter.Roofs);
             ParticleEffect.Parameters["RoofTop"].SetValue(PrecipitationShelter.RoofMapTop);

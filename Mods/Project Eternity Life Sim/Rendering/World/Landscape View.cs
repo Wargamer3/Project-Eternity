@@ -30,6 +30,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Landscape != null || HorizonSheet.Ready;
         }
 
+        // How far up the shores in view the sand goes.
+        public static float GetShoreScale()
+        {
+            if (Landscape != null)
+            {
+                return Landscape.GetShoreScale();
+            }
+
+            return TerrainMaterials.ShoreScale;
+        }
+
         public static FarGround GetFarGround()
         {
             if (Landscape != null)

@@ -47,8 +47,15 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         // Made for the first scene where it rains.
         private StageDownpour Downpour;
         private readonly StagePictures Pictures;
+        private readonly StageWardrobe Wardrobe;
         private readonly List<StageModel> ListModel;
         private readonly List<StageModel> ListVisibleModel;
+        // Among them: those drawn before the effects, those who appear or go away, then the ones of these that count for the distances of the scene.
+        private readonly List<StageModel> ListWholeModel;
+        private readonly List<StageModel> ListFadedModel;
+        private readonly List<StageModel> ListMeasuredModel;
+        // Whether only the distances of these are drawn: where their hair is thin, what is behind it still has to be.
+        private bool IsMeasuring;
         private readonly List<StageModelPart> ListVisiblePart;
         private CinematicPlayback Playback;
         private readonly StageFog Fog;
@@ -64,7 +71,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public Matrix View => Matrix.Identity;
         public Matrix Projection => Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Device.Viewport.AspectRatio, NearPlane, FarPlane);
         public float NearPlane => 0.05f;
-        public float FarPlane => 2000;
+        public float FarPlane => 8000;
 
         public StageWorld(GraphicsDevice Device, ContentManager Content)
         {
@@ -82,10 +89,14 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             Finish = new StageFinish(Device, Content);
             VfxPainter = new StageVfxPainter(Device, Content);
             Pictures = new StagePictures(Device);
+            Wardrobe = new StageWardrobe(Content.RootDirectory);
             Fog = new StageFog();
             Focus = new StageFocus();
             ListModel = new List<StageModel>();
             ListVisibleModel = new List<StageModel>();
+            ListWholeModel = new List<StageModel>();
+            ListFadedModel = new List<StageModel>();
+            ListMeasuredModel = new List<StageModel>();
             ListVisiblePart = new List<StageModelPart>();
         }
 
@@ -127,7 +138,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         {
             foreach (StageModel FormerModel in ListFormerModel)
             {
-                if (FormerModel.IsMadeFrom(ModelPath))
+                if (FormerModel.IsMadeFrom(ModelPath, Wardrobe))
                 {
                     ListFormerModel.Remove(FormerModel);
                     return FormerModel;
@@ -140,7 +151,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 return null;
             }
 
-            return new StageModel(Device, Content, ModelPath, ModelFile, Pictures, ArrayEffect);
+            string WornPath = Wardrobe.GetWornPath(StageModel.GetWardrobeName(ModelFile));
+            return new StageModel(Device, Content, ModelPath, ModelFile, WornPath, Pictures, ArrayEffect);
         }
 
         private void LendModel(CinematicScene Scene, SceneModel Placement, StageModel LentModel)
@@ -188,6 +200,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 RestoreEdges();
             }
 
+            // The game keeps its subtitles on a black screen.
+            Playback.KeepTextsOverFades();
             return Playback;
         }
 
@@ -338,6 +352,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             int Frame = Playback.Frame;
             Vector3 CameraPosition = Matrix.Invert(View).Translation;
             ListVisibleModel.Clear();
+            ListWholeModel.Clear();
+            ListFadedModel.Clear();
+            ListMeasuredModel.Clear();
             foreach (StageModel LentModel in ListModel)
             {
                 if (LentModel.LentCharacter.Opacity > 0)
@@ -350,6 +367,18 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
                     LentModel.ReadPose(Holder);
                     ListVisibleModel.Add(LentModel);
+                    if (!LentModel.IsFaded)
+                    {
+                        ListWholeModel.Add(LentModel);
+                    }
+                    else
+                    {
+                        ListFadedModel.Add(LentModel);
+                        if (LentModel.IsNearlyWhole)
+                        {
+                            ListMeasuredModel.Add(LentModel);
+                        }
+                    }
                 }
             }
 
@@ -406,12 +435,12 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             BoundingFrustum ViewedSpace = new BoundingFrustum(ViewProjection);
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
-            DrawParts(ViewedSpace, Route, StageMaterial.Coverages.Solid, false);
-            DrawParts(ViewedSpace, Route, StageMaterial.Coverages.Cut, false);
-            DrawParts(ViewedSpace, Route, StageMaterial.Coverages.SoftEdged, false);
-            // A pixel that hair only fills in part is as near as the hair: the blur of what is far would take it away.
-            Device.BlendState = DistanceOnly;
-            DrawParts(ViewedSpace, Route, StageMaterial.Coverages.SoftEdged, true);
+            DrawSolidParts(ViewedSpace, Route, ListWholeModel);
+            IsMeasuring = true;
+            DrawParts(ViewedSpace, Route, ListMeasuredModel, StageMaterial.Coverages.Solid, true);
+            DrawParts(ViewedSpace, Route, ListMeasuredModel, StageMaterial.Coverages.Cut, true);
+            DrawParts(ViewedSpace, Route, ListMeasuredModel, StageMaterial.Coverages.SoftEdged, true);
+            IsMeasuring = false;
             // What comes next leaves no distance. A mist needs those of what is behind it.
             if (Finish.HasBegun)
             {
@@ -429,11 +458,12 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 }
             }
 
-            Device.BlendState = AlphaOverPicture;
-            Device.DepthStencilState = DepthStencilState.DepthRead;
-            DrawParts(ViewedSpace, Route, StageMaterial.Coverages.Blended, true);
-            Device.BlendState = BlendState.AlphaBlend;
-            DrawParts(ViewedSpace, Route, StageMaterial.Coverages.Glowing, true);
+            DrawClearParts(ViewedSpace, Route, ListWholeModel);
+            if (Finish.HasBegun)
+            {
+                Finish.PutAirUnderEffects();
+            }
+
             if (VfxPainter.HasEffects)
             {
                 Texture2D Distances = null;
@@ -444,6 +474,14 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
                 VfxPainter.Draw(Fog, Distances);
                 VfxPainter.ApplyFilter(Finish);
+            }
+
+            if (ListFadedModel.Count > 0)
+            {
+                Device.DepthStencilState = DepthStencilState.Default;
+                DrawSolidParts(ViewedSpace, Route, ListFadedModel);
+                DrawClearParts(ViewedSpace, Route, ListFadedModel);
+                VfxPainter.DrawOverFaded();
             }
 
             if (Place != null && Place.Weather != null)
@@ -543,17 +581,37 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             ShadowMap.ApplyTo(DrawEffect);
         }
 
+        // The parts that hide what is behind them. The device only keeps distances after this.
+        private void DrawSolidParts(BoundingFrustum ViewedSpace, CinematicScene Route, List<StageModel> ListDrawnModel)
+        {
+            DrawParts(ViewedSpace, Route, ListDrawnModel, StageMaterial.Coverages.Solid, false);
+            DrawParts(ViewedSpace, Route, ListDrawnModel, StageMaterial.Coverages.Cut, false);
+            DrawParts(ViewedSpace, Route, ListDrawnModel, StageMaterial.Coverages.SoftEdged, false);
+            // A pixel that hair only fills in part is as near as the hair: the blur of what is far would take it away.
+            Device.BlendState = DistanceOnly;
+            DrawParts(ViewedSpace, Route, ListDrawnModel, StageMaterial.Coverages.SoftEdged, true);
+        }
+
+        private void DrawClearParts(BoundingFrustum ViewedSpace, CinematicScene Route, List<StageModel> ListDrawnModel)
+        {
+            Device.BlendState = AlphaOverPicture;
+            Device.DepthStencilState = DepthStencilState.DepthRead;
+            DrawParts(ViewedSpace, Route, ListDrawnModel, StageMaterial.Coverages.Blended, true);
+            Device.BlendState = BlendState.AlphaBlend;
+            DrawParts(ViewedSpace, Route, ListDrawnModel, StageMaterial.Coverages.Glowing, true);
+        }
+
         /// <summary>
         /// Draws the parts of a kind. IsBlendingSet: with the blending the device already has.
         /// </summary>
-        private void DrawParts(BoundingFrustum ViewedSpace, CinematicScene Route, StageMaterial.Coverages Coverage, bool IsBlendingSet)
+        private void DrawParts(BoundingFrustum ViewedSpace, CinematicScene Route, List<StageModel> ListDrawnModel, StageMaterial.Coverages Coverage, bool IsBlendingSet)
         {
-            foreach (StageModel DrawnModel in ListVisibleModel)
+            foreach (StageModel DrawnModel in ListDrawnModel)
             {
                 ListVisiblePart.Clear();
                 foreach (StageModelPart ModelPart in DrawnModel.ListPart)
                 {
-                    if (ModelPart.DrawMaterial.Coverage == Coverage && !ModelPart.IsOnlyInEffects
+                    if (ModelPart.DrawMaterial.Coverage == Coverage && DrawnModel.IsDrawn && !ModelPart.IsOnlyInEffects
                         && (DrawnModel.IsSkinned || ViewedSpace.Intersects(DrawnModel.GetPlacedBounds(ModelPart))))
                     {
                         ListVisiblePart.Add(ModelPart);
@@ -633,7 +691,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
             DrawEffect.SetValue("Opacity", new Vector4(Opacity, 0, 0, 0));
             DrawEffect.SetValue("UvOffset", new Vector4(DrawnModel.GetTextureOffset(DrawMaterial), 0, 0));
-            DrawEffect.SetValue("AlphaRange", GetAlphaRange(DrawMaterial, IsBlendingSet));
+            DrawEffect.SetValue("AlphaRange", GetAlphaRange(DrawMaterial, IsBlendingSet && !IsMeasuring));
             DrawEffect.SetPicture("AlphaPicture", DrawMaterial.AlphaPicture);
             DrawEffect.SetValue("AlphaChannel", DrawMaterial.AlphaChannel);
             DrawMaterial.Apply(DrawnModel.GetReplacedTexture(DrawMaterial));

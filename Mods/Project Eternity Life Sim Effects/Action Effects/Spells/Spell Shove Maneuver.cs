@@ -7,7 +7,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly int SpellAttackBonus;
 
         public SpellShoveManeuver(string SpellName, int SpellAttackBonus)
-            : base(true, true, false, false, ManeuverMotion.Shove)
+            : base(true, true, false, false, ManeuverNames.Shove)
         {
             this.SpellName = SpellName;
             this.SpellAttackBonus = SpellAttackBonus;

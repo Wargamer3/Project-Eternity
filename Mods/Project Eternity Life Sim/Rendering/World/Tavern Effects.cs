@@ -28,6 +28,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public float Depth;
         }
 
+        // The nodes of a model its flames burn on start with this.
+        private const string FlameNode = "Flame Origin";
+
         private readonly ContentManager Content;
         private readonly List<WorldEffect> ListFlames;
         private readonly List<WorldEffect> ListPreviewFlames;
@@ -55,6 +58,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListSmoke = new List<WorldEffect>();
             ListGlazing = new List<Glazing>();
             DicSmokeOutlets = new Dictionary<string, Matrix[]>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        // Loads the flames and the smokes while the world loads, so the first house met in a town waits for no file.
+        public void Warm()
+        {
+            foreach (CatalogItem Lamp in BuildCatalog.GetPointLights())
+            {
+                if (string.IsNullOrEmpty(Lamp.FireAnimation))
+                {
+                    continue;
+                }
+
+                WarmAnimation(Lamp.FireAnimation);
+                if (!DicFireOutlets.ContainsKey(Lamp.Model))
+                {
+                    DicFireOutlets.Add(Lamp.Model, Outlets(Lamp.Model, FlameNode));
+                }
+            }
+
+            foreach (string SmokeAnimation in ChimneySmoke.GetSmokeAnimations())
+            {
+                WarmAnimation(SmokeAnimation);
+            }
+        }
+
+        private void WarmAnimation(string Name)
+        {
+            WorldAnimation Animation = null;
+            if (!DicAnimations.ContainsKey(Name) && Load(ref Animation, Name))
+            {
+                DicAnimations.Add(Name, Animation);
+            }
         }
 
         public void Begin()
@@ -195,7 +230,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Matrix[] ArrayOutlets;
             if (!DicFireOutlets.TryGetValue(Item.Model, out ArrayOutlets))
             {
-                ArrayOutlets = Outlets(Item.Model, "Flame Origin");
+                ArrayOutlets = Outlets(Item.Model, FlameNode);
                 DicFireOutlets.Add(Item.Model, ArrayOutlets);
             }
 
@@ -252,7 +287,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             List<Matrix> ListOutlets = new List<Matrix>();
-            ModelRoot Model = ModelRoot.Load(FilePath);
+            ModelRoot Model = ModelShapeReader.ReadNodes(FilePath);
             foreach (Node Outlet in Node.Flatten(Model.DefaultScene))
             {
                 if (Outlet.Name == null || !Outlet.Name.StartsWith(NodePrefix, StringComparison.Ordinal))

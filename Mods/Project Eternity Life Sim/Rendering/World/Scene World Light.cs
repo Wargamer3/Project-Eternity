@@ -62,11 +62,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Vector3 Key = GetDirection(Lighting.LightDirections[0]);
-            SkyDraw.KeyColor = Lighting.LightColors[0] * FacingShare;
+            // A scene gives its lights as the screen adds them: what faces them keeps the brightness that was chosen, and what lies in the shade too.
+            SkyDraw.KeyTint = Lighting.LightColors[0] * FacingShare;
+            SkyDraw.KeyColor = ScreenLight.GetLightOver(Lighting.Ambient, SkyDraw.KeyTint);
             SkyDraw.KeyDirection = Key;
             // The sun goes under the horizon as the light dims, and the lamps, which the day drowns, get their strength back. The shaders then take the light of the night, which comes
             // from the same side.
-            float Strength = GetStrength(SkyDraw.KeyColor) + GetStrength(Lighting.Ambient) * SkyWeight;
+            float Strength = GetStrength(SkyDraw.KeyTint) + GetStrength(Lighting.Ambient) * SkyWeight;
             float SunShare = MathHelper.Clamp((Strength - NightStrength) / (DayStrength - NightStrength), 0f, 1f);
             if (Strength < BlackStrength && ListLamp.Count == 0)
             {
@@ -77,17 +79,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 SunkenSun = new Vector3(Key.X, Math.Min(Key.Y, SunkenHeight), Key.Z);
             SkyDraw.SunDirection = Vector3.Normalize(Vector3.Lerp(SunkenSun, Key, SunShare));
             SkyDraw.NightKeyDirection = Key;
-            SkyDraw.SunTint = SkyDraw.KeyColor * SunShare;
+            SkyDraw.SunTint = SkyDraw.KeyTint * SunShare;
+            SkyDraw.GroundShare = Vector3.One;
             SkyDraw.FillDirection = Vector3.Up;
             SkyDraw.FillColor = Vector3.Zero;
             if (Lighting.LightDirections.Length > 1)
             {
                 SkyDraw.FillDirection = GetDirection(Lighting.LightDirections[1]);
-                SkyDraw.FillColor = Lighting.LightColors[1] * FacingShare;
+                SkyDraw.FillColor = ScreenLight.GetLightOver(Lighting.Ambient, Lighting.LightColors[1] * FacingShare);
             }
 
             // The sky and its haze are those of a clear day, as bright and of the color of the light that comes from them, whatever the hour of the world.
-            SkyDraw.SkyAmbient = Lighting.Ambient;
+            SkyDraw.SkyAmbient = ScreenLight.FromScreen(Lighting.Ambient);
             Vector3 ClearZenith;
             Vector3 ClearHorizon;
             SkyDraw.GetDayColors(WorldStream.Slot.SkyLook, out ClearZenith, out ClearHorizon);

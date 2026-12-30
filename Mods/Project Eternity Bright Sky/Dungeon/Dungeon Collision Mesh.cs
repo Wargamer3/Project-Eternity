@@ -181,7 +181,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 int IgnoreMask = 0;
                 int FootSound = 0;
                 int GroundKind = 0;
-                if (InfoOffset != 0 && InfoIndex >= 0)
+                // The floor inside the robot (s31) names attribute records its file does not have.
+                if (InfoOffset != 0 && InfoIndex >= 0 && (long)MeshOffset + InfoOffset + (long)InfoIndex * InfoSize + InfoSize <= ArrayData.Length)
                 {
                     IgnoreMask = BitConverter.ToInt16(ArrayData, MeshOffset + InfoOffset + InfoIndex * InfoSize + InfoIgnoreMaskOffset);
                     FootSound = BitConverter.ToInt16(ArrayData, MeshOffset + InfoOffset + InfoIndex * InfoSize + InfoFootSoundOffset);

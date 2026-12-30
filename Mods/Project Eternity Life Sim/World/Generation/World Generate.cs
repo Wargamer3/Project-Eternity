@@ -50,6 +50,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Stops after the villages and keeps everything in memory, so a region of the open world can be rebuilt from it.
         bool KeepsInMemory;
         TownBook GeneratedBook;
+        // Where the snow starts on the summits of a great world, and how much higher the ground is all white, before they are scaled to the world.
+        const float SnowLine = 44f;
+        const float SnowDepthToWhite = 12f;
         // The roads BuildCities laid, copied before the open world's roads are reloaded.
         readonly List<Vector2[]> ListGeneratedRoutes;
 
@@ -206,6 +209,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (StepPhase == Phase.Height)
             {
+                if (Cursor == 0 && !PreviewOnly)
+                {
+                    CheckHousesAhead();
+                }
+
                 FillChunk(Cursor);
                 Status = "Land " + (Cursor + 1).ToString() + "/" + (Chunks * Chunks).ToString();
                 Cursor++;
@@ -717,13 +725,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         Vector4 GroundPaint(int X, int Z)
         {
-            return Blend(Heights[X, Z], Moisture[X, Z], SlopeAt(X, Z));
+            return Blend(Math.Min(Heights[X, Z], GetHighestSnowlessGround(X, Z)), Moisture[X, Z], SlopeAt(X, Z));
+        }
+
+        // A village keeps the snow off its ground, and the summits around it whiten over a few meters.
+        float GetHighestSnowlessGround(int X, int Z)
+        {
+            const float WhiteningDistance = 8f * PracticeMath.UnitsPerMeter;
+            if (GeneratedBook == null || Heights[X, Z] <= GetSnowLine())
+            {
+                return float.MaxValue;
+            }
+
+            float Whiteness = 1f;
+            foreach (TownRecord Town in GeneratedBook.Towns)
+            {
+                float Distance = Vector2.Distance(new Vector2(ToWorld(X), ToWorld(Z)), new Vector2(Town.X, Town.Z)) - Town.Radius;
+                Whiteness = Math.Min(Whiteness, MathHelper.Clamp(Distance / WhiteningDistance, 0f, 1f));
+            }
+
+            if (Whiteness == 1f)
+            {
+                return float.MaxValue;
+            }
+
+            return GetSnowLine() + SnowDepthToWhite * Slot.ElevationScale * Whiteness;
+        }
+
+        // Where the snow starts. A small world is all lowlands: its highest hills are a few meters high, and stay green.
+        float GetSnowLine()
+        {
+            const float LowestSnow = 40f * PracticeMath.UnitsPerMeter;
+
+            return Ocean.Level + Math.Max(LowestSnow, (SnowLine - Ocean.Level) * Slot.ElevationScale);
         }
 
         Vector4 Blend(float Height, float Wet, float Slope)
         {
+            float Snow = Fade(Height, GetSnowLine(), GetSnowLine() + SnowDepthToWhite * Slot.ElevationScale);
             Height = Ocean.Level + (Height - Ocean.Level) / Slot.ElevationScale;
-            float Snow = Fade(Height, 26f, 46f);
             float Rock = Fade(Slope, 0.22f, 0.7f) * (1f - Snow);
             float Dry = 1f - Fade(Wet, 0.3f, 0.62f);
             float Cover = 1f - Snow - Rock;

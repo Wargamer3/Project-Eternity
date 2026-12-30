@@ -124,9 +124,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Math.Max(Climate.RainOf(Forecast.Look(World, At.X, At.Z)), Climate.RainOf(Forecast.Look(World, Eye.X, Eye.Z)));
         }
 
-        static float VisibleRain(NavMapGameManager World, PlayerOverseer Player)
+        // Whether rain or snow falls anywhere on the ground the camera shows in Area.
+        public static bool IsFallingInView(NavMapGameManager World, Camera3D Camera, Rectangle Area)
         {
-            Camera3D Camera = Player.Camera;
+            return VisibleRain(World, Camera, Area) > 0f || SnowDraw.Snowfall(Camera, World) > 0f;
+        }
+
+        static float VisibleRain(NavMapGameManager World, Camera3D Camera, Rectangle Area)
+        {
             float Rain = CameraRain(World, Camera);
             if (World.Clock == null || World.Clock.Weather == null || World.Clock.Weather.ListZones.Count == 0)
             {
@@ -137,7 +142,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 B;
             Vector3 C;
             Vector3 D;
-            ViewGround(Camera, Player.Pane, Camera.CameraPosition3D, Camera.LookAtTarget.Y, out A, out B, out C, out D);
+            ViewGround(Camera, Area, Camera.CameraPosition3D, Camera.LookAtTarget.Y, out A, out B, out C, out D);
             Vector3 Low = Vector3.Min(Vector3.Min(A, B), Vector3.Min(C, D));
             Vector3 High = Vector3.Max(Vector3.Max(A, B), Vector3.Max(C, D));
             foreach (MapZone Zone in World.Clock.Weather.ListZones)
@@ -394,7 +399,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         HaveEye = true;
                     }
 
-                    float LocalRain = VisibleRain(World, Player);
+                    float LocalRain = VisibleRain(World, Player.Camera, Player.Pane);
                     if (LocalRain > Rain)
                     {
                         Rain = LocalRain;

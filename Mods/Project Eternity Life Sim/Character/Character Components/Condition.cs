@@ -213,7 +213,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // left allowed.
         public bool DisablesCapability(CharacterCapability Capability, List<string> ListActionTrait)
         {
-            return !IsListed(_AllowedCapabilityPaths, Capability.RelativePath) && DisablesTraits(ListActionTrait);
+            if (IsListed(_AllowedCapabilityPaths, Capability.RelativePath))
+            {
+                return false;
+            }
+
+            return BattleCondition.Listed(_Flags, ConditionRules.OnlyAllowedActionsFlag) || DisablesTraits(ListActionTrait);
         }
 
         // True when the condition forbids actions with one of the traits, such as the traits a version of a spell adds, and none of the traits it lets through.

@@ -67,6 +67,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SharedGroup != null && SharedGroup.Contains(GetMaster(Second));
         }
 
+        // Whether the character waits on one of the floors: a creature, a captive or an explorer.
+        public bool IsDweller(PlayerCharacter Body)
+        {
+            foreach (DungeonPlace StandingPlace in ListPlace)
+            {
+                if (StandingPlace.Dwellers.Contains(Body))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public List<PlayerCharacter> GetDwellers()
+        {
+            List<PlayerCharacter> ListDweller = new List<PlayerCharacter>();
+            foreach (DungeonPlace StandingPlace in ListPlace)
+            {
+                ListDweller.AddRange(StandingPlace.Dwellers.GetBodies());
+            }
+
+            return ListDweller;
+        }
+
         // Whether the two are creatures that guard the same room of a dungeon.
         public bool GuardTogether(PlayerCharacter First, PlayerCharacter Second)
         {
@@ -156,7 +181,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     ListPlace[P].Demolish();
                     ListPlace.RemoveAt(P);
+                    continue;
                 }
+
+                ListPlace[P].Dwellers.Update(ElapsedSeconds);
             }
         }
 

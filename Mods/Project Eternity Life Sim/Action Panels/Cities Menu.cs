@@ -54,6 +54,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DicTownByChoice.Add(TownChoice, Town);
             }
 
+            AddChoiceToCurrentPanel(new ActionPanelCityReputation(Owner, MapManager, ListActionMenuChoice));
+
             foreach (TownPerson Traveler in Book.OnTheRoad())
             {
                 if (Traveler.Playable)
@@ -103,23 +105,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (DicTownByChoice.ContainsKey(HighlightedChoice))
             {
                 TownRecord Town = DicTownByChoice[HighlightedChoice];
-                DrawMap(g, Owner, MenuRight, Town.X, Town.Z, true, Town.Name);
+                DrawMap(g, Owner, MenuRight, Town.X, Town.Z, true, Town.Name, Town.Reputation.GetLabel());
             }
             else if (DicTravelerByChoice.ContainsKey(HighlightedChoice))
             {
                 TownPerson Traveler = DicTravelerByChoice[HighlightedChoice];
-                DrawMap(g, Owner, MenuRight, Traveler.X, Traveler.Z, true, Traveler.Name);
+                DrawMap(g, Owner, MenuRight, Traveler.X, Traveler.Z, true, Traveler.Name, string.Empty);
             }
             else
             {
-                DrawMap(g, Owner, MenuRight, 0f, 0f, false, string.Empty);
+                DrawMap(g, Owner, MenuRight, 0f, 0f, false, string.Empty, string.Empty);
             }
 
             base.Draw(g);
         }
 
-        // The map to the right of a menu of the towns.
-        public static void DrawMap(CustomSpriteBatch g, PlayerOverseer Owner, int MenuRight, float MarkX, float MarkZ, bool Marked, string MarkName)
+        // The map to the right of a menu of the towns. The note is written under the name of the marked place, such as what a town thinks of the household.
+        public static void DrawMap(CustomSpriteBatch g, PlayerOverseer Owner, int MenuRight, float MarkX, float MarkZ, bool Marked, string MarkName, string MarkNote)
         {
             PlayerCharacter Who;
             if (Owner.Session == null)
@@ -131,7 +133,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Who = Owner.Session.Controlled;
             }
 
-            IslandMap.Draw(g, IslandMap.Sheet(g.GraphicsDevice.Viewport, MenuRight), Who, MarkX, MarkZ, Marked, MarkName);
+            IslandMap.Draw(g, IslandMap.Sheet(g.GraphicsDevice.Viewport, MenuRight), Who, MarkX, MarkZ, Marked, MarkName, MarkNote);
         }
     }
 
@@ -159,6 +161,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ClearChoices();
             DicResidentByChoice.Clear();
             AddChoiceToCurrentPanel(new ActionPanelCityAim(Owner, MapManager, ListActionMenuChoice, Town.X, Town.Z, Town.Name, "Ride there"));
+            foreach (TownRequest ActiveRequest in TownFavors.GetRequests(TownIndex))
+            {
+                TownPerson AskingResident = TownLife.Book.Find(ActiveRequest.PersonId);
+                string RequestText = AskingResident.Name + " needs " + ActiveRequest.Count + " " + ActiveRequest.Item + " within " + WorldTimeText.GetText(ActiveRequest.HoursLeft);
+                ActionPanel RequestChoice = new ActionPanelCityAim(Owner, MapManager, ListActionMenuChoice, AskingResident.X, AskingResident.Z, AskingResident.Name, RequestText);
+                AddChoiceToCurrentPanel(RequestChoice);
+                DicResidentByChoice.Add(RequestChoice, AskingResident);
+            }
+
             foreach (TownPerson Resident in TownLife.Book.GetPlayableResidents(TownIndex))
             {
                 ActionPanel ResidentChoice = new ActionPanelCityPerson(Owner, MapManager, ListActionMenuChoice, Resident, Resident.Name);
@@ -192,11 +203,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (DicResidentByChoice.ContainsKey(HighlightedChoice))
             {
                 TownPerson Resident = DicResidentByChoice[HighlightedChoice];
-                ActionPanelCities.DrawMap(g, Owner, MenuRight, Resident.X, Resident.Z, true, Resident.Name);
+                ActionPanelCities.DrawMap(g, Owner, MenuRight, Resident.X, Resident.Z, true, Resident.Name, string.Empty);
             }
             else
             {
-                ActionPanelCities.DrawMap(g, Owner, MenuRight, Town.X, Town.Z, true, Town.Name);
+                ActionPanelCities.DrawMap(g, Owner, MenuRight, Town.X, Town.Z, true, Town.Name, Town.Reputation.GetLabel());
             }
 
             base.Draw(g);
@@ -288,7 +299,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            ActionPanelCities.DrawMap(g, Owner, BaseMenuX + ActionMenuWidth, Person.X, Person.Z, true, Person.Name);
+            ActionPanelCities.DrawMap(g, Owner, BaseMenuX + ActionMenuWidth, Person.X, Person.Z, true, Person.Name, string.Empty);
             base.Draw(g);
         }
     }

@@ -65,6 +65,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsNearCamera;
 
         /// <summary>
+        /// foot_sound_enable: a walker shown near the camera is heard, on the ground it walks on.
+        /// </summary>
+        public bool AreStepsHeard;
+
+        /// <summary>
         /// alpha_step_override: the fade's step for the next tick only, as talking hides the others at once (128).
         /// </summary>
         public float AlphaStepOverride;
@@ -110,6 +115,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             WaitTicks = 0;
             Alpha = 0f;
             IsNearCamera = false;
+            AreStepsHeard = false;
             AlphaStepOverride = 0f;
             IsTalkTarget = false;
             IsTalking = false;

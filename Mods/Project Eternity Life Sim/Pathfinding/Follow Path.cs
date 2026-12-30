@@ -201,6 +201,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        public override void Hurry()
+        {
+            GroundGait.Apply(Segments, true, Owner.Movement.Body);
+        }
+
         public override void OnCancel()
         {
             if (Active != null && (Active.Kind == Traversal.LeapOver || Active.Kind == Traversal.LedgeClimb) && Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive)
@@ -303,8 +308,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Chunk = Trail.Home;
             }
-            List<PathSegment> ListNext = LocalPathQuery.Advance(Trail, Owner.Position, Chunk);
-            if (ListNext == null || ListNext.Count == 0)
+            List<PathSegment> ListNext = LongRoute.Advance(Trail, Owner.Position, Chunk);
+            if (ListNext.Count == 0)
             {
                 return false;
             }

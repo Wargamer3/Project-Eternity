@@ -93,7 +93,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Damage")]
-        [Description("First for the attack its user holds first, Second for the other one, Best for the one that deals the most.")]
+        [Description("First for the attack its user holds first, Second for the other one, Best for the one that deals the most. Or the names of an attack of its body, separated by |, as Hoof.")]
         [DefaultValue("Best")]
         public string Attack
         {

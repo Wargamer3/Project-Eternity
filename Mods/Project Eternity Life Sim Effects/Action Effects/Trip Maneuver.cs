@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public TripManeuver(string TripTraitPath, string FlankingTripTraitPath, int ReachBonusFeet)
-            : base(true, false, false, false, ManeuverMotion.Trip)
+            : base(true, false, false, false, ManeuverNames.Trip)
         {
             this.TripTraitPath = TripTraitPath;
             this.FlankingTripTraitPath = FlankingTripTraitPath;

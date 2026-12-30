@@ -105,6 +105,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NavMapGameManager Map = null;
             try
             {
+                SavedOptions.Load();
                 OpenDisplay();
                 Content.Unload();
                 Font = Content.Load<SpriteFont>("Fonts/Arial15");
@@ -116,6 +117,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Ink = new SpriteBatch(GraphicsDevice);
                 LifeSimCharacterParams.Init();
                 Map = new NavMapGameManager(WorldSlot.ReadFolder(WorldFolder));
+                Map.HasCrimes = true;
                 if (StartsArena)
                 {
                     Map.Arena = new ArenaSession(WorldStream.Slot.Logic.ListArea, ArenaTeamSize, ArenaClassName);

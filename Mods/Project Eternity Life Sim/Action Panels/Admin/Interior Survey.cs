@@ -7,7 +7,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // Splits a building into rooms storey by storey, joins them through its doorways, stairs and ladders, then walks from the lot
     // entrance to find the rooms a character reaches, the ones a prop cuts off and the ones no way leads to. Positions are
     // structure-local on the ground with absolute heights.
-    sealed class InteriorSurvey
+    public sealed class InteriorSurvey
     {
         const int SmallestRoom = 6;
         // Walls count on a storey when they cross this band above its floor.
@@ -214,6 +214,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Kind == BuildingKind.Wall || Kind == BuildingKind.Window || Kind == BuildingKind.Door || Kind == BuildingKind.Railing || Kind == BuildingKind.FlimsyWall;
         }
 
+        // The end of a church is one tall gable, from the ground to the ridge.
+        static bool IsStandingGable(BuildingItem Piece, float Surface)
+        {
+            const float ThickestGable = 1f * PracticeMath.UnitsPerMeter;
+            return Piece.Kind == BuildingKind.Roof && Math.Min(Piece.Width, Piece.Length) <= ThickestGable && Piece.Position.Z <= Surface + WallBandLow;
+        }
+
         static bool IsFloor(BuildingKind Kind)
         {
             return Kind == BuildingKind.Floor || Kind == BuildingKind.FlimsyFloor || Kind == BuildingKind.Stairs;
@@ -244,7 +251,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             InteriorStorey Grid = new InteriorStorey(Storey, Level + Storey * BuildFloor.Story, Columns * Rows);
             foreach (BuildingItem ActivePiece in House.Buildings)
             {
-                if (IsWall(ActivePiece.Kind))
+                if (IsWall(ActivePiece.Kind) || IsStandingGable(ActivePiece, Grid.Surface))
                 {
                     float Bottom = ActivePiece.Position.Z;
                     float Top = Bottom + ActivePiece.Height;
@@ -431,47 +438,47 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A doorway joins the rooms in front of and behind it, where a character stands to go through.
         void LinkDoors()
         {
-            foreach (BuildingItem Doorway in House.Buildings)
+            foreach (BuildingItem DoorPiece in House.Buildings)
             {
-                if (Doorway.Kind != BuildingKind.Door)
+                if (DoorPiece.Kind != BuildingKind.Door)
                 {
                     continue;
                 }
-                int Storey = GetStorey(Doorway.Position.Z);
+                int Storey = GetStorey(DoorPiece.Position.Z);
                 if (Storey >= ListStoreys.Count)
                 {
                     continue;
                 }
-
-                Vector2 Across = Vector2.UnitY;
-                if (Doorway.Length > Doorway.Width)
+                foreach (Doorway ActiveDoorway in Doorway.GetDoorways(DoorPiece))
                 {
-                    Across = Vector2.UnitX;
+                    LinkDoorway(ActiveDoorway, Storey);
                 }
-                Vector2 Normal = Vector2.Transform(Across, Matrix.CreateRotationZ(Doorway.Angle));
-                float Reach = Math.Min(Doorway.Length, Doorway.Width) * .5f + PhysicsManager.CharacterRadius + 2f;
-                Vector2 Center = new Vector2(Doorway.Position.X, Doorway.Position.Y);
-                Vector2 Front = Center + Normal * Reach;
-                Vector2 Back = Center - Normal * Reach;
-                int FrontRoom = GetRoomNear(Storey, Front, 2);
-                int BackRoom = GetRoomNear(Storey, Back, 2);
-                if (FrontRoom < 0 || BackRoom < 0 || FrontRoom == BackRoom)
-                {
-                    continue;
-                }
-
-                float Surface = ListStoreys[Storey].Surface;
-                FurnitureItem Blocker = GetBlocker(Surface, Front);
-                if (Blocker == null)
-                {
-                    Blocker = GetBlocker(Surface, Back);
-                }
-                if (Blocker == null)
-                {
-                    Blocker = GetBlocker(Surface, Center);
-                }
-                ListLinks.Add(new InteriorLink(InteriorLink.Kinds.Door, Doorway, FrontRoom, new Vector3(Front, Surface), BackRoom, new Vector3(Back, Surface), Blocker));
             }
+        }
+
+        void LinkDoorway(Doorway Passage, int Storey)
+        {
+            float Reach = Passage.HalfDepth + PhysicsManager.CharacterRadius + 2f;
+            Vector2 Front = Passage.Middle + Passage.Normal * Reach;
+            Vector2 Back = Passage.Middle - Passage.Normal * Reach;
+            int FrontRoom = GetRoomNear(Storey, Front, 2);
+            int BackRoom = GetRoomNear(Storey, Back, 2);
+            if (FrontRoom < 0 || BackRoom < 0 || FrontRoom == BackRoom)
+            {
+                return;
+            }
+
+            float Surface = ListStoreys[Storey].Surface;
+            FurnitureItem Blocker = GetBlocker(Surface, Front);
+            if (Blocker == null)
+            {
+                Blocker = GetBlocker(Surface, Back);
+            }
+            if (Blocker == null)
+            {
+                Blocker = GetBlocker(Surface, Passage.Middle);
+            }
+            ListLinks.Add(new InteriorLink(InteriorLink.Kinds.Door, Passage.Piece, FrontRoom, new Vector3(Front, Surface), BackRoom, new Vector3(Back, Surface), Blocker));
         }
 
         // A flight joins the room at its foot to the room past its top step, a storey or more above.
@@ -484,36 +491,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                Vector3 Low = new Vector3(0f, 0f, float.MaxValue);
-                Vector3 High = new Vector3(0f, 0f, float.MinValue);
+                List<Vector3> ListStep = GetSteps(Stair);
+                if (ListStep.Count == 0)
+                {
+                    continue;
+                }
                 float Cos = MathF.Cos(Stair.Angle);
                 float Sin = MathF.Sin(Stair.Angle);
-                for (int A = 0; A <= 4; A++)
-                {
-                    for (int C = 0; C <= 4; C++)
-                    {
-                        float Along = (A / 4f - .5f) * Stair.Width * .9f;
-                        float Side = (C / 4f - .5f) * Stair.Length * .9f;
-                        float X = Stair.Position.X + Along * Cos - Side * Sin;
-                        float Y = Stair.Position.Y + Along * Sin + Side * Cos;
-                        float Walk = Stair.WalkHeightAt(X, Y);
-                        if (float.IsNegativeInfinity(Walk))
-                        {
-                            continue;
-                        }
-                        if (Walk < Low.Z)
-                        {
-                            Low = new Vector3(X, Y, Walk);
-                        }
-                        if (Walk > High.Z)
-                        {
-                            High = new Vector3(X, Y, Walk);
-                        }
-                    }
-                }
+                Vector3 Low = GetStepsAt(ListStep, ListStep[0].Z);
+                Vector3 High = GetStepsAt(ListStep, ListStep[ListStep.Count - 1].Z);
                 int BottomStorey = GetStorey(Low.Z);
                 int TopStorey = GetStorey(High.Z);
-                if (High.Z < Low.Z || TopStorey <= BottomStorey || TopStorey >= ListStoreys.Count)
+                if (TopStorey <= BottomStorey || TopStorey >= ListStoreys.Count)
                 {
                     continue;
                 }
@@ -543,6 +532,70 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 ListLinks.Add(new InteriorLink(InteriorLink.Kinds.Stairs, Stair, FootRoom, new Vector3(Foot, FootSurface), LandingRoom, new Vector3(Landing, LandingSurface), Blocker));
             }
+        }
+
+        // Points on the steps of the flight, from the lowest to the highest.
+        static List<Vector3> GetSteps(BuildingItem Stair)
+        {
+            const int Rows = 8;
+            List<Vector3> ListStep = new List<Vector3>();
+            Vector2 Side = new Vector2(MathF.Cos(Stair.Angle), MathF.Sin(Stair.Angle));
+            Vector2 Depth = new Vector2(-Side.Y, Side.X);
+            for (int A = 0; A <= Rows; A++)
+            {
+                for (int C = 0; C <= Rows; C++)
+                {
+                    float Along = (Convert.ToSingle(A) / Rows - .5f) * Stair.Width * .95f;
+                    float Across = (Convert.ToSingle(C) / Rows - .5f) * Stair.Length * .95f;
+                    Vector2 Point = new Vector2(Stair.Position.X, Stair.Position.Y) + Side * Along + Depth * Across;
+                    float Height = GetStepHeight(Stair, Point);
+                    if (!float.IsNegativeInfinity(Height))
+                    {
+                        ListStep.Add(new Vector3(Point, Height));
+                    }
+                }
+            }
+            ListStep.Sort(CompareHeights);
+            return ListStep;
+        }
+
+        static int CompareHeights(Vector3 First, Vector3 Second)
+        {
+            return First.Z.CompareTo(Second.Z);
+        }
+
+        static float GetStepHeight(BuildingItem Stair, Vector2 Point)
+        {
+            if (!Stair.HasModelCollision())
+            {
+                return Stair.WalkHeightAt(Point.X, Point.Y);
+            }
+            float Height = float.NegativeInfinity;
+            foreach (BoxVolume Step in Stair.ModelSolids())
+            {
+                if (Step.FootprintContains(Point.X, Point.Y))
+                {
+                    Height = Math.Max(Height, Step.Position.Z + Step.Height);
+                }
+            }
+            return Height;
+        }
+
+        // The middle of the steps at this height.
+        static Vector3 GetStepsAt(List<Vector3> ListStep, float Height)
+        {
+            const float Tolerance = 4f;
+            Vector3 Sum = Vector3.Zero;
+            int Count = 0;
+            foreach (Vector3 Step in ListStep)
+            {
+                if (Math.Abs(Step.Z - Height) <= Tolerance)
+                {
+                    Sum += Step;
+                    Count++;
+                }
+            }
+            return Sum / Count;
         }
 
         void LinkLadders()

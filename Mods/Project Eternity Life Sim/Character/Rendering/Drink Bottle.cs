@@ -21,7 +21,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             GltfModel Body = Owner.Animation.BodyModel;
             LifeSimRenderResources Resources = LifeSimRenderResources.Get(Device, Body.ModelContent);
-            if (!Resources.DicPlacedModel.TryGetValue(ModelPath, out GltfModel Bottle))
+            if (!Resources.DicPlacedModel.TryGetValue(ModelPath, out LifeSimModel Bottle))
             {
                 if (!File.Exists(ModelPath))
                 {
@@ -30,6 +30,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Bottle = new LifeSimModel(Device, Resources.Content, ModelPath, false);
                 Resources.DicPlacedModel.Add(ModelPath, Bottle);
+                Resources.PlacedModelLoads++;
             }
 
             Bottle.Light = Body.Light;

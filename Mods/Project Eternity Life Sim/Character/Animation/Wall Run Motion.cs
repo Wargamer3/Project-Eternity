@@ -362,7 +362,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Vector3 Pivot = Pelvis.Translation;
                 Pelvis *= Matrix4x4.CreateFromQuaternion(FootPlant.FromTo(Vector3.UnitY, Vector3.Normalize(Vector3.UnitY + LocalFace * .26f)));
                 Pelvis.Translation = Pivot;
-                Armature.SetModelMatrix(ListNodes[Hips].Name, Pelvis);
+                ListNodes[Hips].ModelMatrix = Pelvis;
                 Array.Clear(ArrayPosed, 0, ArrayPosed.Length);
                 ArrayPosed[Hips] = true;
                 FootPlant.SettleChildren(Armature, ListNodes, ArrayPosed);
@@ -370,7 +370,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Weight = SeatMotion.Smooth(Blend);
             for (int B = 0; B < ListNodes.Count; B++)
             {
-                Armature.SetLocalMatrix(ListNodes[B].Name, SeatMotion.Blend(ListAirPose[B], ListNodes[B].LocalMatrix, Weight));
+                ListNodes[B].LocalMatrix = SeatMotion.Blend(ListAirPose[B], ListNodes[B].LocalMatrix, Weight);
             }
             PoseFoot(Armature, ListNodes, "Left", Left, World, Inverse, LocalFace, LeftStepOffset);
             PoseFoot(Armature, ListNodes, "Right", Right, World, Inverse, LocalFace, 0f);

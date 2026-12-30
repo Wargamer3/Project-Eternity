@@ -7,7 +7,17 @@ float WindTime;
 float2 WindDir = float2(1, 0.2);
 float WindStrength = 22;
 float AlphaCut = 0.4;
-float4x4 Bones[256];
+// In a buffer of its own: with the other settings, all of it was sent again for each thing drawn, walls and trees too.
+cbuffer BonePalette
+{
+    float4x4 Bones[256];
+};
+
+// The same for a part that few bones move: sending the whole palette takes longer than drawing the part. GltfModel.FewBoneCount is its size.
+cbuffer FewBonePalette
+{
+    float4x4 FewBones[64];
+};
 
 texture ColorMap;
 sampler ColorSampler = sampler_state
@@ -282,6 +292,26 @@ technique Rigid
     }
 }
 
+LeafOut CutOutVS(RigidIn input)
+{
+    LeafOut output;
+    float4 Clip = mul(float4(input.Position, 1), WorldViewProj);
+    output.Clip = Clip;
+    output.Uv = input.Uv;
+    output.Depth = Clip.z / Clip.w;
+    return output;
+}
+
+// A still surface whose picture has holes, such as a crop or the ragged border of a path.
+technique CutOut
+{
+    pass
+    {
+        VertexShader = compile vs_4_0 CutOutVS();
+        PixelShader = compile ps_4_0 LeafPS();
+    }
+}
+
 technique RigidInst
 {
     pass
@@ -461,19 +491,34 @@ struct SkinIn
     float4 Weights : BLENDWEIGHT0;
 };
 
-VSOutput SkinVS(SkinIn input)
+VSOutput PlaceSkinned(float3 Bound, float4x4 Skinning)
 {
     VSOutput output;
+    float4 Position = mul(float4(Bound, 1), Skinning);
+    float4 Clip = mul(Position, WorldViewProj);
+    output.Clip = Clip;
+    output.Depth = Clip.z / Clip.w;
+    return output;
+}
+
+VSOutput SkinVS(SkinIn input)
+{
     float4x4 Skinning = 0;
     Skinning += Bones[input.Indices.x] * input.Weights.x;
     Skinning += Bones[input.Indices.y] * input.Weights.y;
     Skinning += Bones[input.Indices.z] * input.Weights.z;
     Skinning += Bones[input.Indices.w] * input.Weights.w;
-    float4 Position = mul(float4(input.Position, 1), Skinning);
-    float4 Clip = mul(Position, WorldViewProj);
-    output.Clip = Clip;
-    output.Depth = Clip.z / Clip.w;
-    return output;
+    return PlaceSkinned(input.Position, Skinning);
+}
+
+VSOutput SkinFewVS(SkinIn input)
+{
+    float4x4 Skinning = 0;
+    Skinning += FewBones[input.Indices.x] * input.Weights.x;
+    Skinning += FewBones[input.Indices.y] * input.Weights.y;
+    Skinning += FewBones[input.Indices.z] * input.Weights.z;
+    Skinning += FewBones[input.Indices.w] * input.Weights.w;
+    return PlaceSkinned(input.Position, Skinning);
 }
 
 technique Skin
@@ -481,6 +526,15 @@ technique Skin
     pass
     {
         VertexShader = compile vs_4_0 SkinVS();
+        PixelShader = compile ps_4_0 PS();
+    }
+}
+
+technique SkinFew
+{
+    pass
+    {
+        VertexShader = compile vs_4_0 SkinFewVS();
         PixelShader = compile ps_4_0 PS();
     }
 }

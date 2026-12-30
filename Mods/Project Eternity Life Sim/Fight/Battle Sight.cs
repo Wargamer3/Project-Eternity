@@ -102,6 +102,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        // True when the viewer sees the creature from a place its spell lets it look from.
+        private static bool SeesFromAfar(PlayerCharacter Viewer, PlayerCharacter Other, IList<Point> Walls, float Tile)
+        {
+            foreach (SpellViewpoint ActiveViewpoint in Viewer.ActiveSpells.GetSeeingViewpoints())
+            {
+                if (ActiveViewpoint.GetFrame() == CombatFrame.FrameOf(Other) && CanSee(ActiveViewpoint.GetPosition(), Other.Position, Walls, Tile))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public static void Apply(PlayerCharacter Viewer, IList<PlayerCharacter> Others, IList<Point> Walls, float Tile)
         {
             if (Viewer != null)
@@ -122,7 +136,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                Other.Combat.HiddenFromBattle = Viewer == null || !CanSee(Viewer.Position, Other.Position, Walls, Tile);
+                Other.Combat.HiddenFromBattle = Viewer == null || (!CanSee(Viewer.Position, Other.Position, Walls, Tile) && !SeesFromAfar(Viewer, Other, Walls, Tile));
             }
         }
     }

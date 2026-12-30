@@ -605,7 +605,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private static double GetAnnounceSeconds(Weapon AttackWeapon)
         {
-            if (AttackWeapon.HandType == Weapon.HandTypes.TwoHands || MeleeStrikeMotion.GetMotion(AttackWeapon).ClipName == "Heavy Slam")
+            if (AttackWeapon.HandType == Weapon.HandTypes.TwoHands || AttackWeapon.GetTechnique().Chain.IsHeavy)
             {
                 return HeavyAnnounceSeconds;
             }

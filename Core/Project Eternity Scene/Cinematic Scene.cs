@@ -212,6 +212,7 @@ namespace ProjectEternity.Core.Scene
             ListSceneEvent.AddRange(GetLightTimings());
             ListSceneEvent.AddRange(GetKeySettings());
             ListSceneEvent.AddRange(GetClipTimings());
+            ListSceneEvent.AddRange(GetFaceLooks());
             AddPageEvents(ListSceneEvent);
             AddDialogueAnswers(ListSceneEvent);
             ListSceneEvent.AddRange(ListButtonPrompt);
@@ -573,6 +574,41 @@ namespace ProjectEternity.Core.Scene
             }
 
             return ListFrameClip[ClipIndex];
+        }
+
+        /// <summary>
+        /// What a file stores beside the face cues that turn the head or look at a point.
+        /// </summary>
+        public List<SceneFaceLook> GetFaceLooks()
+        {
+            List<SceneFaceLook> ListFaceLook = new List<SceneFaceLook>();
+            Dictionary<int, int> DicFaceCountByFrame = new Dictionary<int, int>();
+            foreach (SceneFace FaceCue in ListFace)
+            {
+                int FaceIndex;
+                DicFaceCountByFrame.TryGetValue(FaceCue.Frame, out FaceIndex);
+                DicFaceCountByFrame[FaceCue.Frame] = FaceIndex + 1;
+                if (FaceCue.HasLook())
+                {
+                    ListFaceLook.Add(new SceneFaceLook(FaceCue.Frame, FaceIndex, FaceCue.LookAtPosition, FaceCue.HeadTurn));
+                }
+            }
+
+            return ListFaceLook;
+        }
+
+        public SceneFace GetFaceOnFrame(int Frame, int FaceIndex)
+        {
+            List<SceneFace> ListFrameFace = new List<SceneFace>();
+            foreach (SceneFace FaceCue in ListFace)
+            {
+                if (FaceCue.Frame == Frame)
+                {
+                    ListFrameFace.Add(FaceCue);
+                }
+            }
+
+            return ListFrameFace[FaceIndex];
         }
 
         /// <summary>

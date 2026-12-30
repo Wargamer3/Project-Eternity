@@ -10,6 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How far behind the target an image that draws its eyes stands.
         private const float BehindTargetFeet = 20f;
         private const int AIStrikeCount = 2;
+        private const int ArrivalActions = 2;
 
         private readonly SpellImageRules Rules;
 
@@ -26,6 +27,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Rules.SharesLife || Creature != SpellCastContext.Target || SpellImages.GetImagesOf(SpellUser).Count > 0)
             {
                 return 0;
+            }
+
+            if (Rules.Body != null && Rules.Body.AIActionPath.Length > 0)
+            {
+                return GetAIActionDamage(SpellUser, Rules.Body.AIActionPath, Creature) * AIStrikeCount;
             }
 
             if (Rules.CanStrike())
@@ -47,13 +53,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ActiveSpell CallingSpell = SpellCastContext.LastingSpell;
             OverworldEncounter Encounter = CallingSpell.SpellUser.Combat.CombatEncounter;
             CallingSpell.ImageShatterDifficulty = Rules.ShatterDifficulty;
+            CallingSpell.ImagesFallAlone = Rules.Body != null && Rules.Body.Count > 1;
+            bool IsUnderfoot = Rules.Body != null && Rules.Body.IsUnderfoot;
             // One that resisted sees nothing, so there is nothing to show.
             bool HasWitness = !Rules.SeenOnlyByAffected || CallingSpell.ListAffected.Count > 0;
             if (HasWitness)
             {
                 foreach (Vector3 ImagePoint in GetPoints(CallingSpell, SpellCastContext))
                 {
-                    PlayerCharacter Image = Encounter.BringImage(CallingSpell, Rules.CreateEntry(CallingSpell), ImagePoint, Rules.CanStrike());
+                    PlayerCharacter Image = Encounter.BringImage(CallingSpell, Rules.CreateEntry(CallingSpell), ImagePoint, Rules.CanAct(), IsUnderfoot);
+
+                    if (Rules.Body != null)
+                    {
+                        Rules.Body.GiveCondition(Image);
+                    }
+
+                    // What has actions of its own acts as soon as it is there.
+                    if (Rules.CanAct() && !Rules.CanStrike() && Fight.CanCommandMinion(Image))
+                    {
+                        Fight.CommandMinion(Image, ArrivalActions);
+                    }
+
                     if (Rules.LikenessPath.Length == 0)
                     {
                         SpellImages.ShowEquipment(Image, CallingSpell.SpellUser);
@@ -84,6 +104,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private List<Vector3> GetPoints(ActiveSpell CallingSpell, LifeSimSpellCastContext SpellCastContext)
         {
             PlayerCharacter SpellUser = CallingSpell.SpellUser;
+            if (Rules.Body != null && Rules.Body.Count > 1)
+            {
+                return GetCrowdPoints(CallingSpell, SpellCastContext, Rules.Body.GetCount(SpellCastContext.HeightenSteps));
+            }
+
             List<Vector3> ListPoint = new List<Vector3>();
             if (Rules.Place == SpellImageRules.Places.BesideSpellUser)
             {
@@ -105,6 +130,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (SpellDamageArea PlacedArea in CallingSpell.SourceCastableSpell.GetCastArea(ListTarget, SpellCastContext).GetPieces())
             {
                 ListPoint.Add(ChunkOrigin.Rebase(PlacedArea.Origin, PlacedArea.Frame, CombatFrame.FrameOf(SpellUser)));
+            }
+
+            return ListPoint;
+        }
+
+        // Around the foes in the area of the spell, one after the other, or in the middle of it when there is none.
+        private static List<Vector3> GetCrowdPoints(ActiveSpell CallingSpell, LifeSimSpellCastContext SpellCastContext, int Count)
+        {
+            PlayerCharacter SpellUser = CallingSpell.SpellUser;
+            Skirmish Fight = SpellUser.Combat.CombatEncounter.Fight;
+            List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+            ListTarget.Add(SpellCastContext.Target);
+            SpellDamageArea CrowdArea = CallingSpell.SourceCastableSpell.GetCastArea(ListTarget, SpellCastContext).InFrame(CombatFrame.FrameOf(SpellUser));
+            List<Vector3> ListFoePoint = new List<Vector3>();
+            foreach (PlayerCharacter Foe in Fight.Bodies)
+            {
+                if (Foe.CurrentHP > 0 && Fight.Relations.IsHostile(SpellUser, Foe) && CrowdArea.Contains(Foe))
+                {
+                    ListFoePoint.Add(CombatFrame.PositionSeenBy(SpellUser, Foe));
+                }
+            }
+
+            if (ListFoePoint.Count == 0)
+            {
+                Vector3 Middle = CrowdArea.Origin;
+                if (CrowdArea.Shape == SpellDamageArea.Shapes.Cone || CrowdArea.Shape == SpellDamageArea.Shapes.Line)
+                {
+                    Middle += CrowdArea.Direction * (CrowdArea.Size * .5f);
+                }
+
+                ListFoePoint.Add(Middle);
+            }
+
+            List<Vector3> ListPoint = new List<Vector3>();
+            for (int I = 0; I < Count; I++)
+            {
+                ListPoint.Add(ListFoePoint[I % ListFoePoint.Count]);
             }
 
             return ListPoint;

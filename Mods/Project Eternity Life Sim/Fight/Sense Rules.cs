@@ -18,6 +18,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return EncounterAwareness.DetectionStates.Undetected;
             }
 
+            if (Observer.ActiveSpells.HasMutedSenses())
+            {
+                return GetStateFromAfar(Observer, Creature, SeenState);
+            }
+
             if (SeenState == EncounterAwareness.DetectionStates.Observed)
             {
                 return SeenState;
@@ -28,7 +33,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return EncounterAwareness.DetectionStates.Observed;
             }
 
-            if (Observer.ActiveSpells.SensesCreature(Creature, false))
+            if (Observer.ActiveSpells.SensesCreature(Creature, false) || Observer.ActiveSpells.HearsFromAfar(Creature))
+            {
+                return EncounterAwareness.DetectionStates.Hidden;
+            }
+
+            return SeenState;
+        }
+
+        // The observer looks from somewhere else and senses nothing around its body: what it doesn't see from there is hidden, as to one that is blinded.
+        private static EncounterAwareness.DetectionStates GetStateFromAfar(PlayerCharacter Observer, PlayerCharacter Creature, EncounterAwareness.DetectionStates SeenState)
+        {
+            if (SeenState == EncounterAwareness.DetectionStates.Observed && !RangedCover.HasSightOf(Observer, Creature))
             {
                 return EncounterAwareness.DetectionStates.Hidden;
             }

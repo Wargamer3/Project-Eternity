@@ -1,11 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
-using SharpGLTF.Runtime;
 using Xna = Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    // A body that runs into a wall stops itself on it, with its free palm, its shield or a forearm (WallSupport), and leans there as long as it goes on.
     public sealed class WallBraceMotion
     {
         public float Blend { get; private set; }
@@ -25,7 +24,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             get
             {
-                if (Holding && Age > .12f)
+                if (Holding && (Age > Support.BrakeSeconds || WallUnits < Support.StopUnits))
                 {
                     return 0f;
                 }
@@ -33,55 +32,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 1f;
             }
         }
+        // How far behind the face of the wall the wrist of a forearm that lies against it is, in units of the map.
+        private const float ForearmDepth = 2.2f;
+        // From an ankle to the tip of its toes, in units of the map.
+        private const float FootUnits = 6.5f;
+        // The middle of the face of the shield, in its own space (the node Socket_FaceContact of its model).
+        private static readonly Vector3 ShieldFace = new Vector3(.074f, -.034f, .2f);
+
+        // How much more it leans as it takes the shock.
+        private const float LoadedLean = .8f;
+
+        private WallSupport Support;
+        // From the middle of the body to the wall it holds on to.
+        private float WallUnits;
         bool Holding;
         float Cooldown;
-        ArmatureInstance Rig;
-        bool Ready;
-        readonly List<Matrix4x4> ListSaved;
-        readonly List<Chain> ListLegs;
-        readonly List<Hand> ListHands;
-        bool[] ArrayPosed;
-        int Hips;
-        int Spine;
+        ArmRig Rig;
         float ShoulderHeight = 23f;
         float ShoulderSide = 3f;
 
-        sealed class Chain
-        {
-            public int Upper;
-            public int Lower;
-            public int End;
-            public Matrix4x4 EndPose;
-        }
-
-        sealed class Finger
-        {
-            public int Node;
-            public Matrix4x4 Rest;
-        }
-
-        sealed class Hand
-        {
-            public Chain Arm;
-            public Vector3 Forward;
-            public Vector3 Palm;
-            public Vector3 Pad;
-            public readonly List<Finger> ListFingers;
-
-            public Hand()
-            {
-                ListFingers = new List<Finger>();
-            }
-
-        }
-
         public WallBraceMotion()
         {
-            ListSaved = new List<Matrix4x4>();
-            ListLegs = new List<Chain>();
-            ListHands = new List<Hand>();
+            Support = WallSupport.GetFree();
         }
 
+        // It goes on against the wall: the arm isn't on its way back.
+        public bool IsHolding()
+        {
+            return Holding;
+        }
+
+        // How much closer to the wall it leans now, with what its hands hold. In units of the map.
+        public float GetLeanUnits()
+        {
+            return MathF.Max(0f, Support.LeanUnits + LoadedLean) * Blend;
+        }
 
         public void Reset()
         {
@@ -91,52 +76,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Cooldown = .25f;
         }
 
+        // Fast enough, and straight enough, to have to stop itself on a wall that faces that way.
+        public static bool IsRunningInto(PlayerCharacter Owner, Vector3 Velocity, Vector3 Normal)
+        {
+            float BaseSpeed = Owner.Movement.BaseMoveSpeed;
+            Xna.Vector3 Facing = Xna.Vector3.TransformNormal(Xna.Vector3.UnitZ, Owner.RotationMatrix);
+            float FacingWall = -Vector3.Dot(new Vector3(Facing.X, Facing.Y, Facing.Z), Normal);
+            return Velocity.Length() >= BaseSpeed * 1.4f && -Vector3.Dot(Velocity, Normal) >= BaseSpeed * 1.1f && FacingWall > .65f;
+        }
+
         bool Allowed(PlayerCharacter Owner)
         {
-            if (Rig != null && !Ready)
+            if (Rig != null && !Rig.IsReady())
             {
                 return false;
             }
         
-            if (Owner.Movement.CurrentPose != Pose.Stand || Owner.Movement.Jumping.Phase != JumpPhases.Grounded || Owner.Movement.Sneak.Active || Owner.Movement.Swimming.Active
-                || Owner.Movement.Seating.Active || Owner.Movement.BedRest.Active
-                || Owner.Movement.Pickup.Active || Owner.Movement.HandingItem || Owner.Combat.Incapacitated || Owner.Movement.OnBike || Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive)
+            CharacterMovement Movement = Owner.Movement;
+            bool IsOffItsFeet = Movement.CurrentPose != Pose.Stand || Movement.Jumping.Phase != JumpPhases.Grounded || Movement.Sneak.Active || Movement.Swimming.Active;
+            bool IsBusy = Movement.Seating.Active || Movement.BedRest.Active || Movement.Pickup.Active || Movement.HandingItem || Movement.OnBike;
+            if (IsOffItsFeet || IsBusy || Owner.Combat.Incapacitated || (Movement.Parkour != null && Movement.Parkour.IsActive))
             {
                 return false;
             }
-        
+
             // The hands of a fighter that dodges into a wall stay on its guard.
             if (Owner.Combat.CombatEncounter != null && Owner.Combat.CombatEncounter.RealTime)
             {
                 return false;
             }
 
-            if (Owner.Combat.CarriedShieldVisual() != null || Owner.Animation.SecondWeapon.HoldsWeapon())
-            {
-                return false;
-            }
-        
-            Weapon Held = Owner.Combat.CurrentWeapon();
-            if (Held != null && Held.HandType == Weapon.HandTypes.TwoHands)
-            {
-                return false;
-            }
-        
-            if (Held != null && Active && !LeftHand)
-            {
-                return false;
-            }
-        
-            return true;
+            // What the hands hold has changed: the arm on the wall lets go.
+            return !Active || (WallSupport.Get(Owner) == Support && (Support.Part != WallSupport.Parts.Palm || WallSupport.GetHeldVisual(Owner, LeftHand) == null));
         }
 
         bool UseLeft(PlayerCharacter Owner, Vector3 Normal)
         {
-            if (Owner.Combat.CurrentWeapon() != null)
+            WallSupport.Parts Part = WallSupport.Get(Owner).Part;
+            if (Part == WallSupport.Parts.Shield)
             {
                 return true;
             }
-        
+
+            // The hand that holds nothing, or the one nearer the wall.
+            bool HoldsInRightHand = WallSupport.GetHeldVisual(Owner, false) != null;
+            if (Part == WallSupport.Parts.Palm && (HoldsInRightHand || WallSupport.GetHeldVisual(Owner, true) != null))
+            {
+                return HoldsInRightHand;
+            }
+
             Xna.Vector3 Across = Xna.Vector3.TransformNormal(Xna.Vector3.UnitX, Owner.RotationMatrix);
             return Vector3.Dot(new Vector3(Across.X, Across.Y, Across.Z), Normal) < -.05f;
         }
@@ -164,9 +152,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Direction = Vector3.Normalize(Direction);
                 Vector3 Feet = Physics.GetParkourFeet(Owner);
-                float Distance = PhysicsManager.CharacterRadius + 6f;
+                WallSupport UsedSupport = WallSupport.Get(Owner);
+                float Distance = PhysicsManager.CharacterRadius + UsedSupport.ReachUnits;
                 float RenderOffset = Owner.Rendering.GetBodyWorld(Xna.Vector3.Zero).Translation.Y - Owner.Position.Z;
-                Vector3 Start = Feet + Vector3.UnitY * (ShoulderHeight + RenderOffset);
+                Vector3 Start = Feet + Vector3.UnitY * (ShoulderHeight + UsedSupport.OverShouldersUnits + RenderOffset);
                 ParkourHit Hit = Physics.ProbeParkour(Owner, Start, Direction * Distance);
                 if (Hit.Hit && !Hit.Overlap && MathF.Abs(Hit.Normal.Y) < .25f)
                 {
@@ -177,10 +166,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Left = LeftHand;
                     }
         
-                    float Side = -ShoulderSide;
+                    float Side = -ShoulderSide * UsedSupport.SideShare;
                     if (Left)
                     {
-                        Side = ShoulderSide;
+                        Side = ShoulderSide * UsedSupport.SideShare;
                     }
         
                     Xna.Vector3 Across = Xna.Vector3.TransformNormal(Xna.Vector3.UnitX, Owner.RotationMatrix);
@@ -217,14 +206,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Vector3 Feet = new Vector3(Owner.Position.X, Owner.Position.Z, Owner.Position.Y);
                 Vector3 Offset = ContactPoint - Feet;
                 Offset.Y = 0f;
-                if (Offset.LengthSquared() > 625f)
+                WallUnits = -Vector3.Dot(Offset, ContactNormal);
+                if (Offset.Length() > PhysicsManager.CharacterRadius + Support.ReachUnits + 11f)
                 {
                     Reset();
                     return;
                 }
         
                 bool SameWall = Found && Vector3.Dot(Normal, ContactNormal) > .95f && MathF.Abs(Vector3.Dot(Point - ContactPoint, ContactNormal)) < .6f;
-                if (!SameWall || Vector3.Dot(Wish, ContactNormal) > -.5f || Offset.Length() > 17f)
+                if (!SameWall || Vector3.Dot(Wish, ContactNormal) > -.5f || Offset.Length() > PhysicsManager.CharacterRadius + Support.ReachUnits + 3f)
                 {
                     Holding = false;
                     Cooldown = .35f;
@@ -233,12 +223,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             if (!Active && !Holding && Cooldown == 0f && Found)
             {
-                float Closing = -Vector3.Dot(Velocity, Normal);
-                Xna.Vector3 Facing = Xna.Vector3.TransformNormal(Xna.Vector3.UnitZ, Owner.RotationMatrix);
-                float FacingWall = -Vector3.Dot(new Vector3(Facing.X, Facing.Y, Facing.Z), Normal);
-                if (Velocity.Length() >= Owner.Movement.BaseMoveSpeed * 1.4f && Closing >= Owner.Movement.BaseMoveSpeed * 1.1f && FacingWall > .65f)
+                if (IsRunningInto(Owner, Velocity, Normal))
                 {
                     Holding = true;
+                    Support = WallSupport.Get(Owner);
+                    WallUnits = PhysicsManager.CharacterRadius + Support.ReachUnits;
                     LeftHand = UseLeft(Owner, Normal);
                     ContactPoint = Point;
                     ContactNormal = Normal;
@@ -265,18 +254,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
         
-            ArmatureInstance Armature = Owner.Animation.BodyModel.Armature;
-            IReadOnlyList<NodeInstance> ListNodes = Armature.LogicalNodes;
-            if (Rig != Armature)
+            if (Rig == null || Rig.Armature != Owner.Animation.BodyModel.Armature)
             {
-                Prepare(Owner, Armature, ListNodes);
+                Reset();
+                Rig = new ArmRig(Owner.Animation.BodyModel.Armature);
+                if (Rig.IsReady())
+                {
+                    MeasureShoulders(Owner);
+                }
             }
-        
-            if (!Ready)
+
+            if (!Rig.IsReady())
             {
                 return;
             }
-        
+
             if (!Active)
             {
                 return;
@@ -295,233 +287,138 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Weight = SeatMotion.Smooth(Blend);
             float Compression = MathF.Sin(Math.Clamp((Age - .08f) / .30f, 0f, 1f) * MathF.PI);
             float Scale = Owner.Animation.BodyScale;
-            foreach (Chain Leg in ListLegs)
+            Vector3 WallPoint = Vector3.Transform(ContactPoint, Inverse);
+            foreach (ArmRig.Limb Leg in Rig.ListLeg)
             {
-                Leg.EndPose = ListNodes[Leg.End].ModelMatrix;
+                Leg.EndPose = Rig.GetPose(Leg.End);
+                // The step that brings it there doesn't put a foot in the wall.
+                float ToesDepth = FootUnits / Scale - Vector3.Dot(Leg.EndPose.Translation - WallPoint, Normal);
+                Leg.EndPose.Translation += Normal * (MathF.Max(0f, ToesDepth) * Weight);
             }
-        
-            Matrix4x4 Pelvis = ListNodes[Hips].ModelMatrix;
-            Pelvis.Translation += (-Normal * (1.05f + Compression * .8f) - Vector3.UnitY * (.35f + Compression * .5f)) * Weight / Scale;
-            Armature.SetModelMatrix(ListNodes[Hips].Name, Pelvis);
-            Array.Clear(ArrayPosed, 0, ArrayPosed.Length);
-            ArrayPosed[Hips] = true;
-            FootPlant.SettleChildren(Armature, ListNodes, ArrayPosed);
-            Matrix4x4 Chest = ListNodes[Spine].ModelMatrix;
-            Quaternion Lean = Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, -Normal)), (.045f + .045f * Compression) * Weight);
-            Write(Armature, ListNodes[Spine], Chest, Lean, Chest.Translation);
-            Array.Clear(ArrayPosed, 0, ArrayPosed.Length);
-            ArrayPosed[Spine] = true;
-            FootPlant.SettleChildren(Armature, ListNodes, ArrayPosed);
-            int Side = 1;
+
+            Rig.MoveHips((-Normal * (Support.LeanUnits + Compression * LoadedLean) - Vector3.UnitY * (.35f + Compression * .5f)) * Weight / Scale);
+            Rig.TurnSpine(Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, -Normal)), (.045f + .045f * Compression) * Weight));
+            ArmRig.Hand SupportHand = Rig.ListHand[ArmRig.RightSide];
             float Outward = -1f;
             if (LeftHand)
             {
-                Side = 0;
+                SupportHand = Rig.ListHand[ArmRig.LeftSide];
                 Outward = 1f;
             }
-        
-            Hand Support = ListHands[Side];
-            Chain Arm = Support.Arm;
-            Matrix4x4 HandPose = ListNodes[Arm.End].ModelMatrix;
-            Vector3 HandScale;
-            Quaternion Rotation;
-            Vector3 Translation;
-            Matrix4x4.Decompose(HandPose, out HandScale, out Rotation, out Translation);
-            Vector3 Palm = Vector3.Transform(Support.Palm, Rotation);
-            Quaternion Align = FootPlant.FromTo(Palm, -Normal);
-            Vector3 Forward = Vector3.Transform(Vector3.Transform(Support.Forward, Rotation), Align);
-            Vector3 Up = Vector3.Normalize(Vector3.UnitY - Normal * Normal.Y);
+
+            WallPlant Plant = GetPlant(Owner, SupportHand, Outward, Inverse, Normal);
+            Vector3 Wrist = Vector3.Lerp(Rig.GetPose(SupportHand.Arm.End).Translation, Plant.Wrist, Weight);
+            Quaternion Swing = Quaternion.Slerp(Quaternion.Identity, Plant.Swing, Weight);
+            if (Support.Part == WallSupport.Parts.Shield)
+            {
+                Wrist += Normal * GetShieldDepth(Owner, Rig.GetPose(SupportHand.Arm.End).Translation, Wrist, Swing, WallPoint, Normal);
+            }
+
+            BringShoulder(SupportHand.Arm, Wrist, Weight, Scale);
+            Rig.PlaceArm(SupportHand.Arm, Wrist, Plant.ElbowGuide, Swing, Weight);
+            if (Support.Part == WallSupport.Parts.Palm)
+            {
+                Rig.OpenFingers(SupportHand, Weight);
+            }
+
+            foreach (ArmRig.Limb Leg in Rig.ListLeg)
+            {
+                Rig.PlaceLimb(Leg, Leg.EndPose.Translation, Vector3.Zero, Leg.EndPose, Quaternion.Identity);
+            }
+        }
+
+        // A body with shorter arms leans closer, for its hand to get to the wall.
+        private void BringShoulder(ArmRig.Limb Arm, Vector3 Wrist, float Weight, float Scale)
+        {
+            Vector3 Offset = Wrist - Rig.GetPose(Arm.Upper).Translation;
+            float Distance = Offset.Length();
+            float Reach = Rig.GetReach(Arm) * .94f;
+            if (Distance > Reach)
+            {
+                Rig.MoveHips(Offset / Distance * MathF.Min(Distance - Reach, 2.5f / Scale) * Weight);
+            }
+        }
+
+        // Outward: 1 for the left arm, -1 for the right one. ToBody: from the world to the space of the body. Normal: that of the wall, there.
+        private WallPlant GetPlant(PlayerCharacter Owner, ArmRig.Hand SupportHand, float Outward, Matrix4x4 ToBody, Vector3 Normal)
+        {
+            Matrix4x4 HandPose = Rig.GetPose(SupportHand.Arm.End);
+            switch (Support.Part)
+            {
+                case WallSupport.Parts.Shield:
+                    return GetShieldPlant(Owner, HandPose, ToBody, Normal);
+
+                case WallSupport.Parts.Forearm:
+                    return GetForearmPlant(Owner, HandPose, SupportHand, Outward, ToBody, Normal);
+
+                default:
+                    return GetPalmPlant(HandPose, SupportHand, Outward, ToBody, Normal);
+            }
+        }
+
+        // The palm is flat on the wall with its fingers up.
+        private WallPlant GetPalmPlant(Matrix4x4 HandPose, ArmRig.Hand SupportHand, float Outward, Matrix4x4 ToBody, Vector3 Normal)
+        {
+            Quaternion Rotation = ArmRig.GetRotation(HandPose);
+            Quaternion Align = FootPlant.FromTo(Vector3.Transform(SupportHand.Palm, Rotation), -Normal);
+            Vector3 Forward = Vector3.Transform(Vector3.Transform(SupportHand.Forward, Rotation), Align);
+            Vector3 Up = GetUp(Normal);
             float Roll = MathF.Atan2(Vector3.Dot(-Normal, Vector3.Cross(Forward, Up)), Vector3.Dot(Forward, Up));
             Quaternion Swing = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(-Normal, Roll) * Align);
-            Quaternion PlantedRotation = Quaternion.Normalize(Swing * Rotation);
-            Vector3 Target = Vector3.Transform(ContactPoint + ContactNormal * .12f, Inverse) - Vector3.Transform(Support.Pad, PlantedRotation);
-            Target = Vector3.Lerp(HandPose.Translation, Target, Weight);
-            Vector3 Shoulder = ListNodes[Arm.Upper].ModelMatrix.Translation;
-            Vector3 Elbow = ListNodes[Arm.Lower].ModelMatrix.Translation;
-            float Reach = Vector3.Distance(Shoulder, Elbow) + Vector3.Distance(Elbow, HandPose.Translation);
-            Vector3 Offset = Target - Shoulder;
-            float Distance = Offset.Length();
-            if (Distance > Reach * .94f)
-            {
-                Vector3 Correction = Offset / Distance * MathF.Min(Distance - Reach * .94f, 2.5f / Scale) * Weight;
-                Pelvis = ListNodes[Hips].ModelMatrix;
-                Pelvis.Translation += Correction;
-                Armature.SetModelMatrix(ListNodes[Hips].Name, Pelvis);
-                Array.Clear(ArrayPosed, 0, ArrayPosed.Length);
-                ArrayPosed[Hips] = true;
-                FootPlant.SettleChildren(Armature, ListNodes, ArrayPosed);
-            }
-        
-            Quaternion HandSwing = Quaternion.Slerp(Quaternion.Identity, Swing, Weight);
-            Shoulder = ListNodes[Arm.Upper].ModelMatrix.Translation;
-            Elbow = ListNodes[Arm.Lower].ModelMatrix.Translation;
-            Vector3 Guide = ElbowGuide(Shoulder, Elbow, Target, new Vector3(Outward * .8f, -.85f, -.15f), Weight);
-            PlaceChain(Armature, ListNodes, Arm, Target, Guide, HandPose, HandSwing);
-            foreach (Finger SupportFinger in Support.ListFingers)
-            {
-                Armature.SetLocalMatrix(ListNodes[SupportFinger.Node].Name, SeatMotion.Blend(ListNodes[SupportFinger.Node].LocalMatrix, SupportFinger.Rest, Weight));
-            }
-        
-            Weapon Held = Owner.Combat.CurrentWeapon();
-            if (LeftHand && Held != null && Held.GetShownVisual() != null)
-            {
-                PoseWeaponAway(Owner, Armature, ListNodes, Held.GetShownVisual(), Normal, Weight);
-            }
-        
-            foreach (Chain Leg in ListLegs)
-            {
-                PlaceChain(Armature, ListNodes, Leg, Leg.EndPose.Translation, Vector3.Zero, Leg.EndPose, Quaternion.Identity);
-            }
+            Vector3 Pad = Vector3.Transform(SupportHand.Pad, Quaternion.Normalize(Swing * Rotation));
+            return new WallPlant(Swing, Vector3.Transform(ContactPoint + ContactNormal * .12f, ToBody) - Pad, new Vector3(Outward * .8f, -.85f, -.15f));
         }
 
-        void PoseWeaponAway(PlayerCharacter Owner, ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes, WeaponVisual Visual, Vector3 Normal, float Weight)
+        // The face of the shield is flat on the wall, upright, and the forearm lies behind it.
+        private WallPlant GetShieldPlant(PlayerCharacter Owner, Matrix4x4 HandPose, Matrix4x4 ToBody, Vector3 Normal)
         {
-            Chain Arm = ListHands[1].Arm;
-            Matrix4x4 HandPose = ListNodes[Arm.End].ModelMatrix;
-            Xna.Vector3 Shaft = Visual.AttachmentWorld(Owner.Animation.BodyModel, Xna.Matrix.Identity).Up;
-            Vector3 Along = Vector3.Normalize(new Vector3(Shaft.X, Shaft.Y, Shaft.Z));
-            Vector3 SafeDirection = Vector3.Normalize(Vector3.UnitY * .96f + Normal * .28f);
-            Quaternion Swing = Quaternion.Slerp(Quaternion.Identity, FootPlant.FromTo(Along, SafeDirection), Weight);
-            Vector3 Shoulder = ListNodes[Arm.Upper].ModelMatrix.Translation;
-            Vector3 Elbow = ListNodes[Arm.Lower].ModelMatrix.Translation;
-            float Length = Vector3.Distance(Shoulder, Elbow) + Vector3.Distance(Elbow, HandPose.Translation);
-            Vector3 Rest = Shoulder + (-Normal * .25f - Vector3.UnitY * .65f - Vector3.UnitX * .15f) * Length;
-            Vector3 Target = Vector3.Lerp(HandPose.Translation, Rest, Weight);
-            Vector3 Guide = ElbowGuide(Shoulder, Elbow, Target, new Vector3(-.8f, -.85f, -.15f), Weight);
-            PlaceChain(Armature, ListNodes, Arm, Target, Guide, HandPose, Swing);
+            Matrix4x4 Shield = Owner.Combat.CarriedShieldVisual().AttachmentWorld(Owner.Animation.BodyModel, Xna.Matrix.Identity).ToNumerics();
+            Vector3 Up = GetUp(Normal);
+            Vector3 Along = Vector3.Cross(Up, -Normal);
+            Quaternion Swing = ArmRig.GetTurn(Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitX, Shield)), Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitY, Shield)), Along, Up);
+            Vector3 FaceOffset = Vector3.Transform(Vector3.Transform(ShieldFace, Shield) - HandPose.Translation, Swing);
+            Vector3 Wrist = Vector3.Transform(ContactPoint + ContactNormal * .12f, ToBody) - FaceOffset;
+            return new WallPlant(Swing, Wrist, Along - Vector3.UnitY * .5f);
         }
 
-        static Vector3 ElbowGuide(Vector3 Shoulder, Vector3 Elbow, Vector3 Target, Vector3 Desired, float Weight)
+        // How far an edge of the shield would go into the wall while it turns to lie flat on it.
+        private static float GetShieldDepth(PlayerCharacter Owner, Vector3 HeldWrist, Vector3 Wrist, Quaternion Swing, Vector3 WallPoint, Vector3 Normal)
         {
-            Vector3 Axis = Vector3.Normalize(Target - Shoulder);
-            Vector3 Natural = Elbow - Shoulder;
-            Natural -= Axis * Vector3.Dot(Natural, Axis);
-            Desired -= Axis * Vector3.Dot(Desired, Axis);
-            if (Natural.LengthSquared() < .0001f || Desired.LengthSquared() < .0001f)
+            Matrix4x4 Shield = Owner.Combat.CarriedShieldVisual().AttachmentWorld(Owner.Animation.BodyModel, Xna.Matrix.Identity).ToNumerics();
+            float Depth = 0f;
+            foreach (Xna.Vector3 Corner in WallSupport.ShieldBounds.GetCorners())
             {
-                return Desired;
+                Vector3 Place = Wrist + Vector3.Transform(Vector3.Transform(new Vector3(Corner.X, Corner.Y, Corner.Z), Shield) - HeldWrist, Swing);
+                Depth = MathF.Max(Depth, Vector3.Dot(WallPoint - Place, Normal));
             }
-        
-            Natural = Vector3.Normalize(Natural);
-            Desired = Vector3.Normalize(Desired);
-            float Angle = MathF.Atan2(Vector3.Dot(Axis, Vector3.Cross(Natural, Desired)), Vector3.Dot(Natural, Desired));
-            return Vector3.Transform(Natural, Quaternion.CreateFromAxisAngle(Axis, Angle * Weight));
+
+            return Depth;
         }
 
-        void PlaceChain(ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes, Chain Chain, Vector3 Target, Vector3 Pole, Matrix4x4 EndPose, Quaternion EndSwing)
+        // The forearm lies on the wall, from the elbow up to the fist in front of the shoulder, and its weapon leans out beside the head.
+        private WallPlant GetForearmPlant(PlayerCharacter Owner, Matrix4x4 HandPose, ArmRig.Hand SupportHand, float Outward, Matrix4x4 ToBody, Vector3 Normal)
         {
-            Matrix4x4 Upper = ListNodes[Chain.Upper].ModelMatrix;
-            Matrix4x4 Lower = ListNodes[Chain.Lower].ModelMatrix;
-            Matrix4x4 End = ListNodes[Chain.End].ModelMatrix;
-            Vector3 Middle;
-            Vector3 Tip;
-            if (!FootPlant.Solve(Upper.Translation, Lower.Translation, End.Translation, Target, Pole, out Middle, out Tip))
-            {
-                return;
-            }
-        
-            Write(Armature, ListNodes[Chain.Upper], Upper, FootPlant.FromTo(Lower.Translation - Upper.Translation, Middle - Upper.Translation), Upper.Translation);
-            Write(Armature, ListNodes[Chain.Lower], Lower, FootPlant.FromTo(End.Translation - Lower.Translation, Tip - Middle), Middle);
-            Write(Armature, ListNodes[Chain.End], EndPose, EndSwing, Tip);
-            Array.Clear(ArrayPosed, 0, ArrayPosed.Length);
-            ArrayPosed[Chain.Upper] = true;
-            ArrayPosed[Chain.Lower] = true;
-            ArrayPosed[Chain.End] = true;
-            FootPlant.SettleChildren(Armature, ListNodes, ArrayPosed);
+            Xna.Vector3 Shaft = WallSupport.GetHeldVisual(Owner, LeftHand).AttachmentWorld(Owner.Animation.BodyModel, Xna.Matrix.Identity).Up;
+            Vector3 Up = Vector3.Normalize(GetUp(Normal) + Normal * .12f);
+            Vector3 Inward = Vector3.Normalize(Vector3.Cross(-Normal, Up)) * Outward;
+            Vector3 Blade = Vector3.Normalize(Up - Inward * .5f);
+            Vector3 Along = Vector3.Normalize(Inward + Up * .5f);
+            Vector3 Forward = Vector3.Normalize(Vector3.Transform(SupportHand.Forward, ArmRig.GetRotation(HandPose)));
+            Quaternion Swing = ArmRig.GetTurn(Vector3.Normalize(new Vector3(Shaft.X, Shaft.Y, Shaft.Z)), Forward, Blade, Along);
+            Vector3 Wrist = Vector3.Transform(ContactPoint + ContactNormal * ForearmDepth, ToBody);
+            return new WallPlant(Swing, Wrist, -Along);
         }
 
-        static void Write(ArmatureInstance Armature, NodeInstance Node, Matrix4x4 Source, Quaternion Swing, Vector3 Position)
+        private static Vector3 GetUp(Vector3 Normal)
         {
-            Vector3 Scale;
-            Quaternion Rotation;
-            Vector3 Previous;
-            Matrix4x4.Decompose(Source, out Scale, out Rotation, out Previous);
-            FootPlant.Write(Armature, Node.Name, Scale, Quaternion.Normalize(Swing * Rotation), Position);
+            return Vector3.Normalize(Vector3.UnitY - Normal * Normal.Y);
         }
 
-        void Prepare(PlayerCharacter Owner, ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes)
+        private void MeasureShoulders(PlayerCharacter Owner)
         {
-            Reset();
-            Rig = Armature;
-            Ready = false;
-            ArrayPosed = new bool[ListNodes.Count];
-            Hips = SeatMotion.Find(ListNodes, "Hips");
-            Spine = SeatMotion.Find(ListNodes, "Spine1");
-            if (Hips < 0 || Spine < 0)
-            {
-                return;
-            }
-        
-            foreach (string Side in new List<string>
-            { "Left", "Right" }
-        
-            )
-            {
-                foreach (string Bone in new List<string>
-                { "Arm", "ForeArm", "Hand", "HandMiddle1", "HandIndex1", "HandPinky1", "UpLeg", "Leg", "Foot" }
-        
-                )
-                {
-                    if (SeatMotion.Find(ListNodes, Side + Bone) < 0)
-                    {
-                        return;
-                    }
-                }
-            }
-        
-            Ready = true;
-            ListSaved.Clear();
-            ListHands.Clear();
-            ListLegs.Clear();
-            foreach (NodeInstance PoseNode in ListNodes)
-            {
-                ListSaved.Add(PoseNode.LocalMatrix);
-            }
-        
-            Armature.SetPoseTransforms();
-            foreach (string Side in new List<string>
-            { "Left", "Right" }
-        
-            )
-            {
-                Hand Hand = new Hand();
-                Hand.Arm = new Chain
-                { Upper = SeatMotion.Find(ListNodes, Side + "Arm"), Lower = SeatMotion.Find(ListNodes, Side + "ForeArm"), End = SeatMotion.Find(ListNodes, Side + "Hand") };
-                Matrix4x4 Wrist = ListNodes[Hand.Arm.End].ModelMatrix;
-                Vector3 Scale;
-                Quaternion Rotation;
-                Vector3 Translation;
-                Matrix4x4.Decompose(Wrist, out Scale, out Rotation, out Translation);
-                Vector3 Forward = ListNodes[SeatMotion.Find(ListNodes, Side + "HandMiddle1")].ModelMatrix.Translation - Translation;
-                Vector3 Radial = ListNodes[SeatMotion.Find(ListNodes, Side + "HandIndex1")].ModelMatrix.Translation - ListNodes[SeatMotion.Find(ListNodes,
-                    Side + "HandPinky1")].ModelMatrix.Translation;
-                Vector3 Palm = Vector3.Normalize(Vector3.Cross(Radial, Forward));
-                if (Side == "Left")
-                {
-                    Palm = -Palm;
-                }
-        
-                Hand.Forward = Vector3.Normalize(Vector3.Transform(Forward, Quaternion.Inverse(Rotation)));
-                Hand.Palm = Vector3.Transform(Palm, Quaternion.Inverse(Rotation));
-                Hand.Pad = Hand.Forward * Forward.Length() * .5f + Hand.Palm * Forward.Length() * .08f;
-                for (int N = 0; N < ListNodes.Count; N++)
-                {
-                    if (ListNodes[N].Name.Contains(Side + "Hand") && N != Hand.Arm.End)
-                    {
-                        Hand.ListFingers.Add(new Finger { Node = N, Rest = ListNodes[N].LocalMatrix });
-                    }
-                }
-        
-                ListHands.Add(Hand);
-                ListLegs.Add(new Chain { Upper = SeatMotion.Find(ListNodes, Side + "UpLeg"), Lower = SeatMotion.Find(ListNodes, Side + "Leg"), End = SeatMotion.Find(ListNodes, Side + "Foot") });
-            }
-        
-            ShoulderHeight = ListNodes[ListHands[0].Arm.Upper].ModelMatrix.Translation.Y * Owner.Animation.BodyScale + .6f;
-            ShoulderSide = MathF.Abs(ListNodes[ListHands[0].Arm.Upper].ModelMatrix.Translation.X * Owner.Animation.BodyScale) + .6f;
-            for (int N = 0; N < ListNodes.Count; N++)
-            {
-                Armature.SetLocalMatrix(ListNodes[N].Name, ListSaved[N]);
-            }
+            Vector3 Shoulder = Rig.GetPose(Rig.ListHand[ArmRig.LeftSide].Arm.Upper).Translation;
+            ShoulderHeight = Shoulder.Y * Owner.Animation.BodyScale + .6f;
+            ShoulderSide = MathF.Abs(Shoulder.X * Owner.Animation.BodyScale) + .6f;
         }
     }
 }

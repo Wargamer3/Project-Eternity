@@ -197,6 +197,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
                 HeightField Field = Entry.Value.Heights;
+                // Grounds with a different detail meet when they are welded.
+                if (Field.Spacing != Neighbor.Heights.Spacing)
+                {
+                    continue;
+                }
                 float X = Ground.X - (Entry.Key.X - Center.ChunkX) * Slot.ChunkSize;
                 float Z = Ground.Y - (Entry.Key.Y - Center.ChunkZ) * Slot.ChunkSize;
                 Field.Window(X, Z, Radius, out int MinX, out int MaxX, out int MinZ, out int MaxZ);

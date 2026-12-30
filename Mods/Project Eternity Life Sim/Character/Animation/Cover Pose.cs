@@ -106,7 +106,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NoteLimbs(ListNode, ListUpperLimb);
             for (int N = 0; N < ListNode.Count; N++)
             {
-                Armature.SetLocalMatrix(ListNode[N].Name, SeatMotion.Blend(ListLowerPose[N], ListNode[N].LocalMatrix, UpperShare));
+                ListNode[N].LocalMatrix = SeatMotion.Blend(ListLowerPose[N], ListNode[N].LocalMatrix, UpperShare);
             }
 
             for (int S = 0; S < ListLimbSide.Count; S++)

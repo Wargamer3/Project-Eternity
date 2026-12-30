@@ -3,21 +3,21 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The triangles of one body's sheet that follows its wet ground. Neighboring triangles share their corners, so each corner's surface,
+    // The triangles of the sheet of one body, or of several joined ones, that follows its wet ground. Neighboring triangles share their corners, so each corner's surface,
     // flow, look and depth, which take several lookups along the bodies' courses, are found once.
     internal sealed class WaterShoreSheet
     {
         readonly IList<WaterVolume> Volumes;
-        readonly WaterVolume Volume;
+        readonly List<WaterVolume> ListJoined;
         readonly HeightField Ground;
         internal readonly List<WaterVertex> ListVertices;
         internal readonly List<int> ListIndices;
         readonly Dictionary<Vector2, int> DicVertexIndexByPosition;
 
-        internal WaterShoreSheet(IList<WaterVolume> Volumes, WaterVolume Volume, HeightField Ground)
+        internal WaterShoreSheet(IList<WaterVolume> Volumes, List<WaterVolume> ListJoined, HeightField Ground)
         {
             this.Volumes = Volumes;
-            this.Volume = Volume;
+            this.ListJoined = ListJoined;
             this.Ground = Ground;
             ListVertices = new List<WaterVertex>();
             ListIndices = new List<int>();
@@ -37,7 +37,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!DicVertexIndexByPosition.TryGetValue(Position, out int VertexIndex))
             {
                 VertexIndex = ListVertices.Count;
-                ListVertices.Add(WaterMesh.CreateShoreVertex(Volumes, Volume, Ground, Position));
+                ListVertices.Add(WaterMesh.CreateShoreVertex(Volumes, ListJoined, Ground, Position));
                 DicVertexIndexByPosition.Add(Position, VertexIndex);
             }
 

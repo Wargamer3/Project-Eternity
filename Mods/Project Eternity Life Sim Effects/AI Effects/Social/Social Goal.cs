@@ -6,6 +6,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public class TalkBehavior : LifeSimBehavior
     {
+        private const int MostPeopleConsidered = 3;
+
         public TalkBehavior()
             : base("Social", "Talk")
         {
@@ -60,33 +62,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
-            PlayerCharacter NearestCharacter = null;
-            float NearestDistanceSquared = float.MaxValue;
-            foreach (PlayerCharacter VisibleCharacter in Owner.AI.Belief.ListVisibleCharacter)
+            PlayerCharacter MetCharacter = null;
+            foreach (PlayerCharacter VisibleCharacter in GetPeopleByDistance(Owner))
             {
-                if (!SocialStep.CanMeet(Owner, VisibleCharacter))
+                if (LifePlan.AppendMeetingTravel(Owner, VisibleCharacter, ListSteps))
                 {
-                    continue;
+                    MetCharacter = VisibleCharacter;
+                    break;
                 }
-
-                float DistanceSquared = Vector3.DistanceSquared(Owner.Position, VisibleCharacter.Position);
-                if (DistanceSquared >= NearestDistanceSquared)
-                {
-                    continue;
-                }
-
-                List<AutomatedAction> ListMeetingStep = new List<AutomatedAction>();
-                if (!LifePlan.AppendMeetingTravel(Owner, VisibleCharacter, ListMeetingStep))
-                {
-                    continue;
-                }
-
-                ListSteps = ListMeetingStep;
-                NearestCharacter = VisibleCharacter;
-                NearestDistanceSquared = DistanceSquared;
             }
 
-            if (NearestCharacter == null)
+            if (MetCharacter == null)
             {
                 return ListSteps;
             }
@@ -95,7 +81,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Params.ActivationContext.ActivatedAction = TalkCapability;
             Params.ActivationContext.User = Owner;
-            Params.ActivationContext.Target = NearestCharacter;
+            Params.ActivationContext.Target = MetCharacter;
             Params.ActivationContext.Session = null;
             Params.ActivationContext.TargetObject = null;
             Params.ActivationContext.ListPlannedStep = ListSteps;
@@ -106,6 +92,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return StanceSequence.Splice(Owner.Movement.CurrentPose, ListSteps);
+        }
+
+        // The nearest visible people the owner could talk to.
+        private static List<PlayerCharacter> GetPeopleByDistance(PlayerCharacter Owner)
+        {
+            List<PlayerCharacter> ListPerson = new List<PlayerCharacter>();
+            List<float> ListDistance = new List<float>();
+            foreach (PlayerCharacter VisibleCharacter in Owner.AI.Belief.ListVisibleCharacter)
+            {
+                if (!SocialStep.CanMeet(Owner, VisibleCharacter))
+                {
+                    continue;
+                }
+
+                Vector3 Place = ChunkOrigin.Rebase(VisibleCharacter.Position, VisibleCharacter.SharedMapContex.CurrentMapInfo, Owner.SharedMapContex.CurrentMapInfo);
+                float Distance = Vector3.DistanceSquared(Owner.Position, Place);
+                int Index = 0;
+                while (Index < ListDistance.Count && ListDistance[Index] <= Distance)
+                {
+                    Index++;
+                }
+
+                ListPerson.Insert(Index, VisibleCharacter);
+                ListDistance.Insert(Index, Distance);
+            }
+
+            if (ListPerson.Count > MostPeopleConsidered)
+            {
+                ListPerson.RemoveRange(MostPeopleConsidered, ListPerson.Count - MostPeopleConsidered);
+            }
+
+            return ListPerson;
         }
     }
 }

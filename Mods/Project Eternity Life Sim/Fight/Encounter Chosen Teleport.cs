@@ -12,14 +12,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerCharacter SpellUser;
         private readonly PlayerCharacter MovedCreature;
         private readonly int DistanceFeet;
+        private readonly ActiveSpell SourceSpell;
         private SpaceChoice DestinationChoice;
 
-        public EncounterChosenTeleport(OverworldEncounter Encounter, PlayerCharacter SpellUser, PlayerCharacter MovedCreature, int DistanceFeet)
+        public EncounterChosenTeleport(OverworldEncounter Encounter, PlayerCharacter SpellUser, PlayerCharacter MovedCreature, int DistanceFeet, ActiveSpell SourceSpell)
         {
             this.Encounter = Encounter;
             this.SpellUser = SpellUser;
             this.MovedCreature = MovedCreature;
             this.DistanceFeet = DistanceFeet;
+            this.SourceSpell = SourceSpell;
         }
 
         public override void PlayStages()
@@ -52,7 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Vector3 Arrival;
                 if (LandingSpace.GetArrival(Encounter.Fight, MovedCreature, Point, out Arrival))
                 {
-                    GrantedTeleport.Teleport(Encounter, MovedCreature, Arrival);
+                    GrantedTeleport.Teleport(Encounter, MovedCreature, Arrival, SourceSpell);
                 }
             }
 

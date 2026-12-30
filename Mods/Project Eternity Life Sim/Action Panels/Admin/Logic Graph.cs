@@ -57,7 +57,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal const int MaxPorts = 16;
 
         // The logic nodes map validation reports: an event whose output runs nothing, a condition or an action nothing runs, an area
-        // setting that names no area or a missing one, a scene or an item left empty or whose file is missing, and a door or a destination left empty.
+        // setting that names no area or a missing one, a scene, an item or a group left empty or that no longer exists, and a door or a destination left empty.
         internal static void AddIssues(WorldLogic Logic, List<MapIssue> ListIssues)
         {
             bool[] ArrayRuns = new bool[Logic.ListMapScript.Count];
@@ -306,6 +306,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     if (ActiveProperty.PropertyType == typeof(WorldAreaName) && ActiveProperty.GetValue(ActiveScript).ToString() == OldName)
                     {
                         ActiveProperty.SetValue(ActiveScript, new WorldAreaName(NewName));
+                    }
+                }
+            }
+        }
+
+        // Points the listed settings of every node from the old name to the new one, after the rename of what they name.
+        internal static void RenameListedName(WorldLogic Logic, LogicListedName.Sources Source, string OldName, string NewName)
+        {
+            foreach (MapScript ActiveScript in Logic.ListMapScript)
+            {
+                foreach (PropertyDescriptor ActiveProperty in GetProperties(ActiveScript))
+                {
+                    if (ActiveProperty.PropertyType != typeof(LogicListedName))
+                    {
+                        continue;
+                    }
+
+                    LogicListedName ListedName = GetListedNameSetting(ActiveScript, ActiveProperty);
+                    if (ListedName.Source == Source && ListedName.Name == OldName)
+                    {
+                        ActiveProperty.SetValue(ActiveScript, new LogicListedName(Source, NewName));
                     }
                 }
             }

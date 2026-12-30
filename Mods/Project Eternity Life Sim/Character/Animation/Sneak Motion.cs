@@ -101,7 +101,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Owner.Animation.BodyModel == null || Owner.Movement.Seating.Active || Owner.Movement.BedRest.Active || Owner.Movement.Pickup.Active || Owner.Movement.HandingItem
                 || Owner.Movement.Swimming.Active || Owner.Movement.OnBike || Owner.Combat.KnockedOut
-                || Owner.Combat.Dying || (Owner.Movement.CurrentPose != Pose.Crouch && Owner.Movement.CurrentPose != Pose.Stand) || (Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive) || Owner.RealTimeAction.StrikeAnimationPlaying)
+                || Owner.Combat.Dying || (Owner.Movement.CurrentPose != Pose.Crouch && Owner.Movement.CurrentPose != Pose.Stand) || (Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive) || Owner.RealTimeAction.BlowOwnsBody())
             {
                 Reset();
                 return;
@@ -268,7 +268,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Armature.SampleMotionFrame(WalkTrack, Phase * WalkDuration, false);
                 for (int N = 0; N < ListNodes.Count; N++)
                 {
-                    Armature.SetLocalMatrix(ListNodes[N].Name, SeatMotion.Blend(ListIdle[N], ListNodes[N].LocalMatrix, WalkBlend));
+                    ListNodes[N].LocalMatrix = SeatMotion.Blend(ListIdle[N], ListNodes[N].LocalMatrix, WalkBlend);
                 }
             }
             if (!Crouching && ListExitStart.Count == ListNodes.Count)
@@ -278,7 +278,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     if (N != Hips)
                     {
-                        Armature.SetLocalMatrix(ListNodes[N].Name, SeatMotion.Blend(ListExitStart[N], ListNodes[N].LocalMatrix, ExitWeight));
+                        ListNodes[N].LocalMatrix = SeatMotion.Blend(ListExitStart[N], ListNodes[N].LocalMatrix, ExitWeight);
                     }
                 }
             }
@@ -286,7 +286,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float ExitBlend = 1f - SeatMotion.Smooth(Blend / .2f);
             for (int N = 0; N < ListNodes.Count; N++)
             {
-                Armature.SetLocalMatrix(ListNodes[N].Name, SeatMotion.Blend(ListNodes[N].LocalMatrix, ListBase[N], ExitBlend));
+                ListNodes[N].LocalMatrix = SeatMotion.Blend(ListNodes[N].LocalMatrix, ListBase[N], ExitBlend);
             }
             Hip = Vector3.Lerp(Hip, ListNodes[Hips].ModelMatrix.Translation, ExitBlend);
             SeatMotion.Move(Armature, ListNodes[Hips], Quaternion.Identity, Hip);

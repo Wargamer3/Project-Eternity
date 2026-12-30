@@ -97,6 +97,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public double CancelHeldSeconds;
         public int SelectedQuickSlot;
         public int FallenWaitTicks;
+
+        /// <summary>
+        /// The frames left before the fallen leader's wait ends by itself (DeadKeyWait).
+        /// </summary>
+        public int FallenKeyTicks;
         public string Message;
         public int MessageTicksLeft;
         public bool IsMessageKeyed;
@@ -149,7 +154,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public bool IsDoorForBoth;
         public int DoorTicksLeft;
-        public int DoorMotion;
+
+        /// <summary>
+        /// The towns' own Toan, who knows how to open a door, in the player's place while the door runs; null otherwise.
+        /// </summary>
+        public DungeonEventCharacter DoorCharacter;
         public int DoorSoundKind;
         public string DoorInterior;
         public int DoorPlot;
@@ -233,6 +242,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             CancelHeldSeconds = 0;
             SelectedQuickSlot = 0;
             FallenWaitTicks = 0;
+            FallenKeyTicks = 0;
             Message = string.Empty;
             MessageTicksLeft = 0;
             IsMessageKeyed = false;
@@ -258,7 +268,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             OpenedDoor = null;
             IsDoorForBoth = false;
             DoorTicksLeft = 0;
-            DoorMotion = 0;
+            DoorCharacter = null;
             DoorSoundKind = GeoramaDoor.NoSound;
             DoorInterior = string.Empty;
             DoorPlot = 0;

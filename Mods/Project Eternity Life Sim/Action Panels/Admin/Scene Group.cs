@@ -425,7 +425,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     foreach (BuildingItem Part in Buildings)
                     {
-                        if (Part.Floor != Floor || !Filter.IncludesBuildingType(Part) || Visibility.IsLocked(Part) || !Visibility.Shows(Part) || RoadTile.IsDirtStrip(Part))
+                        if (Part.Floor != Floor || !Filter.IncludesBuildingType(Part) || Visibility.IsLocked(Part) || !Visibility.Shows(Part) || (Part.Interaction == "Dirt Road" && RoadTile.IsStrip(Part)))
                         {
                             continue;
                         }

@@ -762,7 +762,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    if (VolumesOverlap(Piece.Body, Other.Body))
+                    if (VolumesOverlap(Piece.Body, Other.Body) && !FitsUnderSlopes(Piece, Other))
                     {
                         return true;
                     }
@@ -770,6 +770,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // Whether the building is a roof whose model carries its own surfaces, and the furniture is lower than all of them where it stands.
+        static bool FitsUnderSlopes(FurnitureItem Piece, BuildingItem Building)
+        {
+            if (Building.Kind != BuildingKind.Roof || Building.SolidTriangleCount() == 0)
+            {
+                return false;
+            }
+
+            Vector2 Center = new Vector2(Piece.Position.X, Piece.Position.Y);
+            Vector2 Side = new Vector2(System.MathF.Cos(Piece.Angle), System.MathF.Sin(Piece.Angle));
+            Vector2 Forward = new Vector2(-Side.Y, Side.X);
+            Vector2 HalfSize = new Vector2(Piece.Width, Piece.Length) * 0.5f;
+            float Top = Piece.Position.Z + Piece.Height;
+            foreach (PieceTriangle Slope in Building.SolidTriangles())
+            {
+                float LowestHeight = -Slope.HeightWithin(Center, Side, Forward, HalfSize, -1f);
+                if (LowestHeight < Top)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         static bool IsBeamCorner(FurnitureItem Piece)

@@ -271,6 +271,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Text += ", dying " + Who.Combat.DyingValue;
             }
+            if (Who.Disguise.IsWorn)
+            {
+                Text += ", in disguise";
+            }
 
             return Text;
         }

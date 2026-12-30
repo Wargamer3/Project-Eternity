@@ -20,6 +20,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Scenery.Add("e01h06_2", "", 0f, 4.7424f, 79.274f, 0f, 0f, 0f);
             Scenery.Add("e01a02_2", "", 0f, 0f, 59.965f, 0f, 0f, 0f);
             Scenery.Add("flower", "", 0f, 0f, 0f, 0f, 0f, 0f);
+            // The dome asks for a picture its pack does not hold (f01sky12): only its colours show, blue as the background at the top and white at the foot
+            // (SkyColor). The import wrote them in its vertices, with a picture that is white where the dome reads it.
             Scenery.Add("e01s05_0", "", 0f, 0f, 0f, 0f, 0f, 0f);
             Scenery.Add("e01s01_0", "", 0f, 0f, 0f, 0f, 0f, 0f);
             Scenery.Add("e01s01_1", "", 104.195f, 3.399f, -150.395f, 0f, 0f, 0f);

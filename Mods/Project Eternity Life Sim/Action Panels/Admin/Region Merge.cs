@@ -365,7 +365,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Structure Owner = WorldStream.Structures.CreateWild(Chunk, Generated.OriginX, Generated.OriginY);
                 WorldStream.Structures.Add(Owner, Copy);
                 WorldStream.QueueChunkSave(Chunk);
-                BuildingZones.Refresh(Chunk);
                 ListParts.Add(new WildStructurePresenceEdit(Owner));
                 AddedPieces++;
             }

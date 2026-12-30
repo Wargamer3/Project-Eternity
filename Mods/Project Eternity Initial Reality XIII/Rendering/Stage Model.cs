@@ -16,8 +16,23 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
     /// </summary>
     public sealed class StageModel
     {
+        // What is seen less than this is not drawn itself: it only carries the effects that draw it again.
+        private const float LeastOpacity = 0.015f;
+        // From here on, it hides what is behind it from the blur of the focus.
+        private const float SolidOpacity = 0.5f;
+
+        // What says in a model which character wears the outfits of the wardrobe, and how a material is drawn, dry or under the rain.
+        private const string WardrobeKey = "Wardrobe";
+        private const string ShaderKey = "Shader";
+        private const string WetShaderKey = "WetShader";
+        private const string WetPrefix = "Wet";
+
         private readonly string ModelPath;
         private readonly DateTime WriteTime;
+        // The model of the outfit; empty for the one of the scene.
+        private readonly string WornPath;
+        // The parts of the model of the scene, for one that wears an outfit.
+        private readonly HashSet<string> SetScenePartName;
         private readonly StagePosedModel PosedModel;
         private readonly List<int> ListBoneNodeIndex;
         private readonly List<Matrix> ListBoneOffset;
@@ -42,13 +57,37 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public CinematicWorldCharacter LentCharacter { get; private set; }
         // Who holds the model on the frame being drawn; null when it stands by itself.
         public StageModel Holder { get; private set; }
+        public readonly string WardrobeName;
+        public bool IsDrawn => LentCharacter.Opacity > LeastOpacity;
+        // Somebody who appears or goes away. As in the game, they are drawn over the effects.
+        public bool IsFaded => LentCharacter.Opacity < 1 && ListPart.Count > 0 && Place == null;
+        public bool IsNearlyWhole => LentCharacter.Opacity >= SolidOpacity;
 
-        public StageModel(GraphicsDevice Device, ContentManager Content, string ModelPath, ModelRoot ModelFile, StagePictures Pictures, StageEffect[] ArrayEffect)
+        /// <param name="WornPath">The model of the outfit that the player chose, with the same joints; empty for the one of the scene.</param>
+        public StageModel(GraphicsDevice Device, ContentManager Content, string ModelPath, ModelRoot ModelFile, string WornPath, StagePictures Pictures, StageEffect[] ArrayEffect)
         {
             this.ModelPath = ModelPath;
+            this.WornPath = WornPath;
             WriteTime = File.GetLastWriteTimeUtc(ModelPath);
             string FolderPath = Path.GetDirectoryName(ModelPath);
-            PosedModel = new StagePosedModel(new Animated3DModel(Device, Content, ModelFile));
+            WardrobeName = GetWardrobeName(ModelFile);
+            ModelRoot WornFile = ModelFile;
+            if (WornPath.Length > 0)
+            {
+                WornFile = ModelRoot.Load(WornPath);
+                FolderPath = Path.GetDirectoryName(WornPath);
+            }
+
+            SetScenePartName = new HashSet<string>();
+            foreach (Node SceneNode in ModelFile.LogicalNodes)
+            {
+                if (SceneNode.Mesh != null)
+                {
+                    SetScenePartName.Add(SceneNode.Name);
+                }
+            }
+
+            PosedModel = new StagePosedModel(new Animated3DModel(Device, Content, ModelFile), ModelFile, WornFile);
             if (StageFace.IsIn(ModelFile))
             {
                 Face = new StageFace(ModelFile, PosedModel);
@@ -60,35 +99,37 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             ListLayer = new List<StageVfxLayer>();
             ListEffect = new List<StageEffect>();
             Lighting = new StageLighting();
-            IsSkinned = ModelFile.LogicalSkins.Count > 0;
+            IsSkinned = WornFile.LogicalSkins.Count > 0;
+            bool IsWet = IsRainedOn(ModelFile);
             if (StagePlace.IsIn(ModelFile))
             {
                 Place = new StagePlace(ModelFile, FolderPath, Pictures);
             }
 
             Dictionary<Material, StageMaterial> DicMaterial = new Dictionary<Material, StageMaterial>();
-            foreach (Material FileMaterial in ModelFile.LogicalMaterials)
+            foreach (Material FileMaterial in WornFile.LogicalMaterials)
             {
                 if (IsStageMaterial(FileMaterial))
                 {
-                    StageEffect DrawEffect = GetEffect(ArrayEffect, FileMaterial.Extras["Shader"].GetValue<string>());
+                    string TechniqueName = GetTechniqueName(FileMaterial, IsWet);
+                    StageEffect DrawEffect = GetEffect(ArrayEffect, TechniqueName);
                     if (!ListEffect.Contains(DrawEffect))
                     {
                         ListEffect.Add(DrawEffect);
                     }
 
-                    DicMaterial.Add(FileMaterial, new StageMaterial(FileMaterial, FolderPath, Pictures, DrawEffect));
+                    DicMaterial.Add(FileMaterial, new StageMaterial(FileMaterial, TechniqueName, FolderPath, Pictures, DrawEffect));
                 }
             }
 
             Dictionary<Skin, int> DicFirstBoneBySkin = new Dictionary<Skin, int>();
-            foreach (Skin FileSkin in ModelFile.LogicalSkins)
+            foreach (Skin FileSkin in WornFile.LogicalSkins)
             {
                 DicFirstBoneBySkin.Add(FileSkin, ListBoneNodeIndex.Count);
                 AddBones(FileSkin);
             }
 
-            foreach (Node MeshNode in ModelFile.LogicalNodes)
+            foreach (Node MeshNode in WornFile.LogicalNodes)
             {
                 if (MeshNode.Mesh != null)
                 {
@@ -163,9 +204,47 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// <summary>
         /// Tells whether the model was made from that file, as the file is now.
         /// </summary>
-        public bool IsMadeFrom(string ModelPath)
+        public bool IsMadeFrom(string ModelPath, StageWardrobe Wardrobe)
         {
-            return this.ModelPath == ModelPath && WriteTime == File.GetLastWriteTimeUtc(ModelPath);
+            return this.ModelPath == ModelPath && WriteTime == File.GetLastWriteTimeUtc(ModelPath) && WornPath == Wardrobe.GetWornPath(WardrobeName);
+        }
+
+        /// <summary>
+        /// Who chooses their outfit in the wardrobe; empty for a model that always looks the same.
+        /// </summary>
+        public static string GetWardrobeName(ModelRoot ModelFile)
+        {
+            JsonNode Settings = ModelFile.DefaultScene.Extras;
+            if (Settings == null || Settings[WardrobeKey] == null)
+            {
+                return string.Empty;
+            }
+
+            return Settings[WardrobeKey].GetValue<string>();
+        }
+
+        // A scene under the rain gives the wet looks to its own models: an outfit takes its own then.
+        private static bool IsRainedOn(ModelRoot ModelFile)
+        {
+            foreach (Material FileMaterial in ModelFile.LogicalMaterials)
+            {
+                if (IsStageMaterial(FileMaterial) && FileMaterial.Extras[ShaderKey].GetValue<string>().StartsWith(WetPrefix, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static string GetTechniqueName(Material FileMaterial, bool IsWet)
+        {
+            if (IsWet && FileMaterial.Extras[WetShaderKey] != null)
+            {
+                return FileMaterial.Extras[WetShaderKey].GetValue<string>();
+            }
+
+            return FileMaterial.Extras[ShaderKey].GetValue<string>();
         }
 
         /// <summary>
@@ -239,11 +318,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public void ReadPose(StageModel Holder)
         {
             this.Holder = Holder;
-            Matrix World = Matrix.Identity;
+            Matrix World = GetWorldMatrix();
+            PosedModel.TurnHead(LentCharacter.Face, World);
             if (Face != null)
             {
                 Face.Pose(LentCharacter.Face);
-                World = GetWorldMatrix();
             }
 
             for (int B = 0; B < ArrayBone.Length; B++)
@@ -305,18 +384,55 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             DrawEffect.SetValues("Bones", ArrayBone);
         }
 
+        /// <summary>
+        /// How much of an effect is seen. It stays when the one who carries it goes away little by little: it is often what makes them go away.
+        /// </summary>
+        public float GetEffectOpacity()
+        {
+            if (Holder != null && Holder.LentCharacter.Opacity > 0)
+            {
+                return LentCharacter.Opacity / Holder.LentCharacter.Opacity;
+            }
+
+            return LentCharacter.Opacity;
+        }
+
+        /// <summary>
+        /// Whether a part belongs to an outfit, under a name that nothing in the scene can know.
+        /// </summary>
+        public bool IsOfOutfit(StageModelPart ModelPart)
+        {
+            return WornPath.Length > 0 && !SetScenePartName.Contains(ModelPart.Name);
+        }
+
+        // What a scene asks of a material goes to those of its own model.
         public float GetOpacity(StageMaterial DrawMaterial)
         {
+            if (WornPath.Length > 0)
+            {
+                return LentCharacter.Opacity;
+            }
+
             return LentCharacter.Opacity * PosedModel.GetOpacity(DrawMaterial.MaterialIndex);
         }
 
         public Vector2 GetTextureOffset(StageMaterial DrawMaterial)
         {
+            if (WornPath.Length > 0)
+            {
+                return Vector2.Zero;
+            }
+
             return PosedModel.GetTextureOffset(DrawMaterial.MaterialIndex);
         }
 
         public Texture2D GetReplacedTexture(StageMaterial DrawMaterial)
         {
+            if (WornPath.Length > 0)
+            {
+                return null;
+            }
+
             return PosedModel.GetReplacedTexture(DrawMaterial.MaterialIndex);
         }
 

@@ -1,13 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Numerics;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using ProjectEternity.Core.Graphics;
 using SharpGLTF.Runtime;
-using SharpGLTF.Schema2;
 using Xna = Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -21,6 +18,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Map motion is in 32-unit tiles. The chains keep that fraction, or a step throws them through the body.
         const float Tile = 32f;
         const int Passes = 4;
+        // How far a shape may be pushed before the colliders near it are gathered again, in world units.
+        const float NearRoom = 4f;
         const string WeightTip = "\u9318";
         const string Chest = "\u80F8";
         const string ChestAdjust = "\u304A\u3063\u3071\u3044";
@@ -36,6 +35,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string SourcePath;
         // How hard the air pushes back what hangs when the body moves, for each unit of speed. 0 leaves the air still, so the cloth only follows the body.
         public float AirDrag;
+        // How fast the air itself goes, in world units per second.
+        public Vector3 Wind;
         // The fastest the air is felt, in world units per second: about the speed of a run, so that a long fall does not turn the cloth over.
         const float FastestAir = 7f * 32f;
         // The share of the change of speed the air takes up each second, so that a step or a stop does not jerk the cloth.
@@ -49,6 +50,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         Collider[] Colliders;
         Collider[][] Shapes;
         WorldCollider[] Obstacles;
+        // The shapes of each bone that hangs, as this step finds them. Null for a bone without any.
+        WorldProxy[][] ArrayProxiesByBone;
+        // False for a bone whose pose has no clear turn: nothing pushes it.
+        bool[] ArrayCanPush;
+        // The colliders each shape of a bone can ever touch: neither those of the bone itself nor those its mask leaves out. Null for a bone without any shape.
+        int[][][] ArrayTouchableByBone;
+        // Those near the shape being pushed.
+        int[] ArrayNear;
         readonly List<WorldCollider> ListFurnitureObstacles;
         readonly List<Structure> ListNearbyStructures;
         public int FurnitureColliderCount
@@ -86,6 +95,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Colliders = Array.Empty<Collider>();
             Shapes = Array.Empty<Collider[]>();
             Obstacles = Array.Empty<WorldCollider>();
+            ArrayProxiesByBone = Array.Empty<WorldProxy[]>();
+            ArrayCanPush = Array.Empty<bool>();
             ListFurnitureObstacles = new List<WorldCollider>();
             ListNearbyStructures = new List<Structure>();
             ParentOf = Array.Empty<int>();
@@ -172,6 +183,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Box.Half = Half;
             Box.ToWorld = Matrix4x4.CreateTranslation(Center) * Transform;
             Box.Valid = Matrix4x4.Invert(Box.ToWorld, out Box.Inverse);
+            MeasureBox(ref Box);
             ListFurnitureObstacles.Add(Box);
         }
 
@@ -246,7 +258,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Vector3 Speed = Moved / StepSeconds;
+            Vector3 Speed = Moved / StepSeconds - Wind;
             if (Speed.Length() > FastestAir)
             {
                 Speed = Vector3.Normalize(Speed) * FastestAir;
@@ -370,13 +382,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
                 Tune(ListNodes[ArrayBones[0]].Name, out float Stiffness, out float Damping, out float Gravity);
-                ListFound.Add(new Chain(Parent, ArrayBones, Stiffness, Damping, Gravity));
+                ListFound.Add(new Chain(Parent, ArrayBones, Stiffness, Damping, Gravity, !ListNodes[ArrayBones[0]].Name.Contains(Chest)));
             }
         
         
             Chains = ListFound.ToArray();
             Colliders = LoadColliders(ListNodes);
             Obstacles = new WorldCollider[Colliders.Length];
+            ArrayProxiesByBone = new WorldProxy[Shapes.Length][];
+            ArrayCanPush = new bool[Shapes.Length];
+            ArrayTouchableByBone = new int[Shapes.Length][][];
+            ArrayNear = new int[Colliders.Length];
+            foreach (Chain Strand in Chains)
+            {
+                foreach (int Bone in Strand.Bones)
+                {
+                    if (Bone < Shapes.Length && Shapes[Bone] != null)
+                    {
+                        ArrayProxiesByBone[Bone] = new WorldProxy[Shapes[Bone].Length];
+                        ArrayTouchableByBone[Bone] = new int[Shapes[Bone].Length][];
+                        for (int S = 0; S < Shapes[Bone].Length; S++)
+                        {
+                            ArrayTouchableByBone[Bone][S] = GetTouchable(Bone, Shapes[Bone][S]);
+                        }
+                    }
+                }
+            }
         }
 
         bool Step(ArmatureInstance Armature, Matrix4x4 WorldMatrix, float StepSeconds)
@@ -400,6 +431,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             IReadOnlyList<NodeInstance> ListNodes = Armature.LogicalNodes;
             PlaceObstacles(ListNodes, WorldMatrix);
+            PlaceProxies(ListNodes, WorldMatrix);
             bool Write = false;
             for (int C = 0; C < Chains.Length; C++)
             {
@@ -445,7 +477,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int B = 0; B < Strand.Bones.Length; B++)
                 {
                     Vector3 Offset = Strand.WorldPose[B] - Strand.Current[B];
-                    Vector3 Accel = new Vector3(0f, -Strand.Gravity, 0f) + Offset * Strand.Stiffness - AirSpeed * AirDrag;
+                    Vector3 Accel = new Vector3(0f, -Strand.Gravity, 0f) + Offset * Strand.Stiffness;
+                    if (Strand.FeelsAir)
+                    {
+                        Accel -= AirSpeed * AirDrag;
+                    }
+
                     Vector3 Next = Strand.Current[B] + (Strand.Current[B] - Strand.Previous[B]) * Strand.Damping + Accel * StepScale;
                     Strand.Previous[B] = Strand.Current[B];
                     Strand.Current[B] = Next;
@@ -463,7 +500,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                     for (int B = 0; B < Strand.Bones.Length; B++)
                     {
-                        PushOut(ref Strand.Current[B], Strand.WorldPose[B], Strand.Bones[B], ListNodes, WorldMatrix);
+                        PushOut(ref Strand.Current[B], Strand.WorldPose[B], Strand.Bones[B]);
                     }
                 }
 
@@ -523,10 +560,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                string Name = ListNodes[P].Name;
-                if (!string.IsNullOrEmpty(Name))
+                NodeInstance Bone = ListNodes[P];
+                if (!string.IsNullOrEmpty(Bone.Name))
                 {
-                    Armature.SetLocalMatrix(Name, ListNodes[P].LocalMatrix);
+                    Bone.LocalMatrix = Bone.LocalMatrix;
                 }
 
                 Posed[P] = true;
@@ -553,10 +590,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Quaternion Swing = FromTo(Strand.ModelPose[B] - PreviousModel, SimModel - PreviousSim);
                 Quaternion Turned = Quaternion.Normalize(Swing * Rotation);
                 Matrix4x4 PosedMatrix = Matrix4x4.CreateScale(Scale) * Matrix4x4.CreateFromQuaternion(Turned) * Matrix4x4.CreateTranslation(SimModel);
-                string Name = Nodes[Node].Name;
-                if (!string.IsNullOrEmpty(Name))
+                if (!string.IsNullOrEmpty(Nodes[Node].Name))
                 {
-                    Armature.SetModelMatrix(Name, PosedMatrix);
+                    Nodes[Node].ModelMatrix = PosedMatrix;
                     Posed[Node] = true;
                     ArrayMovedModel[Node] = PosedMatrix;
                     ArrayMoved[Node] = true;
@@ -717,8 +753,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         Collider[] LoadColliders(IReadOnlyList<NodeInstance> Nodes)
         {
-            string Json = ReadColliderJson();
-            if (string.IsNullOrEmpty(Json))
+            string Json = BodyColliderText.Load(SourcePath);
+            if (Json.Length == 0)
             {
                 return Array.Empty<Collider>();
             }
@@ -844,64 +880,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListFound.ToArray();
         }
 
-        string ReadColliderJson()
-        {
-            if (string.IsNullOrEmpty(SourcePath))
-            {
-                return null;
-            }
-
-            if (!File.Exists(SourcePath))
-            {
-                return null;
-            }
-
-            try
-            {
-                ModelRoot Root = ModelRoot.Load(SourcePath);
-                foreach (Node ModelNode in Root.LogicalNodes)
-                {
-                    string Found = ColliderText(ModelNode.Extras);
-                    if (!string.IsNullOrEmpty(Found))
-                    {
-                        return Found;
-                    }
-                }
-            }
-            catch (IOException)
-            {
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
-            catch (JsonException)
-            {
-            }
-            catch (InvalidOperationException)
-            {
-            }
-            catch (ArgumentException)
-            {
-            }
-
-            return null;
-        }
-
-        static string ColliderText(JsonNode Extras)
-        {
-            if (Extras is not JsonObject Object || !Object.TryGetPropertyValue("mmd_colliders", out JsonNode Value) || Value == null)
-            {
-                return null;
-            }
-
-            if (Value is JsonValue Text && Text.TryGetValue(out string Raw))
-            {
-                return Raw;
-            }
-
-            return Value.ToJsonString();
-        }
-
         void PlaceObstacles(IReadOnlyList<NodeInstance> Nodes, Matrix4x4 WorldMatrix)
         {
             for (int C = 0; C < Colliders.Length; C++)
@@ -937,6 +915,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     float Half = Shape.HalfLength * Scale;
                     Placed.A = Center - Axis * Half;
                     Placed.B = Center + Axis * Half;
+                    Placed.Middle = Center;
+                    Placed.Reach = Half + Placed.Radius;
                 }
                 else if (Shape.Kind == 2)
                 {
@@ -944,10 +924,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Placed.ToWorld = Rigid * Bone * WorldMatrix;
                     Placed.Valid = Matrix4x4.Invert(Placed.ToWorld, out Placed.Inverse);
                     Placed.Half = Shape.Half;
+                    MeasureBox(ref Placed);
                 }
                 else
                 {
                     Placed.A = Center;
+                    Placed.Middle = Center;
+                    Placed.Reach = Placed.Radius;
                 }
         
         
@@ -955,62 +938,101 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        void PushOut(ref Vector3 Point, Vector3 Pose, int Bone, IReadOnlyList<NodeInstance> Nodes, Matrix4x4 WorldMatrix)
+        // What the bones hang with, as this step finds it: the clip does not move them again before the step ends.
+        void PlaceProxies(IReadOnlyList<NodeInstance> Nodes, Matrix4x4 WorldMatrix)
         {
-            if (Bone < 0 || Bone >= Shapes.Length || Shapes[Bone] == null)
+            Quaternion WorldRotation;
+            bool HasWorldRotation = Matrix4x4.Decompose(WorldMatrix, out _, out WorldRotation, out _);
+            float WorldScale = ScaleOf(WorldMatrix);
+            for (int B = 0; B < ArrayProxiesByBone.Length; B++)
+            {
+                WorldProxy[] ArrayPlaced = ArrayProxiesByBone[B];
+                if (ArrayPlaced == null)
+                {
+                    continue;
+                }
+
+                Matrix4x4 BoneMatrix = Nodes[B].ModelMatrix;
+                Quaternion BoneRotation;
+                ArrayCanPush[B] = Matrix4x4.Decompose(BoneMatrix, out _, out BoneRotation, out _) && HasWorldRotation;
+                if (!ArrayCanPush[B])
+                {
+                    continue;
+                }
+
+                float Scale = ScaleOf(BoneMatrix) * WorldScale;
+                for (int P = 0; P < ArrayPlaced.Length; P++)
+                {
+                    ArrayPlaced[P] = PlaceProxy(Shapes[B][P], BoneMatrix, WorldMatrix, WorldRotation * BoneRotation, Scale);
+                }
+            }
+        }
+
+        static WorldProxy PlaceProxy(Collider Shape, Matrix4x4 BoneMatrix, Matrix4x4 WorldMatrix, Quaternion Rotation, float Scale)
+        {
+            WorldProxy Placed = new WorldProxy();
+            Placed.Kind = Shape.Kind;
+            Placed.Group = Shape.Group;
+            Placed.Mask = Shape.Mask;
+            Placed.ProjectInside = Shape.ProjectInside;
+            Placed.Offset = Vector3.TransformNormal(Vector3.TransformNormal(Shape.Center, BoneMatrix), WorldMatrix);
+            Placed.Orient = Quaternion.Normalize(Rotation * Shape.Rotation);
+            Placed.Half = Shape.Half * Scale;
+            Placed.Radius = Shape.Radius * Scale;
+            Placed.Axis = Vector3.TransformNormal(Vector3.TransformNormal(Shape.Axis, BoneMatrix), WorldMatrix);
+            if (Placed.Axis.LengthSquared() > 0.00000001f)
+            {
+                Placed.Axis = Vector3.Normalize(Placed.Axis);
+            }
+
+            Placed.Farthest = Placed.Radius;
+            if (Placed.Kind == 1)
+            {
+                Placed.ReachAlong = Shape.HalfLength * Scale;
+                Placed.Farthest = Placed.Radius + Placed.ReachAlong;
+            }
+            else if (Placed.Kind == 2)
+            {
+                Placed.Farthest = Placed.Half.Length();
+            }
+
+            return Placed;
+        }
+
+        void PushOut(ref Vector3 Point, Vector3 Pose, int Bone)
+        {
+            if (Bone < 0 || Bone >= ArrayProxiesByBone.Length || ArrayProxiesByBone[Bone] == null || !ArrayCanPush[Bone])
             {
                 return;
             }
 
-            Matrix4x4 BoneMatrix = Nodes[Bone].ModelMatrix;
-            if (!Matrix4x4.Decompose(BoneMatrix, out _, out Quaternion BoneRotation, out _) || !Matrix4x4.Decompose(WorldMatrix, out _, out Quaternion WorldRotation, out _))
-            {
-                return;
-            }
-
-            float Scale = ScaleOf(BoneMatrix) * ScaleOf(WorldMatrix);
-            Collider[] ArrayOwned = Shapes[Bone];
+            WorldProxy[] ArrayOwned = ArrayProxiesByBone[Bone];
             for (int O = 0; O < ArrayOwned.Length; O++)
             {
-                Collider Proxy = ArrayOwned[O];
-                Vector3 Offset = Vector3.TransformNormal(Vector3.TransformNormal(Proxy.Center, BoneMatrix), WorldMatrix);
-                Vector3 Sim = Point + Offset;
-                Vector3 PoseCenter = Pose + Offset;
-                Quaternion Orient = Quaternion.Normalize(WorldRotation * BoneRotation * Proxy.Rotation);
-                Vector3 Half = Proxy.Half * Scale;
-                float Radius = Proxy.Radius * Scale;
-                float ReachAlong;
-                if (Proxy.Kind == 1)
-                {
-                    ReachAlong = Proxy.HalfLength * Scale;
-                }
-                else
-                {
-                    ReachAlong = 0f;
-                }
-                Vector3 Axis = Vector3.TransformNormal(Vector3.TransformNormal(Proxy.Axis, BoneMatrix), WorldMatrix);
-                if (Axis.LengthSquared() > 0.00000001f)
-                {
-                    Axis = Vector3.Normalize(Axis);
-                }
-
+                WorldProxy Proxy = ArrayOwned[O];
+                int[] ArrayTouchable = ArrayTouchableByBone[Bone][O];
+                Vector3 Sim = Point + Proxy.Offset;
+                Vector3 PoseCenter = Pose + Proxy.Offset;
                 int ProjectionPasses = 1;
                 if (Proxy.ProjectInside)
                 {
                     ProjectionPasses = 32;
                 }
+                Vector3 GatheredAt = Sim;
+                int NearCount = GatherNear(ArrayTouchable, Sim, Proxy.Farthest);
+                Vector3 PreviousPoint = Point;
+                Vector3 PreviousSim = Sim;
                 for (int P = 0; P < ProjectionPasses; P++)
                 {
                     bool Moved = false;
-                    for (int I = 0; I < Obstacles.Length; I++)
+                    for (int I = 0; I < NearCount; I++)
                     {
-                        // Most colliders have nothing to do with this one, so they are left out before they are copied.
-                        if (Obstacles[I].Bone == Bone || !Hits(Proxy.Group, Proxy.Mask, Obstacles[I].Group, Obstacles[I].Mask))
+                        int Near = ArrayNear[I];
+                        if (!MayTouch(Sim, Proxy.Farthest, Obstacles[Near]))
                         {
                             continue;
                         }
-                        WorldCollider Obstacle = Obstacles[I];
-                        Vector3 Delta = Separate(Sim, PoseCenter, Proxy.Kind, Orient, Half, Radius, ReachAlong, Axis, Obstacle, Proxy.ProjectInside);
+                        Vector3 Delta = Separate(Sim, PoseCenter, Proxy, Obstacles[Near], Proxy.ProjectInside);
                         if (Delta.LengthSquared() <= 0.00000001f)
                         {
                             continue;
@@ -1018,10 +1040,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Sim += Delta;
                         Point += Delta;
                         Moved = true;
+                        if (Vector3.DistanceSquared(Sim, GatheredAt) > NearRoom * NearRoom)
+                        {
+                            // Others may be near now. Those after this one are still to come.
+                            GatheredAt = Sim;
+                            NearCount = GatherNear(ArrayTouchable, Sim, Proxy.Farthest);
+                            I = 0;
+                            while (I < NearCount && ArrayNear[I] <= Near)
+                            {
+                                I++;
+                            }
+
+                            I--;
+                        }
                     }
                     foreach (WorldCollider Obstacle in ListFurnitureObstacles)
                     {
-                        Vector3 Delta = SeparateBox(Sim, PoseCenter, Proxy.Kind, Orient, Half, Radius, ReachAlong, Axis, Obstacle, true);
+                        Vector3 Delta = Vector3.Zero;
+                        if (MayTouch(Sim, Proxy.Farthest, Obstacle))
+                        {
+                            Delta = SeparateBox(Sim, PoseCenter, Proxy, Obstacle, true);
+                        }
+
                         if (Delta.LengthSquared() > .00000001f)
                         {
                             Sim += Delta;
@@ -1029,6 +1069,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             Moved = true;
                             FurnitureContactCount++;
                         }
+                    }
+                    if (Point == PreviousPoint && Sim == PreviousSim)
+                    {
+                        // Stuck between shapes that push it back and forth: every other pass would end here too.
+                        break;
+                    }
+
+                    PreviousPoint = Point;
+                    PreviousSim = Sim;
+                    if (Moved && Vector3.DistanceSquared(Sim, GatheredAt) > NearRoom * NearRoom)
+                    {
+                        GatheredAt = Sim;
+                        NearCount = GatherNear(ArrayTouchable, Sim, Proxy.Farthest);
                     }
                     if (!Moved)
                     {
@@ -1038,6 +1091,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        int[] GetTouchable(int Bone, in Collider Shape)
+        {
+            List<int> ListTouchable = new List<int>();
+            for (int C = 0; C < Colliders.Length; C++)
+            {
+                if (Colliders[C].Bone != Bone && Hits(Shape.Group, Shape.Mask, Colliders[C].Group, Colliders[C].Mask))
+                {
+                    ListTouchable.Add(C);
+                }
+            }
+
+            return ListTouchable.ToArray();
+        }
+
+        // Fills ArrayNear with the colliders a shape can touch until it is pushed farther than NearRoom, in their order, and gives their number.
+        int GatherNear(int[] ArrayTouchable, Vector3 Sim, float Farthest)
+        {
+            int Count = 0;
+            for (int T = 0; T < ArrayTouchable.Length; T++)
+            {
+                if (MayTouch(Sim, Farthest, Obstacles[ArrayTouchable[T]], NearRoom))
+                {
+                    ArrayNear[Count] = ArrayTouchable[T];
+                    Count++;
+                }
+            }
+
+            return Count;
+        }
+
         static bool Hits(byte ProxyGroup, ushort ProxyMask, byte ObstacleGroup, ushort ObstacleMask)
         {
             int ProxyBit = 1 << (ProxyGroup & 15);
@@ -1045,11 +1128,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return (ProxyMask & ObstacleBit) == 0 && (ObstacleMask & ProxyBit) == 0;
         }
 
-        static Vector3 Separate(Vector3 Sim, Vector3 PoseCenter, byte Kind, Quaternion Orient, Vector3 Half, float Radius, float ReachAlong, Vector3 Axis, WorldCollider Obstacle, bool ProjectInside)
+        static Vector3 Separate(Vector3 Sim, Vector3 PoseCenter, in WorldProxy Proxy, in WorldCollider Obstacle, bool ProjectInside)
         {
             if (Obstacle.Kind == 2)
             {
-                return SeparateBox(Sim, PoseCenter, Kind, Orient, Half, Radius, ReachAlong, Axis, Obstacle, ProjectInside);
+                return SeparateBox(Sim, PoseCenter, Proxy, Obstacle, ProjectInside);
             }
             Vector3 Closest;
             if (Obstacle.Kind == 1)
@@ -1089,7 +1172,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Direction = Vector3.Normalize(Direction);
             }
 
-            float Reach = Obstacle.Radius + Support(Kind, Orient, Half, Radius, ReachAlong, Axis, Direction);
+            float Reach = Obstacle.Radius + Support(Proxy, Direction);
             if (DistSq >= Reach * Reach)
             {
                 return Vector3.Zero;
@@ -1113,8 +1196,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Direction * (Reach - Dist);
         }
 
-        static Vector3 SeparateBox(Vector3 Sim, Vector3 PoseCenter, byte Kind, Quaternion Orient, Vector3 Half, float Radius, float ReachAlong, Vector3 Axis, WorldCollider Obstacle,
-            bool ProjectInside)
+        static Vector3 SeparateBox(Vector3 Sim, Vector3 PoseCenter, in WorldProxy Proxy, in WorldCollider Obstacle, bool ProjectInside)
         {
             if (!Obstacle.Valid)
             {
@@ -1126,11 +1208,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return Vector3.Zero;
             }
-            Vector3 X = Vector3.TransformNormal(Vector3.UnitX, Obstacle.ToWorld);
-            Vector3 Y = Vector3.TransformNormal(Vector3.UnitY, Obstacle.ToWorld);
-            Vector3 Z = Vector3.TransformNormal(Vector3.UnitZ, Obstacle.ToWorld);
-            Vector3 Padding = new Vector3(Support(Kind, Orient, Half, Radius, ReachAlong, Axis, Vector3.Normalize(X)) / X.Length(), Support(Kind, Orient, Half, Radius, ReachAlong, Axis, Vector3.Normalize(Y)) / Y.Length(), Support(Kind, Orient, Half, Radius, ReachAlong, Axis,
-                Vector3.Normalize(Z)) / Z.Length());
+            Vector3 Padding;
+            Padding.X = Support(Proxy, Obstacle.AxisX) / Obstacle.AxisLength.X;
+            Padding.Y = Support(Proxy, Obstacle.AxisY) / Obstacle.AxisLength.Y;
+            Padding.Z = Support(Proxy, Obstacle.AxisZ) / Obstacle.AxisLength.Z;
             Vector3 Depth = Obstacle.Half + Padding - Vector3.Abs(Local);
             if (Depth.X <= 0f || Depth.Y <= 0f || Depth.Z <= 0f)
             {
@@ -1155,20 +1236,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Vector3.TransformNormal(Push, Obstacle.ToWorld);
         }
 
-        static float Support(byte Kind, Quaternion Orient, Vector3 Half, float Radius, float ReachAlong, Vector3 Axis, Vector3 Direction)
+        static float Support(in WorldProxy Proxy, Vector3 Direction)
         {
-            if (Kind == 2)
+            if (Proxy.Kind == 2)
             {
-                Vector3 Local = Vector3.Transform(Direction, Quaternion.Conjugate(Orient));
-                return Half.X * MathF.Abs(Local.X) + Half.Y * MathF.Abs(Local.Y) + Half.Z * MathF.Abs(Local.Z);
+                Vector3 Local = Vector3.Transform(Direction, Quaternion.Conjugate(Proxy.Orient));
+                return Proxy.Half.X * MathF.Abs(Local.X) + Proxy.Half.Y * MathF.Abs(Local.Y) + Proxy.Half.Z * MathF.Abs(Local.Z);
             }
 
-            if (Kind == 1)
+            if (Proxy.Kind == 1)
             {
-                return Radius + ReachAlong * MathF.Abs(Vector3.Dot(Axis, Direction));
+                return Proxy.Radius + Proxy.ReachAlong * MathF.Abs(Vector3.Dot(Proxy.Axis, Direction));
             }
 
-            return Radius;
+            return Proxy.Radius;
+        }
+
+        // What a box keeps until it is placed again: its middle, the way and the size of its axes, and how far its corners are at most.
+        static void MeasureBox(ref WorldCollider Box)
+        {
+            Vector3 X = Vector3.TransformNormal(Vector3.UnitX, Box.ToWorld);
+            Vector3 Y = Vector3.TransformNormal(Vector3.UnitY, Box.ToWorld);
+            Vector3 Z = Vector3.TransformNormal(Vector3.UnitZ, Box.ToWorld);
+            Box.AxisX = Vector3.Normalize(X);
+            Box.AxisY = Vector3.Normalize(Y);
+            Box.AxisZ = Vector3.Normalize(Z);
+            Box.AxisLength = new Vector3(X.Length(), Y.Length(), Z.Length());
+            Box.Middle = Box.ToWorld.Translation;
+            Box.Reach = Vector3.Dot(Vector3.Abs(Box.Half), Box.AxisLength);
+        }
+
+        // False when the two are too far apart to touch, whichever way they are turned.
+        static bool MayTouch(Vector3 Sim, float Farthest, in WorldCollider Obstacle)
+        {
+            return MayTouch(Sim, Farthest, Obstacle, 0f);
+        }
+
+        // The same for a shape that may still be pushed as far as Drift.
+        static bool MayTouch(Vector3 Sim, float Farthest, in WorldCollider Obstacle, float Drift)
+        {
+            float Room = Farthest;
+            if (Obstacle.Kind == 2)
+            {
+                // A box grows by the shape on each of its three axes.
+                Room = Farthest * 3f;
+            }
+
+            // A little more than that, for the exact test to have the last word on what is close.
+            float Reach = (Obstacle.Reach + Room) * 1.01f + 0.01f + Drift * 1.01f;
+            return Vector3.DistanceSquared(Sim, Obstacle.Middle) <= Reach * Reach;
         }
 
         static Vector3 ClosestOnSegment(Vector3 Point, Vector3 A, Vector3 B)
@@ -1316,6 +1432,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public Matrix4x4 ToWorld;
             public Matrix4x4 Inverse;
             public bool Valid;
+            // Nothing of it is farther from its middle.
+            public Vector3 Middle;
+            public float Reach;
+            // Of a box alone.
+            public Vector3 AxisX;
+            public Vector3 AxisY;
+            public Vector3 AxisZ;
+            public Vector3 AxisLength;
+        }
+
+        // A shape of the cloth in the world, but for the place of its bone, which moves within a step.
+        struct WorldProxy
+        {
+            public byte Kind;
+            public byte Group;
+            public ushort Mask;
+            public bool ProjectInside;
+            public Vector3 Offset;
+            public Quaternion Orient;
+            public Vector3 Half;
+            public float Radius;
+            public float ReachAlong;
+            public Vector3 Axis;
+            // Nothing of it is farther from its middle.
+            public float Farthest;
         }
 
         sealed class Chain
@@ -1325,6 +1466,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public readonly float Stiffness;
             public readonly float Damping;
             public readonly float Gravity;
+            // Hair and clothes do, flesh does not.
+            public readonly bool FeelsAir;
             public readonly Vector3[] ModelPose;
             public readonly Vector3[] WorldPose;
             public readonly Vector3[] Current;
@@ -1334,13 +1477,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public bool Ready;
             public bool Live;
 
-            public Chain(int Parent, int[] Bones, float Stiffness, float Damping, float Gravity)
+            public Chain(int Parent, int[] Bones, float Stiffness, float Damping, float Gravity, bool FeelsAir)
             {
                 this.Parent = Parent;
                 this.Bones = Bones;
                 this.Stiffness = Stiffness;
                 this.Damping = Damping;
                 this.Gravity = Gravity;
+                this.FeelsAir = FeelsAir;
                 ModelPose = new Vector3[Bones.Length];
                 WorldPose = new Vector3[Bones.Length];
                 Current = new Vector3[Bones.Length];

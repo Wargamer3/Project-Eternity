@@ -1,26 +1,56 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics.PackedVector;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // What a lighting file holds once read: one traced light volume, as the bakers produce it.
+    // What a lighting file was baked for: the fingerprint of the content, 0 without a file, and the trace level, 0 for the fast bake.
+    public class LightingHeader
+    {
+        public readonly ulong Fingerprint;
+        public readonly int Level;
+
+        public LightingHeader(ulong Fingerprint, int Level)
+        {
+            this.Fingerprint = Fingerprint;
+            this.Level = Level;
+        }
+    }
+
+    /// <summary>
+    /// One baked light volume, in eight bits a value. The lamps and the sun's bounce hold the square root of their share of the brightest value of the
+    /// volume, as the eye tells the dark shades apart better than the bright ones.
+    /// </summary>
     public class LightingVolumeData
     {
+        // What a direction of zero length takes in a byte, and how far from it a full one goes.
+        private const float AimCenter = 128f;
+        private const float AimReach = 127f;
+
         public readonly int Level;
         public readonly Vector3 Origin;
         public readonly float Step;
         public readonly int SizeX;
         public readonly int SizeY;
         public readonly int SizeZ;
-        public readonly HalfVector4[] ArrayLight;
-        public readonly HalfVector4[] ArrayAim;
-        // Null when the volume holds no sun bounce, as underground.
-        public readonly HalfVector4[] ArraySun;
+        // The brightest lamp light and the brightest bounce of the sun, which a full byte stands for. SunScale is 0 without a sun bounce, as in a fast bake.
+        public readonly float LightScale;
+        public readonly float SunScale;
+        // Rgb holds the light of the lamps, alpha the share of open sky.
+        public readonly Color[] ArrayLight;
+        // The color the light of the sky and of the sun takes on the walls, at the brightness of white. A usual one in a fast bake, which sees none come back.
+        public readonly Vector3 WallTint;
+        // Rgb holds the mean direction toward the lamps, the shorter the more they stand around, and alpha the share of the sky's light that comes back from
+        // the walls.
+        public readonly Color[] ArrayAim;
+        // The sun's bounce at each of BakedSun's hours. Null without one.
+        public readonly Color[] ArraySun;
 
-        public LightingVolumeData(int Level, Vector3 Origin, float Step, int SizeX, int SizeY, int SizeZ, HalfVector4[] ArrayLight, HalfVector4[] ArrayAim, HalfVector4[] ArraySun)
+        public LightingVolumeData(int Level, Vector3 Origin, float Step, int SizeX, int SizeY, int SizeZ, float LightScale, float SunScale, Vector3 WallTint,
+            Color[] ArrayLight, Color[] ArrayAim, Color[] ArraySun)
         {
             this.Level = Level;
             this.Origin = Origin;
@@ -28,16 +58,96 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.SizeX = SizeX;
             this.SizeY = SizeY;
             this.SizeZ = SizeZ;
+            this.LightScale = LightScale;
+            this.SunScale = SunScale;
+            this.WallTint = WallTint;
             this.ArrayLight = ArrayLight;
             this.ArrayAim = ArrayAim;
             this.ArraySun = ArraySun;
         }
+
+        // From what a bake gathered: the light with the open sky, the directions toward the lamps weighted by their strength with the sum of the strengths,
+        // and in a traced bake the sun's bounce and the share of the sky's light that comes back, null in a fast one. The arrays may be longer than the volume.
+        public LightingVolumeData(int Level, Vector3 Origin, float Step, int SizeX, int SizeY, int SizeZ, Vector4[] ArrayGatheredLight, Vector4[] ArrayGatheredAim,
+            Vector4[] ArrayGatheredSun, float[] ArrayGatheredSkyReturned, Vector3 WallTint)
+        {
+            this.WallTint = WallTint;
+            this.Level = Level;
+            this.Origin = Origin;
+            this.Step = Step;
+            this.SizeX = SizeX;
+            this.SizeY = SizeY;
+            this.SizeZ = SizeZ;
+            int VoxelCount = SizeX * SizeY * SizeZ;
+            for (int V = 0; V < VoxelCount; V++)
+            {
+                Vector4 Gathered = ArrayGatheredLight[V];
+                LightScale = Math.Max(LightScale, Math.Max(Gathered.X, Math.Max(Gathered.Y, Gathered.Z)));
+            }
+
+            ArrayLight = new Color[VoxelCount];
+            ArrayAim = new Color[VoxelCount];
+            for (int V = 0; V < VoxelCount; V++)
+            {
+                Vector4 Gathered = ArrayGatheredLight[V];
+                ArrayLight[V] = new Color(GetRootByte(Gathered.X, LightScale), GetRootByte(Gathered.Y, LightScale), GetRootByte(Gathered.Z, LightScale), GetByte(Gathered.W * byte.MaxValue));
+                Vector4 Aim = ArrayGatheredAim[V] / Math.Max(ArrayGatheredAim[V].W, 0.0001f);
+                // A fast bake only sees the sky itself: what else lights the inside comes back from the walls.
+                float SkyReturned = 1f;
+                if (ArrayGatheredSkyReturned != null)
+                {
+                    SkyReturned = ArrayGatheredSkyReturned[V];
+                }
+
+                ArrayAim[V] = new Color(GetByte(Aim.X * AimReach + AimCenter), GetByte(Aim.Y * AimReach + AimCenter), GetByte(Aim.Z * AimReach + AimCenter), GetByte(SkyReturned * byte.MaxValue));
+            }
+
+            if (ArrayGatheredSun == null)
+            {
+                return;
+            }
+
+            for (int V = 0; V < VoxelCount; V++)
+            {
+                Vector4 Bounce = ArrayGatheredSun[V];
+                SunScale = Math.Max(SunScale, Math.Max(Math.Max(Bounce.X, Bounce.Y), Math.Max(Bounce.Z, Bounce.W)));
+            }
+
+            if (SunScale <= 0f)
+            {
+                return;
+            }
+
+            ArraySun = new Color[VoxelCount];
+            for (int V = 0; V < VoxelCount; V++)
+            {
+                Vector4 Bounce = ArrayGatheredSun[V];
+                ArraySun[V] = new Color(GetRootByte(Bounce.X, SunScale), GetRootByte(Bounce.Y, SunScale), GetRootByte(Bounce.Z, SunScale), GetRootByte(Bounce.W, SunScale));
+            }
+        }
+
+        // The light of the lamps in a voxel, with the share of open sky in w.
+        public Vector4 GetLight(int Voxel)
+        {
+            Vector4 Root = ArrayLight[Voxel].ToVector4();
+            return new Vector4(Root.X * Root.X * LightScale, Root.Y * Root.Y * LightScale, Root.Z * Root.Z * LightScale, Root.W);
+        }
+
+        private static byte GetRootByte(float Value, float Scale)
+        {
+            return GetByte(MathF.Sqrt(Value / Math.Max(Scale, 0.0001f)) * byte.MaxValue);
+        }
+
+        private static byte GetByte(float Value)
+        {
+            return Convert.ToByte(MathHelper.Clamp(Value, 0f, byte.MaxValue));
+        }
     }
 
-    // Traced light volumes saved in the world slot's Lighting folder, one standard DDS file each: a 3D texture of half floats where the
-    // light, aim, and sun volumes follow one another along the depth. The DDS header's reserved words carry what the game needs to trust
-    // the file: a tag, the layout version, the trace level, the content fingerprint, the volume's origin and voxel size, and whether a sun
-    // volume follows. A file whose fingerprint no longer matches the content is stale and ignored.
+    // Baked light volumes saved in the world slot's Lighting folder, one standard DDS file each, zipped as a standard gzip file: a 3D texture of four
+    // bytes a texel where the light, the aim, and in a traced bake the sun volume follow one another along the depth. The DDS header's reserved words carry what the game needs to
+    // trust the file: a tag, the layout version, the trace level, the content fingerprint, the volume's origin and voxel size, and the brightest lamp light
+    // and sun bounce. A file whose fingerprint no longer matches the content is stale and ignored.
     // A Max bake adds two 2D DDS files. The lightmap file holds the light atlas, then the sun atlas, then the tint atlas below them,
     // in half floats. The charts file holds, in rows of LightmapTextures.ChartWidth full floats, the first triangle of each lightmapped
     // piece in the order the bake was given them, in x, then the chart of every triangle. Their reserved words hold the tag, the Max
@@ -47,14 +157,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class LightingFile
     {
         const uint Tag = 0x424C4550;
-        const uint Version = 1;
+        // 3 since the light that comes back from the walls has their color.
+        const uint Version = 4;
+        // The color of the walls shares a word with the trace level: the level takes the low byte, and red, green and blue one byte each above it.
+        const uint ByteMask = 0xFFu;
+        // The brightest a color of the walls gets, which its full byte stands for.
+        const float TintScale = 4f;
         // The Max files' own version: 2 since they hold the tint atlas.
         const uint MaxVersion = 2;
         const int Texel = 8;
+        const int VolumeTexel = 4;
+        const int BufferLength = 65536;
         const int ChartTexel = 16;
-        // DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R32G32B32A32_FLOAT, D3D10_RESOURCE_DIMENSION_TEXTURE2D and TEXTURE3D.
+        // DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R32G32B32A32_FLOAT, DXGI_FORMAT_R8G8B8A8_UNORM, D3D10_RESOURCE_DIMENSION_TEXTURE2D and TEXTURE3D.
         const uint HalfFloatFormat = 10;
         const uint FloatFormat = 2;
+        const uint ByteFormat = 28;
         const uint FlatDimension = 3;
         const uint VolumeDimension = 4;
         // DDS header flags: caps, height, width, pitch, and pixel format; depth for a volume.
@@ -63,22 +181,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static string StructurePath(WorldSlot Slot, Structure House)
         {
-            return Path.Combine(Slot.LightingFolder, "Structure " + House.Id + ".dds");
+            return Path.Combine(Slot.LightingFolder, "Structure " + House.Id + ".dds.gz");
         }
 
         public static string LightmapPath(WorldSlot Slot, Structure House)
         {
-            return Path.Combine(Slot.LightingFolder, "Structure " + House.Id + " Lightmap.dds");
+            return Path.Combine(Slot.LightingFolder, "Structure " + House.Id + " Lightmap.dds.gz");
         }
 
         public static string ChartsPath(WorldSlot Slot, Structure House)
         {
-            return Path.Combine(Slot.LightingFolder, "Structure " + House.Id + " Charts.dds");
+            return Path.Combine(Slot.LightingFolder, "Structure " + House.Id + " Charts.dds.gz");
         }
 
         public static string GroundPath(WorldSlot Slot, MapInfo Chunk)
         {
-            return Path.Combine(Slot.LightingFolder, "Ground " + Chunk.ChunkX + " " + Chunk.ChunkZ + ".dds");
+            return Path.Combine(Slot.LightingFolder, "Ground " + Chunk.ChunkX + " " + Chunk.ChunkZ + ".dds.gz");
         }
 
         // Everything the bake reads from a structure: its pieces, their models, places, sizes, and the furniture that may be a lamp, with
@@ -207,28 +325,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void Write(string PathName, ulong Fingerprint, LightingVolumeData Volume)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(PathName));
-            int VolumeCount = 2;
-            if (Volume.ArraySun != null)
+            using (BinaryWriter Writer = CreateWriter(PathName))
             {
-                VolumeCount = 3;
-            }
-
-            using (BinaryWriter Writer = new BinaryWriter(File.Create(PathName)))
-            {
-                WriteHeaderStart(Writer, FlatFlags | DepthFlag, Volume.SizeX, Volume.SizeZ, Volume.SizeX * Texel, Volume.SizeY * VolumeCount);
+                WriteHeaderStart(Writer, FlatFlags | DepthFlag, Volume.SizeX, Volume.SizeZ, Volume.SizeX * VolumeTexel, Volume.SizeY * GetVolumeCount(Volume.SunScale));
                 Writer.Write(Tag);
                 Writer.Write(Version);
-                Writer.Write(Convert.ToUInt32(Volume.Level));
+                Writer.Write(Convert.ToUInt32(Volume.Level) | GetTintWord(Volume.WallTint));
                 Writer.Write(Convert.ToUInt32(Fingerprint & 0xFFFFFFFFUL));
                 Writer.Write(Convert.ToUInt32(Fingerprint >> 32));
                 Writer.Write(Volume.Origin.X);
                 Writer.Write(Volume.Origin.Y);
                 Writer.Write(Volume.Origin.Z);
                 Writer.Write(Volume.Step);
-                Writer.Write(Convert.ToUInt32(VolumeCount));
-                Writer.Write(0u);
+                Writer.Write(Volume.LightScale);
+                Writer.Write(Volume.SunScale);
                 // Caps: a texture with more than one surface, and a volume.
-                WriteHeaderEnd(Writer, 0x1000u | 0x8u, 0x200000u, HalfFloatFormat, VolumeDimension);
+                WriteHeaderEnd(Writer, 0x1000u | 0x8u, 0x200000u, ByteFormat, VolumeDimension);
                 WriteVolume(Writer, Volume.ArrayLight);
                 WriteVolume(Writer, Volume.ArrayAim);
                 if (Volume.ArraySun != null)
@@ -236,6 +348,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     WriteVolume(Writer, Volume.ArraySun);
                 }
             }
+        }
+
+        static uint GetTintWord(Vector3 WallTint)
+        {
+            Color Packed = new Color(WallTint / TintScale);
+            return Convert.ToUInt32(Packed.R) << 8 | Convert.ToUInt32(Packed.G) << 16 | Convert.ToUInt32(Packed.B) << 24;
+        }
+
+        static Vector3 GetWallTint(uint LevelWord)
+        {
+            float Red = Convert.ToSingle((LevelWord >> 8) & ByteMask);
+            float Green = Convert.ToSingle((LevelWord >> 16) & ByteMask);
+            float Blue = Convert.ToSingle((LevelWord >> 24) & ByteMask);
+            return new Vector3(Red, Green, Blue) * (TintScale / byte.MaxValue);
+        }
+
+        // The light, the aim, and the sun's bounce, which a fast bake does not have.
+        static int GetVolumeCount(float SunScale)
+        {
+            if (SunScale > 0f)
+            {
+                return 3;
+            }
+
+            return 2;
+        }
+
+        static BinaryWriter CreateWriter(string PathName)
+        {
+            return new BinaryWriter(new BufferedStream(new GZipStream(File.Create(PathName), CompressionLevel.Fastest), BufferLength));
+        }
+
+        static BinaryReader OpenReader(string PathName)
+        {
+            return new BinaryReader(new BufferedStream(new GZipStream(File.OpenRead(PathName), CompressionMode.Decompress), BufferLength));
         }
 
         // The magic number, the header's size and flags, the size, the pitch, the depth, and one mip level.
@@ -294,7 +441,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void WriteLightmap(string LightmapPathName, string ChartsPathName, ulong Fingerprint, BakedLightmap Lightmap)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(LightmapPathName));
-            using (BinaryWriter Writer = new BinaryWriter(File.Create(LightmapPathName)))
+            using (BinaryWriter Writer = CreateWriter(LightmapPathName))
             {
                 WriteHeaderStart(Writer, FlatFlags, Lightmap.Resolution, Lightmap.Resolution * 3, Lightmap.Resolution * Texel, 0);
                 WriteLightmapWords(Writer, Fingerprint, Lightmap);
@@ -307,7 +454,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int ChartWidth = LightmapTextures.ChartWidth;
             int PieceCount = Lightmap.ListTriangleStart.Count;
             int RowCount = Math.Max(1, (PieceCount + Lightmap.ArrayChart.Length + ChartWidth - 1) / ChartWidth);
-            using (BinaryWriter Writer = new BinaryWriter(File.Create(ChartsPathName)))
+            using (BinaryWriter Writer = CreateWriter(ChartsPathName))
             {
                 WriteHeaderStart(Writer, FlatFlags, ChartWidth, RowCount, ChartWidth * ChartTexel, 0);
                 WriteLightmapWords(Writer, Fingerprint, Lightmap);
@@ -332,7 +479,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void WriteGroundMap(string PathName, GroundMap Map)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(PathName));
-            using (BinaryWriter Writer = new BinaryWriter(File.Create(PathName)))
+            using (BinaryWriter Writer = CreateWriter(PathName))
             {
                 WriteHeaderStart(Writer, FlatFlags, Map.Resolution, Map.Resolution * 3, Map.Resolution * Texel, 0);
                 Writer.Write(Tag);
@@ -361,7 +508,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            using (BinaryReader Reader = new BinaryReader(File.OpenRead(PathName)))
+            using (BinaryReader Reader = OpenReader(PathName))
             {
                 // The magic number, the header's size and flags, the size, the pitch, the depth, and the mip count.
                 Reader.ReadBytes(32);
@@ -416,9 +563,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            using (BinaryReader LightmapReader = new BinaryReader(File.OpenRead(LightmapPathName)))
+            using (BinaryReader LightmapReader = OpenReader(LightmapPathName))
             {
-                using (BinaryReader ChartsReader = new BinaryReader(File.OpenRead(ChartsPathName)))
+                using (BinaryReader ChartsReader = OpenReader(ChartsPathName))
                 {
                     int Resolution;
                     int PieceCount;
@@ -505,30 +652,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        static void WriteVolume(BinaryWriter Writer, Color[] ArrayVoxel)
+        {
+            foreach (Color Voxel in ArrayVoxel)
+            {
+                Writer.Write(Voxel.PackedValue);
+            }
+        }
+
         // Null when the file is missing, from another layout, or traced from content that has changed since.
-        // The fingerprint a light volume file was traced for, from its header alone. 0 when there is no such file.
-        public static ulong ReadFingerprint(string PathName)
+        // What a light volume file was baked for, from its header alone.
+        public static LightingHeader ReadHeader(string PathName)
         {
             if (!File.Exists(PathName))
             {
-                return 0UL;
+                return new LightingHeader(0UL, 0);
             }
 
-            using (BinaryReader Reader = new BinaryReader(File.OpenRead(PathName)))
+            using (BinaryReader Reader = OpenReader(PathName))
             {
                 // The magic number, then the seven header words before the reserved ones.
                 Reader.ReadBytes(32);
                 uint FileTag = Reader.ReadUInt32();
                 uint FileVersion = Reader.ReadUInt32();
-                Reader.ReadUInt32();
+                int Level = Convert.ToInt32(Reader.ReadUInt32() & ByteMask);
                 ulong FileFingerprint = Reader.ReadUInt32();
                 FileFingerprint |= Convert.ToUInt64(Reader.ReadUInt32()) << 32;
                 if (FileTag != Tag || FileVersion != Version)
                 {
-                    return 0UL;
+                    return new LightingHeader(0UL, 0);
                 }
 
-                return FileFingerprint;
+                return new LightingHeader(FileFingerprint, Level);
             }
         }
 
@@ -539,7 +694,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            using (BinaryReader Reader = new BinaryReader(File.OpenRead(PathName)))
+            using (BinaryReader Reader = OpenReader(PathName))
             {
                 Reader.ReadUInt32();
                 Reader.ReadUInt32();
@@ -551,7 +706,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Reader.ReadUInt32();
                 uint FileTag = Reader.ReadUInt32();
                 uint FileVersion = Reader.ReadUInt32();
-                int Level = Convert.ToInt32(Reader.ReadUInt32());
+                uint LevelWord = Reader.ReadUInt32();
+                int Level = Convert.ToInt32(LevelWord & ByteMask);
                 ulong FileFingerprint = Reader.ReadUInt32();
                 FileFingerprint |= Convert.ToUInt64(Reader.ReadUInt32()) << 32;
                 if (FileTag != Tag || FileVersion != Version || FileFingerprint != Fingerprint)
@@ -561,29 +717,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Vector3 Origin = new Vector3(Reader.ReadSingle(), Reader.ReadSingle(), Reader.ReadSingle());
                 float Step = Reader.ReadSingle();
-                int VolumeCount = Convert.ToInt32(Reader.ReadUInt32());
-                // The rest of the reserved words, the pixel format, the caps, and the DX10 header.
-                Reader.ReadBytes(4 + 32 + 20 + 20);
-                int SizeY = Depth / VolumeCount;
+                float LightScale = Reader.ReadSingle();
+                float SunScale = Reader.ReadSingle();
+                // The pixel format, the caps, and the DX10 header.
+                Reader.ReadBytes(32 + 20 + 20);
+                int SizeY = Depth / GetVolumeCount(SunScale);
                 int VoxelCount = SizeX * SizeY * SizeZ;
-                HalfVector4[] ArrayLight = ReadVolume(Reader, VoxelCount);
-                HalfVector4[] ArrayAim = ReadVolume(Reader, VoxelCount);
-                HalfVector4[] ArraySun = null;
-                if (VolumeCount > 2)
+                Color[] ArrayLight = ReadVolume(Reader, VoxelCount);
+                Color[] ArrayAim = ReadVolume(Reader, VoxelCount);
+                Color[] ArraySun = null;
+                if (SunScale > 0f)
                 {
                     ArraySun = ReadVolume(Reader, VoxelCount);
                 }
 
-                return new LightingVolumeData(Level, Origin, Step, SizeX, SizeY, SizeZ, ArrayLight, ArrayAim, ArraySun);
+                return new LightingVolumeData(Level, Origin, Step, SizeX, SizeY, SizeZ, LightScale, SunScale, GetWallTint(LevelWord), ArrayLight, ArrayAim, ArraySun);
             }
         }
 
-        static HalfVector4[] ReadVolume(BinaryReader Reader, int VoxelCount)
+        static Color[] ReadVolume(BinaryReader Reader, int VoxelCount)
         {
-            HalfVector4[] ArrayVoxel = new HalfVector4[VoxelCount];
+            Color[] ArrayVoxel = new Color[VoxelCount];
             for (int V = 0; V < VoxelCount; V++)
             {
-                ArrayVoxel[V].PackedValue = Reader.ReadUInt64();
+                ArrayVoxel[V] = new Color(Reader.ReadUInt32());
             }
 
             return ArrayVoxel;

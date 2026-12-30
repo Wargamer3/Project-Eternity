@@ -19,6 +19,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // through, and what stands in front of it still hides it however far they are.
         const float DepthShare = 0.998f;
         static DepthStencilState CoverDepth;
+        // Marks the sides of a chunk the eye sees through its water, and leaves them out of the water.
+        static DepthStencilState MarkDepth;
+        static DepthStencilState CoverUnmarkedDepth;
+        static BlendState NoColor;
+        static BasicEffect SideEffect;
         static RasterizerState CoverRaster;
         static readonly Vector4[] RingUpload;
         static readonly ConditionalWeakTable<object, WaterCache> MeshCache;
@@ -27,10 +32,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             public int Stamp;
             public HeightField Ground;
+            // Null while they are being made.
             public List<WaterSheet> Sheets;
+            public WaterPreparation Preparation;
+            // Built the first time the far ground is drawn beside the chunk.
+            public WaterChunkSides Sides;
+
+            public List<WaterSheet> GetSheets()
+            {
+                if (Sheets == null)
+                {
+                    Sheets = Preparation.GetSheets();
+                    Preparation = null;
+                }
+
+                return Sheets;
+            }
 
             public void ReleaseBuffers()
             {
+                if (Sheets == null)
+                {
+                    return;
+                }
+
                 foreach (WaterSheet CachedSheet in Sheets)
                 {
                     CachedSheet.ReleaseBuffers();
@@ -65,6 +90,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            CoverStates();
             LifeSimRenderResources Resources;
             if (Content == null)
             {
@@ -74,16 +100,67 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Resources = LifeSimRenderResources.Get(Device, Content);
             }
-            DrawList(Device, Resources, SheetsFor(Volumes, Ground, Chunk), Tracks, View, Projection, Shift, Eye, false);
+            List<WaterSheet> ListSheets = SheetsFor(Volumes, Ground, Chunk);
+            DepthStencilState SurfaceDepth = CoverDepth;
+            if (MarkSides(Device, Volumes, Ground, Chunk, View, Projection, Shift, Eye))
+            {
+                SurfaceDepth = CoverUnmarkedDepth;
+            }
+
+            DrawList(Device, Resources, ListSheets, Tracks, View, Projection, Shift, Eye, false, SurfaceDepth);
             if (Preview != null)
             {
                 List<WaterVolume> ListGhost = new List<WaterVolume>();
                 ListGhost.Add(Preview);
-                DrawList(Device, Resources, WaterMesh.Build(ListGhost, Ground), null, View, Projection, Shift, Eye, true);
+                DrawList(Device, Resources, WaterMesh.Build(ListGhost, Ground), null, View, Projection, Shift, Eye, true, CoverDepth);
             }
         }
 
-        static void DrawList(GraphicsDevice Device, LifeSimRenderResources Resources, List<WaterSheet> Sheets, WaterTracks Tracks, Matrix View, Matrix Projection, Vector3 Shift, Vector3 Eye, bool Ghost)
+        // Marks where the eye sees past the bed of the chunk, through its water, into a chunk the far ground draws. Shift is where the chunk starts in the
+        // frame of the eye. Returns whether something is marked.
+        static bool MarkSides(GraphicsDevice Device, IList<WaterVolume> Volumes, HeightField Ground, MapInfo Chunk, Matrix View, Matrix Projection, Vector3 Shift, Vector3 Eye)
+        {
+            if (Ground == null || Chunk == null || Volumes == null || !MeshCache.TryGetValue(Volumes, out WaterCache Cached))
+            {
+                return false;
+            }
+
+            Vector4 FarSides = HeightDraw.GetFarSides(Chunk, Eye);
+            if (FarSides == Vector4.Zero)
+            {
+                return false;
+            }
+
+            if (Cached.Sides == null)
+            {
+                Cached.Sides = new WaterChunkSides(Volumes, Ground);
+            }
+
+            VertexPosition[] ArrayVertex = Cached.Sides.GetVertices(FarSides);
+            if (ArrayVertex.Length == 0)
+            {
+                return false;
+            }
+
+            Device.Clear(ClearOptions.Stencil, Color.Black, 1f, 0);
+            SideEffect.World = Matrix.CreateTranslation(Shift);
+            // A little farther than they are: the end of the bed, which touches them, stays in front.
+            SideEffect.View = View * Matrix.CreateScale(1f / DepthShare);
+            SideEffect.Projection = Projection;
+            Device.BlendState = NoColor;
+            Device.DepthStencilState = MarkDepth;
+            Device.RasterizerState = CoverRaster;
+            foreach (EffectPass Pass in SideEffect.CurrentTechnique.Passes)
+            {
+                Pass.Apply();
+                Device.DrawUserPrimitives(PrimitiveType.TriangleList, ArrayVertex, 0, ArrayVertex.Length / 3);
+            }
+
+            return true;
+        }
+
+        static void DrawList(GraphicsDevice Device, LifeSimRenderResources Resources, List<WaterSheet> Sheets, WaterTracks Tracks, Matrix View, Matrix Projection, Vector3 Shift, Vector3 Eye, bool Ghost,
+            DepthStencilState SurfaceDepth)
         {
             if (Sheets == null || Sheets.Count == 0)
             {
@@ -145,7 +222,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["RippleMid"].SetValue(OceanField.Mid);
             Effect.Parameters["RippleNear"].SetValue(OceanField.Near);
             Effect.Parameters["RippleShare"].SetValue(OceanField.GetLakeRippleShare());
-            CoverStates();
             Device.BlendState = BlendState.NonPremultiplied;
             Device.SamplerStates[0] = SamplerState.LinearClamp;
             Device.SamplerStates[1] = SamplerState.LinearClamp;
@@ -153,7 +229,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Pass.Apply();
                 Device.BlendState = BlendState.NonPremultiplied;
-                Device.DepthStencilState = CoverDepth;
+                Device.DepthStencilState = SurfaceDepth;
                 Device.RasterizerState = CoverRaster;
                 for (int S = 0; S < Sheets.Count; S++)
                 {
@@ -187,7 +263,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WaterCache Cached;
             if (MeshCache.TryGetValue(Volumes, out Cached) && Cached.Stamp == Stamp && Cached.Ground == Ground)
             {
-                return Cached.Sheets;
+                return Cached.GetSheets();
             }
 
             List<WaterSheet> ListSheets = WaterMesh.Build(Volumes, Ground, Chunk);
@@ -197,13 +273,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal static void StorePrepared(IList<WaterVolume> Volumes, HeightField Ground, List<WaterSheet> ListSheets)
         {
+            WaterCache Prepared = new WaterCache();
+            Prepared.Sheets = ListSheets;
+            Store(Volumes, Ground, Prepared);
+        }
+
+        // Starts making the surfaces of a chunk the game read at once, as where a player arrives.
+        internal static void Prepare(IList<WaterVolume> Volumes, HeightField Ground)
+        {
+            WaterCache Started = new WaterCache();
+            Started.Preparation = new WaterPreparation(Volumes, Ground);
+            Store(Volumes, Ground, Started);
+        }
+
+        static void Store(IList<WaterVolume> Volumes, HeightField Ground, WaterCache Prepared)
+        {
             Forget(Volumes);
             if (Volumes.Count > 0)
             {
-                WaterCache Prepared = new WaterCache();
                 Prepared.Ground = Ground;
                 Prepared.Stamp = SurfaceStamp(Volumes, Ground);
-                Prepared.Sheets = ListSheets;
                 MeshCache.Add(Volumes, Prepared);
             }
         }
@@ -323,6 +412,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CausticMap.SetValue(Resources.GetSurfaceTexture("Caustics/caustics_atlas_noalpha", Color.Black));
             }
 
+            EffectParameter StreamMap = Shader.Parameters["StreamCurrent"];
+            if (StreamMap != null)
+            {
+                StreamMap.SetValue(Resources.GetSurfaceTexture("Water/Stream Current", Color.Black));
+            }
+
             Shader.Parameters["WashMap"].SetValue(Resources.GetSurfaceTexture("Water/Wake Froth", Color.White));
         }
 
@@ -357,6 +452,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CoverDepth.DepthBufferFunction = CompareFunction.Less;
             CoverRaster = new RasterizerState();
             CoverRaster.CullMode = CullMode.None;
+            MarkDepth = new DepthStencilState();
+            MarkDepth.DepthBufferWriteEnable = false;
+            MarkDepth.StencilEnable = true;
+            MarkDepth.StencilPass = StencilOperation.Replace;
+            MarkDepth.ReferenceStencil = WaterChunkSides.Mark;
+            CoverUnmarkedDepth = new DepthStencilState();
+            CoverUnmarkedDepth.DepthBufferFunction = CompareFunction.Less;
+            CoverUnmarkedDepth.StencilEnable = true;
+            CoverUnmarkedDepth.StencilFunction = CompareFunction.NotEqual;
+            CoverUnmarkedDepth.ReferenceStencil = WaterChunkSides.Mark;
+            NoColor = new BlendState();
+            NoColor.ColorWriteChannels = ColorWriteChannels.None;
+            SideEffect = new BasicEffect(WaterDevice);
         }
 
         public static void Warm(GraphicsDevice Device, ContentManager Content)
@@ -386,6 +494,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CoverDepth = null;
                 CoverRaster.Dispose();
                 CoverRaster = null;
+                MarkDepth.Dispose();
+                CoverUnmarkedDepth.Dispose();
+                NoColor.Dispose();
+                SideEffect.Dispose();
             }
             Failed = false;
         }

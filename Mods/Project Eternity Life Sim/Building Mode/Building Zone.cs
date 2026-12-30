@@ -15,29 +15,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public MapInfo Chunk;
         public Vector3 Min;
         public Vector3 Max;
-        NavSourceGeometry Built;
-
-        public NavSourceGeometry Interior
-        {
-            get
-            {
-                if (Built == null)
-                {
-                    Built = BuildingZones.Clip(this);
-                }
-
-                return Built;
-            }
-        }
 
         public ZoneFootprint(BuildingZone Lot)
         {
             this.Lot = Lot;
-        }
-
-        public void Stale()
-        {
-            Built = null;
         }
     }
 

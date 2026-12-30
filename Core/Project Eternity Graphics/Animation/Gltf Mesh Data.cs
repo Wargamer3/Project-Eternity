@@ -8,6 +8,7 @@ namespace ProjectEternity.Core.Graphics
     {
         private readonly MeshPrimitive Primitive;
         internal GltfModel.RigidGeometry PreparedRigid;
+        internal GltfSkinnedGeometry PreparedSkinned;
         public readonly IAccessorArray<System.Numerics.Vector3> Positions;
         public readonly IAccessorArray<System.Numerics.Vector3> Normals;
         public readonly IAccessorArray<System.Numerics.Vector4> Colors;
@@ -16,6 +17,8 @@ namespace ProjectEternity.Core.Graphics
         public readonly IAccessorArray<System.Numerics.Vector4> ExtraJoints;
         public readonly IAccessorArray<System.Numerics.Vector4> ExtraWeights;
         public readonly List<int> ListVertexIndex;
+        // Whether the color of a vertex lets what is behind it show.
+        public readonly bool HasTransparentColor;
 
         public GltfMeshData(MeshPrimitive Primitive)
         {
@@ -27,6 +30,10 @@ namespace ProjectEternity.Core.Graphics
             if (ColorAccessor != null)
             {
                 Colors = ColorAccessor.AsColorArray();
+                for (int C = 0; C < Colors.Count && !HasTransparentColor; C++)
+                {
+                    HasTransparentColor = Colors[C].W < 1f;
+                }
             }
             Joints = ReadVector4("JOINTS_0");
             Weights = ReadVector4("WEIGHTS_0");

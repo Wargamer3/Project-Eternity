@@ -8,6 +8,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public sealed class CharacterRendering
     {
+        // A person with a long weapon stays within this of its feet, in units.
+        private const float BodyReach = 12f * PracticeMath.UnitsPerMeter;
+
         private readonly PlayerCharacter Character;
         private readonly List<Weapon> ListShownWeapon;
         // How much of the body is still there, for one that fades away: 1 for all of it.
@@ -37,7 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DrawnScale = 1f;
             }
             Character.ScaleMatrix = Matrix.CreateScale(DrawnScale);
-            Matrix Facing = Character.ScaleMatrix * Character.RotationMatrix;
+            Matrix Facing = Character.ScaleMatrix * Character.RotationMatrix * Character.Movement.GroundMoves.Tilt.GetMatrix();
             if (Character.Movement.GroundMoves.Climb.IsOnWall())
             {
                 return Facing * Matrix.CreateTranslation(ChunkOrigin.ModelWorld(Character.Movement.GroundMoves.Climb.GetDrawnPlace(), ChunkShift));
@@ -50,6 +53,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Place += Vector3.TransformNormal(Character.Animation.LadderRootOffset(), Facing);
             Place += Character.Animation.GetSlideOffset();
             Place += Character.Movement.StepFollow.GetOffset();
+            Place.Y += Character.Animation.Rest.GetLift();
             return Facing * Matrix.CreateTranslation(Place);
         }
 
@@ -101,6 +105,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Draw3DOnMap(GraphicsDevice, View, Projection, ChunkShift, DrawsBody, 1f);
         }
 
+        // Whether the body, with its wings, its weapons and those who follow it, may show in the view. WorldMatrix is where it stands in it.
+        private bool IsNearView(Matrix View, Matrix Projection)
+        {
+            if (Character.Animation.Troop != null)
+            {
+                return true;
+            }
+
+            float Reach = Math.Max(BodyReach, Character.Animation.GetStandingHeight() * 4f);
+            return new BoundingFrustum(View * Projection).Intersects(new BoundingSphere(Character.WorldMatrix.Translation, Reach));
+        }
+
         // BodyOpacity draws a share of the body in a screen pattern, as an invisible ally seen through: 1 draws all of it. The Opacity of the body itself counts too.
         public void Draw3DOnMap(GraphicsDevice GraphicsDevice, Matrix View, Matrix Projection, Vector3 ChunkShift, bool DrawsBody, float BodyOpacity)
         {
@@ -131,7 +147,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Character.WorldMatrix = GetDrawnWorld(ChunkShift);
-            float WetWorld = Character.WorldMatrix.Translation.Y + Character.Movement.WetLine;
             if (Character.Animation.BodyModel != null)
             {
                 ModelLight BodyLight = SkyDraw.CharacterLight(Character.WorldMatrix);
@@ -150,8 +165,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 BodyLight.Ambient += Character.ActiveSpells.GetGlowColor();
                 Character.Animation.BodyModel.Light = BodyLight;
+                if (!IsNearView(View, Projection))
+                {
+                    Character.Animation.Projectiles.Draw(RenderResources, View, Projection, Character.Animation.BodyModel.Light);
+                    if (IsLitByScene)
+                    {
+                        RenderResources.HideSceneLight();
+                    }
 
-                Character.Animation.BodyModel.SetWet(WetWorld, Character.Movement.WetAmount);
+                    return;
+                }
+
+                Character.DistantPace.WasSeen = true;
+                Character.Animation.BodyModel.SetWet(Character.Movement.Wetness, Character.Animation.BodyScale);
                 Character.Animation.BodyModel.SetOpacity(BodyOpacity);
                 if (DrawsBody)
                 {
@@ -177,8 +203,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
+                    WeaponVisual HeldVisual = Character.Animation.GetHeldVisual(ShownWeapon);
+                    if (HeldVisual.HasChain(RenderResources))
+                    {
+                        HeldVisual.DrawSwung(RenderResources, View, Projection, WeaponWorld, Character.Animation.BodyModel.Light, BodyOpacity,
+                            Character.Animation.GetWeaponChain(ShownWeapon), ShownWeapon);
+                        continue;
+                    }
+
                     WeaponWorld = Character.Animation.BowDraw.GetLooseWorld(ShownWeapon, WeaponWorld);
-                    Character.Animation.GetHeldVisual(ShownWeapon).DrawAt(RenderResources, View, Projection, WeaponWorld, Character.Animation.BodyModel.Light, BodyOpacity);
+                    HeldVisual.DrawAt(RenderResources, View, Projection, WeaponWorld, Character.Animation.BodyModel.Light, BodyOpacity);
                 }
 
                 if (Shield != null && Character.Animation.HasHumanSkeleton())

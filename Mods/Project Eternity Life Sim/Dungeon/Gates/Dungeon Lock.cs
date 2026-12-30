@@ -17,6 +17,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsJammed;
         // How much harder its gates have become to lift.
         public int LiftPenalty;
+        // What a spell adds to every check that opens it. No save holds it.
+        public int SpellBonus;
 
         public DungeonLock(List<DungeonGate> ListGate)
         {

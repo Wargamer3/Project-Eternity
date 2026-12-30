@@ -11,7 +11,6 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
     /// </summary>
     public sealed class SorcererSimLoadScreen : GameScreen
     {
-        private const string PieceModelFolder = "Content/Sorcerer Sim/Models";
         // The samples of each pixel with the MSAA option.
         private const int SampleCount = 4;
 
@@ -19,17 +18,20 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private readonly string SorcererName;
         // Null to continue a saved game.
         private readonly StartingSorcerer Start;
+        // Started by the title screen.
+        private readonly WorldPreparation Preparation;
         private SpriteFont fntNotice;
         private bool IsNoticeShown;
         // Null until it is open, behind this screen.
         private SorcererSimWorld World;
 
-        public SorcererSimLoadScreen(SorcererSimTitleScreen TitleScreen, string SorcererName, StartingSorcerer Start)
+        public SorcererSimLoadScreen(SorcererSimTitleScreen TitleScreen, string SorcererName, StartingSorcerer Start, WorldPreparation Preparation)
         {
             RequireDrawFocus = true;
             this.TitleScreen = TitleScreen;
             this.SorcererName = SorcererName;
             this.Start = Start;
+            this.Preparation = Preparation;
         }
 
         public override void Load()
@@ -61,7 +63,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             if (Start != null)
             {
                 PlayedSorcerer = new Sorcerer(SorcererName, Start);
-                PlayedSorcerer.CreateWorld(Start.WorldName);
+                PlayedSorcerer.CreateSaveFolder();
                 PlayedSorcerer.Save();
             }
             else
@@ -69,11 +71,12 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                 PlayedSorcerer = new Sorcerer(SorcererName);
             }
 
-            LifeSimCharacterParams.Init();
-            PieceModel.AddFolder(PieceModelFolder);
-            World = new SorcererSimWorld(WorldSlot.ReadFolder(PlayedSorcerer.GetWorldFolder()), PlayedSorcerer);
+            Preparation.Finish();
+            World = new SorcererSimWorld(PlayedSorcerer.OpenWorld(), PlayedSorcerer);
             // The world chose its picture options.
             OpenDisplay();
+            // The far towns are read in the background while the rest of the world opens.
+            TownMass.PrepareWorld(GraphicsDevice, World);
             PushScreen(World);
             World.EnterSorcerer();
             World.PrepareNearestMatch();

@@ -34,7 +34,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 House.World.ReturnStructure(House);
             }
             WorldStream.QueueChunkSave(Chunk);
-            BuildingZones.Refresh(Chunk);
             return true;
         }
     }

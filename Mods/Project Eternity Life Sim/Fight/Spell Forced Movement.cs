@@ -10,10 +10,13 @@
         // (EncounterChosenTeleport). TossChosenBySpellUser: the spell user throws the creature to a free space it chooses within the distance of itself, where it lands on
         // its feet (EncounterChosenToss). RepositionedBySpellUser: the spell user moves the creature to a space it chooses within the distance and within its reach, as a
         // Reposition does (EncounterChosenReposition), and RepositionedThroughSpellUser can lead it through the space of the spell user.
+        // TeleportAtRandom: the creature appears in a free space drawn within the distance. TeleportOutOfOtherArea: it comes out of one of the areas of the spell drawn at random,
+        // instead of the one it leaves (BlindTeleport). AsSpellUserMoved: the creature goes the same way as the spell user since the cast, and as far, up to the distance.
         public enum Directions : byte
         {
             AwayFromSpellUser, TowardSpellUser, AwayFromAreaOrigin, TowardAreaOrigin, AlongArea, SwapWithSpellUser, TeleportTowardSpellUser, ChosenBySpellUser,
-            TeleportChosenBySpellUser, TossChosenBySpellUser, RepositionedBySpellUser, RepositionedThroughSpellUser, IntoLine
+            TeleportChosenBySpellUser, TossChosenBySpellUser, RepositionedBySpellUser, RepositionedThroughSpellUser, IntoLine, TeleportAtRandom,
+            TeleportOutOfOtherArea, AsSpellUserMoved
         }
 
         // The When of a condition the spell gives a creature whose movement stopped short, and of one it gives only when a solid stopped it.

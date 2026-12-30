@@ -13,6 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string SocialEffectName = "Social";
 
         private SocialKind _Kind;
+        private string _RefusalLines = string.Empty;
 
         public SocialEffect()
             : base(SocialEffectName)
@@ -22,6 +23,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void DoWrite(BinaryWriter BW)
         {
             BW.Write(Convert.ToByte(_Kind));
+            BW.Write(_RefusalLines);
         }
 
         public override ActionEffect LoadCopy(BinaryReader BR)
@@ -29,6 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SocialEffect LoadedEffect = new SocialEffect();
 
             LoadedEffect._Kind = (SocialKind)BR.ReadByte();
+            LoadedEffect._RefusalLines = BR.ReadString();
             return LoadedEffect;
         }
 
@@ -86,6 +89,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             EffectActivationContext ActivationContext = Params.ActivationContext;
 
+            if (AttitudeRules.GetAttitude(ActivationContext.Target, ActivationContext.User) <= Attitudes.Unfriendly)
+            {
+                ActivationContext.ListPlannedStep.Add(new RefusedTalkStep(ActivationContext.User, ActivationContext.Target, _RefusalLines));
+                return;
+            }
+
             ActivationContext.ListPlannedStep.Add(new SocialStep(ActivationContext.User, ActivationContext.Target, _Kind));
         }
 
@@ -103,6 +112,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _Kind = value;
+            }
+        }
+
+        [Category("Social")]
+        [Description("What someone unfriendly or hostile answers instead, one of the lines separated by |. Empty for nothing.")]
+        [DefaultValue("")]
+        public string RefusalLines
+        {
+            get
+            {
+                return _RefusalLines;
+            }
+            set
+            {
+                _RefusalLines = value;
             }
         }
 

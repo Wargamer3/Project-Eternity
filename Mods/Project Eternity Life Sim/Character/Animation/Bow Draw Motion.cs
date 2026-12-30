@@ -46,13 +46,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True from the moment the hand has an arrow until the arrow leaves.
         public bool HasArrow(Weapon ShownWeapon)
         {
-            return RangedStrikeMotion.IsBow(ShownWeapon) && Owner.Animation.IsStrikingWith(ShownWeapon) && Owner.Animation.BodyModel.AnimationSeconds >= TakeSeconds;
+            return ShownWeapon.IsBow() && Owner.Animation.IsStrikingWith(ShownWeapon) && Owner.Animation.BodyModel.AnimationSeconds >= TakeSeconds;
         }
 
         // Where the bow is while it turns back in the fist after a shot. BowWorld: where the fist holds it.
         public Matrix GetLooseWorld(Weapon ShownWeapon, Matrix BowWorld)
         {
-            if (LooseSeconds >= SettleSeconds || !RangedStrikeMotion.IsBow(ShownWeapon))
+            if (LooseSeconds >= SettleSeconds || !ShownWeapon.IsBow())
             {
                 return BowWorld;
             }
@@ -110,7 +110,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 End = Vector3.Lerp(Fingers, End, Laid);
             }
 
-            DrawArrow(Resources, RangedStrikeMotion.GetMotion(Bow).GetProjectile(Bow), End, Heading, View, Projection, Light, Opacity);
+            DrawArrow(Resources, StrikeProjectile.GetSent(Bow), End, Heading, View, Projection, Light, Opacity);
         }
 
         private void DrawArrow(LifeSimRenderResources Resources, StrikeProjectile Arrow, Vector3 End, Vector3 Heading, Matrix View, Matrix Projection, ModelLight Light, float Opacity)

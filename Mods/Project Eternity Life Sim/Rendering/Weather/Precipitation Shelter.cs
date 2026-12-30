@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -9,7 +10,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // What keeps the snow and rain off the places around the eye, over a window that follows it.
     // The roof map is the depth of the pieces seen straight from above, drawn from their real models on the GPU, so the rain stops on
     // the slopes of the roofs. It only draws the models the scene has loaded, and the boxes of the others until they load. It is drawn
-    // again, and read back for the drops simulated on the CPU, only when the window moves, a piece in it changes or a model loads.
+    // again, and read back for the drops simulated on the CPU, only when the window moves, a piece in it changes or a model loads. Nothing is drawn
+    // while neither rain nor snow falls in view.
     // The crown map holds, per cell, the bottom and top of the thickest tree crown and the share of the rain the crowns let through.
     public static class PrecipitationShelter
     {
@@ -25,6 +27,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float EmptyDepth = 0.99999f;
         // Room left above the highest piece and below the lowest one in the roof map's depth range.
         const float RoofMargin = 64f;
+        // How long the map waits before it takes what loaded or changed in the window. Reading it back waits for the GPU, too long for each model of a town.
+        const double SecondsBetweenChanges = 1d;
 
         static readonly Vector4[] ArrayCrowns;
         // The leaf cover of the thickest crown found over each cell while the crowns are laid down.
@@ -33,6 +37,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static readonly List<MapInfo> ListWindowChunks;
         static readonly List<StructureWorld> ListWorlds;
         static readonly List<Structure> ListRoofStructures;
+        static readonly Stopwatch SinceDrawn;
         static Texture2D CrownMap;
         static RenderTarget2D RoofMap;
         static Point FirstCell;
@@ -106,6 +111,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListWindowChunks = new List<MapInfo>();
             ListWorlds = new List<StructureWorld>();
             ListRoofStructures = new List<Structure>();
+            SinceDrawn = new Stopwatch();
         }
 
         // Runs before the scene, with the other passes that draw away from it, because drawing the roof map changes the render target.
@@ -128,15 +134,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Moved = true;
             }
 
+            if (!Moved && SinceDrawn.Elapsed.TotalSeconds < SecondsBetweenChanges)
+            {
+                return;
+            }
+
             GatherWindow();
             // The models the scene loads replace their boxes in the roof map.
-            int Signature = WindowSignature() * 31 + LifeSimRenderResources.Get(Device).DicPlacedModel.Count;
+            int Signature = WindowSignature() * 31 + LifeSimRenderResources.Get(Device).PlacedModelLoads;
             if (!Moved && Signature == DrawnSignature)
             {
                 return;
             }
 
             DrawnSignature = Signature;
+            SinceDrawn.Restart();
             LayCrowns();
             CrownMap.SetData(ArrayCrowns);
             DrawRoofs(Device);

@@ -320,7 +320,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StatusBonus = Math.Max(StatusBonus, SpellUser.ActiveSpells.GetBonusAgainst("Status", RollNames.Attack, Target));
             StatusBonus = Math.Max(StatusBonus, SpellUser.ActiveSpells.GetBonusAgainst("Status", RollNames.SpellAttack, Target));
             CircumstanceBonus = Math.Max(SpellUser.ActiveSpells.GetBonus("Circumstance", "Attack"), SpellUser.ActiveSpells.GetBonusAgainst("Circumstance", "Attack", Target));
-            Bonus = SpellAttackBonus + StatusBonus + CircumstanceBonus - StatusPenalty - CircumstancePenalty;
+            int MythicBonus = SpellUser.ActiveSpells.GetMythicBonus(RollNames.SpellAttack, SpellUser.Combat.GetProficiencyBonus(RollNames.SpellAttack));
+            Bonus = SpellAttackBonus + MythicBonus + StatusBonus + CircumstanceBonus - StatusPenalty - CircumstancePenalty;
             Roll.CircumstanceDamageBonus -= ConditionRules.GetCircumstancePenaltyAgainst(SpellUser, Target, "Damage");
             Roll.StatusDamageBonus = Math.Max(SpellUser.ActiveSpells.GetBonus("Status", "Damage"), SpellUser.ActiveSpells.GetBonusAgainst("Status", "Damage", Target))
                 - ConditionRules.GetStatusPenaltyAgainst(SpellUser, Target, "Damage");
@@ -336,7 +337,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 HasMisfortune = true;
             }
 
-            UsesFortune = Reactions.GivesFortune() || SpellUser.ActiveSpells.UseRollFortune(RollNames.SpellAttack, HasMisfortune);
+            UsesFortune = Reactions.GivesFortune() || SpellUser.ActiveSpells.UseRollFortune(RollNames.SpellAttack, HasMisfortune) || SpellUser.ActiveSpells.UseTurnFate(Target);
             bool IsDisrupted = false;
             if (HasMisfortune != UsesFortune)
             {
@@ -579,6 +580,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Reactions.ApplyBacklash(Fight, SpellUser, Degree);
             Fight.LastDegree = Degree;
             Roll.Critical = Degree == StrikeDegree.CriticalSuccess;
+            if (Roll.Critical)
+            {
+                Target.Combat.Breath.NoteCriticalHit(Fight);
+            }
+
             Roll.Hit = Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess;
             AttackAbsorber Absorber = Reactions.GetAbsorber();
             if (Roll.Hit && Absorber != null)

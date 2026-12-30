@@ -35,6 +35,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static float Soak;
         // The share of the sky the rock hides from the piece being drawn, in a cave dug into the ground.
         static float PieceHiddenSky;
+        // The ground is dug around the house being drawn, so rock may hide the sky from its pieces.
+        static bool IsGroundDug = true;
         // The paint of the piece being drawn. Its model and box are multiplied by it; the loops set it back to white after.
         static Vector3 PaintTint = Vector3.One;
         static BoundingFrustum PlacedFrustum;
@@ -123,6 +125,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.DepthStencilState = DepthStencilState.Default;
             TavernEffects Effects = LifeSimRenderResources.Get(GraphicsDevice).TavernEffects;
             HouseLightAtlas HouseLight = LifeSimRenderResources.Get(GraphicsDevice).HouseLight;
+            PlacedModelBatch Batch = LifeSimRenderResources.Get(GraphicsDevice).GetPlacedBatch();
+            IsGroundDug = Owner == null || RockCover.IsDugUnder(Owner.Bounds);
             if (Furniture != null)
             {
                 foreach (FurnitureItem PlacedFurniture in Furniture)
@@ -146,6 +150,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
                     HouseLight.SelectLightmapPiece(Owner, ActiveFurniture, Shift);
+                    Batch.SelectPiece(Owner, ActiveFurniture, Shift);
                     PaintTint = ActiveFurniture.Paint;
                     if (HasBrushes)
                     {
@@ -162,7 +167,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         AuthoredLod = HangingLod(ActiveFurniture, Shift, Sight.View, Sight.Projection, Device.Viewport.Height);
                     }
-                    DrawPiece(ActiveFurniture.VisibleBody(), ActiveFurniture.Swatch, Tint(ActiveFurniture), false, false, ActiveFurniture.Model, ActiveFurniture.ModelMeters, ActiveFurniture.ModelShift,
+                    DrawPiece(ActiveFurniture.VisibleBody(), ActiveFurniture.Swatch, Tint(ActiveFurniture), false, false, ActiveFurniture.DrawnPose,
                         Sight.ShownFloor, Sight.HideAbove, Shift, Sight.Eye, Sight.Forward, Sight.Look, Sight.Focus, Sight.HasFocus && Sight.Visibility == null, Sight.View, Sight.Projection, false,
                         SecretaryDeskInteraction.Opening(ActiveFurniture), AuthoredLod);
                 }
@@ -172,6 +177,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PaintTint = Vector3.One;
             if (Buildings == null)
             {
+                IsGroundDug = true;
                 return;
             }
 
@@ -185,12 +191,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     continue;
                 }
-                if (RoadTile.IsDirtStrip(ActiveBuilding))
+                if (RoadTile.IsStrip(ActiveBuilding))
                 {
                     continue;
                 }
 
                 HouseLight.SelectLightmapPiece(Owner, ActiveBuilding, Shift);
+                Batch.SelectPiece(Owner, ActiveBuilding, Shift);
                 PaintTint = ActiveBuilding.Paint;
                 if (RoadTile.IsTile(ActiveBuilding) && DrawRoadTile(ActiveBuilding, Shift, Ground, Owner, Sight))
                 {
@@ -208,12 +215,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Effects.Add(ActiveBuilding, Shift);
                 }
-                DrawPiece(ActiveBuilding.Body, ActiveBuilding.Swatch, Tint(ActiveBuilding), Shell, Opening, ActiveBuilding.Model, ActiveBuilding.ModelMeters, ActiveBuilding.ModelShift, Sight.ShownFloor, Sight.HideAbove, Shift, Sight.Eye, Sight.Forward, Sight.Look, Sight.Focus, Sight.HasFocus && Sight.Visibility == null,
+                DrawPiece(ActiveBuilding.Body, ActiveBuilding.Swatch, Tint(ActiveBuilding), Shell, Opening, ActiveBuilding.DrawnPose, Sight.ShownFloor, Sight.HideAbove, Shift, Sight.Eye, Sight.Forward, Sight.Look, Sight.Focus, Sight.HasFocus && Sight.Visibility == null,
                     Sight.View, Sight.Projection, ActiveBuilding.Kind == BuildingKind.OverheadBeam);
             }
 
             HouseLight.ClearLightmapPiece();
             PaintTint = Vector3.One;
+            IsGroundDug = true;
         }
 
         public static void StandIn(GraphicsDevice GraphicsDevice, BoundingBox Bounds, in PieceSight Sight)
@@ -307,7 +315,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Swatch = new Vector3(0.55f, 0.4f, 0.25f);
                 }
-                DrawPiece(Body, Swatch, Vector3.One, false, false, null, 0f, Vector3.Zero, Sight.ShownFloor, Sight.HideAbove, Shift, Sight.Eye, Sight.Forward, Sight.Look, Sight.Focus, Sight.HasFocus, Sight.View, Sight.Projection);
+                DrawPiece(Body, Swatch, Vector3.One, false, false, null, Sight.ShownFloor, Sight.HideAbove, Shift, Sight.Eye, Sight.Forward, Sight.Look, Sight.Focus, Sight.HasFocus, Sight.View, Sight.Projection);
             }
         }
 
@@ -410,7 +418,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Box.Position = new Vector3(Box.Position.X, Box.Position.Y, Height);
         }
 
-        static void DrawPiece(BoxVolume Box, Vector3 Swatch, Vector3 Ink, bool Shell, bool Opening, string Model, float ModelMeters, Vector3 ModelShift, int ShownFloor, bool HideAbove, Vector3 Shift,
+        static void DrawPiece(BoxVolume Box, Vector3 Swatch, Vector3 Ink, bool Shell, bool Opening, PiecePose Pose, int ShownFloor, bool HideAbove, Vector3 Shift,
             Vector3 Eye, Vector3 Forward, Vector2 Look, Vector3 Focus, bool HasFocus, Matrix View, Matrix Projection, bool Overhead = false, float FurnitureOpening = -1f, int AuthoredLod = GltfModel.AutomaticLod)
         {
             if (HideAbove && Box.Floor > ShownFloor)
@@ -453,7 +461,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            PieceHiddenSky = RockCover.GetHiddenSkyAt(Box.Position.X + Shift.X + (float)WorldAnchor.X, Box.Position.Y + Shift.Z + (float)WorldAnchor.Z, Base + DrawnHeight * .5f + Shift.Y);
+            PieceHiddenSky = 0f;
+            if (IsGroundDug)
+            {
+                PieceHiddenSky = RockCover.GetHiddenSkyAt(Box.Position.X + Shift.X + (float)WorldAnchor.X, Box.Position.Y + Shift.Z + (float)WorldAnchor.Z, Base + DrawnHeight * .5f + Shift.Y);
+            }
+
             Soak = 0f;
             if (!Shell && Climate.Now.WetGround > 0.04f)
             {
@@ -471,7 +484,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Ink = Vector3.Lerp(Ink, Ink * new Vector3(0.42f, 0.48f, 0.52f), Soak);
             }
 
-            if (Prop(Model, ModelMeters, ModelShift, Box, View, Projection, Shift) || Mesh(Model, ModelMeters, ModelShift, Box, View, Projection, Shift, Overhead, FurnitureOpening, AuthoredLod))
+            if (Pose != null && PosedMesh(Pose, Box, View, Projection, Shift, Overhead, FurnitureOpening, AuthoredLod))
             {
                 return;
             }

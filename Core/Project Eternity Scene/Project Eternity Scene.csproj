@@ -88,6 +88,7 @@
     <Compile Include="Scene Box.cs" />
     <Compile Include="Scene Attachment.cs" />
     <Compile Include="Scene Face.cs" />
+    <Compile Include="Scene Face Look.cs" />
     <Compile Include="Scene Face Pose.cs" />
     <Compile Include="Scene Expression Part.cs" />
     <Compile Include="Scene Sound Part.cs" />

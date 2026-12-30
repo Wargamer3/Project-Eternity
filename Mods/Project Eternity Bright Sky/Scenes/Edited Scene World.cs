@@ -20,6 +20,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         DungeonWind GetClothWind();
 
         /// <summary>
+        /// The steps, unless it is silent, and the sounds of what a character's motion went through in Ticks.
+        /// </summary>
+        void PlayCharacterSounds(DungeonEventCharacter SceneCharacter, bool IsSilent, int Ticks);
+
+        /// <summary>
         /// The music goes on when it already plays; DungeonMusic.NoMusic stops it.
         /// </summary>
         void PlayMusic(int MusicSet);

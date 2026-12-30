@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly EncounterGrappleEffect.SuccessDamageModes SuccessDamageMode;
 
         public GrappleManeuver(string WeaponTraitPath, EncounterGrappleEffect.SuccessDamageModes SuccessDamageMode)
-            : base(true, false, false, false, ManeuverMotion.Grapple)
+            : base(true, false, false, false, ManeuverNames.Grapple)
         {
             this.WeaponTraitPath = WeaponTraitPath;
             this.SuccessDamageMode = SuccessDamageMode;

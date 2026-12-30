@@ -146,12 +146,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The hostile bodies the attack touches as it lands each take the blow.
-        public void LandAttack(ActionFighter Attacker, Weapon AttackWeapon, StrikeChoice Choice, ActionAttack LandedAttack)
+        public void LandAttack(ActionFighter Attacker, Weapon AttackWeapon, StrikeChoice Choice, ChainedBlow LandedBlow)
         {
             List<PlayerCharacter> ListTouchedCreature = new List<PlayerCharacter>();
             foreach (PlayerCharacter OtherCreature in Encounter.Fight.Bodies)
             {
-                if (IsStandingFoe(Attacker.Combatant, OtherCreature) && ActionArc.Reaches(Attacker.Combatant, OtherCreature, AttackWeapon, LandedAttack.ArcDegrees))
+                if (IsStandingFoe(Attacker.Combatant, OtherCreature) && ActionArc.Reaches(Attacker.Combatant, OtherCreature, AttackWeapon, LandedBlow.ArcDegrees))
                 {
                     ListTouchedCreature.Add(OtherCreature);
                 }

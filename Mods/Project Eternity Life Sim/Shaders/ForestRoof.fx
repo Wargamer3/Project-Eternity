@@ -63,6 +63,9 @@ Output VS(Input v)
 // through a crown, and the forward part cost 0.1 to 0.3 ms on the leaves.
 float ForwardScatter = 0;
 
+#include "Screen Light.fxh"
+#include "Shade Light.fxh"
+
 float3 LeafTransmission(float3 Normal, float3 ToEye, float Exposure)
 {
     float3 Sun = normalize(SunDir);
@@ -82,9 +85,9 @@ float3 LitCrown(float3 Albedo, float3 Normal, float Exposure, float3 ToEye)
     float Skylight = saturate(Normal.y * 0.5 + 0.5);
     float Key = saturate(0.22 + 0.78 * Facing);
     float3 Transmission = LeafTransmission(Normal, ToEye, Exposure);
-    float3 Indirect = (Ambient + FillColor * Skylight) * Exposure * lerp(0.70, 1.35, Skylight);
+    float3 Indirect = (Ambient * ShadeShare(Normal, 1.0) + FillColor * Skylight) * Exposure * lerp(0.70, 1.35, Skylight);
     float3 Direct = SunColor * (Key * 1.45 + Transmission);
-    return Albedo * max(0, Indirect + Direct) * float3(1.06, 1.19, 1.02);
+    return Albedo * LightToScreen(Indirect + Direct) * float3(1.06, 1.19, 1.02);
 }
 float4 PS(Output i) : SV_Target
 {

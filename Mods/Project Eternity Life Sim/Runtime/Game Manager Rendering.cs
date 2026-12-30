@@ -60,6 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Camera != null)
             {
                 SkyDraw.Light(Clock, this, Look);
+                WindowPanes.Follow(Clock);
             }
 
             TownMass.Prepare(this);
@@ -68,7 +69,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimRenderResources.Get(g.GraphicsDevice).Shadows.Render(g.GraphicsDevice, Viewer, this, Camera);
             Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Shadows);
             PassTimings.EndPass();
-            if (Camera != null)
+            if (Camera != null && WeatherDraw.IsFallingInView(this, Camera, g.GraphicsDevice.Viewport.Bounds))
             {
                 Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Weather);
                 PrecipitationShelter.Prepare(g.GraphicsDevice, Camera.CameraPosition3D);
@@ -243,6 +244,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Viewport HorizonPane = g.GraphicsDevice.Viewport;
                 Matrix SceneProjection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, HorizonPane.Width / (float)Math.Max(1, HorizonPane.Height), 1f, 10000f);
                 LifeSimRenderResources.Get(g.GraphicsDevice).Shadows.DrawFarTownDepth(g.GraphicsDevice, Camera.View, SceneProjection);
+                HorizonSheet.DrawGroundDepth(g.GraphicsDevice, Camera.View, SceneProjection, GetFarGroundUnderStructures(Camera.CameraPosition3D));
                 Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Horizon);
                 PassTimings.EndPass();
                 g.Begin();
@@ -351,7 +353,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
                 Viewport Pane = g.GraphicsDevice.Viewport;
                 Matrix Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Pane.Width / (float)Math.Max(1, Pane.Height), 1f, 10000f);
+                LifeSimRenderResources.Get(g.GraphicsDevice).BeginSharedLighting();
                 Effects.Draw(g.GraphicsDevice, Camera.View, Projection);
+                LifeSimRenderResources.Get(g.GraphicsDevice).EndSharedLighting();
                 Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
                 PassTimings.EndPass();
                 g.Begin();
@@ -404,6 +408,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ListDrawnStructure.RemoveAt(S);
                 }
             }
+        }
+
+        // The chunks under the structures the scene draws whose ground the horizon drew. The scene knows nothing of that ground: the foot of a cliff
+        // would show through the bank before it.
+        List<Point> GetFarGroundUnderStructures(Vector3 Eye)
+        {
+            List<Point> ListFarChunk = new List<Point>();
+            float ChunkSize = WorldStream.Slot.ChunkSize;
+            foreach (Structure DrawnStructure in ListDrawnStructure)
+            {
+                // A structure keeps its height in Z.
+                BoundingBox StructureBounds = DrawnStructure.Bounds;
+                int LastX = Convert.ToInt32(Math.Floor(StructureBounds.Max.X / ChunkSize));
+                int LastZ = Convert.ToInt32(Math.Floor(StructureBounds.Max.Y / ChunkSize));
+                for (int Z = Convert.ToInt32(Math.Floor(StructureBounds.Min.Y / ChunkSize)); Z <= LastZ; Z++)
+                {
+                    for (int X = Convert.ToInt32(Math.Floor(StructureBounds.Min.X / ChunkSize)); X <= LastX; X++)
+                    {
+                        Point Chunk = new Point(X, Z);
+                        if (!ListFarChunk.Contains(Chunk) && !DrawsGroundOf(Chunk, Eye))
+                        {
+                            ListFarChunk.Add(Chunk);
+                        }
+                    }
+                }
+            }
+
+            return ListFarChunk;
+        }
+
+        // Whether the scene draws the ground of a chunk itself.
+        bool DrawsGroundOf(Point Place, Vector3 Eye)
+        {
+            if (!WorldStream.ByCoord.TryGetValue(WorldStream.Key(Place.X, Place.Y), out MapInfo Chunk))
+            {
+                return false;
+            }
+
+            if (Chunk.Kind != GroundKind.Heightmap)
+            {
+                return true;
+            }
+
+            if (LoadedGround.Contains(Chunk))
+            {
+                return !HeightDraw.IsLeftToFarGround(Chunk, WorldAnchor.Render(Eye), LandscapeView.HasHorizon());
+            }
+
+            return Chunk.BodyReady && StreamingGround(Chunk) && ChunkDistance(Chunk, Eye) < WorldStream.DetailPreviewReach;
         }
 
         static bool StreamingGround(MapInfo Info)
@@ -538,35 +591,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int DrawnCharacters = 0;
             for (int T = 0; T < Terrain.Count; T++)
             {
-                MapInfo Info = Terrain[T];
-                if (Info.People == null)
-                {
-                    continue;
-                }
+                DrawnCharacters += DrawPeople(Device, Terrain[T], Camera, View, Projection, SeeingBody, BattleViewer);
+            }
 
-                Vector3 Shift = ChunkOrigin.Near(Info);
-                for (int P = 0; P < Info.People.Count; P++)
-                {
-                    PlayerCharacter Who = Info.People[P];
-                    if (Who == null || Who.Combat.HiddenFromBattle)
-                    {
-                        continue;
-                    }
-
-                    float BodyOpacity = BattleSight.GetBodyOpacity(BattleViewer, Who);
-                    if (SeeingBody == null)
-                    {
-                        BodyOpacity *= ViewClearance.GetBodyOpacity(BattleViewer, Who, Camera);
-                    }
-
-                    Who.Rendering.Draw3DOnMap(Device, View, Projection, Shift, Who != SeeingBody, BodyOpacity);
-                    DrawnCharacters++;
-                }
+            foreach (MapInfo DistantChunk in ListDistantMap)
+            {
+                DrawnCharacters += DrawPeople(Device, DistantChunk, Camera, View, Projection, SeeingBody, BattleViewer);
             }
 
             Costs.EndGroup(Device, DrawnCharacters, false);
             Costs.EndCategory(Device, RenderCostFrame.Categories.People);
             PassTimings.EndPass();
+        }
+
+        // The people of a chunk. Returns how many it drew.
+        static int DrawPeople(GraphicsDevice Device, MapInfo Info, Camera3D Camera, Matrix View, Matrix Projection, PlayerCharacter SeeingBody, PlayerCharacter BattleViewer)
+        {
+            if (Info.People == null)
+            {
+                return 0;
+            }
+
+            int DrawnCharacters = 0;
+            Vector3 Shift = ChunkOrigin.Near(Info);
+            for (int P = 0; P < Info.People.Count; P++)
+            {
+                PlayerCharacter Who = Info.People[P];
+                if (Who == null || Who.Combat.HiddenFromBattle)
+                {
+                    continue;
+                }
+
+                float BodyOpacity = BattleSight.GetBodyOpacity(BattleViewer, Who);
+                if (SeeingBody == null)
+                {
+                    BodyOpacity *= ViewClearance.GetBodyOpacity(BattleViewer, Who, Camera);
+                }
+
+                Who.Rendering.Draw3DOnMap(Device, View, Projection, Shift, Who != SeeingBody, BodyOpacity);
+                DrawnCharacters++;
+            }
+
+            return DrawnCharacters;
         }
 
         // Structures are drawn once from their indexed bounds, including when those bounds cross chunks.
@@ -613,6 +679,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StructureInteriorVisibility Interiors = Resources.InteriorVisibility;
             Interiors.BeginFrame();
             string NextFurnishing = null;
+            // The editor counts what each house costs, one piece at a time.
+            if (!Costs.Enabled && Visibility == null)
+            {
+                Resources.GetPlacedBatch().Begin();
+            }
+
             foreach (Structure ActiveStructure in ListDrawnStructure)
             {
                 BoundingBox Bounds = ActiveStructure.Bounds;
@@ -622,7 +694,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                if (!ActiveStructure.PiecesLoaded)
+                if (!ActiveStructure.ShowsPieces())
                 {
                     if (Visibility == null || Visibility.ShowsProxy(ActiveStructure))
                     {
@@ -640,7 +712,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                if (!PlacedBoxDraw.ExteriorModelsReady(Device, ActiveStructure))
+                // A house appears whole: its models with its light.
+                if (!PlacedBoxDraw.ExteriorModelsReady(Device, ActiveStructure) || Resources.HouseLight.IsReadingLight(ActiveStructure))
                 {
                     if (Visibility == null || Visibility.ShowsProxy(ActiveStructure))
                     {
@@ -666,6 +739,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PlacedBoxDraw.Pieces(Device, ListFurniture, ActiveStructure.Buildings, Shift, Ground, ActiveStructure, Sight);
                 Costs.EndPieceGroup(Device);
             }
+            Resources.GetPlacedBatch().Draw(Resources, View, Projection);
             Interiors.MeasureInteriors(View, Projection);
             Interiors.ForgetOtherStructures(ListDrawnStructure);
             Costs.EndCategory(Device, RenderCostFrame.Categories.Structures);
@@ -677,7 +751,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void DrawHeightWater(CustomSpriteBatch g, Camera3D Camera, List<MapInfo> Terrain)
         {
-            if (g == null || Camera == null || Terrain == null || Terrain.Count == 0)
+            if (g == null || Camera == null || Terrain == null)
             {
                 return;
             }
@@ -693,26 +767,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Matrix View = Camera.View;
             Vector3 Eye = Matrix.Invert(View).Translation;
             GraphicsDevice Device = g.GraphicsDevice;
-            for (int T = 0; T < Terrain.Count; T++)
-            {
-                MapInfo Info = Terrain[T];
-                WaterDraw.All(Device, Content, Info.Water, null, Info.Tracks, View, Projection, ChunkOrigin.Near(Info), Eye, Info.Heights, Info);
-            }
-
-            // DrawHeight also draws the loaded ground past the visible chunks. Its sea bed would cover the far ocean without its own water.
-            ListOceanChunk.Clear();
-            ListOceanChunk.AddRange(Terrain);
+            // DrawHeight also draws the loaded ground past the visible chunks. Its beds would cover the far water without their own.
+            ListWaterChunk.Clear();
+            ListWaterChunk.AddRange(Terrain);
             foreach (MapInfo DrawnGround in LoadedGround)
             {
-                if (!ListOceanChunk.Contains(DrawnGround))
+                if (!ListWaterChunk.Contains(DrawnGround))
                 {
-                    ListOceanChunk.Add(DrawnGround);
+                    ListWaterChunk.Add(DrawnGround);
                 }
+            }
+
+            foreach (MapInfo WaterChunk in ListWaterChunk)
+            {
+                // The far ground also draws the water of the chunks it stands in for. Drawn here, that water would show through the banks.
+                if (HeightDraw.IsLeftToFarGround(WaterChunk, Eye, LandscapeView.HasHorizon()))
+                {
+                    continue;
+                }
+
+                WaterDraw.All(Device, Content, WaterChunk.Water, null, WaterChunk.Tracks, View, Projection, ChunkOrigin.Near(WaterChunk), Eye, WaterChunk.Heights, WaterChunk);
             }
 
             if (!UndergroundView.IsEnclosed)
             {
-                Ocean.Draw(Device, View, Projection, ListOceanChunk);
+                Ocean.Draw(Device, View, Projection, ListWaterChunk);
             }
 
             TownMass.DrawNearWaterfalls(Device, ListDrawnStructure, View, Projection);
@@ -1339,7 +1418,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return DrawChunkRadius * PictureOptions.Reach + 512f;
         }
 
-        static float ChunkDistance(MapInfo Info, IList<Vector3> Eyes)
+        public static float ChunkDistance(MapInfo Info, IList<Vector3> Eyes)
         {
             if (Info == null || Info.MapMapContainer == null || Eyes == null || Eyes.Count == 0)
             {

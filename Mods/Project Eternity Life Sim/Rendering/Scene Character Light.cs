@@ -13,23 +13,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class SceneCharacterLight : IDisposable
     {
-        // The shader reads four packets of lamps for each tile of the screen. With a single texel they are all the same one, so each lamp is added four times.
-        private const float LampShare = 0.25f;
+        // A light of the scene player lights a surface that faces it with this share of its color.
+        private const float FacingShare = 0.70710678f;
 
-        private readonly Vector4[] ArrayLamp;
-        private readonly Vector4[] ArrayLampColor;
-        // One texel that gives the same lamps to the whole screen.
-        private Texture2D LampTile;
-        // How many lamps the texel names.
-        private int WrittenLampCount;
+        // What Lamp Cells.fxh reads: the places of the lamps in the first row, their colors in the second one, then the only cell of the picture, which holds them all.
+        private readonly Vector4[] ArrayLampTexel;
+        private Texture2D LampTable;
         private int LampCount;
         private bool HasDirection;
         public bool IsShown { get; private set; }
 
         public SceneCharacterLight()
         {
-            ArrayLamp = new Vector4[ScenePointLight.SlotCount];
-            ArrayLampColor = new Vector4[ScenePointLight.SlotCount];
+            ArrayLampTexel = new Vector4[ScenePointLight.SlotCount * 3];
         }
 
         // RenderWorld: from the scene to what the pane being drawn shows.
@@ -37,17 +33,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             IsShown = true;
             HasDirection = Lighting.LightDirections.Length > 0;
-            LampCount = Math.Min(Lighting.ListPointLight.Count, ArrayLamp.Length);
+            LampCount = Math.Min(Lighting.ListPointLight.Count, ScenePointLight.SlotCount);
             for (int L = 0; L < LampCount; L++)
             {
                 PointLight Lamp = Lighting.ListPointLight[L];
-                ArrayLamp[L] = new Vector4(Vector3.Transform(Lamp.Position, RenderWorld), Lamp.Radius);
-                ArrayLampColor[L] = new Vector4(Lamp.Color * LampShare, 0f);
+                ArrayLampTexel[L] = new Vector4(Vector3.Transform(Lamp.Position, RenderWorld), Lamp.Radius);
+                ArrayLampTexel[ScenePointLight.SlotCount + L] = new Vector4(Lamp.Color, 0f);
             }
 
             if (LampCount > 0)
             {
-                WriteLampTile(Device);
+                WriteLampTable(Device);
             }
         }
 
@@ -61,17 +57,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ModelLight DirectedLight = new ModelLight();
             DirectedLight.UseWorldNormals = true;
-            DirectedLight.Ambient = Lighting.Ambient;
+            DirectedLight.Ambient = ScreenLight.FromScreen(Lighting.Ambient);
             DirectedLight.Direction = Vector4.Normalize(Lighting.LightDirections[0]);
-            DirectedLight.Color = Lighting.LightColors[0];
+            DirectedLight.Color = ScreenLight.GetLightOver(Lighting.Ambient, Lighting.LightColors[0] * FacingShare) / FacingShare;
             if (Lighting.LightDirections.Length > 1)
             {
                 Vector4 FillDirection = Vector4.Normalize(Lighting.LightDirections[1]);
                 DirectedLight.FillDirection = new Vector3(FillDirection.X, FillDirection.Y, FillDirection.Z);
-                DirectedLight.FillColor = Lighting.LightColors[1];
+                DirectedLight.FillColor = ScreenLight.GetLightOver(Lighting.Ambient, Lighting.LightColors[1] * FacingShare) / FacingShare;
             }
 
             return DirectedLight;
+        }
+
+        // The lights of the scene take the place of the light baked in the houses.
+        public bool HidesHouseLight()
+        {
+            return IsShown && HasDirection;
         }
 
         // Once the effect took the lights of the world.
@@ -82,49 +84,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Shade.Parameters["CascadeCast"].SetValue(0f);
                 Shade.Parameters["Cloud"].SetValue(0f);
                 Shade.Parameters["SkyCast"].SetValue(0f);
-                Shade.Parameters["BakedCount"].SetValue(0f);
                 Shade.Parameters["LampCount"].SetValue(0);
             }
 
             if (LampCount > 0)
             {
                 Shade.Parameters["LampCount"].SetValue(LampCount);
-                Shade.Parameters["Lamps"].SetValue(ArrayLamp);
-                Shade.Parameters["LampColors"].SetValue(ArrayLampColor);
-                Shade.Parameters["LampTiles"].SetValue(LampTile);
+                Shade.Parameters["LampSideCells"].SetValue(0f);
+                Shade.Parameters["LampTableSize"].SetValue(new Vector2(LampTable.Width, LampTable.Height));
+                Shade.Parameters["LampTable"].SetValue(LampTable);
             }
         }
 
-        // A texel names four lamps, counted from 1; 0 is none.
-        private void WriteLampTile(GraphicsDevice Device)
+        // Each value of the cell holds up to three lamps, counted from 1; 0 is none.
+        private void WriteLampTable(GraphicsDevice Device)
         {
-            if (LampTile == null || LampTile.IsDisposed)
-            {
-                LampTile = new Texture2D(Device, 1, 1, false, SurfaceFormat.Color);
-                WrittenLampCount = 0;
-            }
-
-            if (WrittenLampCount == LampCount)
-            {
-                return;
-            }
-
-            byte[] ArrayLampNumber = new byte[4];
+            float[] ArrayNumber = new float[4];
             for (int L = 0; L < LampCount; L++)
             {
-                ArrayLampNumber[L] = Convert.ToByte(L + 1);
+                ArrayNumber[L / 3] += (L + 1) * MathF.Pow(256f, L % 3);
             }
 
-            LampTile.SetData(ArrayLampNumber);
-            WrittenLampCount = LampCount;
+            ArrayLampTexel[ScenePointLight.SlotCount * 2] = new Vector4(ArrayNumber[0], ArrayNumber[1], ArrayNumber[2], ArrayNumber[3]);
+            if (LampTable == null || LampTable.IsDisposed)
+            {
+                LampTable = new Texture2D(Device, ScenePointLight.SlotCount, 3, false, SurfaceFormat.Vector4);
+            }
+
+            LampTable.SetData(ArrayLampTexel);
         }
 
         public void Dispose()
         {
-            if (LampTile != null)
+            if (LampTable != null)
             {
-                LampTile.Dispose();
-                LampTile = null;
+                LampTable.Dispose();
+                LampTable = null;
             }
         }
     }

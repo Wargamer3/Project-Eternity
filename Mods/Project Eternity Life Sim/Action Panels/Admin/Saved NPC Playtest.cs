@@ -466,7 +466,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             W.Write(WeatherPreset);
         }
 
-        internal static SavedNpcPlaytest Read(BinaryReader R, int Version)
+        internal static SavedNpcPlaytest Read(BinaryReader R)
         {
             SavedNpcPlaytest Test = new SavedNpcPlaytest { Name = R.ReadString() };
             Test.ReadStart(R);
@@ -476,64 +476,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Test.Stops.Add(PlaytestStop.Read(R));
             }
-            if (Version >= 13)
+            Test.ListSteps = new List<PlaytestStep>();
+            int StepCount = R.ReadInt32();
+            if (StepCount < 0)
             {
-                Test.ListSteps = new List<PlaytestStep>();
-                int StepCount = R.ReadInt32();
-                if (StepCount < 0)
-                {
-                    throw new InvalidDataException("Invalid playtest step count.");
-                }
-                for (int S = 0; S < StepCount; S++)
-                {
-                    Test.ListSteps.Add(PlaytestStep.Read(R));
-                }
+                throw new InvalidDataException("Invalid playtest step count.");
             }
-            else
+            for (int S = 0; S < StepCount; S++)
             {
-                Test.ListSteps = PlaytestStep.ForGoal(Test.Goal);
+                Test.ListSteps.Add(PlaytestStep.Read(R));
             }
-            if (Version >= 14)
+            int Partners = R.ReadInt32();
+            if (Partners < 0 || Partners > (R.BaseStream.Length - R.BaseStream.Position) / 22)
             {
-                int Partners = R.ReadInt32();
-                if (Partners < 0 || Partners > (R.BaseStream.Length - R.BaseStream.Position) / 22)
-                {
-                    throw new InvalidDataException("Invalid playtest participant count.");
-                }
-                for (int P = 0; P < Partners; P++)
-                {
-                    PlaytestStart Partner = new PlaytestStart();
-                    Partner.ReadStart(R);
-                    Test.ListPartners.Add(Partner);
-                }
+                throw new InvalidDataException("Invalid playtest participant count.");
             }
-            if (Version >= 15)
+            for (int P = 0; P < Partners; P++)
             {
-                int Checks = R.ReadByte();
-                if (Checks > 3)
-                {
-                    throw new InvalidDataException("Invalid playtest check count.");
-                }
-                for (int C = 0; C < Checks; C++)
-                {
-                    Test.ListChecks.Add(PlaytestMarker.Read(R));
-                }
-                int Runs = R.ReadByte();
-                if (Runs > 2)
-                {
-                    throw new InvalidDataException("Invalid playtest history count.");
-                }
-                for (int H = 0; H < Runs; H++)
-                {
-                    Test.ListRuns.Add(PlaytestTimeline.Read(R));
-                }
+                PlaytestStart Partner = new PlaytestStart();
+                Partner.ReadStart(R);
+                Test.ListPartners.Add(Partner);
             }
-            if (Version >= 18)
+            int Checks = R.ReadByte();
+            if (Checks > 3)
             {
-                Test.StartHour = R.ReadSingle();
-                Test.StartDay = R.ReadInt32();
-                Test.WeatherPreset = R.ReadInt32();
+                throw new InvalidDataException("Invalid playtest check count.");
             }
+            for (int C = 0; C < Checks; C++)
+            {
+                Test.ListChecks.Add(PlaytestMarker.Read(R));
+            }
+            int Runs = R.ReadByte();
+            if (Runs > 2)
+            {
+                throw new InvalidDataException("Invalid playtest history count.");
+            }
+            for (int H = 0; H < Runs; H++)
+            {
+                Test.ListRuns.Add(PlaytestTimeline.Read(R));
+            }
+            Test.StartHour = R.ReadSingle();
+            Test.StartDay = R.ReadInt32();
+            Test.WeatherPreset = R.ReadInt32();
             return Test;
         }
     }

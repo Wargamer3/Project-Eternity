@@ -158,7 +158,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Count = 0;
             float WideRatio = RainLine.Height / (float)Math.Max(RainLine.Width, 1);
             // The streaks take the light of the sky, and the sun's where they lie toward it.
-            Vector3 SkyLight = (SkyDraw.SkyAmbient * 1.6f * Bright + SkyDraw.KeyColor * 0.3f) * MathHelper.Lerp(0.3f, 1f, SkyDraw.Daylight);
+            Vector3 SkyLight = (ScreenLight.ToScreen(SkyDraw.SkyAmbient) * 1.1f * Bright + SkyDraw.KeyTint * 0.3f) * MathHelper.Lerp(0.3f, 1f, SkyDraw.Daylight);
             for (int D = 0; D < Drips.Count; D++)
             {
                 Count = WriteStreak(Drips[D], Eye, Count, WideRatio, SkyLight);
@@ -188,7 +188,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Glint = MathF.Pow(MathHelper.Clamp(Vector3.Dot(Vector3.Normalize(TowardDrop), Vector3.Normalize(SkyDraw.SunDirection)), 0f, 1f), 6f);
             }
 
-            Vector3 Lit = Vector3.Clamp(SkyLight + SkyDraw.KeyColor * Glint * 2.5f, Vector3.Zero, Vector3.One);
+            Vector3 Lit = Vector3.Clamp(SkyLight + SkyDraw.KeyTint * Glint * 2.5f, Vector3.Zero, Vector3.One);
             // Premultiplied, as Color.FromNonPremultiplied gave it before.
             float Opacity = MathHelper.Clamp(Alpha * (1f + Glint) / 255f, 0f, 1f);
             Color Rain = new Color(new Vector4(Lit * Opacity, Opacity));

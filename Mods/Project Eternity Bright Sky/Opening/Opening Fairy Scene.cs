@@ -46,12 +46,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float FullWaterAlpha = 127f;
         private const int FogPlaceCount = 7;
         private const int FlowerPlace = 6;
-        private const int SkyPlace = 7;
         private const int SunPlace = 9;
         private const string SunFrame = "sun1";
         private const string FlowerShadeFrame = "flo_S";
         private const float FlowerShadeAlpha = 70f;
-        private const float SkyBrightness = 255f;
         private const float FlareClock = 0f;
 
         private const int RippleCount = 5;
@@ -393,13 +391,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            // The import wrote the game's sky colours (SkyColor) in the dome, half as bright: a vertex has no brightness past 1.
-            CharacterModel SkyModel = Stage.GetModel(ListMeadow[SkyPlace].ModelPath);
-            if (SkyModel != null)
-            {
-                SkyModel.SetColor(new Vector3(SkyBrightness));
-            }
-
             LoadActor(SecondButterfly, MeadowPack, "buterfly.cfg", 1f);
             LoadActor(FirstButterfly, MeadowPack, "buterfly.cfg", 1f);
             FlareSheet = Stage.GetSheet(OpeningContent.FairyPicturePrefix, DungeonLensFlare.PictureName);
@@ -498,7 +489,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private bool IsLightTrailShown(int CameraNumber)
         {
-            return CameraNumber == LightCamera || ((CameraNumber == 118 || CameraNumber == 119) && Stage.Script.MessagePageWait == 0f);
+            return CameraNumber == LightCamera || ((CameraNumber == 118 || CameraNumber == 119) && Stage.Script.KeyWait == OpeningScript.NoKeyWait);
         }
 
         private void StepStills(int Sprite)

@@ -8,6 +8,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     internal sealed class WaterBrush : PathBrush
     {
+        // How much a click changes the width of the gravel, and how wide it can be, in units.
+        private const float GravelStep = 4f;
+        private const float WidestGravel = 160f;
+
         internal readonly WaterPicker Picker;
         internal WaterLook Look;
         internal float LoadedRadius;
@@ -53,7 +57,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return "Click opposite upper and lower corners of the waterfall in the same chunk.";
             }
-            return "Click inside a crater to fill it to the rim. [ ] radius   Page Up/Down water level   L appearance";
+            return "Click inside a crater to fill it to the rim, or to the level of the water it opens onto. [ ] radius   Page Up/Down water level   L appearance";
         }
 
         internal void AdjustLevel(int Sign)
@@ -69,6 +73,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Point.Position.Z += Sign * 4f;
                 ListPoints[Selected] = Point;
             }
+        }
+
+        // Widens or narrows the gravel on the left bank, going down the river. Returns why it could not.
+        public string AdjustLeftGravel(int Sign)
+        {
+            return AdjustGravel(new Vector2(Sign * GravelStep, 0f));
+        }
+
+        public string AdjustRightGravel(int Sign)
+        {
+            return AdjustGravel(new Vector2(0f, Sign * GravelStep));
+        }
+
+        // At the selected point, or all along the river when none is.
+        private string AdjustGravel(Vector2 Change)
+        {
+            if (ListPoints.Count == 0)
+            {
+                return "Place a point of the river first, or Shift+click a river.";
+            }
+
+            Remember();
+            for (int P = 0; P < ListPoints.Count; P++)
+            {
+                if (Selected < 0 || Selected == P)
+                {
+                    RiverPoint ChangedPoint = ListPoints[P];
+                    ChangedPoint.Gravel = Vector2.Clamp(ChangedPoint.Gravel + Change, Vector2.Zero, new Vector2(WidestGravel));
+                    ListPoints[P] = ChangedPoint;
+                }
+            }
+
+            return "";
         }
 
         // Takes the next water preset's look and curve. Returns it so the Terrain tab takes its radius.
@@ -103,6 +140,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            Vector2 ShownGravel = ListPoints[Math.Max(0, Selected)].Gravel;
+            ListLines.Add("Gravel " + PathReadout.GetLength(ShownGravel.X) + " left, " + PathReadout.GetLength(ShownGravel.Y) + " right");
             RiverCourse Route = new RiverCourse(Guid.Empty, ListPoints, 0f, Radius);
             float Length = 0f;
             float LowestBank = float.MaxValue;
@@ -166,11 +205,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Look = Enum.GetValues<WaterLook>()[(Convert.ToInt32(Look) + 1) % Enum.GetValues<WaterLook>().Length];
         }
 
-        Vector3 Position(TerrainStroke Tool, ChunkSurfaceHit Hit)
+        // Reach is how far the water goes from there.
+        Vector3 Position(TerrainStroke Tool, ChunkSurfaceHit Hit, float Reach)
         {
             Vector3 Point = CursorGround.From(Hit.WorldPosition);
             if (Tool == TerrainStroke.Waterfall)
             {
+                return Point;
+            }
+            if (OpenWater.Find(WorldStream.Slot, new Vector2(Point.X, Point.Y), Reach, out float OpenLevel, out _))
+            {
+                // Two waters that touch are a single one.
+                Point.Z = OpenLevel;
                 return Point;
             }
             if (Tool == TerrainStroke.Pool && Hit.Chunk.Heights != null && Hit.Chunk.Heights.Excavation != null)
@@ -186,6 +232,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             Point.Z += 4f + LevelOffset;
             return Point;
+        }
+
+        static float GetReach(TerrainStroke Tool, float Radius)
+        {
+            if (Tool == TerrainStroke.Pool)
+            {
+                return Radius;
+            }
+
+            return 0f;
         }
 
         internal string Click(TerrainStroke Tool, ChunkSurfaceHit Hit, float Radius, WorldEditHistory History, bool Shift, Point Pointer, Viewport Pane, Matrix Camera, Matrix Lens)
@@ -205,14 +261,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     return "This body of water has changed.";
                 }
-                History.Add(Drain);
+                AddWithBanks(History, "Drain", new List<WorldEdit> { Drain }, Drain.GetCells());
                 Cancel();
                 return "Water drained.";
             }
-            Vector3 At = Position(Tool, Hit);
+            Vector3 At = Position(Tool, Hit, GetReach(Tool, Radius));
             if (Tool == TerrainStroke.Pool)
             {
                 WaterVolume Pool = WaterPlace.MakePool(At, Look);
+                if (OpenWater.Find(WorldStream.Slot, new Vector2(At.X, At.Y), Radius, out _, out WaterLook OpenLook))
+                {
+                    Pool.Look = OpenLook;
+                }
                 Pool.Kind = WaterKind.Basin;
                 Pool.Radius = Radius;
                 Pool.Width = Radius * 2f;
@@ -256,7 +316,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal void Drag(ChunkSurfaceHit Hit, Point Pointer)
         {
-            DragPoint(Position(TerrainStroke.River, Hit), Pointer);
+            DragPoint(Position(TerrainStroke.River, Hit, 0f), Pointer);
         }
 
         internal string Finish(float Radius, WorldEditHistory History)
@@ -279,9 +339,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return CommitRiver(Original, River, History);
         }
 
-        // The river digs its bed before its water fills it, both as one undo step.
-        string CommitRiver(WaterVolume Before, WaterVolume River, WorldEditHistory History)
+        // The river digs its bed before its water fills it, both as one undo step. It lies at the level of the lakes it runs through.
+        string CommitRiver(WaterVolume Before, WaterVolume DrawnRiver, WorldEditHistory History)
         {
+            WorldSlot Slot = WorldStream.Slot;
+            WaterVolume River = RiverMouths.GetLevelled(DrawnRiver, Lake.GetLakes(Slot, new List<Point>(WaterEdit.Chunks(Slot, DrawnRiver).Keys)));
             RiverBedEdit Bed = new RiverBedEdit(WorldStream.Slot, River);
             WaterEdit Water = new WaterEdit(WorldStream.Slot, Before, River, "River");
             if (!Bed.Switch())
@@ -294,7 +356,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return "One of the affected chunks has changed. The water edit could not be applied.";
             }
 
-            History.Add(new WorldEditGroup("River", new List<WorldEdit> { Bed, Water }));
+            List<WorldEdit> ListEdit = new List<WorldEdit> { Bed, Water };
+            ListEdit.AddRange(WaterShoreEdit.Follow(WorldStream.Slot, River));
+            AddWithBanks(History, "River", ListEdit, Water.GetCells());
             Cancel();
             return "River applied.";
         }
@@ -306,9 +370,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return "One of the affected chunks has changed. The water edit could not be applied.";
             }
-            History.Add(Edit);
+            List<WorldEdit> ListEdit = new List<WorldEdit> { Edit };
+            List<Point> ListCell = Edit.GetCells();
+            if (After.Kind == WaterKind.Basin)
+            {
+                LevelRivers(After, ListEdit, ListCell);
+            }
+
+            ListEdit.AddRange(WaterShoreEdit.Follow(WorldStream.Slot, After));
+            AddWithBanks(History, Label, ListEdit, ListCell);
             Cancel();
             return Label + " applied.";
+        }
+
+        // Brings the rivers a new lake is set on to its level.
+        static void LevelRivers(WaterVolume Basin, List<WorldEdit> ListEdit, List<Point> ListCell)
+        {
+            Lake NewLake = new Lake(WorldStream.Slot, Basin);
+            foreach (WaterVolume River in RiverMouths.GetRivers(WorldStream.Slot, NewLake))
+            {
+                WaterVolume Levelled = RiverMouths.GetLevelled(River, new List<Lake> { NewLake });
+                WaterEdit Levelling = new WaterEdit(WorldStream.Slot, River, Levelled, "River level");
+                if (Levelling.Switch())
+                {
+                    ListEdit.Add(Levelling);
+                    ListCell.AddRange(RiverMouths.GetChangedCells(WorldStream.Slot, River, Levelled));
+                }
+            }
+        }
+
+        // The banks of the rivers and the lakes follow the water, in the same undo step.
+        static void AddWithBanks(WorldEditHistory History, string Label, List<WorldEdit> ListEdit, List<Point> ListCell)
+        {
+            ListEdit.AddRange(WaterBankEdit.Follow(WorldStream.Slot, ListCell));
+            History.Add(new WorldEditGroup(Label, ListEdit));
         }
 
         internal void Draw(CustomSpriteBatch Batch, Viewport Pane, Matrix Camera, Matrix Lens, TerrainStroke Tool, bool Hover, bool InsertPoint, Point Pointer, ChunkSurfaceHit Hit, float Radius)
@@ -317,7 +412,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 At = Vector3.Zero;
             if (Hover)
             {
-                At = Position(Tool, Hit);
+                At = Position(Tool, Hit, GetReach(Tool, Radius));
             }
             if (Tool == TerrainStroke.Drain && Hover && Picker.Selected != null)
             {

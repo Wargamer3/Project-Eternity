@@ -11,7 +11,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// EdSetLightParam replaces with the clock's BG_COL at the top and BG_COL2 at the foot, over 128 as the PS2 takes them. EdDrawSky draws it
     /// unlit before anything else, 50 below the camera, then again turned upside down under it. Its mesh is read from the model and drawn
     /// here, since the engine's models keep their own vertex colours. Its picture shares its place with the sky layers' first one, which
-    /// EdDrawSky loads again for the layer of the hour: the back shows the clouds of that layer (see SetTexture).
+    /// EdDrawSky loads again for the layer of the hour: the back shows the clouds of that layer (see SetTexture). Norune's names a picture the town
+    /// does not load: it shows its colours alone, as they are.
     /// </summary>
     public class DungeonSkyBack
     {
@@ -27,6 +28,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly short[] ArrayIndex;
         private readonly Texture2D CloudTexture;
         private readonly BasicEffect SkyEffect;
+
+        /// <summary>
+        /// The clouds' picture is not multiplied by its alpha: what it hides keeps a colour, which must not be added to the sky.
+        /// </summary>
+        private readonly BlendState CloudBlend;
 
         public DungeonSkyBack(GraphicsDevice g, string ModelPath)
         {
@@ -90,13 +96,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 PictureStream.Close();
             }
 
+            CloudBlend = new BlendState();
+            CloudBlend.ColorSourceBlend = Blend.SourceAlpha;
+            CloudBlend.ColorDestinationBlend = Blend.InverseSourceAlpha;
+            CloudBlend.AlphaSourceBlend = Blend.One;
+            CloudBlend.AlphaDestinationBlend = Blend.InverseSourceAlpha;
             SkyEffect = new BasicEffect(g);
             SkyEffect.LightingEnabled = false;
             SkyEffect.FogEnabled = false;
             SkyEffect.VertexColorEnabled = true;
             SkyEffect.TextureEnabled = CloudTexture != null;
             SkyEffect.Texture = CloudTexture;
-            SkyEffect.DiffuseColor = new Vector3(ByteColor / FullColor);
+            if (CloudTexture != null)
+            {
+                SkyEffect.DiffuseColor = new Vector3(ByteColor / FullColor);
+            }
         }
 
         /// <summary>
@@ -129,10 +143,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The picture of the sky layer of the hour on the ring, its own without one.
+        /// The picture of the sky layer of the hour on the ring, its own without one. A ring with no picture of its own takes none.
         /// </summary>
         public void SetTexture(Texture2D LayerTexture)
         {
+            if (CloudTexture == null)
+            {
+                return;
+            }
+
             if (LayerTexture == null)
             {
                 SkyEffect.Texture = CloudTexture;
@@ -141,8 +160,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 SkyEffect.Texture = LayerTexture;
             }
-
-            SkyEffect.TextureEnabled = SkyEffect.Texture != null;
         }
 
         public Color GetVertexColor(int VertexIndex)
@@ -191,17 +208,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private void DrawRing(GraphicsDevice g, Matrix World)
         {
+            BlendState OldBlend = g.BlendState;
+            g.BlendState = CloudBlend;
             SkyEffect.World = World;
             foreach (EffectPass ActivePass in SkyEffect.CurrentTechnique.Passes)
             {
                 ActivePass.Apply();
                 g.DrawUserIndexedPrimitives(Microsoft.Xna.Framework.Graphics.PrimitiveType.TriangleList, ArrayVertex, 0, ArrayVertex.Length, ArrayIndex, 0, ArrayIndex.Length / 3);
             }
+
+            g.BlendState = OldBlend;
         }
 
         public void Dispose()
         {
             SkyEffect.Dispose();
+            CloudBlend.Dispose();
             if (CloudTexture != null)
             {
                 CloudTexture.Dispose();

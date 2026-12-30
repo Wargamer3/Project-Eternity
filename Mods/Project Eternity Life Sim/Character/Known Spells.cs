@@ -66,7 +66,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The character knows the spell as an innate spell of a pool, beside the same spell of its class or of another pool. One it already has from the pool rises to the rank.
+        // The character knows the spell as an innate spell of a pool, beside the same spell of its class or of another pool. One it already has from the pool rises to the
+        // rank, and is cast as this one says.
         public void LearnFromPool(Spell LearnedSpell, string SourceName, int InnateRank, InnateSpellRules PoolRules)
         {
             foreach (KnownSpell OwnedSpell in ListKnownSpell)
@@ -74,7 +75,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 bool IsSameSpell = string.Equals(OwnedSpell.LearnedSpell.RelativePath, LearnedSpell.RelativePath, StringComparison.OrdinalIgnoreCase);
                 if (IsSameSpell && OwnedSpell.InnateRules != null && string.Equals(OwnedSpell.InnateRules.PoolName, PoolRules.PoolName, StringComparison.OrdinalIgnoreCase))
                 {
-                    OwnedSpell.InnateRank = Math.Max(OwnedSpell.InnateRank, InnateRank);
+                    if (InnateRank > OwnedSpell.InnateRank)
+                    {
+                        OwnedSpell.InnateRank = InnateRank;
+                        OwnedSpell.InnateRules = PoolRules;
+                    }
+
                     return;
                 }
             }

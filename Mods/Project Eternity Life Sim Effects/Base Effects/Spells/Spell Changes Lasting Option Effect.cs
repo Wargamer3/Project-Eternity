@@ -55,7 +55,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void ChangeOption(LifeSimSpellCastContext SpellCastContext, ActiveSpell OwnSpell)
         {
-            foreach (string OtherChoice in GetOptions(OwnSpell))
+            foreach (string OtherChoice in SpellLastingOptions.GetOptions(Params, OwnSpell))
             {
                 if (OtherChoice != OwnSpell.Choice)
                 {
@@ -67,22 +67,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 SpellCastContext.ListFollowUp.Add(new SpellOptionChangeFollowUp(OwnSpell, SpellCastContext.Choice));
             }
-        }
-
-        // The options the spell offered at the rank it was cast.
-        private List<string> GetOptions(ActiveSpell OwnSpell)
-        {
-            LifeSimBattleContext BattleContext = Params.BattleContext;
-            PlayerCharacter MomentSelf = BattleContext.Self;
-            PlayerCharacter MomentOpponent = BattleContext.Opponent;
-            StrikeRoll MomentRoll = BattleContext.Roll;
-            Params.SpellCasts.BeginNestedCast();
-            List<string> ListOption = new List<string>(OwnSpell.SourceCastableSpell.Prepare(OwnSpell.CastRank, OwnSpell.ActionsSpent, null).ListCastChoice);
-            Params.SpellCasts.EndNestedCast();
-            BattleContext.Self = MomentSelf;
-            BattleContext.Opponent = MomentOpponent;
-            BattleContext.Roll = MomentRoll;
-            return ListOption;
         }
 
         protected override BaseEffect DoCopy()

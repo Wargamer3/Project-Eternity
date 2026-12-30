@@ -51,7 +51,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Contact == null)
             {
-                Contact = Encounter.StartManeuverMotion(WeaponUser, ActionRules.Motion, Selection.Holder);
+                Contact = Encounter.StartManeuverMotion(WeaponUser, ActionRules.ManeuverName, Selection.Holder);
             }
 
             if (!Contact.IsReached())

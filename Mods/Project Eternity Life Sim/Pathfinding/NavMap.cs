@@ -129,10 +129,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HeaderReady;
         public bool BodyReady;
         internal long GroundBodyOffset;
-        internal int StoredChunkFormat;
         internal bool HasStoredExcavation;
         internal long PreparationStarted;
         public HeightField Heights;
+        // The collision of Heights, built ahead of the player. Null while the simulation holds it, and far from the players.
+        public PreparedGroundMesh GroundMesh;
         // The land this chunk is a share of, when it is not of the map.
         public OpenLandscape Landscape;
         public string GridPath = string.Empty;

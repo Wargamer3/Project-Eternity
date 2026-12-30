@@ -44,7 +44,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         public override void OnSelect()
         {
             IsNoticeShown = false;
-            IniFile IniPlaces = BoardPlace.ReadPlaces(WorldStream.Slot.Folder);
+            IniFile IniPlaces = BoardPlace.ReadPlaces(WorldStream.Slot);
             if (IniPlaces.ReadAllKeys().Contains(Setup.BoardPath))
             {
                 Place = new BoardPlace(IniPlaces, Setup.BoardPath);

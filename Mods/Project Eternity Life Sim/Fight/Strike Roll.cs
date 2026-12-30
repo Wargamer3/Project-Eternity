@@ -278,6 +278,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A DC the attacker can use in place of its class DC for this Strike, as the spell DC of a cleric. 0 when it has none.
         public int ClassDCReplacement;
         public bool Hit;
+        // The Strike critically failed. Read once it missed (After Strike Missed).
+        public bool FailedCritically;
         public int DamageDealt;
         public float Distance;
         public bool OffGuard;
@@ -361,6 +363,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IgnoresLesserCover;
         // A hit deals the most its dice can.
         public bool DealsMaximumDamage;
+        // A hit deals no damage at all: only what else the Strike does counts, as a blow that slows.
+        public bool DealsNoDamage;
         // What the Strike deals when it fails without a critical failure, each with its type, as the damage of another blade.
         public readonly List<DamagePacket> ListFailureDamage;
         // The target is off-guard against this Strike alone.
@@ -714,10 +718,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DamageAbility = DamageAttribute;
         }
 
-        // A potency rune gives its item bonus to the attack. The highest counts. The attacks of a polymorph form have their own numbers, which no item changes.
+        // A potency rune gives its item bonus to the attack. The highest counts. The attacks of a polymorph form have their own numbers, which no item changes, unless the form
+        // says so.
         public void RaisePotency(int ItemBonus)
         {
-            if (!Who.BattleForm.IsFormWeapon(Weapon))
+            if (!Who.BattleForm.IsFormWeapon(Weapon) || Who.BattleForm.GetFormSpell().Form.AllowsPotency)
             {
                 Potency = Math.Max(Potency, ItemBonus);
             }

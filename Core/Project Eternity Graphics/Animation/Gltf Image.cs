@@ -30,7 +30,19 @@ namespace ProjectEternity.Core.Graphics
                     {
                         Geometry.PreparedRigid = new GltfModel.RigidGeometry(Surface, Geometry, Material, Material.UvOffset, true);
                     }
+                    if (Geometry.Joints != null && Geometry.Positions != null && Geometry.ListVertexIndex.Count > 0 && Geometry.PreparedSkinned == null)
+                    {
+                        Geometry.PreparedSkinned = new GltfSkinnedGeometry(Surface, Geometry, Material, Material.UvOffset);
+                    }
                     AddImage(Material.Texture, Options, SetResidentImages, DicSources);
+                    if (Surface.Material != null && Options.LoadMaterialMaps)
+                    {
+                        System.Nullable<MaterialChannel> MetallicRoughness = Surface.Material.FindChannel("MetallicRoughness");
+                        if (MetallicRoughness.HasValue)
+                        {
+                            AddImage(MetallicRoughness.Value.Texture, Options, SetResidentImages, DicSources);
+                        }
+                    }
                     if (Surface.Material != null && Options.LoadNormalMaps)
                     {
                         System.Nullable<MaterialChannel> Normal = Surface.Material.FindChannel("Normal");
@@ -227,6 +239,29 @@ namespace ProjectEternity.Core.Graphics
             return SharedImage;
         }
 
+        // Gives back the images no model shows any more. An image prepared for a model that isn't created yet counts as unused, and one prepared as
+        // resident isn't decoded, so call this only while no model is being prepared.
+        public void ReleaseUnusedImages()
+        {
+            List<string> ListUnusedKey = new List<string>();
+            foreach (KeyValuePair<string, GltfImage> ImageEntry in DicImages)
+            {
+                if (ImageEntry.Value.ModelCount == 0)
+                {
+                    ListUnusedKey.Add(ImageEntry.Key);
+                }
+            }
+
+            foreach (string UnusedKey in ListUnusedKey)
+            {
+                DicImages[UnusedKey].Texture.Dispose();
+                DicImages.Remove(UnusedKey);
+            }
+
+            // An image half sent belongs to a model that won't be created.
+            DisposeUploads();
+        }
+
         public void Dispose()
         {
             foreach (GltfImage SharedImage in DicImages.Values)
@@ -234,10 +269,16 @@ namespace ProjectEternity.Core.Graphics
                 SharedImage.Texture.Dispose();
             }
             DicImages.Clear();
+            DisposeUploads();
+        }
+
+        private void DisposeUploads()
+        {
             foreach (GltfImageUpload ImageUpload in DicUploadByKey.Values)
             {
                 ImageUpload.Texture.Dispose();
             }
+
             DicUploadByKey.Clear();
         }
     }
@@ -249,6 +290,8 @@ namespace ProjectEternity.Core.Graphics
         public readonly Texture2D Texture;
         public readonly bool HasTransparency;
         public readonly bool IsBlack;
+        // How many times the models that share the image took it and did not give it back.
+        public int ModelCount;
 
         public GltfImage(GraphicsDevice Device, byte[] ArrayImage, string ImageName, ColorProcessings ColorProcessing, float AlphaCoverageReference)
         {

@@ -184,6 +184,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float TurnSpeed = MathHelper.Pi / 12f;
         private const float Gravity = 0.1f;
         private const float MaximumFallSpeed = 10f;
+
+        /// <summary>
+        /// EdMoveChara: the steps of a town (1.6) and of its houses, the fastest fall there, the floor every house has at 0 and the depth below a town
+        /// from which the player comes back above it.
+        /// </summary>
+        private const float TownRunSpeed = 1.6f;
+        private const float HouseRunSpeed = 1f;
+
+        /// <summary>
+        /// EdMoveChara: a stick pushed no further than this walks (motion 2), at 0.8 times 0.2 plus the push, up to 0.85 keys a tick.
+        /// </summary>
+        private const float TownRunStick = 0.85f;
+        private const int TownWalkMotion = 2;
+        private const float TownWalkRate = 0.8f;
+        private const float TownWalkBase = 0.2f;
+        private const float MaximumTownWalkSpeed = 0.85f;
+        private const float MaximumTownFallSpeed = 4f;
+        private const float HouseFloorHeight = 0f;
+        private const float TownDepth = -1000f;
+        private const float TownReturnHeight = 1000f;
         private const float BlockedFallSpeed = 2f;
         private const float MaximumGauge = 100f;
         private const int HurtRecoilTicks = 80;
@@ -408,6 +428,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// Whether the player walks in a town, where he moves with the town's collision mode instead of his character's.
         /// </summary>
         public bool IsInTown;
+
+        /// <summary>
+        /// Whether that is inside one of its houses (EdMoveCharaInfo's interior).
+        /// </summary>
+        public bool IsInHouse;
 
         /// <summary>
         /// The pack whose quick-use slots hold the amulets that ward off ailments. Without one, nothing is warded off.
@@ -675,6 +700,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MoveInfo = new DungeonMoveInfo();
             this.Weapon = Weapon;
             IsInTown = false;
+            IsInHouse = false;
             State = PlayerStates.Free;
             Motion = Character.IdleMotion;
             MotionTime = 0f;
@@ -1371,7 +1397,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (Direction.LengthSquared() > 0.0001f)
             {
                 TurnToward(Direction);
+                if (IsInTown)
+                {
+                    SetTownMotion(Direction.Length());
+                    return Direction * GetTownRunSpeed();
+                }
+
                 SetMotion(Character.RunMotion);
+
                 if (IsSpeedBoosted)
                 {
                     return Direction * SpeedBoostRunSpeed;
@@ -3377,6 +3410,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// GameInit and the way out of a dungeon: the member is whole again, without an ailment, and a fallen one stands. Its water stays as it is.
+        /// </summary>
+        public void Recover()
+        {
+            HP = MaximumHP;
+            ActiveAilments = Ailments.None;
+            AilmentTicks = 0;
+            if (State == PlayerStates.Dead)
+            {
+                State = PlayerStates.Free;
+                Motion = Character.IdleMotion;
+                MotionTime = 0f;
+                RecoilTicks = 0;
+                HasPlayedKnockedOutSound = false;
+            }
+        }
+
+        /// <summary>
         /// The party's sounds, with this character's voice.
         /// </summary>
         private DungeonSounds GetSounds()
@@ -3401,7 +3452,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Collision.MoveCheck(Position, new Vector3(Movement.X, -FallSpeed, Movement.Z), Mode, MoveInfo);
             Position = MoveInfo.Position;
-            FallSpeed = Math.Min(FallSpeed + Gravity, MaximumFallSpeed);
+            FallSpeed = Math.Min(FallSpeed + Gravity, GetMaximumFallSpeed());
             GroundKind = 0;
             if (MoveInfo.IsLanded)
             {
@@ -3414,6 +3465,76 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 GroundGap = Position.Y - MoveInfo.GroundPoint.Y;
             }
+
+            if (IsInTown)
+            {
+                KeepInTown();
+            }
+        }
+
+        /// <summary>
+        /// EdMoveChara after its MoveCheck: who falls out of a town comes back from above it, and nobody goes below 0 in a house, whose lower floor has
+        /// often no polygon of its own.
+        /// </summary>
+        private void KeepInTown()
+        {
+            if (Position.Y < TownDepth)
+            {
+                Position.Y = TownReturnHeight;
+            }
+
+            if (IsInHouse && Position.Y < HouseFloorHeight)
+            {
+                Position.Y = HouseFloorHeight;
+                MoveInfo.IsLanded = true;
+                FallSpeed = 0f;
+                GroundGap = 0f;
+            }
+        }
+
+        /// <summary>
+        /// EdMoveChara: he runs with the stick pushed far enough, else walks, the slower the less it is pushed.
+        /// </summary>
+        private void SetTownMotion(float StickStrength)
+        {
+            float WalkKeySpeed = GetMotionKeys(TownWalkMotion).Speed;
+            if (StickStrength > TownRunStick || WalkKeySpeed <= 0f)
+            {
+                SetMotion(Character.RunMotion);
+                return;
+            }
+
+            SetMotion(TownWalkMotion);
+            MotionRate = Math.Min(TownWalkRate * (TownWalkBase + StickStrength), MaximumTownWalkSpeed) / WalkKeySpeed;
+        }
+
+        /// <summary>
+        /// EdMoveChara: the step in a town or a house, shorter on a slope by how far its ground leans.
+        /// </summary>
+        private float GetTownRunSpeed()
+        {
+            float Speed = TownRunSpeed;
+            if (IsInHouse)
+            {
+                Speed = HouseRunSpeed;
+            }
+
+            if (MoveInfo.IsLanded)
+            {
+                Speed *= MoveInfo.GroundLevel;
+            }
+
+            return Speed;
+        }
+
+        private float GetMaximumFallSpeed()
+        {
+            if (IsInTown)
+            {
+                return MaximumTownFallSpeed;
+            }
+
+            return MaximumFallSpeed;
         }
 
         /// <summary>

@@ -87,6 +87,19 @@ cbuffer Coat
     float4 IceMix;
 };
 
+cbuffer Dissolve
+{
+    // How the noise, the picture and the one of the edges go on the model: where each starts, then across and down.
+    float4 DissolveStart[3];
+    float4 DissolveAxis[3];
+    // How much is eaten, then how much is left at the left and at the right of the pictures.
+    float4 Dissolving;
+    // The colour of the edges, then how much of their own colour they keep.
+    float4 EdgeColor;
+    // How much the first colour of the noise counts, how much is seen where it is eaten and where it is whole, and how bright the edges are.
+    float4 DissolveShape;
+};
+
 struct AuraPixel
 {
     float4 Position : SV_POSITION;
@@ -166,6 +179,30 @@ float4 AuraIcePS(AuraPixel Input) : SV_TARGET0
     return FinishAura(lerp(Edges, Ice, IceMix) * AuraColor);
 }
 
+float2 PlaceOnModel(float2 Uv, int Picture)
+{
+    return DissolveStart[Picture].xy + Uv.x * DissolveAxis[Picture].xy + Uv.y * DissolveAxis[Picture].zw;
+}
+
+static const float3 Luminance = float3(0.3, 0.59, 0.11);
+// How sharp the edges of what is eaten are.
+static const float DissolveSharpness = 40;
+
+// A noise eats the picture away, with edges that shine in the colours of another one.
+float4 AuraDissolvePS(AuraPixel Input) : SV_TARGET0
+{
+    float3 Noise = tex2D(PushSampler, PlaceOnModel(Input.Uv, 0)).rgb;
+    float3 Eaten = pow(max(Noise, 0.0001), 1 / max(1 - Dissolving.x, 0.001)) * DissolveSharpness;
+    float EatenLight = dot(Eaten, Luminance);
+    // This one counts on the model itself, before the move of the pictures.
+    float Left = lerp(Dissolving.z, Dissolving.y, abs(Input.PushUv.x));
+    float Share = (Left - lerp(EatenLight, Eaten.r, DissolveShape.x)) * (DissolveShape.z - DissolveShape.y) + DissolveShape.y;
+    float3 Edges = min(Eaten, 1 - Eaten) * DissolveShape.w;
+    Edges = lerp(dot(Edges, Luminance), Edges, EdgeColor.a);
+    Edges = Edges * (tex2D(SeenSampler, PlaceOnModel(Input.Uv, 2)).rgb - EdgeColor.rgb) + EdgeColor.rgb;
+    return FinishAura(float4(tex2D(ColorSampler, PlaceOnModel(Input.Uv, 1)).rgb + Edges, Share) * AuraColor);
+}
+
 #define AuraTechnique(TechniqueName, PixelFunction) \
 technique TechniqueName \
 { \
@@ -179,3 +216,4 @@ technique TechniqueName \
 AuraTechnique(Aura, AuraPS)
 AuraTechnique(AuraWarp, AuraWarpPS)
 AuraTechnique(AuraIce, AuraIcePS)
+AuraTechnique(AuraDissolve, AuraDissolvePS)

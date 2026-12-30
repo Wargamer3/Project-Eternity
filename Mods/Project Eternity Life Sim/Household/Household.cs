@@ -955,7 +955,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             WorkBook.Read(Reader, Home);
             using System.IO.BinaryReader Binary = new System.IO.BinaryReader(new System.IO.MemoryStream(Reader.ReadByteArray(), false));
-            Home.Entrances.Read(Binary, true);
+            Home.Entrances.Read(Binary);
         }
     }
 

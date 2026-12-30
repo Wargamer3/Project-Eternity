@@ -24,6 +24,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string SkillProficiency;
         public int SkillModifier;
         public bool AllowsSpellcasting;
+        // The item bonus of a potency rune counts for its attacks, which use the numbers of the creature.
+        public bool AllowsPotency;
         // Capabilities with one of these traits cannot be used in the form, such as manipulate actions.
         public readonly List<string> ListBlockedTraitPath;
         public int LandSpeedFeet;

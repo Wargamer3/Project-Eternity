@@ -32,9 +32,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SliceCapacity = (NeededSlices + SliceStep - 1) / SliceStep * SliceStep;
                 SliceSize = TownTexture.Size;
                 AlbedoArray = new Texture2D(Device, SliceSize, SliceSize, true, SurfaceFormat.Color, SliceCapacity);
+                UploadWhite();
                 for (int S = 0; S < SliceCapacity; S++)
                 {
-                    UploadWhite(S);
                     ListUploadedTexture.Add(null);
                 }
             }
@@ -52,18 +52,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return AlbedoArray;
         }
 
-        void UploadWhite(int Slice)
+        // Every slice, each level from the same white pixels.
+        void UploadWhite()
         {
             int LevelSize = SliceSize;
             for (int L = 0; L < AlbedoArray.LevelCount; L++)
             {
                 byte[] ArrayPixels = new byte[LevelSize * LevelSize * 4];
-                for (int P = 0; P < ArrayPixels.Length; P++)
+                Array.Fill(ArrayPixels, byte.MaxValue);
+                for (int S = 0; S < SliceCapacity; S++)
                 {
-                    ArrayPixels[P] = 255;
+                    AlbedoArray.SetData(L, S, null, ArrayPixels, 0, ArrayPixels.Length);
                 }
 
-                AlbedoArray.SetData(L, Slice, null, ArrayPixels, 0, ArrayPixels.Length);
                 if (LevelSize > 1)
                 {
                     LevelSize /= 2;

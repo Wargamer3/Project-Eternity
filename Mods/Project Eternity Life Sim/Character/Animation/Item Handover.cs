@@ -360,7 +360,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float Reach = SeatMotion.Smooth((Progress - .12f) / .3f) * (1f - SeatMotion.Smooth((Progress - .65f) / .23f));
                 for (int N = 0; N < ListNodes.Count; N++)
                 {
-                    Armature.SetLocalMatrix(ListNodes[N].Name, SeatMotion.Blend(ListStanding[N], ListNodes[N].LocalMatrix, Blend));
+                    ListNodes[N].LocalMatrix = SeatMotion.Blend(ListStanding[N], ListNodes[N].LocalMatrix, Blend);
                 }
                 Vector3 Hip = StandingHip + Vector3.TransformNormal(AnimatedHip - ClipHip, Transform) * Blend + Adjustment * Reach;
                 SeatMotion.Move(Armature, ListNodes[Hips], Quaternion.Identity, Vector3.Transform(Hip, Inverse));

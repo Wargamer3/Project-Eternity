@@ -11,7 +11,7 @@ using ProjectEternity.GameScreens;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public enum TerrainStroke { Raise, Lower, Smooth, Flatten, Grass, Dirt, Rock, Snow, Mix, Crater, Tunnel, Cavern, Pool, River, Waterfall, Drain, Road, EditRoad, Bridge, Ford }
+    public enum TerrainStroke { Raise, Lower, Smooth, Flatten, Grass, Dirt, Rock, Snow, Mix, Crater, Tunnel, Cavern, Pool, River, Waterfall, Drain, Road, EditRoad, Bridge, Ford, Detail }
 
     public class ActionPanelTerrain : ActionPanelLifeSimPlayer
     {

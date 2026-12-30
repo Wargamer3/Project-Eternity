@@ -179,7 +179,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["Disp1"].SetValue(OceanField.Mid);
             Effect.Parameters["Disp2"].SetValue(OceanField.Near);
             Effect.Parameters["SunDir"].SetValue(SkyDraw.SunDirection);
-            Effect.Parameters["SunColor"].SetValue(SkyDraw.KeyColor);
+            Effect.Parameters["SunColor"].SetValue(SkyDraw.KeyTint);
             Effect.Parameters["MoonDir"].SetValue(SkyDraw.MoonDirection);
             Effect.Parameters["MoonShine"].SetValue(SkyDraw.MoonShine);
             Effect.Parameters["FogColor"].SetValue(SkyDraw.FogColor);
@@ -284,7 +284,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["Disp1"].SetValue(OceanField.Mid);
             Effect.Parameters["Disp2"].SetValue(OceanField.Near);
             Effect.Parameters["SunDir"].SetValue(SkyDraw.SunDirection);
-            Effect.Parameters["SunColor"].SetValue(SkyDraw.KeyColor);
+            Effect.Parameters["SunColor"].SetValue(SkyDraw.KeyTint);
             Effect.Parameters["MoonDir"].SetValue(SkyDraw.MoonDirection);
             Effect.Parameters["MoonShine"].SetValue(SkyDraw.MoonShine);
             Effect.Parameters["FogColor"].SetValue(SkyDraw.FogColor);
@@ -301,7 +301,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 FogFar.SetValue(SkyDraw.FogSpan);
             }
 
-            Device.BlendState = BlendState.Opaque;
+            // The bed shows through its shallow water, as through that of the loaded chunks: opaque, it changed color along their edge.
+            Device.BlendState = BlendState.NonPremultiplied;
             Device.DepthStencilState = DepthStencilState.Default;
             Device.RasterizerState = RasterizerState.CullNone;
             Device.SetVertexBuffer(HorizonVertices);
@@ -319,6 +320,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Texture2D SceneDepth = SceneShade.CopySurfaceDepth(Device);
             Effect.Parameters["SceneDepthOn"].SetValue(Convert.ToSingle(SceneDepth != null));
             Effect.Parameters["SceneDepth"].SetValue(SceneDepth);
+            Effect.Parameters["HorizonBehind"].SetValue(Convert.ToSingle(SceneDepth != null && LandscapeView.HasHorizon() && !UndergroundView.IsInDungeon));
             Effect.Parameters["ScreenSize"].SetValue(new Vector2(Device.Viewport.Width, Device.Viewport.Height));
             Effect.Parameters["InverseViewProjection"].SetValue(Matrix.Invert(ViewProjection));
         }

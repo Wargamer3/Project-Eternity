@@ -476,21 +476,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // sun is below the horizon, and no bake ever holds it, so it can switch on and off.
     public static class LampGlow
     {
-        public const int Tile = 16;
-        public const int MaxLights = 64;
-        public const int PerTile = 16;
-        const int Packets = PerTile / 4;
         // The reach of a plain lamp, in world units, unless its LightReach replaces it.
         public const float DefaultReach = 14f * PracticeMath.UnitsPerMeter;
 
-        public static readonly Vector4[] Lights;
-        // Parallel to Lights: rgb holds the lamp's color times its intensity, w is 1 when ground maps bake the lamp, so a mapped
-        // ground leaves it out.
-        public static readonly Vector4[] ArrayLightColor;
-        public static int Count;
-        public static Vector2 Grid;
-        public static Vector2 Origin;
-        public static Texture2D Tiles;
+        static int Count;
+        static readonly LampCells Cells;
+        // The place and the reach of each lamp kept for the picture.
+        static readonly Vector4[] ArrayKeptLight;
+        // Its color times its intensity in rgb. W is 1 when ground maps bake the lamp, so a mapped ground leaves it out.
+        static readonly Vector4[] ArrayKeptColor;
         public static readonly Vector3 Color;
         // The light of a carried flame, such as a torch or a lantern, and of a magical light, such as an everlight crystal, at full strength.
         static readonly Vector3 FlameColor;
@@ -501,34 +495,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float DimOnlyStrength = 0.4f;
 
         static readonly float[] Best;
-        static readonly float[] SpanX;
-        static readonly float[] SpanY;
-        static readonly float[] SpanRadius;
-        static byte[] Slots;
-        static float[] Far;
-        static Color[] Pixels;
         static readonly List<Structure> Nearby;
         static readonly List<PieceGroup> Groups;
         static readonly Dictionary<string, Vector4> DicModelLights;
 
         static LampGlow()
         {
-            Lights = new Vector4[MaxLights];
-            ArrayLightColor = new Vector4[MaxLights];
-            Grid = new Vector2(1f, 1f);
+            Cells = new LampCells();
+            ArrayKeptLight = new Vector4[LampCells.MostLamps];
+            ArrayKeptColor = new Vector4[LampCells.MostLamps];
             Color = new Vector3(1f, 0.78f, 0.42f);
             FlameColor = new Vector3(1f, 0.62f, 0.28f);
             MagicalLightColor = new Vector3(0.86f, 0.92f, 1f);
-            Best = new float[MaxLights];
-            SpanX = new float[MaxLights];
-            SpanY = new float[MaxLights];
-            SpanRadius = new float[MaxLights];
-            Slots = new byte[PerTile];
-            Far = new float[PerTile];
-            Pixels = new Color[1];
+            Best = new float[LampCells.MostLamps];
             Nearby = new List<Structure>();
             Groups = new List<PieceGroup>();
             DicModelLights = new Dictionary<string, Vector4>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        // Reads the light of every lamp model while the world loads, so the first lamp met in a town waits for no file.
+        public static void ReadModelLights()
+        {
+            foreach (CatalogItem Lamp in BuildCatalog.GetPointLights())
+            {
+                if (!DicModelLights.ContainsKey(Lamp.Model))
+                {
+                    DicModelLights.Add(Lamp.Model, ReadModelLight(Lamp.Model));
+                }
+            }
         }
 
         internal static Vector4 ModelLight(FurnitureItem Item, Vector3 Shift)
@@ -559,7 +553,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Vector4.Zero;
             }
 
-            SharpGLTF.Schema2.ModelRoot Model = SharpGLTF.Schema2.ModelRoot.Load(FilePath);
+            SharpGLTF.Schema2.ModelRoot Model = ModelShapeReader.ReadNodes(FilePath);
             foreach (SharpGLTF.Schema2.Node LightNode in SharpGLTF.Schema2.Node.Flatten(Model.DefaultScene))
             {
                 SharpGLTF.Schema2.PunctualLight Light = LightNode.PunctualLight;
@@ -572,20 +566,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Vector4.Zero;
         }
 
+        // The plain lamp, or an item of the catalog whose model holds a light.
+        public static bool IsLamp(FurnitureItem Item)
+        {
+            if (Item.Interaction == FurnitureItem.LampName)
+            {
+                return true;
+            }
+
+            CatalogItem Card = BuildCatalog.Find(Item.Interaction);
+            return Card != null && Card.HasPointLight;
+        }
+
         // A lamp's bulb in the frame Shift moves it into, with its reach in w, in world units. A LightReach above 0 replaces the reach
         // of the model's light or the plain lamp's.
         public static bool HasLampLight(FurnitureItem Item, Vector3 Shift, out Vector4 Light)
         {
             Light = Vector4.Zero;
-            if (Item.Interaction == "Lamp")
+            if (Item.Interaction == FurnitureItem.LampName)
             {
                 float Head = Math.Max(Item.Height, 1.4f) * 0.75f;
                 Light = new Vector4(new Vector3(Item.Position.X, Item.Position.Z + Head, Item.Position.Y) + Shift, DefaultReach);
             }
             else
             {
-                CatalogItem Card = BuildCatalog.Find(Item.Interaction);
-                if (Card == null || !Card.HasPointLight)
+                if (!IsLamp(Item))
                 {
                     return false;
                 }
@@ -634,22 +639,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Viewport Pane = Device.Viewport;
-            int TilesX = Math.Max(1, (Pane.Width + Tile - 1) / Tile);
-            int TilesY = Math.Max(1, (Pane.Height + Tile - 1) / Tile);
-            int Cells = TilesX * TilesY;
-            if (Slots.Length != Cells * PerTile)
-            {
-                Slots = new byte[Cells * PerTile];
-                Far = new float[Cells * PerTile];
-                Pixels = new Color[Cells * Packets];
-            }
-            else
-            {
-                Array.Clear(Slots, 0, Slots.Length);
-            }
-
-            Origin = new Vector2(Pane.X, Pane.Y);
-            Grid = new Vector2(TilesX, TilesY);
             HouseLightAtlas Baked = LifeSimRenderResources.Get(Device).HouseLight;
             if (PictureOptions.Lamps && Maps != null && Pane.Width > 0 && Pane.Height > 0)
             {
@@ -667,7 +656,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         foreach (FurnitureItem FurnitureToCheck in ActiveGroup.Furniture)
                         {
-                            if (FurnitureToCheck == null)
+                            // The street lamps of the buildings are gathered below, near and far ones alike.
+                            if (FurnitureToCheck == null || (FurnitureToCheck.Structure != null && TownMass.IsStreetLamp(FurnitureToCheck)))
                             {
                                 continue;
                             }
@@ -680,32 +670,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             }
 
                             Vector3 Shift = ChunkOrigin.Near(Info) + new Vector3(ActiveGroup.Shift.X, 0f, ActiveGroup.Shift.Y);
-                            Vector4 Light;
-                            if (!HasLampLight(FurnitureToCheck, Shift, out Light) || !IsLampOn(FurnitureToCheck) || Baked.BakesLamp(FurnitureToCheck))
+                            if (!Baked.BakesLamp(FurnitureToCheck))
                             {
-                                continue;
+                                GatherLamp(FurnitureToCheck, Shift, Eye, View, Projection, Pane);
                             }
-
-                            Vector3 At = new Vector3(Light.X, Light.Y, Light.Z);
-                            float ScreenX;
-                            float ScreenY;
-                            float PixelRadius;
-                            float Distance;
-                            if (!Covers(At, Light.W, Eye, View, Projection, Pane, out ScreenX, out ScreenY, out PixelRadius, out Distance))
-                            {
-                                continue;
-                            }
-
-                            Vector4 LightColor = new Vector4(ScaledLightColor(FurnitureToCheck), Convert.ToSingle(IsAlwaysOn(FurnitureToCheck)));
-                            int Index = Keep(Light, LightColor, Distance);
-                            if (Index < 0)
-                            {
-                                continue;
-                            }
-
-                            SpanX[Index] = ScreenX;
-                            SpanY[Index] = ScreenY;
-                            SpanRadius[Index] = PixelRadius;
                         }
                     }
 
@@ -713,37 +681,52 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            GatherSceneLights(Eye, View, Projection, Pane);
-            for (int B = 0; B < Count; B++)
+            if (PictureOptions.Lamps && !SkyDraw.IsSunUp)
             {
-                Stamp(B, Best[B], SpanX[B], SpanY[B], SpanRadius[B], Pane, TilesX, TilesY);
-            }
-
-            for (int I = 0; I < Cells; I++)
-            {
-                for (int P = 0; P < Packets; P++)
+                Groups.Clear();
+                TownMass.CopyStreetLamps(Groups);
+                foreach (PieceGroup LitStreet in Groups)
                 {
-                    int Base = I * PerTile + P * 4;
-                    Pixels[I * Packets + P] = new Color(Slots[Base], Slots[Base + 1], Slots[Base + 2], Slots[Base + 3]);
+                    foreach (FurnitureItem StreetLamp in LitStreet.Furniture)
+                    {
+                        GatherLamp(StreetLamp, LitStreet.Shift, Eye, View, Projection, Pane);
+                    }
                 }
             }
 
-            if (Device == null)
+            GatherSceneLights(Eye, View, Projection, Pane);
+            SendLamps(Device, Eye);
+        }
+
+        static void GatherLamp(FurnitureItem Lamp, Vector3 Shift, Vector3 Eye, Matrix View, Matrix Projection, Viewport Pane)
+        {
+            Vector4 Light;
+            if (!HasLampLight(Lamp, Shift, out Light) || !IsLampOn(Lamp))
             {
                 return;
             }
 
-            if (Tiles == null || Tiles.IsDisposed || Tiles.GraphicsDevice != Device || Tiles.Width != TilesX * Packets || Tiles.Height != TilesY)
+            Vector3 At = new Vector3(Light.X, Light.Y, Light.Z);
+            if (Covers(At, Light.W, View, Projection, Pane))
             {
-                if (Tiles != null && !Tiles.IsDisposed)
-                {
-                    Tiles.Dispose();
-                }
+                Keep(Light, new Vector4(ScaledLightColor(Lamp), Convert.ToSingle(IsAlwaysOn(Lamp))), Vector3.DistanceSquared(At, Eye));
+            }
+        }
 
-                Tiles = new Texture2D(Device, TilesX * Packets, TilesY, false, SurfaceFormat.Color);
+        static void SendLamps(GraphicsDevice Device, Vector3 Eye)
+        {
+            if (Count == 0)
+            {
+                return;
             }
 
-            Tiles.SetData(Pixels);
+            Cells.Start(Eye);
+            for (int L = 0; L < Count; L++)
+            {
+                Cells.Add(L + 1, ArrayKeptLight[L], ArrayKeptColor[L]);
+            }
+
+            Cells.Send(Device);
         }
 
         // The lit items the people of the map carry, such as torches and lanterns: each person sheds its widest light, out to the end of its dim light.
@@ -761,11 +744,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Vector3 At = new Vector3(Carrier.Position.X, Carrier.Position.Z + CarriedLightHeight, Carrier.Position.Y) + Shift;
                 float Reach = PracticeMath.ToUnits(CarriedLight.BrightRadiusFeet + CarriedLight.DimRadiusFeet);
-                float ScreenX;
-                float ScreenY;
-                float PixelRadius;
-                float Distance;
-                if (!Covers(At, Reach, Eye, View, Projection, Pane, out ScreenX, out ScreenY, out PixelRadius, out Distance))
+                if (!Covers(At, Reach, View, Projection, Pane))
                 {
                     continue;
                 }
@@ -781,15 +760,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     CarriedColor *= DimOnlyStrength;
                 }
 
-                int Index = Keep(new Vector4(At, Reach), new Vector4(CarriedColor, 0f), Distance);
-                if (Index < 0)
-                {
-                    continue;
-                }
-
-                SpanX[Index] = ScreenX;
-                SpanY[Index] = ScreenY;
-                SpanRadius[Index] = PixelRadius;
+                Keep(new Vector4(At, Reach), new Vector4(CarriedColor, 0f), Vector3.DistanceSquared(At, Eye));
             }
         }
 
@@ -799,211 +770,82 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int L = 0; L < SceneWorldLight.ListLamp.Count; L++)
             {
                 Vector4 Lamp = SceneWorldLight.ListLamp[L];
-                float ScreenX;
-                float ScreenY;
-                float PixelRadius;
-                float Distance;
-                if (!Covers(new Vector3(Lamp.X, Lamp.Y, Lamp.Z), Lamp.W, Eye, View, Projection, Pane, out ScreenX, out ScreenY, out PixelRadius, out Distance))
+                Vector3 At = new Vector3(Lamp.X, Lamp.Y, Lamp.Z);
+                if (Covers(At, Lamp.W, View, Projection, Pane))
                 {
-                    continue;
+                    Keep(Lamp, new Vector4(SceneWorldLight.ListLampColor[L], 0f), Vector3.DistanceSquared(At, Eye));
                 }
-
-                int Index = Keep(Lamp, new Vector4(SceneWorldLight.ListLampColor[L], 0f), Distance);
-                if (Index < 0)
-                {
-                    continue;
-                }
-
-                SpanX[Index] = ScreenX;
-                SpanY[Index] = ScreenY;
-                SpanRadius[Index] = PixelRadius;
             }
         }
 
         public static void Apply(Effect Shade)
         {
-            if (Shade == null)
+            if (Shade == null || Shade.Parameters["LampCount"] == null)
             {
                 return;
             }
 
-            EffectParameter Packed = Shade.Parameters["Lamps"];
-            if (Count > 0 && Packed != null)
+            Shade.Parameters["LampCount"].SetValue(Count);
+            if (Count > 0)
             {
-                Packed.SetValue(Lights);
-            }
-
-            EffectParameter Used = Shade.Parameters["LampCount"];
-            if (Used != null)
-            {
-                Used.SetValue(Count);
-            }
-
-            EffectParameter Size = Shade.Parameters["LampGrid"];
-            if (Size != null)
-            {
-                Size.SetValue(Grid);
-            }
-
-            EffectParameter Corner = Shade.Parameters["LampOrigin"];
-            if (Corner != null)
-            {
-                Corner.SetValue(Origin);
-            }
-
-            EffectParameter Map = Shade.Parameters["LampTiles"];
-            if (Map != null && Tiles != null)
-            {
-                Map.SetValue(Tiles);
-            }
-
-            EffectParameter Tint = Shade.Parameters["LampColors"];
-            if (Count > 0 && Tint != null)
-            {
-                Tint.SetValue(ArrayLightColor);
+                Cells.Apply(Shade);
             }
         }
 
-        static bool Covers(Vector3 At, float Reach, Vector3 Eye, Matrix View, Matrix Projection, Viewport Pane, out float ScreenX, out float ScreenY, out float PixelRadius,
-            out float Distance)
+        // Whether the light of the lamp shows in the picture. One that does not would take the place of one that does.
+                static bool Covers(Vector3 At, float Reach, Matrix View, Matrix Projection, Viewport Pane)
         {
-            ScreenX = 0f;
-            ScreenY = 0f;
-            PixelRadius = 0f;
-            Distance = Vector3.DistanceSquared(At, Eye);
             Vector3 ViewPoint = Vector3.Transform(At, View);
             float Depth = -ViewPoint.Z;
-            if (Depth + Reach < 0.2f)
+            if (Pane.Width <= 0 || Pane.Height <= 0 || Depth + Reach < 0.2f)
             {
                 return false;
             }
-        
-        
+
             // A sphere intersecting the near plane can cover the whole view.
             // Projecting only its center and r/z underestimates off-axis lights.
             if (Depth <= Reach + 0.2f)
             {
-                ScreenX = Pane.X + Pane.Width * 0.5f;
-                ScreenY = Pane.Y + Pane.Height * 0.5f;
-                PixelRadius = Math.Max(Pane.Width, Pane.Height);
                 return true;
             }
-        
+
             float Denominator = Depth * Depth - Reach * Reach;
-            float Rx = Reach * (float)Math.Sqrt(ViewPoint.X * ViewPoint.X + Denominator);
-            float Ry = Reach * (float)Math.Sqrt(ViewPoint.Y * ViewPoint.Y + Denominator);
+            float Rx = Reach * MathF.Sqrt(ViewPoint.X * ViewPoint.X + Denominator);
+            float Ry = Reach * MathF.Sqrt(ViewPoint.Y * ViewPoint.Y + Denominator);
             float Left = (ViewPoint.X * Depth - Rx) / Denominator * Math.Abs(Projection.M11);
             float Right = (ViewPoint.X * Depth + Rx) / Denominator * Math.Abs(Projection.M11);
             float Bottom = (ViewPoint.Y * Depth - Ry) / Denominator * Math.Abs(Projection.M22);
             float Top = (ViewPoint.Y * Depth + Ry) / Denominator * Math.Abs(Projection.M22);
-            if (Right < -1f || Left > 1f || Top < -1f || Bottom > 1f)
-            {
-                return false;
-            }
-        
-            ScreenX = Pane.X + ((Left + Right) * 0.25f + 0.5f) * Pane.Width;
-            ScreenY = Pane.Y + (0.5f - (Top + Bottom) * 0.25f) * Pane.Height;
-            PixelRadius = Math.Max((Right - Left) * Pane.Width, (Top - Bottom) * Pane.Height) * 0.25f;
-            return true;
+            return Right >= -1f && Left <= 1f && Top >= -1f && Bottom <= 1f;
         }
 
-        static int Keep(Vector4 Packed, Vector4 LightColor, float Distance)
+        static void Keep(Vector4 Light, Vector4 LightColor, float Distance)
         {
-            if (Count < Lights.Length)
+            int Place = Count;
+            if (Count < LampCells.MostLamps)
             {
-                Lights[Count] = Packed;
-                ArrayLightColor[Count] = LightColor;
-                Best[Count] = Distance;
                 Count++;
-                return Count - 1;
             }
-
-            int Worst = 0;
-            for (int L = 1; L < Lights.Length; L++)
+            else
             {
-                if (Best[L] > Best[Worst])
+                Place = 0;
+                for (int L = 1; L < LampCells.MostLamps; L++)
                 {
-                    Worst = L;
+                    if (Best[L] > Best[Place])
+                    {
+                        Place = L;
+                    }
+                }
+
+                if (Distance >= Best[Place])
+                {
+                    return;
                 }
             }
 
-            if (Distance >= Best[Worst])
-            {
-                return -1;
-            }
-
-            Lights[Worst] = Packed;
-            ArrayLightColor[Worst] = LightColor;
-            Best[Worst] = Distance;
-            return Worst;
-        }
-
-        static void Stamp(int LightIndex, float Distance, float ScreenX, float ScreenY, float PixelRadius, Viewport Pane, int TilesX, int TilesY)
-        {
-            int X0 = (int)Math.Floor((ScreenX - PixelRadius - Pane.X) / Tile);
-            int Y0 = (int)Math.Floor((ScreenY - PixelRadius - Pane.Y) / Tile);
-            int X1 = (int)Math.Floor((ScreenX + PixelRadius - Pane.X) / Tile);
-            int Y1 = (int)Math.Floor((ScreenY + PixelRadius - Pane.Y) / Tile);
-            if (X0 < 0)
-            {
-                X0 = 0;
-            }
-
-            if (Y0 < 0)
-            {
-                Y0 = 0;
-            }
-
-            if (X1 >= TilesX)
-            {
-                X1 = TilesX - 1;
-            }
-
-            if (Y1 >= TilesY)
-            {
-                Y1 = TilesY - 1;
-            }
-
-            byte Mark = (byte)(LightIndex + 1);
-            for (int Y = Y0; Y <= Y1; Y++)
-            {
-                int Row = Y * TilesX;
-                for (int X = X0; X <= X1; X++)
-                {
-                    int Base = (Row + X) * PerTile;
-                    int Slot = -1;
-                    for (int S = 0; S < PerTile; S++)
-                    {
-                        if (Slots[Base + S] == 0)
-                        {
-                            Slot = S;
-                            break;
-                        }
-                    }
-
-                    if (Slot < 0)
-                    {
-                        int Worst = 0;
-                        for (int S = 1; S < PerTile; S++)
-                        {
-                            if (Far[Base + S] > Far[Base + Worst])
-                            {
-                                Worst = S;
-                            }
-                        }
-
-                        if (Distance >= Far[Base + Worst])
-                        {
-                            continue;
-                        }
-
-                        Slot = Worst;
-                    }
-
-                    Slots[Base + Slot] = Mark;
-                    Far[Base + Slot] = Distance;
-                }
-            }
+            ArrayKeptLight[Place] = Light;
+            ArrayKeptColor[Place] = LightColor;
+            Best[Place] = Distance;
         }
     }
 

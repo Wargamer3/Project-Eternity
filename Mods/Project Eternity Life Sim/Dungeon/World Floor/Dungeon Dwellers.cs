@@ -20,11 +20,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         readonly DungeonFloor Floor;
         readonly Dictionary<PlayerCharacter, DungeonSpawn> DicSpawnByBody;
+        // Those that go around instead of waiting somewhere.
+        readonly List<DungeonPatrol> ListPatrol;
 
         public DungeonDwellers(DungeonFloor Floor)
         {
             this.Floor = Floor;
             DicSpawnByBody = new Dictionary<PlayerCharacter, DungeonSpawn>();
+            ListPatrol = new List<DungeonPatrol>();
         }
 
         public void Enter(NavMapGameManager Manager, DungeonPlace Place)
@@ -61,6 +64,47 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Body.Init();
                 }
             }
+
+            FormPatrols(Place);
+        }
+
+        // Those who wait at the first stop of a round walk it.
+        void FormPatrols(DungeonPlace Place)
+        {
+            foreach (PatrolRoute Route in Floor.GetPatrolRoutes())
+            {
+                DungeonPatrol Patrol = new DungeonPatrol(Place, Route);
+                foreach (KeyValuePair<PlayerCharacter, DungeonSpawn> WaitingDweller in DicSpawnByBody)
+                {
+                    if (WaitingDweller.Value.Kind == DungeonPersonKind.Monster && Route.StartsAt(Floor.At(WaitingDweller.Value.X, WaitingDweller.Value.Y)))
+                    {
+                        Patrol.Join(WaitingDweller.Key);
+                    }
+                }
+
+                ListPatrol.Add(Patrol);
+            }
+        }
+
+        public void Update(double ElapsedSeconds)
+        {
+            foreach (DungeonPatrol Patrol in ListPatrol)
+            {
+                Patrol.Update(ElapsedSeconds);
+            }
+        }
+
+        bool IsOnPatrol(PlayerCharacter Body)
+        {
+            foreach (DungeonPatrol Patrol in ListPatrol)
+            {
+                if (Patrol.Contains(Body))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // The floor keeps who is left and how they are, for the next time it is built.
@@ -78,6 +122,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             DicSpawnByBody.Clear();
+            ListPatrol.Clear();
+        }
+
+        public bool Contains(PlayerCharacter Body)
+        {
+            return DicSpawnByBody.ContainsKey(Body);
+        }
+
+        public List<PlayerCharacter> GetBodies()
+        {
+            return new List<PlayerCharacter>(DicSpawnByBody.Keys);
         }
 
         public bool IsFighting()
@@ -113,9 +168,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // Whether the two are creatures that guard the same room.
+        // Whether the two are creatures that guard the same room, or that go the same round.
         public bool GuardTogether(PlayerCharacter First, PlayerCharacter Second)
         {
+            foreach (DungeonPatrol Patrol in ListPatrol)
+            {
+                if (Patrol.Contains(First))
+                {
+                    return Patrol.Contains(Second);
+                }
+            }
+
             int GuardedRoom = GetGuardedRoom(First);
             return GuardedRoom >= 0 && GuardedRoom == GetGuardedRoom(Second);
         }
@@ -199,13 +262,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListRoomGuard;
         }
 
-        // One of the creatures that a fight or a noise took away walks back to its place, once nobody would see it there. The others follow at the next call.
+        // One of the creatures that a fight or a noise took away walks back to its place, once nobody would see it there. The others follow at the next call. Those on patrol have no place.
         public void SendOneHome(DungeonPlace Place, List<PlayerCharacter> ListVisitor)
         {
             foreach (KeyValuePair<PlayerCharacter, DungeonSpawn> WaitingDweller in DicSpawnByBody)
             {
                 PlayerCharacter Stray = WaitingDweller.Key;
-                if (WaitingDweller.Value.Kind != DungeonPersonKind.Monster || Stray.CurrentHP <= 0 || Stray.Combat.CombatEncounter != null || Stray.Orders.TopObjective() != null)
+                if (WaitingDweller.Value.Kind != DungeonPersonKind.Monster || Stray.CurrentHP <= 0 || Stray.Combat.CombatEncounter != null || Stray.Orders.TopObjective() != null
+                    || IsOnPatrol(Stray))
                 {
                     continue;
                 }

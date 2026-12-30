@@ -13,6 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal const float DirtWidth = 52f;
         // How far a dirt tile runs past each end of its stretch, so neighbours overlap.
         public const float DirtOverhang = 4f;
+        const float PavedOverhang = 1f;
         internal const float PavedWidth = 64f;
         internal const string FrontPathName = "Front Path";
         internal const float FrontPathWidth = .95f * PracticeMath.UnitsPerMeter;
@@ -53,7 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Bounds = PavedBounds;
                 }
                 Tile.Width = PavedWidth;
-                Tile.Length = Delta.Length() + 2f;
+                Tile.Length = Delta.Length() + PavedOverhang * 2f;
                 Tile.Swatch = new Vector3(0.58f, 0.55f, 0.49f);
             }
 
@@ -63,10 +64,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Tile;
         }
 
-        // Plain dirt roads are drawn as one continuous strip on the ground instead of their tile models.
-        public static bool IsDirtStrip(BuildingItem Piece)
+        // The roads and paths drawn as one continuous strip on the ground instead of their tile models.
+        public static bool IsStrip(BuildingItem Piece)
         {
-            return Piece.Interaction == "Dirt Road" && (Piece.Model == DirtModel || Piece.Model == TavernDirtModel);
+            if (Piece.Interaction == FrontPathName)
+            {
+                return true;
+            }
+
+            if (Piece.Interaction != "Dirt Road" && Piece.Interaction != "Paved Road")
+            {
+                return false;
+            }
+
+            return Piece.Model == DirtModel || Piece.Model == TavernDirtModel || Piece.Model == PavedModel;
+        }
+
+        // Whether the strip of this road is laid with cobbles.
+        public static bool IsCobbled(BuildingItem Piece)
+        {
+            return Piece.Interaction == "Paved Road" && Piece.Model == PavedModel;
+        }
+
+        // How far a tile runs past each end of its stretch, so neighbors overlap.
+        public static float GetOverhang(BuildingItem Piece)
+        {
+            switch (Piece.Interaction)
+            {
+                case FrontPathName:
+                    return 0f;
+
+                case "Paved Road":
+                    return PavedOverhang;
+
+                default:
+                    return DirtOverhang;
+            }
         }
 
         internal static VillageTheme ThemeOf(BuildingItem Tile)

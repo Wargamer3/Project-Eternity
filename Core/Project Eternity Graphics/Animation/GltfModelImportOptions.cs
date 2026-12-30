@@ -28,6 +28,9 @@ namespace ProjectEternity.Core.Graphics
         /// <summary>Load each material's normal map into its parts, for a renderer that shades with them.</summary>
         public bool LoadNormalMaps { get; set; }
 
+        /// <summary>Load the picture of each material that says how rough and how metallic its places are, for a renderer that shades with it.</summary>
+        public bool LoadMaterialMaps { get; set; }
+
 #if !WINDOWS_UAP
         public System.Collections.Generic.IReadOnlyList<string> DeferredMixamoClips { get; set; }
 #endif
@@ -37,6 +40,10 @@ namespace ProjectEternity.Core.Graphics
 
         /// <summary>Optional custom skinned/rigid lighting effect; defaults to the shared game shader.</summary>
         public string SkinnedEffectAsset { get; set; }
+
+        /// <summary>A lighting effect several models share, which the caller keeps and frees. Every part gives it all that is its own before it is drawn. Null for one
+        /// of the model's own, made from SkinnedEffectAsset.</summary>
+        public SkinnedBoneEffect BoneEffect { get; set; }
 
         /// <summary>Optional source adapter. It may change the loaded model but must not write the source file.</summary>
         public Action<ModelRoot> PrepareModel { get; set; }

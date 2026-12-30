@@ -26,6 +26,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case GrantedMoveRules.Destinations.OutOfTheWay:
                 case GrantedMoveRules.Destinations.TowardOtherTarget:
                 case GrantedMoveRules.Destinations.TowardSpellPlace:
+                case GrantedMoveRules.Destinations.TowardNearestEnemy:
                     return true;
 
                 default:
@@ -61,6 +62,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Vector3 SpellPlace;
                     return GetSpellPlace(Move, out SpellPlace) && GetPointFrom(Encounter, Move, Kind, SpellPlace, true, out Destination);
 
+                case GrantedMoveRules.Destinations.TowardNearestEnemy:
+                    Destination = Move.Mover.Position;
+                    PlayerCharacter NearestEnemy = GetNearestEnemy(Encounter.Fight, Move.Mover);
+                    return NearestEnemy != null && GetPointFrom(Encounter, Move, Kind, NearestEnemy, true, out Destination);
+
                 case GrantedMoveRules.Destinations.OutOfTheWay:
                     PlayerCharacter LeftCreature = Move.Rules.LeftCreature;
                     return MakingRoom.GetSpaceAside(Encounter, LeftCreature, LeftCreature.Position, Move.Mover, Move.Rules.Step, out Destination);
@@ -68,6 +74,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 default:
                     return GetEndOfArea(Encounter, Move, out Destination);
             }
+        }
+
+        // Null when none is left.
+        private static PlayerCharacter GetNearestEnemy(Skirmish Fight, PlayerCharacter Mover)
+        {
+            PlayerCharacter NearestEnemy = null;
+            float NearestDistance = float.MaxValue;
+            foreach (PlayerCharacter Enemy in Fight.Bodies)
+            {
+                float Distance = CombatFrame.Distance(Mover, Enemy);
+                if (Enemy.CurrentHP > 0 && Fight.Relations.IsHostile(Mover, Enemy) && Distance < NearestDistance)
+                {
+                    NearestDistance = Distance;
+                    NearestEnemy = Enemy;
+                }
+            }
+
+            return NearestEnemy;
         }
 
         private static bool GetKeptSpace(OverworldEncounter Encounter, GrantedMove Move, out Vector3 Destination)

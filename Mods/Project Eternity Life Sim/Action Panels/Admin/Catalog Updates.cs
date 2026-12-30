@@ -453,7 +453,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WorldStream.QueueWildStructureSave(Home.Structure);
             }
             WorldStream.QueueChunkSave(Home.Chunk);
-            BuildingZones.Refresh(Home.Chunk);
             return true;
         }
     }
@@ -608,7 +607,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Group = Group;
             this.House = House;
             this.Chunk = Chunk;
-            Sources = new List<string> { CatalogLayout.Cottage, CatalogLayout.Tavern };
+            Sources = new List<string>(CatalogLayout.ArrayHouse);
             Placements = new List<CatalogPlacement>();
             PlacementLabels = new List<string>();
             if (Directory.Exists(SceneGroup.GroupFolder))
@@ -697,7 +696,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static BuildResult ForPlacement(CatalogPlacement Link, BuildResult Layout)
         {
-            if (Link.Source != CatalogLayout.Cottage && Link.Source != CatalogLayout.Tavern)
+            if (!CatalogLayout.IsHouse(Link.Source))
             {
                 return Layout;
             }
@@ -840,7 +839,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         BuildResult CurrentTemplate(CatalogPlacement Link, string Name)
         {
             BuildResult Layout = CatalogLayout.Load(Name);
-            if (Link != null && (Name == CatalogLayout.Cottage || Name == CatalogLayout.Tavern))
+            if (Link != null && CatalogLayout.IsHouse(Name))
             {
                 CatalogLayout.KeepGeneratedKeys(Layout, Link.Baseline);
             }

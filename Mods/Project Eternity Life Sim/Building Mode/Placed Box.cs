@@ -426,6 +426,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // Tells the rays that pass by it.
         public readonly PieceReach SolidReach;
+        public readonly PiecePose DrawnPose;
 
         public Structure Structure { get; internal set; }
 
@@ -433,6 +434,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Paint = Vector3.One;
             SolidReach = new PieceReach(this);
+            DrawnPose = new PiecePose(this);
         }
 
         // True for a piece whose solids move or change without its size or its model changing, as the leaf of a door.
@@ -788,6 +790,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // When a lamp gives light: all day, or only between dusk and dawn.
         public enum LampSchedules { Always, Night }
 
+        // A light built into a generated building, which has no card in the build catalog.
+        public const string LampName = "Lamp";
+
         internal readonly List<LifeSimStep> Reservations;
         public BoxKind Kind;
         public bool Upright;
@@ -795,6 +800,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A locked door leaf stays shut for people: the player's Open choice, NPC passages and entrance walks refuse it. Logic
         // can still open or close it.
         public bool Locked;
+        // The spell that keeps it shut. Null for none. No save holds it.
+        public SpellLockedDoor SpellLock;
         internal System.Guid EntranceId;
         internal System.Guid PlaytestId;
         public float DoorSwing = -1f;
@@ -810,6 +817,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string SoundFile = string.Empty;
         public float SoundRadius = 8f * PracticeMath.UnitsPerMeter;
         public float SoundVolume = 1f;
+        // Null until its shape is asked for.
+        private KeptCollider LastCollider;
 
         public bool IsRope
         {
@@ -979,9 +988,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Farthest;
         }
 
+        // The physics ask for it at every picture, and the catalog is locked while it answers.
+        private FurnitureCollider GetCollider()
+        {
+            KeptCollider Kept = LastCollider;
+            if (Kept == null || Kept.Model != Model)
+            {
+                Kept = new KeptCollider(Model, BuildCatalog.FurnitureCollision(Model));
+                LastCollider = Kept;
+            }
+
+            return Kept.Collider;
+        }
+
         internal bool HasModelCollision()
         {
-            FurnitureCollider Collider = BuildCatalog.FurnitureCollision(Model);
+            FurnitureCollider Collider = GetCollider();
             return (Collider != null && Collider.ArrayBounds.Length > 0) || (Open && BuildCatalog.FurnitureOpenCollision(Model) != null);
         }
 
@@ -998,7 +1020,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal IEnumerable<BoxVolume> CollisionVolumes()
         {
-            FurnitureCollider Collider = BuildCatalog.FurnitureCollision(Model);
+            FurnitureCollider Collider = GetCollider();
             if (Collider != null && Collider.ArrayBounds.Length > 0 && ModelMeters > 0f && Body.HasTilt())
             {
                 foreach (BoxVolume Solid in TiltedModelVolumes(new Vector3(Height / ModelMeters), Collider.ArrayBounds, Collider.ArrayYaw))
@@ -1115,7 +1137,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool BlocksBody()
         {
-            if (Kind == BuildingKind.Wall || Kind == BuildingKind.Beam || Kind == BuildingKind.OverheadBeam)
+            if (Kind == BuildingKind.Wall || Kind == BuildingKind.Window || Kind == BuildingKind.Beam || Kind == BuildingKind.OverheadBeam)
             {
                 SurfaceItem Surface = WallCatalog.FittedModel(Model);
                 if (Surface != null && (Surface.Use == SurfaceUse.WallSection || Surface.Use == SurfaceUse.Beam) && Surface.CollisionBounds != null && Surface.CollisionBounds.Length > 0)
@@ -1411,6 +1433,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
             }
+            return false;
+        }
+
+        // The model of stairs takes more room than its treads: its sides, its rail, and the floor before its first step.
+        public bool HasTreadAt(float X, float Y)
+        {
+            if (!FootprintContains(X, Y))
+            {
+                return false;
+            }
+
+            if (!HasModelCollision())
+            {
+                return true;
+            }
+
+            foreach (BoxVolume Solid in ModelSolids())
+            {
+                if (Solid.FootprintContains(X, Y))
+                {
+                    return true;
+                }
+            }
+
             return false;
         }
 

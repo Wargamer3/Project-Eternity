@@ -22,41 +22,87 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static ModelRoot Read(string PathToModel)
         {
+            return Read(PathToModel, false);
+        }
+
+        // The materials keep their name and how they are drawn, without their textures.
+        public static ModelRoot ReadWithMaterials(string PathToModel)
+        {
+            return Read(PathToModel, true);
+        }
+
+        // Reads only the nodes of a model with their names, places and lights, for what looks for a marker in it. They stand at the start of a .glb, so the
+        // rest of the file is not read.
+        public static ModelRoot ReadNodes(string PathToModel)
+        {
+            if (!IsBinary(PathToModel))
+            {
+                return Read(PathToModel);
+            }
+
+            ReadSettings NodesOnly = new ReadSettings();
+            NodesOnly.Validation = ValidationMode.Skip;
+            using (BinaryReader BR = new BinaryReader(new FileStream(PathToModel, FileMode.Open, FileAccess.Read)))
+            {
+                uint Magic = BR.ReadUInt32();
+                uint Version = BR.ReadUInt32();
+                JsonObject Description = ReadDescription(BR);
+                RemoveData(Description);
+                using (MemoryStream NodeFile = WriteShapeFile(Magic, Version, Description, new MemoryStream()))
+                {
+                    return ModelRoot.ReadGLB(NodeFile, NodesOnly);
+                }
+            }
+        }
+
+        // The images of a .gltf are in files of their own.
+        private static bool IsBinary(string PathToModel)
+        {
+            return string.Equals(Path.GetExtension(PathToModel), BinaryExtension, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static ModelRoot Read(string PathToModel, bool KeepsMaterials)
+        {
             ReadSettings ShapeOnly = new ReadSettings();
             ShapeOnly.Validation = ValidationMode.Skip;
-            // The images of a .gltf are in files of their own.
-            if (!string.Equals(Path.GetExtension(PathToModel), BinaryExtension, StringComparison.OrdinalIgnoreCase))
+            if (!IsBinary(PathToModel))
             {
                 return ModelRoot.Load(PathToModel, ShapeOnly);
             }
 
-            using (MemoryStream ShapeFile = CreateShapeFile(PathToModel))
+            using (MemoryStream ShapeFile = CreateShapeFile(PathToModel, KeepsMaterials))
             {
                 return ModelRoot.ReadGLB(ShapeFile, ShapeOnly);
             }
         }
 
         // The same .glb in memory, without what only its look needs.
-        private static MemoryStream CreateShapeFile(string PathToModel)
+        private static MemoryStream CreateShapeFile(string PathToModel, bool KeepsMaterials)
         {
             using (BinaryReader BR = new BinaryReader(new FileStream(PathToModel, FileMode.Open, FileAccess.Read)))
             {
                 uint Magic = BR.ReadUInt32();
                 uint Version = BR.ReadUInt32();
-                BR.BaseStream.Seek(HeaderLength, SeekOrigin.Begin);
-                int DescriptionLength = BR.ReadInt32();
-                BR.BaseStream.Seek(HeaderLength + ChunkHeaderLength, SeekOrigin.Begin);
-                JsonObject Description = JsonNode.Parse(BR.ReadBytes(DescriptionLength)).AsObject();
-                long DataStart = HeaderLength + ChunkHeaderLength + DescriptionLength + ChunkHeaderLength;
+                JsonObject Description = ReadDescription(BR);
+                long DataStart = BR.BaseStream.Position + ChunkHeaderLength;
 
                 List<int> ListImageView = GetImageViews(Description);
-                RemoveLook(Description);
+                RemoveLook(Description, KeepsMaterials);
                 using (MemoryStream ShapeData = new MemoryStream())
                 {
                     CopyShapeViews(BR, DataStart, Description, ListImageView, ShapeData);
                     return WriteShapeFile(Magic, Version, Description, ShapeData);
                 }
             }
+        }
+
+        // Leaves the reader where the description ends.
+        private static JsonObject ReadDescription(BinaryReader BR)
+        {
+            BR.BaseStream.Seek(HeaderLength, SeekOrigin.Begin);
+            int DescriptionLength = BR.ReadInt32();
+            BR.BaseStream.Seek(HeaderLength + ChunkHeaderLength, SeekOrigin.Begin);
+            return JsonNode.Parse(BR.ReadBytes(DescriptionLength)).AsObject();
         }
 
         private static List<int> GetImageViews(JsonObject Description)
@@ -77,19 +123,65 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // An animation can move a material, so it goes with them: the shapes are those of the model at rest.
-        private static void RemoveLook(JsonObject Description)
+        private static void RemoveLook(JsonObject Description, bool KeepsMaterials)
         {
             Description.Remove("images");
             Description.Remove("textures");
             Description.Remove("samplers");
-            Description.Remove("materials");
             Description.Remove("animations");
+            if (KeepsMaterials)
+            {
+                RemoveMaterialTextures(Description);
+                return;
+            }
+
+            Description.Remove("materials");
             foreach (JsonNode Mesh in Description["meshes"].AsArray())
             {
                 foreach (JsonNode Primitive in Mesh["primitives"].AsArray())
                 {
                     Primitive.AsObject().Remove("material");
                 }
+            }
+        }
+
+        // Everything that is made of the numbers in the binary part of the file, and the nodes' links to it.
+        private static void RemoveData(JsonObject Description)
+        {
+            Description.Remove("images");
+            Description.Remove("textures");
+            Description.Remove("samplers");
+            Description.Remove("animations");
+            Description.Remove("materials");
+            Description.Remove("meshes");
+            Description.Remove("skins");
+            Description.Remove("accessors");
+            Description.Remove("bufferViews");
+            Description.Remove("buffers");
+            foreach (JsonNode MarkerNode in Description["nodes"].AsArray())
+            {
+                JsonObject Marker = MarkerNode.AsObject();
+                Marker.Remove("mesh");
+                Marker.Remove("skin");
+                Marker.Remove("weights");
+            }
+        }
+
+        private static void RemoveMaterialTextures(JsonObject Description)
+        {
+            if (!Description.ContainsKey("materials"))
+            {
+                return;
+            }
+
+            foreach (JsonNode Material in Description["materials"].AsArray())
+            {
+                JsonObject MaterialObject = Material.AsObject();
+                MaterialObject.Remove("pbrMetallicRoughness");
+                MaterialObject.Remove("normalTexture");
+                MaterialObject.Remove("occlusionTexture");
+                MaterialObject.Remove("emissiveTexture");
+                MaterialObject.Remove("extensions");
             }
         }
 
@@ -132,13 +224,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BinaryWriter BW = new BinaryWriter(ShapeFile);
             BW.Write(Magic);
             BW.Write(Version);
-            BW.Write(Convert.ToUInt32(HeaderLength + ChunkHeaderLength + DescriptionData.Length + ChunkHeaderLength + ShapeData.Length));
+            long FileLength = HeaderLength + ChunkHeaderLength + DescriptionData.Length;
+            if (ShapeData.Length > 0)
+            {
+                FileLength += ChunkHeaderLength + ShapeData.Length;
+            }
+
+            BW.Write(Convert.ToUInt32(FileLength));
             BW.Write(Convert.ToUInt32(DescriptionData.Length));
             BW.Write(JsonChunk);
             BW.Write(DescriptionData.ToArray());
-            BW.Write(Convert.ToUInt32(ShapeData.Length));
-            BW.Write(BinaryChunk);
-            BW.Write(ShapeData.ToArray());
+            // An empty chunk is not allowed.
+            if (ShapeData.Length > 0)
+            {
+                BW.Write(Convert.ToUInt32(ShapeData.Length));
+                BW.Write(BinaryChunk);
+                BW.Write(ShapeData.ToArray());
+            }
+
             BW.Flush();
             ShapeFile.Position = 0;
             return ShapeFile;

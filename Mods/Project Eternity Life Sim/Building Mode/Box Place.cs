@@ -224,8 +224,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 WorldStream.QueueChunkSave(Selection.Chunk);
             }
-
-            BuildingZones.Refresh(Selection.Chunk);
         }
 
         public static void Keep(MapInfo Here, BuildingItem Box)
@@ -305,8 +303,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 WorldStream.QueueChunkSave(Selection.Chunk);
             }
-
-            BuildingZones.Refresh(Selection.Chunk);
         }
 
         public static void Drop(MapInfo Here, FurnitureItem Box)
@@ -351,8 +347,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 WorldStream.QueueChunkSave(Here);
             }
-
-            BuildingZones.Refresh(Here);
         }
 
         public static void Drop(MapInfo Here, BuildingItem Box)
@@ -453,8 +447,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 WorldStream.QueueChunkSave(Here);
             }
-
-            BuildingZones.Refresh(Here);
         }
     }
 

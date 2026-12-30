@@ -9,8 +9,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
     {
         // Camera: turned like it. Upright: standing, turned like it. Eye: toward it from its own place. UprightEye: standing, toward it from its own place.
         // OwnAxis: turned around its own height until it is toward it, as a ray of light. Lens: turned like the camera, and as big on the picture wherever it is:
-        // its size counts in halves of the picture.
-        public enum Facings { None, Camera, Upright, Eye, UprightEye, OwnAxis, Lens }
+        // its size counts in halves of the picture. OnCamera: it goes where the camera goes, and its place counts from it.
+        public enum Facings { None, Camera, Upright, Eye, UprightEye, OwnAxis, Lens, OnCamera }
 
         // The game draws a spark one pixel wide in a picture of this height.
         private const float SparkPictureHeight = 720;
@@ -23,9 +23,15 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public Matrix ViewProjection { get; private set; }
         public Vector3 CameraPosition { get; private set; }
 
+        /// <summary>
+        /// Where the camera stands, for what goes with it.
+        /// </summary>
+        public Matrix CameraWorld { get; private set; }
+
         public void Read(Matrix View, Matrix Projection)
         {
-            CameraTurn = Matrix.Invert(View);
+            CameraWorld = Matrix.Invert(View);
+            CameraTurn = CameraWorld;
             CameraPosition = CameraTurn.Translation;
             CameraTurn.Translation = Vector3.Zero;
             ViewProjection = View * Projection;

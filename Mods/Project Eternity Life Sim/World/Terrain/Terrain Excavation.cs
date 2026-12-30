@@ -577,8 +577,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // Chunks saved before the cut shapes hold round bores only.
-        public static TerrainExcavation Read(BinaryReader Reader, bool HasCutShape)
+        public static TerrainExcavation Read(BinaryReader Reader)
         {
             TerrainExcavation Result = new TerrainExcavation();
             int Count = Reader.ReadInt32();
@@ -588,11 +587,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Cut.Start = new Vector3(Reader.ReadSingle(), Reader.ReadSingle(), Reader.ReadSingle());
                 Cut.End = new Vector3(Reader.ReadSingle(), Reader.ReadSingle(), Reader.ReadSingle());
                 Cut.Radius = Reader.ReadSingle();
-                if (HasCutShape)
-                {
-                    Cut.HeightShare = Reader.ReadSingle();
-                    Cut.FloorShare = Reader.ReadSingle();
-                }
+                Cut.HeightShare = Reader.ReadSingle();
+                Cut.FloorShare = Reader.ReadSingle();
                 Result.ListCuts.Add(Cut);
             }
             return Result;

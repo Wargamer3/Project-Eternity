@@ -26,12 +26,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float WoodFringe = 0.16f;
         // No tree stands this near to the banks, in meters: the far ground draws them too coarsely, and roots would show out of the rock.
         const float BareEdge = 4.5f;
-        // From the ground up, in meters: where the shore trees end, where the pines begin and where nothing grows any more.
-        const float LowestTree = 1.6f;
+        // In meters: the height the pines begin at and the one nothing grows at any more. The palms give way to the other trees over this many.
+        const float PalmFringe = 4f;
+        // Out of the places where a tree of the woods would grow, how many have a palm: they need more light.
+        const float PalmShare = 0.34f;
         const float PineStart = 24f;
         const float TreeLine = 56f;
         // No tree stands this many cells from a trail or from the walls of a place, nor closer.
         const int TreeGap = 2;
+        // Swimmers meet a current this far before the sides of the floor, in meters. It gets stronger the further they go, and brings them back.
+        const float CurrentEdge = 3f;
+        const float CurrentReach = 3f;
 
         public readonly OpenLand Ground;
         public readonly FarGround FarGround;
@@ -81,6 +86,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Field.Spacing = Spacing;
             Field.Heights = new float[Field.SamplesX * Field.SamplesZ];
             Field.Blends = new Vector4[Field.Heights.Length];
+            Field.Land = Shape;
             Vector2 ChunkCorner = new Vector2(Info.ChunkX, Info.ChunkZ) * ChunkSize - FloorOrigin;
             // One more sample on each side, for the slopes of the chunk's edges.
             int Around = Field.SamplesX + 2;
@@ -111,6 +117,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Info.Forest.SetName = "CommonTree";
             Info.Forest.Density = 1f;
             Info.Forest.MaxSlope = SteepestTreeSlope;
+        }
+
+        // How far up its shores the sand goes, for what is drawn with the land in view.
+        public float GetShoreScale()
+        {
+            return Shape.ShoreScale;
+        }
+
+        // Where the sea carries a swimmer at the point of the world, in units each second.
+        public Vector2 GetCurrent(Vector2 WorldPoint)
+        {
+            Vector2 Edge = new Vector2(CurrentEdge * PracticeMath.UnitsPerMeter);
+            Vector2 FloorPoint = WorldPoint - FloorOrigin;
+            Vector2 Back = Vector2.Clamp(FloorPoint, Edge, new Vector2(Floor.Width, Floor.Height) * DungeonKit.CellSize - Edge) - FloorPoint;
+            float Strength = Back.Length() / (CurrentReach * PracticeMath.UnitsPerMeter);
+            return Back / CurrentReach * Strength;
         }
 
         public List<ScatterSpot> GetTrees(MapInfo Info)
@@ -192,21 +214,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     int Column = Convert.ToInt32(Site.X / FarSpacing);
                     int Row = Convert.ToInt32(Site.Y / FarSpacing);
                     float Elevation = ArrayHeight[Row * FarSamples + Column] / PracticeMath.UnitsPerMeter;
-                    if (Elevation < LowestTree || Elevation > TreeLine || GetFarSlope(ArrayHeight, Column, Row) > SteepestTreeSlope)
+                    if (Elevation < Shape.LowestTree || Elevation > TreeLine || GetFarSlope(ArrayHeight, Column, Row) > SteepestTreeSlope)
                     {
                         continue;
                     }
 
                     Vector2 FloorPoint = Site + Corner - FloorOrigin;
-                    if (Hash / 6400 % Rolls < GetTreeShare(FloorPoint) * Rolls)
+                    ForestScatter.TreeStands Stand = GetStand(Elevation, Hash);
+                    float TreeShare = GetTreeShare(FloorPoint);
+                    if (Stand == ForestScatter.TreeStands.Palm && Ground.GetEdge(FloorPoint.X, FloorPoint.Y) > 0f)
                     {
-                        PlantTree(Site + Corner, FloorPoint, Hash, Elevation > PineStart + Hash % 9);
+                        TreeShare *= PalmShare;
+                    }
+
+                    if (Hash / 6400 % Rolls < TreeShare * Rolls)
+                    {
+                        PlantTree(Site + Corner, FloorPoint, Hash, Stand);
                     }
                 }
             }
         }
 
-        void PlantTree(Vector2 WorldPoint, Vector2 FloorPoint, int Hash, bool IsHigh)
+        // Palms by the sea, pines on the mountains, and the trees of the lowlands between them.
+        ForestScatter.TreeStands GetStand(float Elevation, int Hash)
+        {
+            const int Rolls = 100;
+            if (Elevation > PineStart + Hash % 9)
+            {
+                return ForestScatter.TreeStands.Pine;
+            }
+
+            if (Shape.PalmEnd > 0f && Hash / 7 % Rolls < (Shape.PalmEnd - Elevation) / PalmFringe * Rolls)
+            {
+                return ForestScatter.TreeStands.Palm;
+            }
+
+            return ForestScatter.TreeStands.Mixed;
+        }
+
+        void PlantTree(Vector2 WorldPoint, Vector2 FloorPoint, int Hash, ForestScatter.TreeStands Stand)
         {
             // Its roots are a little under the ground, which the far view draws less finely.
             const float RootDepth = 3f;
@@ -218,7 +264,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Vector2 LocalPoint = WorldPoint - ChunkPlace.ToVector2() * ChunkSize;
-            ListTree.Add(ForestScatter.CreateWildTree(new Vector3(LocalPoint, Ground.GetHeight(FloorPoint.X, FloorPoint.Y) - RootDepth), Hash, IsHigh));
+            ListTree.Add(ForestScatter.CreateWildTree(new Vector3(LocalPoint, Ground.GetHeight(FloorPoint.X, FloorPoint.Y) - RootDepth), Hash, Stand));
         }
 
         // Woods past the banks, with wide openings between them that show the mountains, and a few trees by themselves elsewhere.

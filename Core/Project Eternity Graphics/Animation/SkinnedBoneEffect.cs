@@ -9,9 +9,11 @@ namespace ProjectEternity.Core.Graphics
     /// <summary>
     /// vs_4_0 skinned effect. The palette holds 256 bones because blend indices are bytes.
     /// </summary>
-    sealed class SkinnedBoneEffect : IDisposable
+    public sealed class SkinnedBoneEffect : IDisposable
     {
         public const int MaxBones = 256;
+        // The most bones a part has to be drawn with the small palette, in the effects that have one.
+        private const int MaxFewBones = 64;
 
 
         private readonly Effect Compiled;
@@ -20,6 +22,9 @@ namespace ProjectEternity.Core.Graphics
         private readonly EffectParameter WorldInverseTransposeParameter;
         private readonly EffectParameter EyePositionParameter;
         private readonly EffectParameter BonesParameter;
+        private readonly EffectParameter FewBonesParameter;
+        private readonly EffectTechnique WholeTechnique;
+        private readonly EffectTechnique FewBonesTechnique;
         private bool HasSingleBone;
         private Matrix LastSingleBone;
         private readonly EffectParameter UvOffsetParameter;
@@ -50,7 +55,7 @@ namespace ProjectEternity.Core.Graphics
         {
         }
 
-        internal SkinnedBoneEffect(ContentManager Content, GraphicsDevice Device, Texture2D Texture, Vector3 Diffuse, float Alpha, string EffectAsset)
+        public SkinnedBoneEffect(ContentManager Content, GraphicsDevice Device, Texture2D Texture, Vector3 Diffuse, float Alpha, string EffectAsset)
         {
             Compiled = Content.Load<Effect>(EffectAsset).Clone();
             try
@@ -60,6 +65,9 @@ namespace ProjectEternity.Core.Graphics
                 WorldInverseTransposeParameter = Parameter("WorldInverseTranspose");
                 EyePositionParameter = Optional("EyePosition");
                 BonesParameter = Parameter("Bones");
+                FewBonesParameter = Optional("FewBones");
+                WholeTechnique = Compiled.CurrentTechnique;
+                FewBonesTechnique = Compiled.Techniques["SkinnedFewBones"];
                 UvOffsetParameter = Parameter("UvOffset");
                 LightingModeParameter = Parameter("LightingMode");
                 AlphaTestParameter = Parameter("AlphaTest");
@@ -126,6 +134,23 @@ namespace ProjectEternity.Core.Graphics
             {
                 EyePositionParameter.SetValue(Matrix.Invert(ViewMatrix).Translation);
             }
+            bool HasFewBones = BoneMatrices.Length > 1 && BoneMatrices.Length <= MaxFewBones && FewBonesParameter != null && FewBonesTechnique != null;
+            if (HasFewBones)
+            {
+                Compiled.CurrentTechnique = FewBonesTechnique;
+                FewBonesParameter.SetValue(BoneMatrices);
+            }
+            else
+            {
+                Compiled.CurrentTechnique = WholeTechnique;
+                PrepareWholePalette(BoneMatrices);
+            }
+
+            UvOffsetParameter.SetValue(Vector2.Zero);
+        }
+
+        private void PrepareWholePalette(Matrix[] BoneMatrices)
+        {
             // Rigid draws share one bone. Marking that parameter dirty repacks the entire shader palette.
             if (BoneMatrices.Length == 1)
             {
@@ -141,7 +166,6 @@ namespace ProjectEternity.Core.Graphics
                 HasSingleBone = false;
                 BonesParameter.SetValue(BoneMatrices);
             }
-            UvOffsetParameter.SetValue(Vector2.Zero);
         }
 
         public void SetMaterialAlpha(int Mode, float Cutoff, Vector4 MaterialColor)

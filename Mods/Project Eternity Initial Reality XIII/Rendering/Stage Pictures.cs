@@ -15,10 +15,12 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly Texture2D WhitePicture;
         private readonly Texture2D BlackPicture;
         private readonly Texture2D FlatPicture;
-        private readonly TextureCube PlainSurroundings;
 
         // What the place shows around the characters, more and more blurred. Each material chooses the one its reflections show. Empty outside of a place.
         private Texture[] ArraySurroundings;
+
+        // What is around the characters where nothing says it: a grey that adds nothing.
+        public readonly TextureCube PlainSurroundings;
 
         // What the place shows around the characters, as the light that comes from everywhere.
         public Texture Ambient { get; private set; }

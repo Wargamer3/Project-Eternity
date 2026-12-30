@@ -695,7 +695,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.ListWeapon = new List<Weapon>(WeaponCount);
             for (int W = 0; W < WeaponCount; W++)
             {
-                Combat.ListWeapon.Add(ReadWeapon(BR, Content, true));
+                Combat.ListWeapon.Add(ReadWeapon(BR, Content));
             }
             int Primary = BR.ReadInt32();
             int Secondary = BR.ReadInt32();
@@ -793,19 +793,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WritePaths(BW, Weapon.ArrayCapabilityPath);
         }
 
-        // HasShape: the save says which shape the weapon has.
-        internal static Weapon ReadWeapon(BinaryReader BR, ContentManager Content, bool HasShape)
+        internal static Weapon ReadWeapon(BinaryReader BR, ContentManager Content)
         {
             string Path = BR.ReadString();
             string ConfiguredDamageType = BR.ReadString();
             if (!string.IsNullOrEmpty(Path))
             {
-                string ShapePath = string.Empty;
-                if (HasShape)
-                {
-                    ShapePath = BR.ReadString();
-                }
-
+                string ShapePath = BR.ReadString();
                 return new Weapon(Path, ShapePath, Content) { ConfiguredDamageType = ConfiguredDamageType };
             }
             Weapon Weapon = new Weapon

@@ -13,6 +13,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class EncounterSpellCast : EncounterSequence
     {
+        // A spell that is counteracted dies in the hands of its user once the gesture of the other has reached its height, and never before it has gathered.
+        private const float CounterSeconds = .45f;
+
         public enum Stages
         {
             StartAction, ActInZones, OfferWatcherReactions, OfferReactions, WaitForRelease, MoveBeforeEffects, ApplyCast, WaitForStartedSequences, PlayFollowUps, MoveAfterEffects
@@ -73,6 +76,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SpellToCast.SpellUser.Combat.RememberSpellWitnesses(Fight);
             }
 
+            SpellCastContext.Outcome.CastingSpell.Look = SpellLook.GetLook(SpellCastContext);
             ListStartedSequence = new List<EncounterSequence>();
             ListReachedCreature = new List<PlayerCharacter>();
             CastAction = SpellToCast.CreateCastAction(Fight, ListTarget, Trigger, SpellCastContext);
@@ -124,7 +128,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (CastAction.IsWasted)
                 {
-                    LoseSpell(SpellToCast.GetUseWord("The spell is wasted.", "The action is wasted."));
+                    BurstSpell(SpellToCast.GetUseWord("The spell is wasted.", "The action is wasted."));
                     return;
                 }
 
@@ -146,7 +150,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (ZoneActStart.StopsAct())
                 {
-                    LoseSpell("The spell is disrupted.");
+                    BurstSpell("The spell is disrupted.");
                     return;
                 }
 
@@ -160,12 +164,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     WatcherReactions.PlayStages();
                     if (!WatcherReactions.IsComplete)
                     {
+                        HoldSpell();
                         return;
                     }
 
                     if (WatcherReactions.IsInterrupted && !KeepsDisruptedSpell())
                     {
-                        LoseSpell(SpellToCast.GetUseWord("The spell is disrupted.", string.Empty));
+                        BurstSpell(SpellToCast.GetUseWord("The spell is disrupted.", string.Empty));
                         return;
                     }
                 }
@@ -180,16 +185,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ReactionOffer.PlayStages();
                     if (!ReactionOffer.IsComplete)
                     {
+                        HoldSpell();
                         return;
                     }
                 }
 
-                if (SpellToCast.SpellUser.Combat.CombatEncounter.RealTime)
+                OverworldEncounter Encounter = SpellToCast.SpellUser.Combat.CombatEncounter;
+                if (Encounter.RealTime)
                 {
                     SpellToCast = SpellToCast.CreateHoldingAim(ListTarget, SpellCastContext);
                 }
 
-                Release = SpellToCast.SpellUser.Combat.CombatEncounter.StartSpellMotion(SpellToCast, ListTarget, SpellCastContext, Trigger != null);
+                if (DiesInHands())
+                {
+                    HoldSpell();
+                    Release = Encounter.AddStrikeContact(CounterSeconds);
+                }
+                else
+                {
+                    Release = Encounter.StartSpellMotion(SpellToCast, ListTarget, SpellCastContext, Trigger != null);
+                }
+
                 Stage = Stages.WaitForRelease;
             }
 
@@ -198,6 +214,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (!Release.IsReached())
                 {
                     return;
+                }
+
+                if (DiesInHands())
+                {
+                    SpellToCast.GetPerformer().Animation.LoseHeldSpell();
                 }
 
                 if (!SpareFallenFoes())
@@ -241,6 +262,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Stage == Stages.ApplyCast)
             {
                 ListReachedCreature.AddRange(GetReachedCreatures());
+                if (!SpellToCast.CastSpell.IsAction() && !EnterGlobes())
+                {
+                    LoseSpell("The spell is counteracted.");
+                    return;
+                }
+
                 ShowLanding();
                 SpellToCast.ApplyCast(Fight, ListTarget, ActionsSpent, Natural, Trigger, SpellCastContext, ListStartedSequence);
                 OfferTouches();
@@ -427,9 +454,71 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Its user holds the spell between its hands while the others react to it. In an action fight nobody waits for them.
+        private void HoldSpell()
+        {
+            CharacterAnimation Body = SpellToCast.GetPerformer().Animation;
+            if (IsSeenGathering() && !Body.HeldSpell.IsHeld)
+            {
+                SpellToCast.FaceAim(ListTarget);
+                Body.HoldSpell(SpellToCast.CastSpell, SpellCastContext.Outcome.CastingSpell.Look);
+            }
+        }
+
+        private bool IsSeenGathering()
+        {
+            return !SpellToCast.CastSpell.IsAction() && !SpellToCast.SpellUser.Combat.CombatEncounter.RealTime;
+        }
+
+        // Another counteracted it before it left the hands of its user.
+        private bool DiesInHands()
+        {
+            return IsSeenGathering() && SpellCastContext.Outcome.CastingSpell.Counteracted;
+        }
+
+        // The spell is lost before it leaves the hands of its user, and is seen to burst.
+        private void BurstSpell(string Result)
+        {
+            if (IsSeenGathering())
+            {
+                SpellToCast.GetPerformer().Animation.LoseHeldSpell();
+            }
+
+            LoseSpell(Result);
+        }
+
+        // The globes that attempt to counteract what comes into them do, and the creatures inside those that did are left out. False when the spell has no target left.
+        private bool EnterGlobes()
+        {
+            TriggeringSpell CastingSpell = SpellCastContext.Outcome.CastingSpell;
+            if (SpellToCast.LacksPlace(ListTarget, SpellCastContext))
+            {
+                return true;
+            }
+
+            List<PlayerCharacter> ListCastCreature = SpellToCast.GetReachedCreatures(Fight, ListTarget, SpellCastContext);
+            SpellGlobes.CheckCast(Fight, SpellToCast, SpellCastContext, ListTarget, ListCastCreature);
+            bool HadTarget = ListTarget.Count > 0 && ListTarget[0] != null;
+            foreach (PlayerCharacter ReachedCreature in ListCastCreature)
+            {
+                if (SpellGlobes.Shields(CastingSpell.ListStoppingGlobe, ReachedCreature))
+                {
+                    ListTarget.Remove(ReachedCreature);
+                    ListReachedCreature.Remove(ReachedCreature);
+                }
+                else
+                {
+                    CastingSpell.ListReachedCreature.Add(ReachedCreature);
+                }
+            }
+
+            return !HadTarget || ListTarget.Count > 0;
+        }
+
         // The spell does nothing, and what it cost is spent.
         private void LoseSpell(string Result)
         {
+            SpellToCast.GetPerformer().Animation.HeldSpell.End();
             FinishShownEffect();
             if (EarlierMoves != null)
             {

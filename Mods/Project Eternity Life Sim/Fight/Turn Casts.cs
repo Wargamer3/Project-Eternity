@@ -44,6 +44,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        public bool HasAny(Skirmish Fight)
+        {
+            return IsTurnInProgress(Fight) && ListCastSpell.Count > 0;
+        }
+
         private bool IsTurnInProgress(Skirmish Fight)
         {
             return TurnRound == Fight.Round && TurnTaker == Fight.Active;

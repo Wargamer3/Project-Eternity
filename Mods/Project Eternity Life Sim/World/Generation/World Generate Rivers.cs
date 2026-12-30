@@ -15,8 +15,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Structures = new StructureWorld();
             Lots = new LotWorld();
             ListRoadsideStructures = new List<Structure>();
+            ListVillageHouseSite = new List<VillageHouseSite>();
+            HouseCheck = new VillageHouseCheck();
             DicCrossingsFromBank = new Dictionary<Vector2, List<RoadCrossing>>();
             ListBuiltCrossings = new List<RoadCrossing>();
+            ListStreet = new List<List<Vector2>>();
+            ListLeveledLot = new List<LotRect>();
             ListGeneratedRoutes = new List<Vector2[]>();
         }
 

@@ -826,6 +826,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 ActiveSlot.PlayStep();
                 ActiveSlot.StepAlpha();
+                ActiveSlot.AreStepsHeard = false;
                 if (!ActiveSlot.IsPlaced || !ActiveSlot.Walks)
                 {
                     continue;
@@ -839,6 +840,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     out HitPoint, out FootSound, out GroundKind))
                 {
                     ActiveSlot.Position.Y = HitPoint.Y;
+                    ActiveSlot.AreStepsHeard = ActiveSlot.IsNearCamera;
+                    if (ActiveSlot.Character != null)
+                    {
+                        ActiveSlot.Character.FootSound = FootSound;
+                    }
                 }
             }
         }
@@ -851,6 +857,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             foreach (GeoramaVillager ActiveSlot in ArraySlot)
             {
                 ActiveSlot.IsNearCamera = ActiveSlot.IsPlaced;
+                ActiveSlot.AreStepsHeard = false;
                 ActiveSlot.StepAlpha();
             }
         }

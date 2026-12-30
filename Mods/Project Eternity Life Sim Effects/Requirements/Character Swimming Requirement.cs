@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivatePassive()
         {
-            return Params.BattleContext.Self.Movement.Swimming.Active != _Excluded;
+            return EncounterWater.IsInWater(Params.BattleContext.Self) != _Excluded;
         }
 
         public override BaseSkillRequirement Copy()

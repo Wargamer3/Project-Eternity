@@ -15,6 +15,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private string _DamageDice = "1d6";
         private string _DamageType = "Slashing";
         private Weapon.WeaponGroups _WeaponGroup = Weapon.WeaponGroups.Brawling;
+        private string _TechniqueName = WeaponTechnique.BareHandsName;
         private string _TraitPaths = "";
         private int _ReachFeet = 5;
         private bool _ReplacesFist = false;
@@ -44,6 +45,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _NeedsFreeHand = BR.ReadBoolean();
             _OffersGrab = BR.ReadBoolean();
             _UsesBestProficiency = BR.ReadBoolean();
+            _TechniqueName = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -58,6 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_NeedsFreeHand);
             BW.Write(_OffersGrab);
             BW.Write(_UsesBestProficiency);
+            BW.Write(_TechniqueName);
         }
 
         public override bool CanActivate()
@@ -75,6 +78,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             List<string> ListTraitPath = new List<string>(_TraitPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
             SpellUnarmedAttack Attack = new SpellUnarmedAttack(_AttackName, AttackDice, _DamageType, _WeaponGroup, ListTraitPath, _ReachFeet);
+            Attack.TechniqueName = _TechniqueName;
             Attack.ReplacesFist = _ReplacesFist;
             Attack.NeedsFreeHand = _NeedsFreeHand;
             Attack.OffersGrab = _OffersGrab;
@@ -107,6 +111,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewEffect._NeedsFreeHand = _NeedsFreeHand;
             NewEffect._OffersGrab = _OffersGrab;
             NewEffect._UsesBestProficiency = _UsesBestProficiency;
+            NewEffect._TechniqueName = _TechniqueName;
             return NewEffect;
         }
 
@@ -123,6 +128,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _NeedsFreeHand = CopyEffect._NeedsFreeHand;
             _OffersGrab = CopyEffect._OffersGrab;
             _UsesBestProficiency = CopyEffect._UsesBestProficiency;
+            _TechniqueName = CopyEffect._TechniqueName;
         }
 
         #region Properties
@@ -274,6 +280,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _UsesBestProficiency = value;
+            }
+        }
+
+        [Category("Use")]
+        [DisplayName("Technique")]
+        [Description("How the body strikes with it: a file of Weapon Techniques, such as Jaws, Claws or Slam. Brawling is a blow of the fist.")]
+        [DefaultValue(WeaponTechnique.BareHandsName)]
+        [TypeConverter(typeof(WeaponTechniqueNameConverter))]
+        public string TechniqueName
+        {
+            get
+            {
+                return _TechniqueName;
+            }
+            set
+            {
+                _TechniqueName = value;
             }
         }
 

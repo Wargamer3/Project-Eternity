@@ -480,6 +480,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     Info.IsGroundFound = true;
                     Info.GroundPoint = HitPoint;
+                    Info.GroundLevel = Math.Abs(ListFootTriangle[0].Normal.Y);
                     Info.FootSound = FootSound;
                     Info.GroundKind = GroundKind;
                     Info.IsLanded = HitPoint.Y > From.Y + Velocity.Y - MoveRayHeight - Drop;

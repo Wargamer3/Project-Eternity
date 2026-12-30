@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Graphics;
@@ -12,12 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class ForestScatter
     {
         // Which trees a place grows: the mixed woods of the lowlands and hills, palms on the coastal lowlands, pines up high and in snow.
-        enum TreeStands { Mixed, Pine, Palm }
-
-        [ThreadStatic]
-        static List<Structure> NearStructures;
-        [ThreadStatic]
-        static List<PieceGroup> NearGroups;
+        public enum TreeStands { Mixed, Pine, Palm }
 
         // How much a planted tree's size strays from its model's real size, either way.
         const float SizeSpread = 0.15f;
@@ -33,9 +29,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float PineAll = 14f;
         // Plants shorter than this have no crown that keeps the rain off.
         const float CrownHeight = 140f;
+        // How far the blades of a grass tuft spread from its foot.
+        const float TuftReach = 8f;
 
 
         internal static readonly string[] ArrayDetailedTrees;
+        // The tree models a title screen started to read. Null when none did, or once they were created.
+        private static ForestModelReading EarlyReading;
         static readonly string[] ArrayMixedTrees;
         static readonly string[] ArrayPineTrees;
         static readonly string[] ArrayPalmTrees;
@@ -45,13 +45,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static readonly Dictionary<string, TreeTrunkCollider> DicTrunkColliders;
         // Each tree model's real height, in meters: a tree glb keeps its real size.
         static readonly Dictionary<string, float> DicHeightByModel;
+        static readonly ConditionalWeakTable<List<ScatterSpot>, CrownIndex> CrownIndexByScatter;
 
         static ForestScatter()
         {
+            CrownIndexByScatter = new ConditionalWeakTable<List<ScatterSpot>, CrownIndex>();
             string Models = WorldSlot.ModelsRoot();
             List<string> ListDetailedTrees = new List<string>();
             DicTreesBySet = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
-            foreach (string TreeSet in new string[] { "Trees 3", "Trees 4", TreeGenerator.OutputFolder })
+            // Only trees that went through the generator, whose lighter levels draw the leaves of a branch as a few cards.
+            foreach (string TreeSet in new string[] { TreeGenerator.ScansFolder, TreeGenerator.OutputFolder })
             {
                 string TreeFolder = Path.Combine(Models, TreeSet);
                 if (Directory.Exists(TreeFolder))
@@ -75,59 +78,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListLeafyModels = new List<string>();
             ListDetailedTrees.AddRange(ArrayPineTrees);
             ListDetailedTrees.AddRange(ArrayPalmTrees);
-            foreach (string TreeModelPath in ListDetailedTrees)
+            TreeModelShape[] ArrayShape = TreeModelShape.ReadAll(ListDetailedTrees);
+            for (int T = 0; T < ArrayShape.Length; T++)
             {
-                ModelRoot TreeAsset = ModelRoot.Load(TreeModelPath);
-                foreach (Material TreeMaterial in TreeAsset.LogicalMaterials)
+                if (ArrayShape[T].HasBroadLeaves && Array.IndexOf(ArrayMixedTrees, ListDetailedTrees[T]) >= 0)
                 {
-                    if (TreeMaterial.DoubleSided && TreeMaterial.Alpha == AlphaMode.BLEND && Array.IndexOf(ArrayMixedTrees, TreeModelPath) >= 0)
-                    {
-                        ListLeafyModels.Add(TreeModelPath);
-                        break;
-                    }
+                    ListLeafyModels.Add(ListDetailedTrees[T]);
                 }
-                DicHeightByModel.Add(TreeModelPath, MeasureModelHeight(TreeAsset));
-                TreeTrunkCollider Collider = TreeTrunkCollider.Load(TreeAsset);
-                if (Collider != null)
+                DicHeightByModel.Add(ListDetailedTrees[T], ArrayShape[T].Height);
+                if (ArrayShape[T].Trunk != null)
                 {
-                    DicTrunkColliders.Add(TreeModelPath, Collider);
+                    DicTrunkColliders.Add(ListDetailedTrees[T], ArrayShape[T].Trunk);
                 }
             }
 
             ArrayDetailedTrees = ListDetailedTrees.ToArray();
-        }
-
-        // The height of the model's default scene, from its lowest to its highest point.
-        static float MeasureModelHeight(ModelRoot TreeAsset)
-        {
-            float Lowest = float.MaxValue;
-            float Highest = float.MinValue;
-            foreach (Node SceneNode in Node.Flatten(TreeAsset.DefaultScene))
-            {
-                if (SceneNode.Mesh == null)
-                {
-                    continue;
-                }
-
-                System.Numerics.Matrix4x4 World = SceneNode.WorldMatrix;
-                foreach (MeshPrimitive ScenePrimitive in SceneNode.Mesh.Primitives)
-                {
-                    Accessor Positions = ScenePrimitive.GetVertexAccessor("POSITION");
-                    if (Positions == null)
-                    {
-                        continue;
-                    }
-
-                    foreach (System.Numerics.Vector3 Position in Positions.AsVector3Array())
-                    {
-                        float Y = System.Numerics.Vector3.Transform(Position, World).Y;
-                        Lowest = Math.Min(Lowest, Y);
-                        Highest = Math.Max(Highest, Y);
-                    }
-                }
-            }
-
-            return Highest - Lowest;
         }
 
         // A tree model's real height, in meters. A model outside the tree folders, such as the generator's preview, is measured the
@@ -139,7 +104,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float Height;
                 if (!DicHeightByModel.TryGetValue(ModelPath, out Height))
                 {
-                    Height = MeasureModelHeight(ModelRoot.Load(ModelPath));
+                    Height = TreeModelShape.MeasureHeight(ModelShapeReader.Read(ModelPath));
                     DicHeightByModel.Add(ModelPath, Height);
                 }
 
@@ -398,14 +363,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // One of the mixed woods, or a pine up high, of its real size give or take. The hash chooses.
-        public static ScatterSpot CreateWildTree(Vector3 LocalPosition, int TreeHash, bool IsHigh)
+        public static ScatterSpot CreateWildTree(Vector3 LocalPosition, int TreeHash, TreeStands Stand)
         {
-            TreeStands Stand = TreeStands.Mixed;
-            if (IsHigh)
-            {
-                Stand = TreeStands.Pine;
-            }
-
             ScatterSpot Spot = new ScatterSpot();
             Spot.Position = LocalPosition;
             Spot.Model = Pick(TreeHash, 0, 0, 0f, Stand);
@@ -520,7 +479,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                if (OnWater(Info, LocalX, LocalY) || NearBuilding(Info, LocalX, LocalY))
+                if (OnWater(Info, LocalX, LocalY) || HitsBuilding(Info, LocalX, LocalY, TuftReach))
                 {
                     continue;
                 }
@@ -614,6 +573,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static bool IsGrass(string Model)
         {
             return !string.IsNullOrEmpty(Model) && Model.IndexOf("Grass", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        // Whether the plant is drawn from its own model rather than with the turf.
+        public static bool IsDrawnAlone(ScatterSpot Spot)
+        {
+            return Spot.Meters > 0.01f && !IsGrass(Spot.Model);
         }
 
         public static bool IsLow(string Model)
@@ -730,7 +695,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                foreach (ScatterSpot Spot in Info.Scatter)
+                foreach (ScatterSpot Spot in GetCrownIndex(Info.Scatter).GetCrownsOver(LocalX, LocalY))
                 {
                     float Leaf = LeafCover(Spot, Spot.Position.X - LocalX, Spot.Position.Y - LocalY);
                     if (Leaf <= 0f)
@@ -754,6 +719,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Open;
+        }
+
+        static CrownIndex GetCrownIndex(List<ScatterSpot> ListPlant)
+        {
+            if (!CrownIndexByScatter.TryGetValue(ListPlant, out CrownIndex Index) || Index.PlantCount != ListPlant.Count)
+            {
+                Index = new CrownIndex(ListPlant);
+                CrownIndexByScatter.AddOrUpdate(ListPlant, Index);
+            }
+
+            return Index;
         }
 
         // True when at least that many trees grow within the distance of the place, as in a forest. Bushes aren't trees.
@@ -969,10 +945,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 List<ScatterSpot> ListPlacements = Info.Scatter;
-                if (Clustered)
+                if (Clustered && Cover)
                 {
                     ListPlacements = Resources.Forest.GetIndividualPlacements(Depth.GraphicsDevice, Info);
                 }
+                else if (Clustered)
+                {
+                    ListPlacements = Resources.Forest.GetShadowPlacements(Depth.GraphicsDevice, Info);
+                }
+
                 Vector3 Shift = ChunkOrigin.Near(Info);
                 for (int S = 0; S < ListPlacements.Count; S++)
                 {
@@ -1069,86 +1050,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Hash(Seed, RegionX + 29, RegionZ + 47) < 0.12f;
         }
 
-        internal static bool NearBuilding(MapInfo Info, float X, float Y)
+        // Whether a plant that spreads this far from its foot would grow into something built. The structures know the ground of every building of the world, and the forest that
+        // of every road tile and loose piece, so the answer doesn't change with what is read yet.
+        internal static bool HitsBuilding(MapInfo Info, float X, float Y, float PlantReach)
         {
-            if (HitsBuilding(Info, X, Y))
-            {
-                return true;
-            }
-
-            if (Info.Heights == null)
-            {
-                return false;
-            }
-
-            float SpanX = (Info.Heights.SamplesX - 1) * Info.Heights.Spacing;
-            float SpanY = (Info.Heights.SamplesZ - 1) * Info.Heights.Spacing;
-            const float Edge = 150f;
-            if (X < Edge && HitsBuilding(Neighbor(Info, -1, 0), X + SpanX, Y))
-            {
-                return true;
-            }
-
-            if (X > SpanX - Edge && HitsBuilding(Neighbor(Info, 1, 0), X - SpanX, Y))
-            {
-                return true;
-            }
-
-            if (Y < Edge && HitsBuilding(Neighbor(Info, 0, -1), X, Y + SpanY))
-            {
-                return true;
-            }
-
-            return Y > SpanY - Edge && HitsBuilding(Neighbor(Info, 0, 1), X, Y - SpanY);
-        }
-
-        internal static bool HitsBuilding(MapInfo Info, float X, float Y)
-        {
-            if (Info == null)
-            {
-                return false;
-            }
-
-            if (NearStructures == null)
-            {
-                NearStructures = new List<Structure>();
-                NearGroups = new List<PieceGroup>();
-            }
-
-            NearGroups.Clear();
-            StructureWorld.Near(Info, X - 160f, Y - 160f, X + 160f, Y + 160f, NearStructures, NearGroups);
-            foreach (PieceGroup ActiveGroup in NearGroups)
-            {
-                foreach (BuildingItem NearbyBuilding in ActiveGroup.Buildings)
-                {
-                    if (NearbyBuilding == null)
-                    {
-                        continue;
-                    }
-
-                    float Reach = 48f;
-                    if (!string.IsNullOrEmpty(NearbyBuilding.Model) && NearbyBuilding.Model.IndexOf("Medieval Village Pack", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        if (NearbyBuilding.Model.IndexOf("Props", StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            Reach = 40f;
-                        }
-                        else
-                        {
-                            Reach = 150f;
-                        }
-                    }
-
-                    float DX = NearbyBuilding.Position.X + ActiveGroup.Shift.X - X;
-                    float DY = NearbyBuilding.Position.Y + ActiveGroup.Shift.Y - Y;
-                    if (DX * DX + DY * DY < Reach * Reach)
-                    {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
+            return StructureWorld.CoversGround(Info, X, Y, PlantReach) || ForestCanopy.IsWildPieceAt(Info, X, Y);
         }
 
         internal static bool OnWater(MapInfo Info, float X, float Y)
@@ -1308,12 +1214,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ArrayMixedTrees[Math.Min(Index, ArrayMixedTrees.Length - 1)];
         }
 
+        // Starts to read the tree models before a world is chosen. Warm creates them.
+        internal static void StartReading()
+        {
+            ForestModelReading Reading = new ForestModelReading(ArrayDetailedTrees, null);
+            Reading.StartAll();
+            EarlyReading = Reading;
+        }
+
         public static void Warm(GraphicsDevice Device)
         {
             PrepareWind(Device);
-            foreach (string TreePath in ArrayDetailedTrees)
+            ForestModelReading Reading = EarlyReading;
+            EarlyReading = null;
+            if (Reading == null)
             {
-                LoadGlb(Device, TreePath);
+                Reading = new ForestModelReading(ArrayDetailedTrees, LifeSimRenderResources.Get(Device).PlacedModelOptions.SharedImages);
+            }
+
+            for (int T = 0; T < ArrayDetailedTrees.Length; T++)
+            {
+                LoadGlb(Device, ArrayDetailedTrees[T], Reading.Take(T));
             }
 
             ForestCanopy.Warm(Device);
@@ -1331,6 +1252,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LeafEffect.Parameters["Ambient"].SetValue(SkyDraw.SkyAmbient);
             LeafEffect.Parameters["FillDir"].SetValue(SkyDraw.FillDirection);
             LeafEffect.Parameters["FillColor"].SetValue(SkyDraw.FillColor);
+            LeafEffect.Parameters["GroundShare"].SetValue(SkyDraw.GroundShare);
             LifeSimRenderResources.Get(Device).Shadows.Apply(LeafEffect);
             LifeSimRenderResources.Get(Device).GroundMaps.ApplyAtlas(LeafEffect);
         }
@@ -1354,6 +1276,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static LifeSimForestModel LoadGlb(GraphicsDevice Device, string PathName)
         {
+            return LoadGlb(Device, PathName, null);
+        }
+
+        // PreparedModel: the model once read in the background, or null to read it now.
+        static LifeSimForestModel LoadGlb(GraphicsDevice Device, string PathName, GltfPreparedModel PreparedModel)
+        {
             LifeSimRenderResources Resources = LifeSimRenderResources.Get(Device);
             if (string.IsNullOrEmpty(PathName))
             {
@@ -1371,7 +1299,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            Model = new LifeSimForestModel(Device, Resources.Content, PathName, Resources.GetForestEffect(), Resources.PlacedModelOptions.SharedImages);
+            Model = new LifeSimForestModel(Device, Resources.Content, PathName, Resources.GetForestEffect(), Resources.PlacedModelOptions.SharedImages, PreparedModel);
             Model.PrepareForestImpostors(Resources.GetForestEffect());
             Resources.DicForestModel.Add(PathName, Model);
             return Model;

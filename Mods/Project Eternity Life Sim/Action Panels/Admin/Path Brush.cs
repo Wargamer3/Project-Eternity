@@ -155,7 +155,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RiverCourse Route = new RiverCourse(Guid.Empty, ListPoints, 0f, Radius);
             Vector3 Middle = Route.GetReachMiddle(Reach);
             Remember();
-            ListPoints.Insert(Reach, new RiverPoint(Middle, ListPoints[Reach].Curved));
+            ListPoints.Insert(Reach, new RiverPoint(Middle, ListPoints[Reach].Curved, GetGravelAt(Reach)));
             Selected = Reach;
             Curved = ListPoints[Reach].Curved;
             Dragging = true;
@@ -259,9 +259,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return "Place distinct points.";
             }
             Remember();
-            ListPoints.Insert(Insert, new RiverPoint(At, Curved));
+            ListPoints.Insert(Insert, new RiverPoint(At, Curved, GetGravelAt(Insert)));
             Selected = -1;
             return Hint;
+        }
+
+        // The gravel for a new point, from the points it goes between: a river keeps its banks as it grows.
+        private Vector2 GetGravelAt(int Insert)
+        {
+            if (ListPoints.Count == 0)
+            {
+                return Vector2.Zero;
+            }
+
+            Vector2 Before = ListPoints[Math.Max(0, Insert - 1)].Gravel;
+            Vector2 After = ListPoints[Math.Min(ListPoints.Count - 1, Insert)].Gravel;
+            return (Before + After) * 0.5f;
         }
 
         protected static bool Near(Vector3 A, Vector3 B)
@@ -278,7 +291,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Remember();
                     DragRecorded = true;
                 }
-                ListPoints[Selected] = new RiverPoint(At, ListPoints[Selected].Curved);
+                RiverPoint DraggedPoint = ListPoints[Selected];
+                DraggedPoint.Position = At;
+                ListPoints[Selected] = DraggedPoint;
             }
         }
 

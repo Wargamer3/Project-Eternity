@@ -237,7 +237,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                string PathName = LightingFile.GroundPath(WorldStream.Slot, LoadedChunk);
+                string PathName = WorldStream.Slot.GetReadPath(LightingFile.GroundPath(WorldStream.Slot, LoadedChunk));
                 if (!System.IO.File.Exists(PathName))
                 {
                     ListLoadTried.Add(LoadedChunk);

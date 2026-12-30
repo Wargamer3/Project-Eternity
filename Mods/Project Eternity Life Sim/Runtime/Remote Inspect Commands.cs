@@ -40,7 +40,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 + InspectedCharacter.Movement.PhysicsDriven);
             Report.AppendLine("  HP " + InspectedCharacter.CurrentHP + "/" + InspectedCharacter.MaxHP + ", dying " + InspectedCharacter.Combat.DyingValue + ", wounded " + InspectedCharacter.Combat.Wounded
                 + ", knocked out " + InspectedCharacter.Combat.KnockedOut + ", dead " + InspectedCharacter.Combat.Dead + ", in combat " + InspectedCharacter.Combat.IsInCombat);
-            Report.AppendLine("  Wet line " + InspectedCharacter.Movement.WetLine.ToString("0.00") + " units above the feet, wet amount " + InspectedCharacter.Movement.WetAmount.ToString("0.00")
+            BodyWetness Water = InspectedCharacter.Movement.Wetness;
+            Report.AppendLine("  Wet line " + Water.Line.ToString("0.00") + " units above the feet, wet amount " + Water.Amount.ToString("0.00") + ", dampness " + Water.Dampness.ToString("0.00")
                 + ", in water " + InspectedCharacter.Movement.WasInWater);
             if (InspectedCharacter.Animation.BodyModel != null)
             {

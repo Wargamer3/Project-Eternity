@@ -270,6 +270,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ListTemplates.Add(Path.GetFileNameWithoutExtension(FilePath));
                 }
                 ListTemplates.Sort(StringComparer.OrdinalIgnoreCase);
+                ListTemplates.AddRange(VillagerTemplates.GetTemplates());
                 foreach (string TemplateName in ListTemplates)
                 {
                     ListTemplateTags.Add(PlayerCharacter.ReadTemplateTags(TemplateName));

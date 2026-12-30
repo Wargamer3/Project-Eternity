@@ -11,10 +11,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The feet leave the ground and come back to it then.
         public const float TakeoffSeconds = .28f;
         private const float LandingSeconds = .78f;
-        // A weapon is raised by then in the clip of a leap that ends with its blow (Tools/Blender/create_reaching_strikes.py), which waits there for its target.
-        public const float RaisedSeconds = .66f;
         private const string LeapClipPrefix = "Leap ";
-        private const string StrikeClipPrefix = "Leaping Strike ";
         // A body that walks away this fast leaves its landing, once it has touched the ground for a moment.
         private const float WalkingSpeed = 1f * PracticeMath.UnitsPerMeter;
         private const float TouchdownSeconds = .1f;
@@ -34,8 +31,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Starts reading the clip in the background.
         public void PrepareClips()
         {
-            Character.Animation.BodyModel.PrepareAnimation(GetClip(LeapClipPrefix));
-            Character.Animation.BodyModel.PrepareAnimation(GetClip(StrikeClipPrefix));
+            Character.Animation.BodyModel.PrepareAnimation(GetLeapClip());
+            if (Character.Combat.CurrentWeapon() != null && Character.Combat.CurrentWeapon().IsRaisedInLeap())
+            {
+                Character.Animation.BodyModel.PrepareAnimation(GetStrikeClip());
+            }
         }
 
         // The body is in the air, or touches the ground and hasn't risen from it yet.
@@ -124,7 +124,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float EndSeconds = LandingSeconds;
                 if (RaisesWeapon)
                 {
-                    EndSeconds = RaisedSeconds;
+                    // The weapon is raised by then, and waits there for its target.
+                    EndSeconds = GetStrikeMotion().StartSeconds;
                 }
 
                 Character.Animation.BodyModel.SetAnimationSeconds(MathHelper.Lerp(TakeoffSeconds, EndSeconds, FlightProgress));
@@ -138,11 +139,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void StartClip(bool EndsWithStrike)
         {
-            RaisesWeapon = EndsWithStrike && MeleeStrikeMotion.IsRaisedInLeap(Character.Combat.CurrentWeapon()) && GetClip(StrikeClipPrefix) != null;
-            Clip = GetClip(LeapClipPrefix);
+            Weapon HeldWeapon = Character.Combat.CurrentWeapon();
+            RaisesWeapon = EndsWithStrike && HeldWeapon != null && HeldWeapon.IsRaisedInLeap() && Character.Animation.GetHandsName() != "Unarmed" && GetStrikeClip() != null;
+            Clip = GetLeapClip();
             if (RaisesWeapon)
             {
-                Clip = GetClip(StrikeClipPrefix);
+                Clip = GetStrikeClip();
             }
 
             if (Clip != null)
@@ -151,9 +153,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        private string GetClip(string ClipPrefix)
+        private string GetLeapClip()
         {
-            return CharacterAnimation.FindClip(Character.Animation.BodyModel, ClipPrefix + Character.Animation.GetHandsName());
+            return CharacterAnimation.FindClip(Character.Animation.BodyModel, LeapClipPrefix + Character.Animation.GetHandsName());
+        }
+
+        private string GetStrikeClip()
+        {
+            return CharacterAnimation.FindClip(Character.Animation.BodyModel, GetStrikeMotion().ClipName);
+        }
+
+        private GestureMotion GetStrikeMotion()
+        {
+            Weapon HeldWeapon = Character.Combat.CurrentWeapon();
+            string GestureName = HeldWeapon.GetTechnique().Blow.GetAtEndOfLeap(HeldWeapon.DamageType, true);
+            return Gesture.Get(GestureName).GetMotion(Character.Animation.GetHandsName());
         }
     }
 }

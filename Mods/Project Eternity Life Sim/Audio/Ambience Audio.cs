@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The world's ambience: the rain at the listener, the sounds of nearby furniture and those of a dungeon. NavMapGameManager updates it once per
+    // The world's ambience: the rain at the listener, the sounds of nearby furniture and those of a dungeon or of its open floors. NavMapGameManager updates it once per
     // frame after the panels, in play and in the world editor, and releases it when the screen unloads.
     public class AmbienceAudio
     {
@@ -15,6 +15,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly RainAmbience Rain;
         readonly SoundEmitterAmbience Emitters;
         readonly DungeonAmbience Dungeon;
+        readonly OpenAirAmbience OpenAir;
         // The echo of the place the listener is in.
         SoundSystem.EchoRooms Echo;
         // The world the playing sounds belong to. Loading another world stops them.
@@ -27,6 +28,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Rain = new RainAmbience();
             Emitters = new SoundEmitterAmbience();
             Dungeon = new DungeonAmbience();
+            OpenAir = new OpenAirAmbience();
         }
 
         public void Update(NavMapGameManager World, IList<PlayerOverseer> ListLocalPlayer, float Seconds)
@@ -60,6 +62,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!IsListening)
             {
                 Rain.Advance(SoundCache, 0f, Shelter.GetOpenness(), Seconds);
+                OpenAir.Advance(SoundCache, Around, World.Clock.Hour, 0f, Seconds);
                 Emitters.Advance(SoundCache, null, ListenerPosition, Shelter.IsSheltered(), Around, Seconds);
                 return;
             }
@@ -67,6 +70,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Shelter.Advance(ListenerPosition, Around.GetDungeon() != null, Seconds);
             float RainStrength = Climate.RainOf(Forecast.Look(World, ListenerPosition.X, ListenerPosition.Z));
             Rain.Advance(SoundCache, RainStrength, Shelter.GetOpenness(), Seconds);
+            OpenAir.Advance(SoundCache, Around, World.Clock.Hour, RainStrength, Seconds);
             Emitters.Advance(SoundCache, World.AllChunks, ListenerPosition, Shelter.IsSheltered(), Around, Seconds);
         }
 
@@ -91,6 +95,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Rain.Stop(SoundCache);
             Emitters.Stop(SoundCache);
             Dungeon.Stop(SoundCache);
+            OpenAir.Stop(SoundCache);
             WorldSounds.GetSurroundings().LookAway();
             SetEcho(WorldSounds.GetSurroundings());
             Shelter.Reset();

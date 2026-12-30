@@ -202,26 +202,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StructureWorld.Near(Chunk, MinX, MinY, MaxX, MaxY, ListScratch, ListGroups);
             foreach (PieceGroup ActiveGroup in ListGroups)
             {
-                foreach (BuildingItem ActivePiece in ActiveGroup.Buildings)
-                {
-                    if (ActivePiece == null)
-                    {
-                        continue;
-                    }
-        
-                    NavArea Surface = Area(ActivePiece);
-                    if (Surface == NavArea.Ground)
-                    {
-                        continue;
-                    }
-        
-                    BoxVolume Box = ActivePiece.Body;
-                    Box.Position += ActiveGroup.Shift;
-                    ListFound.Add(new RoadPatch { Box = Box, Area = Surface });
-                }
+                AddRoads(ActiveGroup.Buildings, ActiveGroup.Shift, ListFound);
             }
         
             return ListFound;
+        }
+
+        internal static void AddRoads(IList<BuildingItem> Buildings, Vector3 Shift, List<RoadPatch> ListRoad)
+        {
+            foreach (BuildingItem ActivePiece in Buildings)
+            {
+                if (ActivePiece == null)
+                {
+                    continue;
+                }
+
+                NavArea Surface = Area(ActivePiece);
+                if (Surface == NavArea.Ground)
+                {
+                    continue;
+                }
+
+                BoxVolume Box = ActivePiece.Body;
+                Box.Position += Shift;
+                ListRoad.Add(new RoadPatch { Box = Box, Area = Surface });
+            }
         }
 
         internal static List<BoxVolume> FordBeds(MapInfo Chunk)
@@ -366,8 +371,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
         
-            foreach (NavTriangle ActiveTriangle in Geometry.Triangles)
+            for (int T = 0; T < Geometry.Triangles.Count; T++)
             {
+                NavTriangle ActiveTriangle = Geometry.Triangles[T];
                 if (ActiveTriangle.Area != NavArea.Ground && ActiveTriangle.Area != NavArea.Slope)
                 {
                     continue;
@@ -379,12 +385,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
         
+                NavArea FastestArea = ActiveTriangle.Area;
                 foreach (RoadPatch ActivePatch in ListPatches)
                 {
-                    if (ActivePatch.Contains(Center, 0f) && Speed(ActivePatch.Area) > Speed(ActiveTriangle.Area))
+                    if (ActivePatch.Contains(Center, 0f) && Speed(ActivePatch.Area) > Speed(FastestArea))
                     {
-                        ActiveTriangle.Area = ActivePatch.Area;
+                        FastestArea = ActivePatch.Area;
                     }
+                }
+
+                // The triangle itself can be a part of another reading of the same land.
+                if (FastestArea != ActiveTriangle.Area)
+                {
+                    Geometry.Triangles[T] = new NavTriangle(ActiveTriangle.A, ActiveTriangle.B, ActiveTriangle.C, FastestArea);
                 }
             }
         }
@@ -409,6 +422,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int E = 0; E < Math.Min(4, ListEntries.Count); E++)
             {
                 Vector3 Entry = ListEntries[E].PointNear(Start);
+                if (GetLeastCost(Start, Entry, Preference) + GetLeastCost(Entry, Goal, Preference) >= BestCost)
+                {
+                    continue;
+                }
+
                 List<PathSegment> ListApproach = Query(Start, Entry);
                 if (ListApproach.Count == 0)
                 {
@@ -418,6 +436,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int R = 0; R < Math.Min(4, Roads.Count); R++)
                 {
                     Vector3 Exit = Roads[R].PointNear(Goal);
+                    if (Cost(ListApproach, Preference) + GetLeastCost(Entry, Exit, Preference) + GetLeastCost(Exit, Goal, Preference) >= BestCost)
+                    {
+                        continue;
+                    }
+
                     List<PathSegment> ListAlong = Query(Entry, Exit);
                     List<PathSegment> ListDepart = Query(Exit, Goal);
                     if (ListAlong.Count == 0 || ListDepart.Count == 0)
@@ -439,6 +462,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             return ListBest;
+        }
+
+        // What a route between two points can cost at the least: a straight line on the best road. A search that can't do better than the route already found is left out.
+        static float GetLeastCost(Vector3 From, Vector3 To, float Preference)
+        {
+            // A route can start and end a little beside the points it was asked for.
+            const float LooseEnds = 40f;
+            float BestRate = Math.Max(1f, Speed(NavArea.PavedRoad) * (float)Math.Pow(2d, Preference));
+            float Distance = Vector2.Distance(new Vector2(From.X, From.Y), new Vector2(To.X, To.Y));
+
+            return Math.Max(0f, Distance - LooseEnds) / BestRate;
         }
 
         static float Cost(List<PathSegment> Path, float Preference)

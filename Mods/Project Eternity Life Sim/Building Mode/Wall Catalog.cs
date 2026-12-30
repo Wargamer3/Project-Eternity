@@ -46,6 +46,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float Rise;
         public Vector3 ModelShift;
         internal Vector3 ModelSize;
+        // The low corner of what the model draws, in its own meters. Known for the models that carry their own shape.
+        internal Vector3 ModelStart;
         internal string DoorFrame = BuiltDoor.FrameName;
         internal string[] ArrayAlternateDoorFrame;
         internal int DoorSide;
@@ -86,9 +88,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal bool FloorEdgeStrip;
         internal string SmokeAnimation;
         internal bool HasGlazing;
+        // Falling water, mist or a glow: nothing of it is walked on or bumped into.
+        internal bool IsVeil;
         internal bool GroundConnectedWalkSurface;
         internal bool ModelOriginAtFloorTop;
         internal float FloorModelTop;
+        private ModelGround Ground;
+
+        // The parts of the box around the model that it stands over, when its shape leaves enough of that box free. Only a change to a building asks for them.
+        internal List<LotRect> GetGroundAreas()
+        {
+            if (Ground == null)
+            {
+                List<PieceTriangle> ListTriangle = new List<PieceTriangle>();
+                if (CollisionBounds == null && WalkMesh != null)
+                {
+                    ListTriangle.AddRange(WalkMesh);
+                }
+
+                if (CollisionBounds == null && SolidMesh != null)
+                {
+                    ListTriangle.AddRange(SolidMesh);
+                }
+
+                Ground = new ModelGround(ListTriangle, new Vector2(ModelSize.X, ModelSize.Z));
+            }
+
+            return Ground.ListArea;
+        }
 
         internal bool FitsDoorFrame(string Frame)
         {
@@ -433,25 +460,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Item(SurfacePage.Walls, SurfaceUse.Wall, "Stone", 30, "Rough grey blocks.", new Vector3(0.5f, 0.5f, 0.48f), 1f),
                 Item(SurfacePage.Walls, SurfaceUse.Wall, "Wallpaper", 20, "A printed paper cover.", new Vector3(0.35f, 0.45f, 0.62f), 1f),
                 Item(SurfacePage.Doors, SurfaceUse.Door, "Door", 50, "Cuts a doorway into a wall.", new Vector3(0.55f, 0.36f, 0.18f), 1f),
-                Opening(SurfaceUse.Door, "Door 1", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_1.fbx", 1.736f, 4.188f, new Vector3(0.868f, 0f, 0f)),
-                Opening(SurfaceUse.Door, "Door 2", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_2.fbx", 1.740f, 4.198f, new Vector3(0.870f, 0f, 0f)),
-                Opening(SurfaceUse.Door, "Door 3", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_3.fbx", 1.736f, 4.188f, new Vector3(0.868f, 0f, 0f)),
-                Opening(SurfaceUse.Door, "Door 4", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_4.fbx", 1.740f, 4.198f, new Vector3(0.870f, 0f, 0f)),
-                Opening(SurfaceUse.Door, "Door 5", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_5.fbx", 1.740f, 4.198f, new Vector3(0.870f, 0f, 0f)),
-                Opening(SurfaceUse.Door, "Door 6", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_6.fbx", 1.740f, 4.198f, new Vector3(0.870f, 0f, 0f)),
-                Opening(SurfaceUse.Door, "Door 7", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_7.fbx", 1.740f, 4.198f, new Vector3(0.870f, 0f, 0f)),
-                Opening(SurfaceUse.Door, "Door 8", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_8.fbx", 1.740f, 4.198f, new Vector3(0.870f, 0f, 0f)),
-                Opening(SurfaceUse.Door, "Door 9", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_9.fbx", 1.740f, 4.198f, new Vector3(0.870f, 0f, 0f)),
-                Opening(SurfaceUse.Door, "Double Door", 90, "A double door. It needs a longer wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_Double.fbx", 3.472f, 4.188f, Vector3.Zero),
+                Opening(SurfaceUse.Door, "Door 1", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_1.glb", 1.736f, 4.188f, new Vector3(0.868f, 0f, 0f)),
+                Opening(SurfaceUse.Door, "Door 2", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_2.glb", 1.740f, 4.198f, new Vector3(0.870f, 0f, 0f)),
+                Opening(SurfaceUse.Door, "Door 3", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_3.glb", 1.736f, 4.188f, new Vector3(0.868f, 0f, 0f)),
+                Opening(SurfaceUse.Door, "Door 4", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_4.glb", 1.740f, 4.198f, new Vector3(0.870f, 0f, 0f)),
+                Opening(SurfaceUse.Door, "Door 5", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_5.glb", 1.740f, 4.198f, new Vector3(0.870f, 0f, 0f)),
+                Opening(SurfaceUse.Door, "Door 6", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_6.glb", 1.740f, 4.198f, new Vector3(0.870f, 0f, 0f)),
+                Opening(SurfaceUse.Door, "Door 7", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_7.glb", 1.740f, 4.198f, new Vector3(0.870f, 0f, 0f)),
+                Opening(SurfaceUse.Door, "Door 8", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_8.glb", 1.740f, 4.198f, new Vector3(0.870f, 0f, 0f)),
+                Opening(SurfaceUse.Door, "Door 9", 50, "A single door. It cuts into a wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_9.glb", 1.740f, 4.198f, new Vector3(0.870f, 0f, 0f)),
+                Opening(SurfaceUse.Door, "Double Door", 90, "A double door. It needs a longer wall.", new Vector3(0.55f, 0.36f, 0.18f), "Door_Double.glb", 3.472f, 4.188f, Vector3.Zero),
                 Item(SurfacePage.Windows, SurfaceUse.Window, "Window", 40, "Cuts a window into a wall.", new Vector3(0.45f, 0.75f, 0.9f), 1f),
-                Opening(SurfaceUse.Window, "Large Window 1", 40, "A wide window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Large1.fbx", 1.832f, 1.698f, Vector3.Zero),
-                Opening(SurfaceUse.Window, "Large Window 2", 40, "A wide window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Large2.fbx", 1.832f, 1.698f, Vector3.Zero),
-                Opening(SurfaceUse.Window, "Round Window 1", 40, "A round window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Round1.fbx", 0.906f, 1.550f, Vector3.Zero),
-                Opening(SurfaceUse.Window, "Round Window 2", 40, "A round window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Round2.fbx", 0.906f, 1.550f, Vector3.Zero),
-                Opening(SurfaceUse.Window, "Round Window 3", 40, "A round window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Round3.fbx", 0.906f, 1.550f, Vector3.Zero),
-                Opening(SurfaceUse.Window, "Small Window 1", 40, "A small window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Small1.fbx", 0.928f, 1.238f, Vector3.Zero),
-                Opening(SurfaceUse.Window, "Small Window 2", 40, "A small window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Small2.fbx", 0.928f, 1.238f, Vector3.Zero),
-                Opening(SurfaceUse.Window, "Small Window 3", 40, "A small window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Small3.fbx", 0.928f, 1.238f, Vector3.Zero),
+                Opening(SurfaceUse.Window, "Large Window 1", 40, "A wide window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Large1.glb", 1.832f, 1.698f, Vector3.Zero),
+                Opening(SurfaceUse.Window, "Large Window 2", 40, "A wide window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Large2.glb", 1.832f, 1.698f, Vector3.Zero),
+                Opening(SurfaceUse.Window, "Round Window 1", 40, "A round window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Round1.glb", 0.906f, 1.550f, Vector3.Zero),
+                Opening(SurfaceUse.Window, "Round Window 2", 40, "A round window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Round2.glb", 0.906f, 1.550f, Vector3.Zero),
+                Opening(SurfaceUse.Window, "Round Window 3", 40, "A round window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Round3.glb", 0.906f, 1.550f, Vector3.Zero),
+                Opening(SurfaceUse.Window, "Small Window 1", 40, "A small window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Small1.glb", 0.928f, 1.238f, Vector3.Zero),
+                Opening(SurfaceUse.Window, "Small Window 2", 40, "A small window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Small2.glb", 0.928f, 1.238f, Vector3.Zero),
+                Opening(SurfaceUse.Window, "Small Window 3", 40, "A small window. It cuts into a wall.", new Vector3(0.45f, 0.75f, 0.9f), "Window_Small3.glb", 0.928f, 1.238f, Vector3.Zero),
                 Item(SurfacePage.Floors, SurfaceUse.Floor, "Hardwood", 20, "A wood plank floor.", new Vector3(0.55f, 0.38f, 0.2f), 1f),
                 Item(SurfacePage.Floors, SurfaceUse.Floor, "Tile", 25, "Square ceramic tiles.", new Vector3(0.75f, 0.78f, 0.8f), 1.25f),
                 Item(SurfacePage.Floors, SurfaceUse.Floor, "Carpet", 30, "A soft covering.", new Vector3(0.4f, 0.22f, 0.28f), 0.5f),
@@ -473,7 +500,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CoveredMarketLayout.RegisterSurfaces(DicFittedModels);
             DicFittedModels.Add(FarmsteadLayout.BarnFloor, new SurfaceItem { ModelSize = VillageDock.DeckBounds.Max - VillageDock.DeckBounds.Min });
             DicFittedModels.Add(FarmsteadLayout.StockFence, new SurfaceItem { ModelSize = FarmsteadLayout.StockFenceBounds.Max - FarmsteadLayout.StockFenceBounds.Min });
-            DicFittedModels.Add(BellTowerLayout.StoneWall, new SurfaceItem { ModelSize = BellTowerLayout.StoneWallBounds.Max - BellTowerLayout.StoneWallBounds.Min });
+            DicFittedModels.Add(BellTowerLayout.StoneWall, BellTowerLayout.Surface());
             DicFittedModels.Add(FarmsteadLayout.Doorway, FarmsteadDoorway());
             DicFittedModels.Add(FarmsteadLayout.YardGate, new SurfaceItem
             {

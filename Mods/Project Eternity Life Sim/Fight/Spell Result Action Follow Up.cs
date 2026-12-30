@@ -35,7 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     CastableSpell ResultAction = new CastableSpell(LastingSpell.SpellUser, new Spell(ActionPath), string.Empty, null, SpellCastContext.CastRank, false);
                     ResultAction.FollowedSpell = LastingSpell;
-                    ListSequence.Add(new EncounterFollowUpAction(Fight, ResultAction, ReachedCreature));
+                    ListSequence.Add(new EncounterOptionAction(Fight, ResultAction, ReachedCreature));
                 }
             }
 

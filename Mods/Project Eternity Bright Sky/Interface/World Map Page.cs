@@ -64,6 +64,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int MarkWidth = 16;
         private const int MarkHeight = 15;
         private const int ConfirmMessage = 0x139;
+
+        /// <summary>
+        /// PortDrawMenuMove's title, on the page a script opens.
+        /// </summary>
+        private const int TitleX = 0x3C;
+        private const int TitleY = 0x28;
+        private const int TitleWidth = 0xE0;
+        private const int TitleHeight = 0x28;
         private const int QuestionShiftX = 12;
         private const float QuestionExtraColumns = 1.2f;
         private const short NameValueCode = -0x402;
@@ -132,6 +140,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int Counter;
         private int UnrollStep;
         private bool IsReady;
+
+        /// <summary>
+        /// MENU_MOVE_WORLD_MAP_DIRECT: a town's way out opened the page (_WORLD_MAP), which only closes on a place, the one Toan leaves included.
+        /// </summary>
+        private bool IsDirect;
         private Vector3 MapOffset;
         private Vector3 ZoomStep;
         private Vector2 Cursor;
@@ -160,6 +173,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Result = PageResults.None;
             SoundToPlay = SaveBoardMenu.NoSound;
             SelectedPlace = NoPlace;
+            IsDirect = false;
         }
 
         public bool IsOpen
@@ -202,9 +216,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// Sky can go there, their names (system_1.mes), the hand's place (MapNoTransFunc of the map Toan stands on), the open sound.
         /// </summary>
         public void Open(CharacterModel Model, int CurrentMap, bool[] ArrayVisitedPlace, bool[] ArrayReachablePlace, byte[] ArraySystemMessage,
-            byte[] ArrayMenuMessage)
+            byte[] ArrayMenuMessage, bool IsDirect)
         {
             this.Model = Model;
+            this.IsDirect = IsDirect;
             this.CurrentMap = CurrentMap;
             this.ArrayMenuMessage = ArrayMenuMessage;
             Array.Copy(ArrayVisitedPlace, ArrayVisited, PlaceCount);
@@ -427,9 +442,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case PageStates.Confirm:
                     if ((PadBits & ShopBoardMenu.PadCross) != 0)
                     {
-                        SoundToPlay = DungeonSoundNumbers.MenuConfirm;
                         Result = PageResults.Jump;
                         ResultMap = ArrayPlaceMap[SelectedPlace];
+                        if (ResultMap != CurrentMap)
+                        {
+                            SoundToPlay = DungeonSoundNumbers.MenuConfirm;
+                        }
                         State = PageStates.Closed;
                     }
                     else if ((PadBits & ShopBoardMenu.PadCircle) != 0)
@@ -452,7 +470,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// The select step: a direction picks the nearest place on its side; Cross zooms toward the chosen place unless it is where Toan stands or
-        /// a place Bright Sky has no map for; Circle closes.
+        /// a place Bright Sky has no map for; Circle closes. On a town's way out, the town is a place as the others and Circle is refused.
         /// </summary>
         private void UpdateSelect(int PadBits)
         {
@@ -469,7 +487,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if ((PadBits & ShopBoardMenu.PadCross) != 0)
             {
-                if (ArrayPlaceMap[SelectedPlace] == CurrentMap || !ArrayReachable[SelectedPlace])
+                if ((ArrayPlaceMap[SelectedPlace] == CurrentMap && !IsDirect) || !ArrayReachable[SelectedPlace])
                 {
                     SoundToPlay = DungeonSoundNumbers.MenuRefuse;
                     return;
@@ -484,8 +502,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             else if ((PadBits & ShopBoardMenu.PadCircle) != 0)
             {
                 SoundToPlay = DungeonSoundNumbers.MenuRefuse;
-                Counter = 0;
-                State = PageStates.Close;
+                if (!IsDirect)
+                {
+                    Counter = 0;
+                    State = PageStates.Close;
+                }
             }
         }
 
@@ -609,6 +630,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (State == PageStates.Confirm)
             {
                 DrawQuestion(g, HelpX, HelpY, HelpColumns, HelpRows, HelpTextX, HelpTextY, Name);
+            }
+
+            if (IsDirect)
+            {
+                Interface.DrawSprite(g, Sheet, TitleX, TitleY, 0, 0, TitleWidth, TitleHeight, BrightSkyInterface.GetAlpha(FullAlpha));
             }
         }
 

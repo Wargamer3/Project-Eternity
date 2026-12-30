@@ -37,8 +37,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (Vector3 ActiveOffset in ArrayOffsets)
             {
                 Vector3 Spot = Other.Position + ActiveOffset;
-                List<AutomatedAction> ListTravel = GoTo(Owner, Chunk, Spot);
-                if (HasRouteTo(Owner, Chunk, Spot, ListTravel))
+                List<AutomatedAction> ListTravel = new List<AutomatedAction>();
+                if (GetWayTo(Owner, Chunk, Spot, ListTravel))
                 {
                     ListSteps.AddRange(ListTravel);
                     return true;
@@ -46,6 +46,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // The way to a spot of the same chunk or of another one, whatever the owner knows of the ground between them.
+        private static bool GetWayTo(PlayerCharacter Owner, MapInfo Chunk, Vector3 Spot, List<AutomatedAction> ListTravel)
+        {
+            if (Chunk != Owner.SharedMapContex.CurrentMapInfo)
+            {
+                return CharacterJourney.AppendTravelSteps(Owner, Chunk, Spot, ListTravel, null, null, false);
+            }
+
+            ListTravel.AddRange(GoTo(Owner, Chunk, Spot));
+            return HasRouteTo(Owner, Chunk, Spot, ListTravel);
         }
 
         public static bool HasRouteTo(PlayerCharacter Owner, MapInfo Chunk, Vector3 Position, List<AutomatedAction> Travel)

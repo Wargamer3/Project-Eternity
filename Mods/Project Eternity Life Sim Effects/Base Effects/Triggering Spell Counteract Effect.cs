@@ -56,6 +56,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TriggeringSpell CounteredSpell = Params.SpellCastContext.Trigger.Spell;
             PlayerCharacter Reactor = Params.BattleContext.Self;
             Skirmish Fight = Params.BattleContext.Fight;
+            Reactor.Animation.PlaySpellGesture(GestureNames.Counterspell, CounteredSpell.CastSpell, CounteredSpell.Look);
             CombatLogLine CounteractLine = new CombatLogLine().AddCombatant(Reactor).AddText(" counters ").AddAction(CounteredSpell.SpellName);
             bool Succeeds = true;
             if (_Automatic)

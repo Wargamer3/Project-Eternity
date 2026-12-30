@@ -26,6 +26,19 @@
 
   <ItemGroup>
     <Compile Include="Rendering\Picture File.cs" />
+    <Compile Include="Rendering\Stage Clip.cs" />
+    <Compile Include="Rendering\Stage Clip Track.cs" />
+    <Compile Include="Rendering\Stage Cloth.cs" />
+    <Compile Include="Rendering\Stage Cloth Bone.cs" />
+    <Compile Include="Rendering\Stage Cloth Force.cs" />
+    <Compile Include="Rendering\Stage Cloth Link.cs" />
+    <Compile Include="Rendering\Stage Cloth Obstacle.cs" />
+    <Compile Include="Rendering\Stage Cloth Point.cs" />
+    <Compile Include="Rendering\Stage Cloth Pull.cs" />
+    <Compile Include="Rendering\Stage Cloth Spring.cs" />
+    <Compile Include="Rendering\Stage Cloth Strand.cs" />
+    <Compile Include="Rendering\Stage Clothes.cs" />
+    <Compile Include="Rendering\Stage Clothes Settings.cs" />
     <Compile Include="Rendering\Stage Downpour.cs" />
     <Compile Include="Rendering\Stage Effect.cs" />
     <Compile Include="Rendering\Stage Finish.cs" />
@@ -33,9 +46,17 @@
     <Compile Include="Rendering\Stage Focus Amount.cs" />
     <Compile Include="Rendering\Stage Fog.cs" />
     <Compile Include="Rendering\Stage Glow Curve.cs" />
+    <Compile Include="Rendering\Stage Joint Bend.cs" />
+    <Compile Include="Rendering\Stage Joint Key.cs" />
+    <Compile Include="Rendering\Stage Joint Link.cs" />
+    <Compile Include="Rendering\Stage Joint Pose.cs" />
+    <Compile Include="Rendering\Stage Joint Rule.cs" />
+    <Compile Include="Rendering\Stage Joint Source.cs" />
+    <Compile Include="Rendering\Stage Joint Tree.cs" />
     <Compile Include="Rendering\Stage Lighting.cs" />
     <Compile Include="Rendering\Stage Material.cs" />
     <Compile Include="Rendering\Stage Model.cs" />
+    <Compile Include="Rendering\Stage Neck.cs" />
     <Compile Include="Rendering\Stage Face.cs" />
     <Compile Include="Rendering\Stage Face Joint.cs" />
     <Compile Include="Rendering\Stage Face Part.cs" />
@@ -59,10 +80,13 @@
     <Compile Include="Rendering\Stage Vfx Vertex.cs" />
     <Compile Include="Rendering\Stage Vfx View.cs" />
     <Compile Include="Rendering\Stage Views.cs" />
+    <Compile Include="Rendering\Stage Wardrobe.cs" />
+    <Compile Include="Rendering\Stage Watched Joint.cs" />
     <Compile Include="Rendering\Stage Weather.cs" />
     <Compile Include="Rendering\Stage World.cs" />
     <Compile Include="Scenes\Edited Scene Screen.cs" />
     <Compile Include="Scenes\Loading Notice.cs" />
+    <Compile Include="Scenes\Outfit Menu Screen.cs" />
     <Compile Include="Scenes\Scene Menu Screen.cs" />
     <Compile Include="Scenes\Scene Player Screen.cs" />
     <Compile Include="Scenes\Workbench Link.cs" />

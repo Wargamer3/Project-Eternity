@@ -43,6 +43,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int R = 0; R < Plan.Floor.Rooms.Count; R++)
             {
                 new RuinLayout(Plan, R, ListRoom[R]).LayWalls();
+                Shipwreck Ship = Shipwreck.FindIn(Plan.Floor, R);
+                if (Ship != null)
+                {
+                    Ship.Lay(ListRoom[R]);
+                }
             }
         }
 
@@ -313,6 +318,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int O = 0; O < OrnamentLayout.ListOrnament.Count; O++)
             {
                 GetRoom(OrnamentLayout.ListOrnamentCell[O]).ListFurniture.Add(OrnamentLayout.ListOrnament[O]);
+            }
+
+            LandShape Land = Plan.Floor.GetLand();
+            if (Land != null && Land.HasCoast)
+            {
+                ShoreLayout Shore = new ShoreLayout(Plan, Clearance);
+                for (int P = 0; P < Shore.ListPiece.Count; P++)
+                {
+                    ListRoom[Shore.ListPieceRoomId[P]].ListFurniture.Add(Shore.ListPiece[P]);
+                }
             }
 
             foreach (KeyValuePair<FurnitureItem, DungeonObject> ChestLoot in Furnishing.DicLootByChest)

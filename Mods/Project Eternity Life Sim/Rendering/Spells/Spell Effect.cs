@@ -77,7 +77,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Null when nothing of the spell is seen, or when its user is in no place of the world. Motion: null for a user that keeps its own.
-        public static SpellEffect Start(CastableSpell CastSpell, List<PlayerCharacter> ListTarget, LifeSimSpellCastContext SpellCastContext, SpellCastMotion Motion, float ReleaseSeconds)
+        public static SpellEffect Start(CastableSpell CastSpell, List<PlayerCharacter> ListTarget, LifeSimSpellCastContext SpellCastContext, GestureMotion Motion, float ReleaseSeconds)
         {
             PlayerCharacter SpellUser = CastSpell.GetPerformer();
             SpellLook Look = SpellLook.GetLook(SpellCastContext);
@@ -87,19 +87,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             List<string> ListHandBoneName = new List<string>();
-            if (!SpellUser.Animation.HasHumanSkeleton())
-            {
-                ListHandBoneName.Add("Head");
-            }
-            else if (Motion == null)
+            if (Motion == null)
             {
                 ListHandBoneName.Add("RightHand");
             }
             else
             {
-                ListHandBoneName.AddRange(Motion.ListHandBoneName);
+                ListHandBoneName.AddRange(Motion.GetOriginBoneNames());
             }
 
+            ListHandBoneName = SpellUser.Animation.GetHandNames(ListHandBoneName);
             List<PlayerCharacter> ListAimedCreature = new List<PlayerCharacter>();
             List<Vector3> ListPlace = new List<Vector3>();
             Vector3 ChunkShift = ChunkOrigin.Near(SpellUser.SharedMapContex.CurrentMapInfo);
@@ -232,7 +229,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            SpellAreaFilling.Add(Look, ShownSpell.CastSpell, Area, ListPlace.Count > 0);
+            SpellAreaFilling.Add(Look, ShownSpell.CastSpell, Area, ListPlace.Count > 0, GetHandPlace());
         }
 
         // Nothing more lands: what didn't reach its target goes on past it.

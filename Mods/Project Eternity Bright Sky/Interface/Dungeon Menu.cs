@@ -616,7 +616,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
             else if (Page == MenuPages.Move)
             {
-                WorldMap.Open(WorldMapModel, WorldMapCurrentMap, ArrayWorldMapVisited, ArrayWorldMapReachable, ArraySystemMessage, ArrayMenuMessage);
+                WorldMap.Open(WorldMapModel, WorldMapCurrentMap, ArrayWorldMapVisited, ArrayWorldMapReachable, ArraySystemMessage, ArrayMenuMessage, false);
             }
             else if (Page == MenuPages.Allies)
             {
@@ -1065,6 +1065,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void DrawItemPageBack(CustomSpriteBatch g)
         {
             ItemPage.DrawBack(g);
+        }
+
+        /// <summary>
+        /// The world map alone, as a town's way out opens it (_WORLD_MAP), with what PrepareWorldMap gave it. False without its model.
+        /// </summary>
+        public bool OpenDirectWorldMap()
+        {
+            if (WorldMapModel == null)
+            {
+                return false;
+            }
+
+            WorldMap.Open(WorldMapModel, WorldMapCurrentMap, ArrayWorldMapVisited, ArrayWorldMapReachable, ArraySystemMessage, ArrayMenuMessage, true);
+            return true;
+        }
+
+        public void DrawDirectWorldMap(CustomSpriteBatch g)
+        {
+            WorldMap.Draw(g, HelpWindowX, HelpWindowY, HelpWindowColumns, HelpWindowRows, HelpTextX, HelpTextY);
         }
 
         /// <summary>

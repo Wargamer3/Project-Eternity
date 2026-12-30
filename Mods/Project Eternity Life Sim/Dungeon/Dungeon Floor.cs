@@ -4,7 +4,8 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public enum DungeonRole { Empty, Floor, Wall, Door, StairUp, StairDown, Step, }
+    // Nobody walks on the cells of the sea, which close nothing: people see over them, and swim there.
+    public enum DungeonRole { Empty, Floor, Wall, Door, StairUp, StairDown, Step, Sea }
 
     public class DungeonCell
     {
@@ -18,6 +19,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool Walkable()
         {
             return Role == DungeonRole.Floor || Role == DungeonRole.Door || Role == DungeonRole.StairUp || Role == DungeonRole.StairDown || Role == DungeonRole.Step;
+        }
+
+        // Whether something is built on the cell, in the rock or on open ground.
+        public bool IsBuilt()
+        {
+            return Role != DungeonRole.Empty && Role != DungeonRole.Sea;
         }
     }
 
@@ -51,6 +58,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<DungeonFountain> ListFountain;
         // The cells of the rooms drawn by hand and the rock around them, which no hall goes through. Only for as long as the floor is dug.
         public readonly HashSet<DungeonCell> SetKeptCell;
+        // Null until someone asks for it.
+        List<PatrolRoute> ListPatrolRoute;
 
         public DungeonFloor()
         {
@@ -81,11 +90,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Cell == null || !Cell.Walkable();
         }
 
-        // Whether the cell is closed by rock. The walls of a ruin are not: they belong to the place they stand around.
+        // Whether the cell is closed by rock. The sea is not, nor are the walls of a ruin, which belong to the place they stand around.
         public bool IsRock(int X, int Y)
         {
             DungeonCell Cell = At(X, Y);
-            return Cell == null || (!Cell.Walkable() && Cell.RoomId < 0);
+            return Cell == null || (!Cell.Walkable() && Cell.RoomId < 0 && Cell.Role != DungeonRole.Sea);
         }
 
         // Whether the step goes up to a cell beside it.
@@ -102,6 +111,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // The rounds that creatures go on a floor under the open sky. None on the others.
+        public List<PatrolRoute> GetPatrolRoutes()
+        {
+            if (ListPatrolRoute == null)
+            {
+                ListPatrolRoute = new List<PatrolRoute>();
+                if (GetLand() != null)
+                {
+                    ListPatrolRoute.AddRange(new PatrolRouteFinder(this).GetRoutes());
+                }
+            }
+
+            return ListPatrolRoute;
         }
 
         // Whether a closed gate stands between the two points, in the floor's units.

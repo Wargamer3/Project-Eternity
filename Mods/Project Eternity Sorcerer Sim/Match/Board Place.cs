@@ -80,9 +80,9 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             return NearestBoardPath;
         }
 
-        public static IniFile ReadPlaces(string WorldFolder)
+        public static IniFile ReadPlaces(WorldSlot World)
         {
-            string PlacesPath = Path.Combine(WorldFolder, PlacesFileName);
+            string PlacesPath = World.GetReadPath(Path.Combine(World.Folder, PlacesFileName));
             if (File.Exists(PlacesPath))
             {
                 return IniFile.ReadFromFile(PlacesPath);

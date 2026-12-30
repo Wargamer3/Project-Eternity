@@ -1,245 +1,118 @@
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    internal sealed class TavernLayout
+    // The tavern by the road: a hall open up to the rafters with a hearth, a bar under a gallery, and two rooms of beds upstairs.
+    public sealed class TavernLayout : VillageHouseLayout
     {
-        internal const float HalfWidth = 144f;
-        internal const float HalfDepth = 144f;
-        internal const float RoadSetback = 200f;
-        const float Tile = 32f;
-        const float Bay = BuildFloor.Story;
-        const float Landing = 48f;
-        const float StairX = -96f;
-        const string Wall = "Hearthvale Tavern Wall D 3m Plaster";
-        const string Window = "Hearthvale Narrow Window";
-        const string Doorway = "Hearthvale Single Doorway Plaster";
-        const string Floorboards = "Hearthvale Plank Floor";
+        // Half the ground it takes around its middle, with its eaves and its chimney.
+        public const float HalfWidth = 5.4f * PracticeMath.UnitsPerMeter;
+        public const float HalfDepth = 5.9f * PracticeMath.UnitsPerMeter;
+        // From its middle to that of the road its flagstones lead to.
+        public const float RoadSetback = 9f * PracticeMath.UnitsPerMeter;
+        // From its middle to the ground in front of its porch.
+        public const float PorchDistance = 7.6f * PracticeMath.UnitsPerMeter;
 
-        internal readonly List<BuildingItem> Buildings;
-        internal readonly List<FurnitureItem> Furniture;
-
-        internal TavernLayout()
+        public TavernLayout()
+            : base("Timber Tavern", Vector2.Zero, new Vector2(4.8f, 5.75f), new Vector2(0f, -7.6f), 5.4f)
         {
-            Buildings = new List<BuildingItem>();
-            Furniture = new List<FurnitureItem>();
+            BuildShell();
+            AddFrontDoor(-0.484f, -5.3f);
+            FurnishHall();
+            FurnishBar();
+            FurnishRooms();
         }
 
-        internal bool Build()
+        private void BuildShell()
         {
-            if (!BuildShell())
-            {
-                return false;
-            }
-
-            BuildingItem Stairs = AddBuilding("Hearthvale Stairs", StairX, 0f, 0);
-            if (Stairs == null)
-            {
-                return false;
-            }
-
-            Stairs.Position = new Vector3(StairX, Landing - Stairs.Length * 0.5f, Stairs.Position.Z);
-            return AddFloors()
-                && AddBuilding("Hearthvale Long Baluster Railing Dark", 0f, Landing, 1) != null
-                && AddBuilding("Hearthvale Long Baluster Railing Dark", Bay, Landing, 1) != null
-                && Furnish()
-                && AddRoof();
+            AddPiece("Ground Floor", BuildingKind.Floor, 0, 0f);
+            AddPiece("Front Wall", BuildingKind.Door, 0, 0f);
+            AddPiece("Back Wall", BuildingKind.Wall, 0, 0f);
+            AddPiece("Left Wall", BuildingKind.Wall, 0, MathHelper.PiOver2);
+            AddPiece("Right Wall", BuildingKind.Wall, 0, -MathHelper.PiOver2);
+            AddPiece("Hearth", BuildingKind.Wall, 0, 0f);
+            AddPiece("Chimney", BuildingKind.Wall, 0, 0f);
+            AddPiece("Porch", BuildingKind.Beam, 0, 0f);
+            AddPiece("Stairs", BuildingKind.Stairs, 0, 0f);
+            AddPiece("Upper Floor", BuildingKind.Floor, 1, 0f);
+            AddPiece("Front Gable", BuildingKind.Wall, 1, 0f);
+            AddPiece("Back Gable", BuildingKind.Wall, 1, 0f);
+            AddPiece("Left Upper Wall", BuildingKind.Wall, 1, MathHelper.PiOver2);
+            AddPiece("Right Upper Wall", BuildingKind.Wall, 1, -MathHelper.PiOver2);
+            AddPiece("Upper Partition", BuildingKind.Door, 1, 0f);
+            AddPiece("Room Wall", BuildingKind.Wall, 1, 0f);
+            AddPiece("Roof", BuildingKind.Roof, 2, 0f);
+            AddPiece("Front Windows", BuildingKind.Window, 0, 0f);
+            AddPiece("Back Windows", BuildingKind.Window, 0, 0f);
+            AddPiece("Left Windows", BuildingKind.Window, 0, MathHelper.PiOver2);
+            AddPiece("Right Windows", BuildingKind.Window, 0, -MathHelper.PiOver2);
+            AddPiece("Front Gable Windows", BuildingKind.Window, 1, 0f);
+            AddPiece("Back Gable Windows", BuildingKind.Window, 1, 0f);
+            AddPiece("Left Upper Windows", BuildingKind.Window, 1, MathHelper.PiOver2);
+            AddPiece("Right Upper Windows", BuildingKind.Window, 1, -MathHelper.PiOver2);
         }
 
-        bool BuildShell()
+        private void FurnishHall()
         {
-            for (int Floor = 0; Floor <= 1; Floor++)
-            {
-                for (int B = -1; B <= 1; B++)
-                {
-                    float Offset = B * Bay;
-                    string Front = Wall;
-                    if (Floor == 0 && B == 0)
-                    {
-                        Front = Doorway;
-                    }
-                    else if (B == 0)
-                    {
-                        Front = Window;
-                    }
-
-                    string Side = Wall;
-                    if (B == 0)
-                    {
-                        Side = Window;
-                    }
-
-                    if (!AddBay(Front, new Vector3(Offset, -HalfDepth, 0f), Floor, 0f)
-                        || !AddBay(Side, new Vector3(Offset, HalfDepth, 0f), Floor, MathHelper.Pi)
-                        || !AddBay(Side, new Vector3(-HalfWidth, Offset, 0f), Floor, -MathHelper.PiOver2)
-                        || (Floor == 1 && !AddBay(Side, new Vector3(HalfWidth, Offset, 0f), Floor, MathHelper.PiOver2)))
-                    {
-                        return false;
-                    }
-                }
-            }
-
-            if (AddBuilding("Hearthvale Tavern Wall D 4.5m", HalfWidth, -Bay * 0.75f, 0, MathHelper.PiOver2) == null
-                || AddBuilding("Hearthvale Tavern Wall D 4.5m", HalfWidth, Bay * 0.75f, 0, MathHelper.PiOver2) == null)
-            {
-                return false;
-            }
-
-            return Apply("Hearthvale Single Door B", WallPlan.Commit("Hearthvale Single Door B", new Vector3(0f, -HalfDepth, 0f), Vector3.Zero,
-                false, 0, false, Tile, Buildings, Furniture));
+            AddHearthFire(-3.98f, -1.75f, MathHelper.PiOver2);
+            AddChandelier("Chandelier");
+            AddFixture("Hearthvale Table with Tablecloth A", -2.4f, -4.2f, 0f, 0);
+            AddFixture("Hearthvale Bench with Cover A", -2.4f, -4.88f, 0f, 0);
+            AddFixture("Hearthvale Bench", -2.4f, -3.52f, MathHelper.Pi, 0);
+            AddCandle("Hearthvale Candle Stand", -2.4f, -4.2f, 0);
+            AddFixture("Hearthvale Wooden Tankard A", -2.9f, -4.1f, 0f, 0);
+            AddFixture("Hearthvale Plate", -1.95f, -4.16f, 0f, 0);
+            AddFixture("Hearthvale Table", 2.5f, -4.2f, 0f, 0);
+            AddFixture("Hearthvale Bench", 2.5f, -4.88f, 0f, 0);
+            AddFixture("Hearthvale Bench", 2.5f, -3.52f, MathHelper.Pi, 0);
+            AddCandle("Hearthvale Candle Stand", 2.5f, -4.2f, 0);
+            AddFixture("Hearthvale Wooden Tankard C", 3f, -4.1f, 0f, 0);
+            AddFixture("Hearthvale Table", 1.3f, -1.45f, 0f, 0);
+            AddFixture("Hearthvale Chair", 0.85f, -2.25f, 0f, 0);
+            AddFixture("Hearthvale Chair", 1.75f, -2.25f, 0f, 0);
+            AddFixture("Hearthvale Chair", 0.85f, -0.65f, MathHelper.Pi, 0);
+            AddFixture("Hearthvale Chair", 1.75f, -0.65f, MathHelper.Pi, 0);
+            AddCandle("Hearthvale Candle Stand", 1.3f, -1.45f, 0);
+            AddFixture("Hearthvale Wooden Cup B", 0.9f, -1.35f, 0f, 0);
+            AddFixture("Hearthvale Chair", -1.7f, -2.3f, MathHelper.PiOver2, 0);
+            AddFixture("Hearthvale Chair", -1.7f, -1.15f, MathHelper.PiOver2, 0);
+            AddFixture("Hearthvale Bucket", -3.95f, 0f, 0f, 0);
         }
 
-        bool AddBay(string Name, Vector3 Center, int Floor, float Angle)
+        private void FurnishBar()
         {
-            if (Name == Wall)
-            {
-                return AddBuilding(Name, Center.X, Center.Y, Floor, Angle) != null;
-            }
-
-            SurfaceItem Opening = WallCatalog.Find(Name);
-            if (Opening == null)
-            {
-                return false;
-            }
-
-            float HalfSpan = BuildFloor.Story * Opening.Span / Opening.Rise * 0.5f;
-            Vector3 Run = new Vector3(MathF.Cos(Angle), MathF.Sin(Angle), 0f) * HalfSpan;
-            BuildingItem BayWall = WallPlan.MakeWall(Center - Run, Center + Run, Floor, Tile, false);
-            List<BuildingItem> ListBay = new List<BuildingItem> { BayWall };
-            return Apply(Name, WallPlan.Commit(Name, Center, Center, false, Floor, false, Tile, ListBay, Furniture, Angle));
+            // Its back is toward the casks, where the innkeeper stands.
+            AddFixture("Hearthvale Bar Counter", -1.36f, 2.3f, MathHelper.Pi, 0);
+            AddCandle("Hearthvale Candle Stand", -3.2f, 1.75f, 0);
+            AddLamp(-2.7f, 1.45f, 2.12f);
+            AddLamp(0.2f, 1.45f, 2.12f);
+            AddFixture("Hearthvale Stocked Barrel Rack", -3.15f, 4.55f, MathHelper.Pi, 0);
+            AddFixture("Hearthvale Heavy Cask", -1.25f, 4.6f, 0f, 0);
+            AddFixture("Hearthvale Tapped Cask", -0.3f, 4.58f, MathHelper.Pi, 0);
+            AddFixture("Hearthvale Barrel", 0.75f, 4.62f, 0f, 0);
+            AddFixture("Hearthvale Table with Tablecloth B", 3.1f, 3.6f, 0f, 0);
+            AddFixture("Hearthvale Bench", 3.1f, 2.92f, 0f, 0);
+            AddFixture("Hearthvale Bench", 3.1f, 4.28f, MathHelper.Pi, 0);
+            AddCandle("Hearthvale Candle Stand", 3.1f, 3.6f, 0);
+            AddFixture("Hearthvale Wooden Tankard A", 2.6f, 3.7f, 0f, 0);
+            AddLamp(3.1f, 2.2f, 2.12f);
         }
 
-        bool AddFloors()
+        private void FurnishRooms()
         {
-            for (int Floor = 0; Floor <= 1; Floor++)
-            {
-                float Front = -HalfDepth;
-                if (Floor == 1)
-                {
-                    Front = Landing;
-                }
-
-                for (float Y = Front + Tile * 0.5f; Y < HalfDepth; Y += Tile)
-                {
-                    for (float X = -HalfWidth + Tile * 0.5f; X < HalfWidth; X += Tile)
-                    {
-                        BuildingItem Floorboard = AddBuilding(Floorboards, X, Y, Floor);
-                        if (Floorboard == null)
-                        {
-                            return false;
-                        }
-
-                        float Top = BuildFloor.Surface(Floor);
-                        if (Floor == 0)
-                        {
-                            Top += 0.35f;
-                        }
-
-                        Floorboard.Position = new Vector3(X, Y, Top - Floorboard.Height);
-                    }
-                }
-            }
-
-            return true;
+            FurnishRoom(-1f);
+            FurnishRoom(1f);
+            AddFixture("Hearthvale Bench", 0f, 2.17f, MathHelper.Pi, 1);
         }
 
-        bool Furnish()
+        // Two beds along the walls and a dresser under the window. Side is -1 for the left room and 1 for the right one.
+        private void FurnishRoom(float Side)
         {
-            if (!AddFurniture("Tavern Stone Path", 0f, -(RoadSetback + HalfDepth) * 0.5f, 0))
-            {
-                return false;
-            }
-
-            Furniture[Furniture.Count - 1].Length = RoadSetback - HalfDepth;
-            return AddFurniture("Hearthvale Tavern Sign", -112f, -HalfDepth - 8f, 0)
-                && AddFurniture("Hearthvale Noticeboard", HalfWidth + 8f, -Bay * 0.75f, 0, 0f, 36f)
-                && AddFurniture("Hearthvale Banner B", -53f, -HalfDepth + 8f, 0, 0f, 61f)
-                && AddFurniture("Hearthvale Banner O", -80f, HalfDepth - 8f, 1, 0f, BuildFloor.Surface(1) + 62f)
-                && AddFurniture("Hearthvale Table with Tablecloth A", 85f, -38f, 0)
-                && AddFurniture("Hearthvale Bench with Cover A", 85f, -67f, 0)
-                && AddFurniture("Hearthvale Bench", 85f, -9f, 0, MathHelper.Pi)
-                && AddFurniture("Hearthvale Candle", 78f, -38f, 0)
-                && AddFurniture("Hearthvale Wooden Tankard A", 93f, -41f, 0)
-                && AddFurniture("Hearthvale Bar Counter", 0f, 64f, 0, MathHelper.Pi)
-                && AddFurniture("Hearthvale Hanging Lantern", 0f, 50f, 0)
-                && AddFurniture("Hearthvale Stocked Barrel Rack", -60f, 120f, 0, MathHelper.Pi)
-                && AddFurniture("Hearthvale Tapped Cask", -115f, 117f, 0, MathHelper.Pi)
-                && AddFurniture("Hearthvale Fireplace", 94f, -107f, 0, MathHelper.Pi)
-                && AddFurniture("Hearthvale Table with Tablecloth B", -48f, 89f, 1)
-                && AddFurniture("Hearthvale Chair", -88f, 89f, 1, -MathHelper.PiOver2)
-                && AddFurniture("Hearthvale Chair", -8f, 89f, 1, MathHelper.PiOver2)
-                && AddFurniture("Hearthvale Candle Stand", -48f, 89f, 1)
-                && AddFurniture("Hearthvale Wooden Cup B", -60f, 89f, 1)
-                && AddFurniture("Hearthvale Table", 68f, 91f, 1)
-                && AddFurniture("Hearthvale Chair", 28f, 91f, 1, -MathHelper.PiOver2)
-                && AddFurniture("Hearthvale Chair", 108f, 91f, 1, MathHelper.PiOver2)
-                && AddFurniture("Hearthvale Candle", 68f, 91f, 1);
-        }
-
-        bool AddRoof()
-        {
-            for (int Y = -1; Y <= 1; Y++)
-            {
-                for (int X = -1; X <= 1; X++)
-                {
-                    string Roof = "Hearthvale Flat Roof";
-                    if (X == 1 && Y == -1)
-                    {
-                        Roof = "Hearthvale Flat Roof with Chimney";
-                    }
-
-                    if (AddBuilding(Roof, X * Bay, Y * Bay, 2) == null)
-                    {
-                        return false;
-                    }
-                }
-            }
-
-            return true;
-        }
-
-        BuildingItem AddBuilding(string Name, float X, float Y, int Level, float Angle = 0f)
-        {
-            Vector3 At = new Vector3(X, Y, 0f);
-            BuildResult Placement = WallPlan.Commit(Name, At, At, false, Level, false, Tile, Buildings, Furniture, Angle);
-            if (!Apply(Name, Placement))
-            {
-                return null;
-            }
-
-            return Placement.AddBuilding[0];
-        }
-
-        bool AddFurniture(string Name, float X, float Y, int Level, float Angle = 0f, float CursorHeight = 0f)
-        {
-            Vector3 At = new Vector3(X, Y, CursorHeight);
-            return Apply(Name, BuildPlan.Commit(Name, At, At, false, Level, false, Tile, Furniture, Buildings, Angle));
-        }
-
-        bool Apply(string Name, BuildResult Placement)
-        {
-            if (!Placement.Valid)
-            {
-                Trace.TraceWarning("Roadside Tavern: " + Name + " could not be placed. " + Placement.Reason);
-                return false;
-            }
-
-            foreach (BuildingItem RemovedBuilding in Placement.RemoveBuilding)
-            {
-                Buildings.Remove(RemovedBuilding);
-            }
-
-            foreach (FurnitureItem RemovedFurniture in Placement.RemoveFurniture)
-            {
-                Furniture.Remove(RemovedFurniture);
-            }
-
-            Buildings.AddRange(Placement.AddBuilding);
-            Furniture.AddRange(Placement.AddFurniture);
-            return true;
+            AddBed(Side * 2.2f - 1.48f, 3.95f, MathHelper.Pi, 1);
+            AddBed(Side * 2.2f + 1.48f, 3.95f, 0f, 1);
+            AddFixture("Hearthvale Dresser", Side * 2.2f, 4.68f, MathHelper.Pi, 1);
+            AddCandle("Hearthvale Tall Candle", Side * 2.2f, 4.68f, 1);
+            AddFixture("Hearthvale Round Rug", Side * 2.2f, 3.4f, 0f, 1);
         }
     }
 }

@@ -6,7 +6,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // The models the walls of an open floor are built with, in their own meters. The walls of a kind go together: any of them may stand next to any other.
     public sealed class RuinPieces
     {
-        const string ModelRoot = "Content/Life Sim/Assets/Models/Dungeon Plain/";
+        const string PlainFolder = "Content/Life Sim/Assets/Models/Dungeon Plain/";
+        const string BeachFolder = "Content/Life Sim/Assets/Models/Dungeon Beach/";
         // How long the walls are before they take the length of their place, and how thick.
         public const float WallMeters = 4f;
         public const float ShortWallMeters = 2f;
@@ -23,6 +24,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static readonly RuinPieces Broken = CreateBroken();
         // The logs some creatures put up around their camp.
         public static readonly RuinPieces Palisade = CreatePalisade();
+        // What pirates make of the planks of ships: as good as a keep.
+        public static readonly RuinPieces Stockade = CreateStockade();
 
         public readonly List<DungeonPiece> ListWall;
         public readonly List<DungeonPiece> ListShortWall;
@@ -40,9 +43,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Whether torches hang on the walls.
         public readonly bool HasTorches;
         readonly List<DungeonPiece> ListPiece;
+        readonly string ModelFolder;
 
-        RuinPieces(float ArchShare, float WallShare, bool HasTorches)
+        RuinPieces(string ModelFolder, float ArchShare, float WallShare, bool HasTorches)
         {
+            this.ModelFolder = ModelFolder;
             this.ArchShare = ArchShare;
             this.WallShare = WallShare;
             this.HasTorches = HasTorches;
@@ -71,12 +76,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Piece.Register(DicFittedModels);
             }
+
+            foreach (DungeonPiece Piece in Stockade.ListPiece)
+            {
+                Piece.Register(DicFittedModels);
+            }
         }
 
         static RuinPieces CreateKeep()
         {
             // Wide enough for people to go through both cells of the way.
-            RuinPieces NewKeep = new RuinPieces(2f, 2f, true);
+            RuinPieces NewKeep = new RuinPieces(PlainFolder, 2f, 2f, true);
             NewKeep.ListWall.Add(NewKeep.AddPiece("Ruin Tall Wall 1", WallMeters, 5.8f, WallDepth));
             NewKeep.ListWall.Add(NewKeep.AddPiece("Ruin Tall Wall 2", WallMeters, 6.6f, WallDepth));
             NewKeep.ListWall.Add(NewKeep.AddPiece("Ruin Tall Wall 3", WallMeters, 7.2f, WallDepth));
@@ -93,7 +103,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static RuinPieces CreateBroken()
         {
-            RuinPieces NewBroken = new RuinPieces(1f, 1f, false);
+            RuinPieces NewBroken = new RuinPieces(PlainFolder, 1f, 1f, false);
             NewBroken.ListWall.Add(NewBroken.AddPiece("Ruin Low Wall 1", WallMeters, 2.8f, WallDepth));
             NewBroken.ListWall.Add(NewBroken.AddPiece("Ruin Low Wall 2", WallMeters, 2.3f, WallDepth));
             NewBroken.ListWall.Add(NewBroken.AddPiece("Ruin Low Wall 3", WallMeters, 2.8f, WallDepth));
@@ -124,7 +134,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             const float GatewayHeight = 4.5f;
             const float GatewayHalfWay = 1.5f;
             const float BeamHeight = 3.3f;
-            RuinPieces NewPalisade = new RuinPieces(1.5f, 1.2f, false);
+            RuinPieces NewPalisade = new RuinPieces(PlainFolder, 1.5f, 1.2f, false);
             NewPalisade.ListWall.Add(NewPalisade.AddPiece("Camp Palisade", PalisadeMeters, LogHeight, LogDepth));
             NewPalisade.ListShortWall.Add(NewPalisade.AddPiece("Camp Short Palisade", PalisadeMeters * 0.5f, LogHeight, LogDepth));
             DungeonPiece Gateway = NewPalisade.AddPiece("Camp Gateway", GatewayMeters, GatewayHeight, LogDepth);
@@ -135,9 +145,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return NewPalisade;
         }
 
+        static RuinPieces CreateStockade()
+        {
+            const float PlankDepth = 0.42f;
+            const float PlankHeight = 4.3f;
+            const float PostWidth = 0.95f;
+            const float PostHeight = 5f;
+            // As wide as two cells of way and the wall on each side of them.
+            const float GateMeters = 6f;
+            const float GateHeight = 6.6f;
+            const float GateHalfWay = 1.5f;
+            const float GateJambHeight = 3.15f;
+            const float GateDepth = 1f;
+            RuinPieces NewStockade = new RuinPieces(BeachFolder, 2f, 2f, true);
+            NewStockade.ListWall.Add(NewStockade.AddPiece("Stockade Wall 1", WallMeters, PlankHeight, PlankDepth));
+            NewStockade.ListWall.Add(NewStockade.AddPiece("Stockade Wall 2", WallMeters, PlankHeight, PlankDepth));
+            NewStockade.ListShortWall.Add(NewStockade.AddPiece("Stockade Short Wall", ShortWallMeters, PlankHeight, PlankDepth));
+            NewStockade.ListPost.Add(NewStockade.AddPiece("Stockade Post", PostWidth, PostHeight, PostWidth));
+            DungeonPiece Gatehouse = NewStockade.AddPiece("Stockade Gatehouse", GateMeters, GateHeight, GateDepth);
+            Gatehouse.AddBarrier(new Vector3(GateMeters * -0.5f, 0f, GateDepth * -0.5f), new Vector3(-GateHalfWay, GateHeight, GateDepth * 0.5f));
+            Gatehouse.AddBarrier(new Vector3(GateHalfWay, 0f, GateDepth * -0.5f), new Vector3(GateMeters * 0.5f, GateHeight, GateDepth * 0.5f));
+            Gatehouse.AddBarrier(new Vector3(-GateHalfWay, GateJambHeight, GateDepth * -0.5f), new Vector3(GateHalfWay, GateHeight, GateDepth * 0.5f));
+            NewStockade.ListArch.Add(Gatehouse);
+            return NewStockade;
+        }
+
         DungeonPiece AddPiece(string Name, float Width, float Height, float Length)
         {
-            DungeonPiece NewPiece = new DungeonPiece(ModelRoot + Name + ".glb", Width, Height, Length);
+            DungeonPiece NewPiece = new DungeonPiece(ModelFolder + Name + ".glb", Width, Height, Length);
             ListPiece.Add(NewPiece);
             return NewPiece;
         }

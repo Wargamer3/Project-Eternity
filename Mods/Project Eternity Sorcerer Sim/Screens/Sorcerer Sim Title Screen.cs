@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.ControlHelper;
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.GameScreens.LifeSimScreen;
 
 namespace ProjectEternity.GameScreens.SorcererSimScreen
 {
@@ -11,6 +12,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
     /// </summary>
     public sealed class SorcererSimTitleScreen : GameScreen
     {
+        private const string PieceModelFolder = "Content/Sorcerer Sim/Models";
         private enum Pages { SavedGames, NewGame }
 
         private const int RowHeight = 40;
@@ -23,6 +25,9 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private int RowIndex;
         private SpriteFont fntRow;
 
+        // What a world needs, read while the player chooses a game.
+        private WorldPreparation Preparation;
+
         public SorcererSimTitleScreen()
         {
             RequireDrawFocus = true;
@@ -32,6 +37,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         public override void Load()
         {
             fntRow = Content.Load<SpriteFont>("Fonts/Arial15");
+            Preparation = new WorldPreparation(PieceModelFolder);
             CardResources.Prepare();
             OpenSavedGames();
         }
@@ -98,7 +104,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                 case Pages.SavedGames:
                     if (RowIndex < ListSavedName.Count)
                     {
-                        PushScreen(new SorcererSimLoadScreen(this, ListSavedName[RowIndex], null));
+                        PushScreen(new SorcererSimLoadScreen(this, ListSavedName[RowIndex], null, Preparation));
                     }
                     else if (RowIndex == ListSavedName.Count)
                     {
@@ -114,7 +120,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                     if (RowIndex < ListStartingName.Count)
                     {
                         StartingSorcerer Start = new StartingSorcerer(ListStartingName[RowIndex]);
-                        PushScreen(new SorcererSimLoadScreen(this, Sorcerer.GetUnusedName(Start.Name), Start));
+                        PushScreen(new SorcererSimLoadScreen(this, Sorcerer.GetUnusedName(Start.Name), Start, Preparation));
                     }
                     else
                     {

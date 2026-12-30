@@ -23,6 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal bool SolidStoppedMove;
         int LastObstacleStamp = -1;
+        // Seconds until the route is checked again.
+        double ObstacleCooldown;
         internal readonly List<Structure> ListNearStructure;
         internal readonly List<PieceGroup> ListNearPieces;
         double FurnitureRetry;
@@ -196,7 +198,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             RefreshTrackedTarget();
-            RerouteAroundObstacles();
+            RerouteAroundObstacles(gameTime);
             if (Character.AI.AIControlled)
             {
                 EnforceLeash();
@@ -209,10 +211,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        void RerouteAroundObstacles()
+        // Looks along the route a few times each second for something that came in the way, and at once when the character bumped into it.
+        void RerouteAroundObstacles(GameTime gameTime)
         {
             bool Hit = SolidStoppedMove;
             SolidStoppedMove = false;
+            ObstacleCooldown -= gameTime.ElapsedGameTime.TotalSeconds;
+            if (!Hit && ObstacleCooldown > 0d)
+            {
+                return;
+            }
+
+            ObstacleCooldown = CharacterAI.PerceptionIntervalSeconds;
 
             AIObjective Top = TopObjective();
             FollowPath Path;
@@ -235,15 +245,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            ListNearPieces.Clear();
-            StructureWorld.Near(Here, 16f, ListNearStructure, ListNearPieces);
-            bool Crosses = RouteHitsSolid(Path, ListNearPieces);
+            bool Crosses = RouteHitsSolid(Path, Here);
             if (!Crosses && !Hit)
             {
                 LastObstacleStamp = -1;
                 return;
             }
 
+            ListNearPieces.Clear();
+            StructureWorld.Near(Here, 16f, ListNearStructure, ListNearPieces);
             int Stamp = StampBoxes(ListNearPieces);
             if (Stamp == LastObstacleStamp)
             {
@@ -265,7 +275,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FollowPath Next = Character.Navigation.PlanPath(Here, Goal, Hurried);
             Next.Pace = Path.Pace;
             LastObstacleStamp = Stamp;
-            if (Next.Segments.Count == 0 || RouteHitsSolid(Next, ListNearPieces))
+            if (Next.Segments.Count == 0 || RouteHitsSolid(Next, Here))
             {
                 StopFollowing(Top, Path);
                 return;
@@ -287,7 +297,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        bool RouteHitsSolid(FollowPath Path, List<PieceGroup> Groups)
+        bool RouteHitsSolid(FollowPath Path, MapInfo Here)
         {
             int StartSegment = Path.SegmentIndex;
             if (StartSegment < 0)
@@ -339,7 +349,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 for (int L = First; L < ListLine.Count; L++)
                 {
-                    if (SolidBetween(Groups, From, ListLine[L]))
+                    if (SolidBetween(Here, From, ListLine[L]))
                     {
                         return true;
                     }
@@ -351,9 +361,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        static bool SolidBetween(List<PieceGroup> Groups, Vector3 From, Vector3 To)
+        // Only the structures the leg goes over are looked at: a village has thousands of pieces.
+        bool SolidBetween(MapInfo Here, Vector3 From, Vector3 To)
         {
-            foreach (PieceGroup ActiveGroup in Groups)
+            ListNearPieces.Clear();
+            StructureWorld.Near(Here, Math.Min(From.X, To.X), Math.Min(From.Y, To.Y), Math.Max(From.X, To.X), Math.Max(From.Y, To.Y), ListNearStructure, ListNearPieces);
+            foreach (PieceGroup ActiveGroup in ListNearPieces)
             {
                 if (PieceHits(ActiveGroup, From - ActiveGroup.Shift, To - ActiveGroup.Shift))
                 {

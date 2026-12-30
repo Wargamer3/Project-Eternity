@@ -73,22 +73,31 @@ namespace ProjectEternity.Core.Graphics
         private readonly GltfImage.ColorProcessings ColorProcessing;
         private readonly float AlphaCoverageReference;
         private readonly bool LoadNormalMaps;
+        private readonly bool LoadMaterialMaps;
         protected readonly Matrix ReflectZ;
         protected readonly SceneInstance Scene;
         private readonly float[] Durations;
         protected readonly List<DrawableGroup> Groups;
+        // The most bones a part has to be drawn with the small palette of a depth effect.
+        private const int FewBoneCount = 64;
         private int LightmapTriangleCount;
         private readonly List<DrawableGroup> ListLowerDetails;
         public readonly ContentManager ModelContent;
         public readonly GraphicsDevice GraphicsDevice;
         private readonly List<Texture2D> OwnedTextures;
         private readonly GltfImageCache SharedImages;
+        // The images of SharedImages this model counts in, until it is disposed.
+        private readonly List<GltfImage> ListSharedImage;
         private readonly Dictionary<Texture2D, bool> TextureHasHoles;
         private readonly Dictionary<Texture2D, bool> DicTextureIsBlack;
         private readonly BlendState MaterialBlend;
         protected Texture2D WhiteTexture;
         // One copy of the bone shader for all the parts that draw with it. Each draw sets the part's texture and emission.
         private SkinnedBoneEffect SharedBoneEffect;
+        // The one the caller shares between several models, or null.
+        private readonly SkinnedBoneEffect GivenBoneEffect;
+        // Null until an animation is looked for by its name.
+        private Dictionary<string, string> DicAnimationName;
         private bool HasSkin;
         private bool CheckedPlacedBounds;
         private bool HasPlacedBounds;
@@ -102,6 +111,9 @@ namespace ProjectEternity.Core.Graphics
         private readonly List<GltfUvAnimation> UvTracks;
         private readonly List<GltfColorAnimation> ListMaterialColorAnimation;
         private readonly bool[] IsUvOnly;
+#if !WINDOWS_UAP
+        private readonly HashSet<int> SetPreparedTrack;
+#endif
         private int ActiveAnimationIndex = -1;
         private double AnimationTime;
         private double UvAnimationTime;
@@ -113,6 +125,9 @@ namespace ProjectEternity.Core.Graphics
 
         // Opaque texels write depth. Softer texels blend afterwards. The lamp matches the character screen.
         public bool CharacterDraw;
+
+        // The next draws only show the parts with holes or see-through: the caller draws the solid ones itself, all the copies of a model together.
+        public bool LeavesOutSolidParts;
 
         public bool BothSides;
 
@@ -143,6 +158,7 @@ namespace ProjectEternity.Core.Graphics
             ListNamedMorphMesh = new List<NamedMorphMesh>();
             ListLowerDetails = new List<DrawableGroup>();
             OwnedTextures = new List<Texture2D>();
+            ListSharedImage = new List<GltfImage>();
             TextureHasHoles = new Dictionary<Texture2D, bool>();
             DicTextureIsBlack = new Dictionary<Texture2D, bool>();
             MaterialBlend = new BlendState
@@ -154,6 +170,9 @@ namespace ProjectEternity.Core.Graphics
             };
             UvTracks = new List<GltfUvAnimation>();
             ListMaterialColorAnimation = new List<GltfColorAnimation>();
+#if !WINDOWS_UAP
+            SetPreparedTrack = new HashSet<int>();
+#endif
             IsUvOnly = Array.Empty<bool>();
             if (Device == null)
             {
@@ -175,7 +194,9 @@ namespace ProjectEternity.Core.Graphics
             ColorProcessing = Options.ColorProcessing;
             AlphaCoverageReference = Options.AlphaCoverageReference;
             LoadNormalMaps = Options.LoadNormalMaps;
+            LoadMaterialMaps = Options.LoadMaterialMaps;
             SharedImages = Options.SharedImages;
+            GivenBoneEffect = Options.BoneEffect;
             LightingEffectAsset = Options.SkinnedEffectAsset;
             if (LightingEffectAsset == null)
             {
@@ -209,7 +230,7 @@ namespace ProjectEternity.Core.Graphics
             if (Options.DeferredMixamoClips != null && Options.DeferredMixamoClips.Count > 0)
             {
                 List<string> Names = new List<string>(AnimationNames);
-                MixamoPlayback.Attach(Scene.Armature, FilePath, Root, Options.DeferredMixamoClips, Names);
+                MixamoPlayback.Attach(Scene.Armature, Root, Options.DeferredMixamoClips, Names);
                 AnimationNames = Names;
             }
 #endif
@@ -303,6 +324,23 @@ namespace ProjectEternity.Core.Graphics
 
 
         public IReadOnlyList<string> AnimationNames { get; }
+
+        // The animation as the file names it, whatever the case of Name. Null without one.
+        public string FindAnimationName(string Name)
+        {
+            if (DicAnimationName == null)
+            {
+                DicAnimationName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string AnimationName in AnimationNames)
+                {
+                    DicAnimationName.TryAdd(AnimationName, AnimationName);
+                }
+            }
+
+            string Found;
+            DicAnimationName.TryGetValue(Name, out Found);
+            return Found;
+        }
 
         public string ActiveAnimationName
         {
@@ -422,9 +460,24 @@ namespace ProjectEternity.Core.Graphics
                 if (AnimationNames[A] == Name)
                 {
                     MixamoPlayback.Prepare(Scene.Armature, A);
+                    SetPreparedTrack.Add(A);
                     return;
                 }
             }
+        }
+
+        // True when every clip asked for with PrepareAnimation poses without waiting for a worker.
+        public bool HasReadPreparedAnimations()
+        {
+            foreach (int PreparedTrack in SetPreparedTrack)
+            {
+                if (!MixamoPlayback.HasRead(Scene.Armature, PreparedTrack))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         // True when the named clip poses without waiting for a worker. A name the body lacks has nothing to wait for.
@@ -514,6 +567,16 @@ namespace ProjectEternity.Core.Graphics
 
         public void Update(GameTime GameTime)
         {
+            AdvanceClock(GameTime);
+            if (!IsDisposed && ActiveAnimationIndex >= 0)
+            {
+                ApplyFrame();
+            }
+        }
+
+        // Moves the clip on without giving the body its pose, for an owner about to give it a whole other one.
+        public void AdvanceClock(GameTime GameTime)
+        {
             if (IsDisposed)
             {
                 return;
@@ -543,7 +606,7 @@ namespace ProjectEternity.Core.Graphics
                 }
             }
 
-            ApplyFrame();
+            MorphsDirty |= HasMorphs;
         }
 
         public void SetAnimationSeconds(double Seconds)
@@ -935,8 +998,20 @@ namespace ProjectEternity.Core.Graphics
             {
                 Buffer = Part.Vertices;
             }
-            EffectTechnique Technique = FindTechnique(Depth, "Skin");
-            EffectParameter Bones = Depth.Parameters["Bones"];
+            EffectTechnique Technique = null;
+            EffectParameter Bones = null;
+            if (Palette.Length <= FewBoneCount)
+            {
+                Technique = FindTechnique(Depth, "SkinFew");
+                Bones = Depth.Parameters["FewBones"];
+            }
+
+            if (Technique == null || Bones == null)
+            {
+                Technique = FindTechnique(Depth, "Skin");
+                Bones = Depth.Parameters["Bones"];
+            }
+
             if (Buffer == null || Technique == null || Bones == null)
             {
                 return false;
@@ -1091,6 +1166,42 @@ namespace ProjectEternity.Core.Graphics
             }
         }
 
+        // Whether every pixel of the part hides what is behind it. The others have holes or are see-through.
+        protected static bool IsSolid(MeshPart Part)
+        {
+            return Part.SkipOpaqueMaterialInBlendPass && Part.LitVertices != null;
+        }
+
+        // Whether no pixel of the part is opaque, whatever its texture: the opaque pass would leave them all out.
+        private static bool IsSeeThrough(MeshPart Part)
+        {
+            return !Part.HasColorAnimation && Part.MaterialColor.W * byte.MaxValue < byte.MaxValue - .5f;
+        }
+
+        private static bool HasOpenPart(DrawableGroup Group)
+        {
+            foreach (MeshPart Part in Group.Parts)
+            {
+                if (!IsSolid(Part))
+                {
+                    return true;
+                }
+            }
+
+            if (Group.ListDetails != null)
+            {
+                foreach (DrawableGroup DetailGroup in Group.ListDetails)
+                {
+                    if (HasOpenPart(DetailGroup))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         private void DrawParts(GraphicsDevice Device, Matrix View, Matrix Projection, Matrix World, bool ViewReflects, bool TranslucentPass, int AuthoredLod)
         {
             PoseCorrectives();
@@ -1101,6 +1212,11 @@ namespace ProjectEternity.Core.Graphics
                 DrawableGroup Group = Groups[GroupIndex];
                 GroupIndex++;
                 if (!Drawable.Transform.Visible || Group.Parts.Count == 0)
+                {
+                    continue;
+                }
+
+                if (LeavesOutSolidParts && !HasOpenPart(Group))
                 {
                     continue;
                 }
@@ -1143,7 +1259,16 @@ namespace ProjectEternity.Core.Graphics
 
                 foreach (MeshPart Part in Group.Parts)
                 {
+                    if (LeavesOutSolidParts && IsSolid(Part))
+                    {
+                        continue;
+                    }
+
                     if (CharacterDraw && TranslucentPass && Part.SkipOpaqueMaterialInBlendPass)
+                    {
+                        continue;
+                    }
+                    if (CharacterDraw && !TranslucentPass && IsSeeThrough(Part))
                     {
                         continue;
                     }
@@ -1339,6 +1464,13 @@ namespace ProjectEternity.Core.Graphics
             {
                 Texture.Dispose();
             }
+
+            foreach (GltfImage SharedImage in ListSharedImage)
+            {
+                SharedImage.ModelCount--;
+            }
+
+            ListSharedImage.Clear();
 
             if (SharedBoneEffect != null)
             {
@@ -1557,7 +1689,7 @@ namespace ProjectEternity.Core.Graphics
             }
         }
 
-        private static List<MorphTarget> ReadMorphTargets(MeshPrimitive Primitive, int VertexCount)
+        internal static List<MorphTarget> ReadMorphTargets(MeshPrimitive Primitive, int VertexCount)
         {
             List<MorphTarget> ListMorphTarget = new List<MorphTarget>();
             for (int T = 0; T < Primitive.MorphTargetsCount; T++)
@@ -1693,12 +1825,7 @@ namespace ProjectEternity.Core.Graphics
             {
                 return null;
             }
-            SharpGLTF.Memory.IAccessorArray<System.Numerics.Vector3> Normals = MeshData.Normals;
             SharpGLTF.Memory.IAccessorArray<System.Numerics.Vector4> Colors = MeshData.Colors;
-            SharpGLTF.Memory.IAccessorArray<System.Numerics.Vector4> Joints = MeshData.Joints;
-            SharpGLTF.Memory.IAccessorArray<System.Numerics.Vector4> Weights = MeshData.Weights;
-            SharpGLTF.Memory.IAccessorArray<System.Numerics.Vector4> JointsExtra = MeshData.ExtraJoints;
-            SharpGLTF.Memory.IAccessorArray<System.Numerics.Vector4> WeightsExtra = MeshData.ExtraWeights;
             System.Numerics.Vector4 BaseColor = MaterialData.Color;
             Texture2D Texture = WhiteTexture;
             AlphaMode Mode = MaterialData.Alpha;
@@ -1715,21 +1842,6 @@ namespace ProjectEternity.Core.Graphics
             {
                 Texture = GetTexture(Device, MaterialData.Texture, Textures, PreparedModel);
             }
-
-            bool VertexFade = false;
-            if (Colors != null)
-            {
-                for (int C = 0; C < Colors.Count; C++)
-                {
-                    if (Colors[C].W < 1f)
-                    {
-                        VertexFade = true;
-                        break;
-                    }
-                }
-            }
-
-
 
             bool Translucent = Mode == AlphaMode.BLEND;
             bool Scrolls = MaterialScrolls(MaterialIndex);
@@ -1748,39 +1860,19 @@ namespace ProjectEternity.Core.Graphics
             Part.MaterialColor = new Vector4(BaseColor.X, BaseColor.Y, BaseColor.Z, BaseColor.W);
             Part.TextureHasTransparency = Holes;
             Part.TextureIsBlack = DicTextureIsBlack.ContainsKey(Texture) && DicTextureIsBlack[Texture];
-            Part.VertexHasTransparency = VertexFade;
+            Part.VertexHasTransparency = MeshData.HasTransparentColor;
             Part.PrimitiveCount = MeshData.ListVertexIndex.Count / 3;
 
             if (Skinned)
             {
-                IList<System.Numerics.Vector2> Uvs = MeshData.GetTextureCoordinates(MaterialData.TextureCoordinate);
-                Dictionary<int, int> DicPalette = new Dictionary<int, int>();
-                List<int> ListSources = new List<int>();
-                SkinnedVertex[] ArrayVertices = new SkinnedVertex[VertexCount];
-                for (int V = 0; V < VertexCount; V++)
+                GltfSkinnedGeometry Geometry = MeshData.PreparedSkinned;
+                if (Geometry == null || Scrolls)
                 {
-                    int Index0;
-                    int Index1;
-                    int Index2;
-                    int Index3;
-                    float Weight0;
-                    float Weight1;
-                    float Weight2;
-                    float Weight3;
-                    SelectInfluences(Joints, JointsExtra, Weights, WeightsExtra, V, out Index0, out Index1, out Index2, out Index3, out Weight0, out Weight1, out Weight2, out Weight3);
-                    ArrayVertices[V] = new SkinnedVertex
-                    {
-                        Position = ToXna(Positions[V]),
-                        Normal = NormalAt(Normals, V),
-                        TextureCoordinate = GltfTextureCoordinates.Transform(UvAt(Uvs, V), UvScale, UvRotation, StaticOffset),
-                        BlendIndices = new Byte4(PaletteSlot(DicPalette, ListSources, Index0), PaletteSlot(DicPalette, ListSources, Index1), PaletteSlot(DicPalette, ListSources, Index2), PaletteSlot(DicPalette, ListSources, Index3)),
-                        BlendWeights = new Vector4(Weight0, Weight1, Weight2, Weight3),
-                        Color = VertexTint(Colors, V, BaseColor)
-                    };
+                    Geometry = new GltfSkinnedGeometry(Primitive, MeshData, MaterialData, StaticOffset);
                 }
 
-
-                Part.BoneSource = ListSources.ToArray();
+                SkinnedVertex[] ArrayVertices = Geometry.GetModelVertices();
+                Part.BoneSource = Geometry.ArrayBoneSource;
                 Part.Bones = new Matrix[Math.Max(Part.BoneSource.Length, 1)];
                 if (Part.BoneSource.Length == 0)
                 {
@@ -1790,15 +1882,7 @@ namespace ProjectEternity.Core.Graphics
 
                 if (Primitive.MorphTargetsCount > 0)
                 {
-                    Vector3[] ArrayRestPosition = new Vector3[VertexCount];
-                    Vector3[] ArrayRestNormal = new Vector3[VertexCount];
-                    for (int V = 0; V < VertexCount; V++)
-                    {
-                        ArrayRestPosition[V] = ArrayVertices[V].Position;
-                        ArrayRestNormal[V] = ArrayVertices[V].Normal;
-                    }
-
-                    Part.Morph = new MorphPose(ArrayRestPosition, ArrayRestNormal, ReadMorphTargets(Primitive, VertexCount));
+                    Part.Morph = Geometry.CreateMorphPose();
                     HasMorphs = true;
                 }
                 // Upload the complete pose with UpdateSubresource so the animation thread never maps an in-flight vertex buffer.
@@ -1873,7 +1957,12 @@ namespace ProjectEternity.Core.Graphics
 
             if (LoadNormalMaps && Primitive.Material != null)
             {
-                Part.NormalMap = GetNormalMap(Device, Primitive.Material, MaterialData, Textures, PreparedModel);
+                Part.NormalMap = GetSurfaceMap(Device, "Normal", Primitive.Material, MaterialData, Textures, PreparedModel);
+            }
+
+            if (LoadMaterialMaps && Primitive.Material != null)
+            {
+                Part.MaterialMap = GetSurfaceMap(Device, "MetallicRoughness", Primitive.Material, MaterialData, Textures, PreparedModel);
             }
 
             int[] ArrayIndexData = MeshData.ListVertexIndex.ToArray();
@@ -1935,22 +2024,22 @@ namespace ProjectEternity.Core.Graphics
         }
 
         // The material's normal map, or null when it has none or reads other UVs than the base color without its transform.
-        private Texture2D GetNormalMap(GraphicsDevice Device, Material Material, GltfMaterialData MaterialData, Dictionary<int, Texture2D> Textures, GltfPreparedModel PreparedModel)
+        private Texture2D GetSurfaceMap(GraphicsDevice Device, string ChannelName, Material Material, GltfMaterialData MaterialData, Dictionary<int, Texture2D> Textures, GltfPreparedModel PreparedModel)
         {
-            System.Nullable<MaterialChannel> Channel = Material.FindChannel("Normal");
+            System.Nullable<MaterialChannel> Channel = Material.FindChannel(ChannelName);
             if (!Channel.HasValue || Channel.Value.Texture == null)
             {
                 return null;
             }
 
-            MaterialChannel NormalChannel = Channel.Value;
-            if (NormalChannel.TextureCoordinate != MaterialData.TextureCoordinate || NormalChannel.TextureTransform != null || MaterialData.UvScale != Vector2.One
+            MaterialChannel SurfaceChannel = Channel.Value;
+            if (SurfaceChannel.TextureCoordinate != MaterialData.TextureCoordinate || SurfaceChannel.TextureTransform != null || MaterialData.UvScale != Vector2.One
                 || MaterialData.UvOffset != Vector2.Zero || MaterialData.UvRotation != 0f)
             {
                 return null;
             }
 
-            return GetTexture(Device, NormalChannel.Texture, Textures, PreparedModel);
+            return GetTexture(Device, SurfaceChannel.Texture, Textures, PreparedModel);
         }
 
         private static bool RequiresMaterialAlphaShader(MeshPart Part)
@@ -1978,6 +2067,11 @@ namespace ProjectEternity.Core.Graphics
         // Cloning the shader copies all its parameters, a fraction of a millisecond that a model of a few thousand parts used to pay for each one.
         private SkinnedBoneEffect GetSharedBoneEffect()
         {
+            if (GivenBoneEffect != null)
+            {
+                return GivenBoneEffect;
+            }
+
             if (SharedBoneEffect == null)
             {
                 SharedBoneEffect = new SkinnedBoneEffect(ModelContent, GraphicsDevice, WhiteTexture, Vector3.One, 1f, LightingEffectAsset);
@@ -1985,7 +2079,7 @@ namespace ProjectEternity.Core.Graphics
             return SharedBoneEffect;
         }
 
-        private static Color VertexTint(IList<System.Numerics.Vector4> Colors, int Vertex, System.Numerics.Vector4 BaseColor)
+        internal static Color VertexTint(IList<System.Numerics.Vector4> Colors, int Vertex, System.Numerics.Vector4 BaseColor)
         {
             System.Numerics.Vector4 Tint = BaseColor;
             if (Colors != null && Vertex < Colors.Count)
@@ -2234,6 +2328,13 @@ namespace ProjectEternity.Core.Graphics
             {
                 Image = SharedImages.GetImage(Source.PrimaryImage.Content.Content, Name, ColorProcessing, AlphaCoverageReference);
             }
+
+            if (SharedImages != null)
+            {
+                Image.ModelCount++;
+                ListSharedImage.Add(Image);
+            }
+
             Loaded = Image.Texture;
             TextureHasHoles[Loaded] = Image.HasTransparency;
             DicTextureIsBlack[Loaded] = Image.IsBlack;
@@ -2241,7 +2342,7 @@ namespace ProjectEternity.Core.Graphics
             return Loaded;
         }
 
-        private static Vector3 NormalAt(IList<System.Numerics.Vector3> Normals, int Vertex)
+        internal static Vector3 NormalAt(IList<System.Numerics.Vector3> Normals, int Vertex)
         {
             if (Normals == null || Vertex >= Normals.Count)
             {
@@ -2251,7 +2352,7 @@ namespace ProjectEternity.Core.Graphics
             return ToXna(Normals[Vertex]);
         }
 
-        private static Vector2 UvAt(IList<System.Numerics.Vector2> Uvs, int Vertex)
+        internal static Vector2 UvAt(IList<System.Numerics.Vector2> Uvs, int Vertex)
         {
             if (Uvs == null || Vertex >= Uvs.Count)
             {
@@ -2261,91 +2362,12 @@ namespace ProjectEternity.Core.Graphics
             return new Vector2(Uvs[Vertex].X, Uvs[Vertex].Y);
         }
 
-        private static void SelectInfluences(IList<System.Numerics.Vector4> Joints, IList<System.Numerics.Vector4> JointsExtra, IList<System.Numerics.Vector4> Weights,
-            IList<System.Numerics.Vector4> WeightsExtra, int Vertex, out int Index0, out int Index1, out int Index2, out int Index3, out float Weight0, out float Weight1, out float Weight2,
-            out float Weight3)
-        {
-            int[] ArrayIndices = new int[8];
-            float[] ArrayInfluence = new float[8];
-            int Count = 0;
-            if (Weights != null && Vertex < Weights.Count)
-            {
-                System.Numerics.Vector4 Weight = Weights[Vertex];
-                System.Numerics.Vector4 Joint = Joints != null && Vertex < Joints.Count ? Joints[Vertex] : System.Numerics.Vector4.Zero;
-                Count = AddInfluence(ArrayIndices, ArrayInfluence, Count, Joint.X, Weight.X);
-                Count = AddInfluence(ArrayIndices, ArrayInfluence, Count, Joint.Y, Weight.Y);
-                Count = AddInfluence(ArrayIndices, ArrayInfluence, Count, Joint.Z, Weight.Z);
-                Count = AddInfluence(ArrayIndices, ArrayInfluence, Count, Joint.W, Weight.W);
-            }
-
-            if (WeightsExtra != null && Vertex < WeightsExtra.Count)
-            {
-                System.Numerics.Vector4 Weight = WeightsExtra[Vertex];
-                System.Numerics.Vector4 Joint = JointsExtra != null && Vertex < JointsExtra.Count ? JointsExtra[Vertex] : System.Numerics.Vector4.Zero;
-                Count = AddInfluence(ArrayIndices, ArrayInfluence, Count, Joint.X, Weight.X);
-                Count = AddInfluence(ArrayIndices, ArrayInfluence, Count, Joint.Y, Weight.Y);
-                Count = AddInfluence(ArrayIndices, ArrayInfluence, Count, Joint.Z, Weight.Z);
-                Count = AddInfluence(ArrayIndices, ArrayInfluence, Count, Joint.W, Weight.W);
-            }
-
-            for (int I = 0; I < Count; I++)
-            {
-                int Best = I;
-                for (int O = I + 1; O < Count; O++)
-                {
-                    if (ArrayInfluence[O] > ArrayInfluence[Best])
-                    {
-                        Best = O;
-                    }
-                }
-
-                if (Best != I)
-                {
-                    float SwapWeight = ArrayInfluence[I];
-                    ArrayInfluence[I] = ArrayInfluence[Best];
-                    ArrayInfluence[Best] = SwapWeight;
-                    int SwapIndex = ArrayIndices[I];
-                    ArrayIndices[I] = ArrayIndices[Best];
-                    ArrayIndices[Best] = SwapIndex;
-                }
-            }
-
-            Index0 = Count > 0 ? ArrayIndices[0] : 0;
-            Index1 = Count > 1 ? ArrayIndices[1] : 0;
-            Index2 = Count > 2 ? ArrayIndices[2] : 0;
-            Index3 = Count > 3 ? ArrayIndices[3] : 0;
-            Weight0 = Count > 0 ? ArrayInfluence[0] : 1f;
-            Weight1 = Count > 1 ? ArrayInfluence[1] : 0f;
-            Weight2 = Count > 2 ? ArrayInfluence[2] : 0f;
-            Weight3 = Count > 3 ? ArrayInfluence[3] : 0f;
-            float Sum = Weight0 + Weight1 + Weight2 + Weight3;
-            if (Sum > 0f)
-            {
-                Weight0 /= Sum;
-                Weight1 /= Sum;
-                Weight2 /= Sum;
-                Weight3 /= Sum;
-            }
-        }
-
-        private static int AddInfluence(int[] Indices, float[] Influence, int Count, float Joint, float Weight)
-        {
-            if (Count >= 8 || Weight <= 0f)
-            {
-                return Count;
-            }
-
-            Indices[Count] = (int)MathF.Round(Joint);
-            Influence[Count] = Weight;
-            return Count + 1;
-        }
-
         protected static Matrix ToXna(System.Numerics.Matrix4x4 Source)
         {
             return new Matrix(Source.M11, Source.M12, Source.M13, Source.M14, Source.M21, Source.M22, Source.M23, Source.M24, Source.M31, Source.M32, Source.M33, Source.M34, Source.M41, Source.M42, Source.M43, Source.M44);
         }
 
-        private static Vector3 ToXna(System.Numerics.Vector3 Source)
+        internal static Vector3 ToXna(System.Numerics.Vector3 Source)
         {
             return new Vector3(Source.X, Source.Y, Source.Z);
         }
@@ -2372,25 +2394,6 @@ namespace ProjectEternity.Core.Graphics
             }
 
             return Part.Bones;
-        }
-
-        private static int PaletteSlot(Dictionary<int, int> Palette, List<int> Sources, int Joint)
-        {
-            int Slot;
-            if (Palette.TryGetValue(Joint, out Slot))
-            {
-                return Slot;
-            }
-
-            if (Sources.Count >= SkinnedBoneEffect.MaxBones)
-            {
-                throw new InvalidDataException("A skinned primitive uses more than " + SkinnedBoneEffect.MaxBones.ToString() + " bones.");
-            }
-
-            Slot = Sources.Count;
-            Palette.Add(Joint, Slot);
-            Sources.Add(Joint);
-            return Slot;
         }
 
         protected sealed class DrawableGroup
@@ -2454,6 +2457,7 @@ namespace ProjectEternity.Core.Graphics
             public Vector3 EmissiveRadiance;
             // The material's tangent-space normal map, when the model loads normal maps and the material has one. Null otherwise.
             public Texture2D NormalMap;
+            public Texture2D MaterialMap;
             public SkinnedVertex[] ShadowVertices;
             public int[] ShadowIndices;
             public VertexPosition[] ShadowScratch;
@@ -2465,7 +2469,7 @@ namespace ProjectEternity.Core.Graphics
 
             public MeshPart(GltfMaterialData Material)
             {
-                this.Material = Material;
+                this.Material = Material.GetDrawnMaterial();
                 TextureSampler = Material.CreateTextureSampler();
             }
 

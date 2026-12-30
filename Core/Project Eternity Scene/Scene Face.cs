@@ -22,6 +22,8 @@ namespace ProjectEternity.Core.Scene
         private int _LookAtNodeIndex = -1;
         private float _LookYaw;
         private float _LookPitch;
+        private string _LookAtPosition = string.Empty;
+        private float _HeadTurn;
 
         public SceneFace()
             : base("Face")
@@ -39,6 +41,22 @@ namespace ProjectEternity.Core.Scene
             }
 
             return SceneKeyEasing.GetProgress(SceneKeyEasing.Easings.EaseInOut, Math.Max(0, ElapsedFrames) / BlendFrames);
+        }
+
+        /// <summary>
+        /// Whether the eyes look at something, and not only in front of the face.
+        /// </summary>
+        public bool LooksAtSomething()
+        {
+            return LookAtName.Length > 0 || LookAtPosition.Length > 0;
+        }
+
+        /// <summary>
+        /// Whether the head turns or a point is looked at: a file stores it beside the cue.
+        /// </summary>
+        public bool HasLook()
+        {
+            return HeadTurn > 0 || LookAtPosition.Length > 0;
         }
 
         public override void Load(BinaryReader BR)
@@ -89,6 +107,8 @@ namespace ProjectEternity.Core.Scene
             MovedCue.LookAtNodeIndex = LookAtNodeIndex;
             MovedCue.LookYaw = LookYaw;
             MovedCue.LookPitch = LookPitch;
+            MovedCue.LookAtPosition = LookAtPosition;
+            MovedCue.HeadTurn = HeadTurn;
             return MovedCue;
         }
 
@@ -281,6 +301,36 @@ namespace ProjectEternity.Core.Scene
             set
             {
                 _LookPitch = value;
+            }
+        }
+
+        [Category("Eyes")]
+        [Description("Point the eyes look at, as X, Y, Z in the scene. With a model or a camera to look at, it is counted from there. Empty: no point.")]
+        [DefaultValue("")]
+        public string LookAtPosition
+        {
+            get
+            {
+                return _LookAtPosition;
+            }
+            set
+            {
+                _LookAtPosition = value;
+            }
+        }
+
+        [Category("Eyes")]
+        [Description("How much the head turns with the eyes toward what they look at, from 0 to 100. 0 only moves the eyes.")]
+        [DefaultValue(0f)]
+        public float HeadTurn
+        {
+            get
+            {
+                return _HeadTurn;
+            }
+            set
+            {
+                _HeadTurn = Math.Clamp(value, 0, 100);
             }
         }
 

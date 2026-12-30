@@ -13,12 +13,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public StrikeDegree GivenDegree;
         // The circumstance penalty of its target to the save against it.
         public int SavePenalty;
+        // The rank of the slot spent, when it isn't that of the cast, as for a spell that duplicates a weaker one. 0 for the same.
+        public int SpentRank;
+        // The spellcasting the cast belongs to, for a spell that duplicates one from another. Empty for the one that has the spell.
+        public string SourceName;
 
         public SpellCastPart(int Rank, string SpentSpellPath, bool LeavesOutGestures)
         {
             this.Rank = Rank;
             this.SpentSpellPath = SpentSpellPath;
             this.LeavesOutGestures = LeavesOutGestures;
+            SourceName = string.Empty;
+        }
+
+        public int GetSpentRank()
+        {
+            if (SpentRank > 0)
+            {
+                return SpentRank;
+            }
+
+            return Rank;
         }
     }
 }

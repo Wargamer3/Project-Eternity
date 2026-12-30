@@ -54,6 +54,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
+        // Whether the worker only stands at the post of the shift, free to serve someone.
+        public static bool WaitsAtPost(PlayerCharacter Worker)
+        {
+            TownPerson Person = GetPerson(Worker);
+            AIObjective Shift = Worker.Orders.TopObjective();
+            return Person != null && Person.IsOnShift(GetHour(Worker)) && Shift != null && !Shift.IsPlayerOrder && Shift.ListRemainingStep.Count == 1 && Shift.ListRemainingStep[0] is WaitAction;
+        }
+
         // The world point the worker stands on during the shift, with its height.
         public static bool GetPost(TownPerson Person, BuildingZone Workplace, out Vector3 WorldPost)
         {

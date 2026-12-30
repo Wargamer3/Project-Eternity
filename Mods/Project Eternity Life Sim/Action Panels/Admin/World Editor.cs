@@ -3689,6 +3689,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case EditorControls.Radius:
                 case EditorControls.WaterLook:
                 case EditorControls.WaterLevel:
+                case EditorControls.LeftGravel:
+                case EditorControls.RightGravel:
                 case EditorControls.RoadMaterial:
                 case EditorControls.RoadSnap:
                 case EditorControls.RoadCurve:
@@ -6854,7 +6856,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             if (BrowsingViews && UI.WorldMapBounds.Width > 0)
             {
-                IslandMap.Draw(Batch, UI.WorldMapBounds, null, Focus.X, Focus.Z, true, string.Empty);
+                IslandMap.Draw(Batch, UI.WorldMapBounds, null, Focus.X, Focus.Z, true, string.Empty, string.Empty);
             }
             if (Page == Pages.World && WorldPage.IsGenerationRow(SelectedRow))
             {

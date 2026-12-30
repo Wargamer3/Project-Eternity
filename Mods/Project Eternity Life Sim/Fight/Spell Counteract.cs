@@ -27,6 +27,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool RollsTwice;
         // It needs no check, and ends an effect of a lower rank than its own: what a failed check does.
         public bool EndsLowerRanks;
+        // The last check it made counteracted something.
+        public bool HasCounteracted;
 
         public SpellCounteract()
         {
@@ -53,6 +55,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListTraitPath.Clear();
             RankOffset = 0;
             RollsTwice = false;
+            HasCounteracted = false;
         }
     }
 }

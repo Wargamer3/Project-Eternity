@@ -1,6 +1,7 @@
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -33,16 +34,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WallEffect.DirectionalLight1.Enabled = true;
             }
 
-            WallEffect.AmbientLightColor = SkyDraw.SkyAmbient;
+            ModelLight ShownLight = LifeSimModelLighting.ShownWorld;
+            WallEffect.AmbientLightColor = ShownLight.Ambient;
             if (UndergroundView.IsInDungeon)
             {
-                WallEffect.AmbientLightColor = Vector3.Max(SkyDraw.SkyAmbient, LampLight);
+                WallEffect.AmbientLightColor = Vector3.Max(ShownLight.Ambient, LampLight);
             }
 
             WallEffect.DirectionalLight0.Direction = -SkyDraw.KeyDirection;
-            WallEffect.DirectionalLight0.DiffuseColor = SkyDraw.KeyColor;
+            WallEffect.DirectionalLight0.DiffuseColor = ShownLight.Color;
             WallEffect.DirectionalLight1.Direction = -SkyDraw.FillDirection;
-            WallEffect.DirectionalLight1.DiffuseColor = SkyDraw.FillColor;
+            WallEffect.DirectionalLight1.DiffuseColor = ShownLight.FillColor;
             WallEffect.Texture = Picture;
             WallEffect.World = Matrix.CreateRotationY(-Angle) * Matrix.CreateTranslation(Center);
             // The picture goes on from one section to the next.

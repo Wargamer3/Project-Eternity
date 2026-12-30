@@ -57,8 +57,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (PlayerCharacter MovedCreature in ListMover)
             {
-                AddFor(MovedCreature, MoveRules);
+                if (MoveRules.FoeWithinFeet == 0 || !IsFoe(MovedCreature))
+                {
+                    AddFor(MovedCreature, MoveRules);
+                }
             }
+        }
+
+        private bool IsFoe(PlayerCharacter MovedCreature)
+        {
+            return SourceSpell.SpellUser.Combat.CombatEncounter.Fight.Relations.IsHostile(SourceSpell.SpellUser, MovedCreature);
         }
 
         private void AddFor(PlayerCharacter Mover, GrantedMoveRules MoveRules)

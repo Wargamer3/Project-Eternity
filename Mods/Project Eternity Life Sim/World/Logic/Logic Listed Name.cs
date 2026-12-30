@@ -2,10 +2,11 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // A setting picked in a list the world editor shows: a scene, an answer or a signal of the scenes, or an item or a weapon to give.
+    // A setting picked in a list the world editor shows: a scene, an answer or a signal of the scenes, an item or a weapon to give, or a town or a group that
+    // has an opinion of the household.
     public sealed class LogicListedName
     {
-        public enum Sources { Scene, Answer, Signal, Gear }
+        public enum Sources { Scene, Answer, Signal, Gear, ReputationGroup }
 
         public const string NothingText = "(nothing)";
 
@@ -31,12 +32,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case Sources.Signal:
                     return SceneCatalog.GetSignalNames();
 
+                case Sources.ReputationGroup:
+                    return TownLife.Book.Reputations.GetNames();
+
                 default:
                     return GetGearRows();
             }
         }
 
-        // Whether the scene or the gear has no file any more. Answers and signals are not looked for: that would read every scene.
+        // Whether the scene or the gear has no file any more, or the world no such town or group. Answers and signals are not looked for: that would read every scene.
         public bool IsMissing()
         {
             switch (Source)
@@ -48,6 +52,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     GearCatalog.GearKinds GearKind;
                     string GearPath;
                     return !GearCatalog.ReadRow(Name, out GearKind, out GearPath) || !GearCatalog.HasFile(GearKind, GearPath);
+
+                case Sources.ReputationGroup:
+                    return !TownLife.Book.Reputations.HasScore(Name);
 
                 default:
                     return false;

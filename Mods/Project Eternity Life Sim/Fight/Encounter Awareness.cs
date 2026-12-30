@@ -274,7 +274,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // its own.
         public static bool CanTarget(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
         {
-            if (Observer != Creature && (Creature.Combat.HasFlag(ConditionRules.UntargetableFlag) || Creature.Combat.FreedWeapon != null))
+            if (Observer != Creature && (Creature.Combat.HasFlag(ConditionRules.UntargetableFlag) || Creature.Combat.FreedWeapon != null || FightIsolation.Separates(Observer, Creature)))
             {
                 return false;
             }

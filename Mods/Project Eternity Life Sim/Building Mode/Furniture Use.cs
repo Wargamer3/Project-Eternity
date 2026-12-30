@@ -509,10 +509,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             List<NavCut> ListCuts = new List<NavCut>();
-            NavCut Cut = new NavCut();
-            Cut.Center = ChunkOrigin.PieceToChunk(Map, Furniture, Furniture.Position);
-            Cut.Radius = Furniture.Width * 0.45f;
-            ListCuts.Add(Cut);
+            // A piece that stops the body already stands in the way of any route.
+            if (!Furniture.BlocksBody())
+            {
+                NavCut Cut = new NavCut();
+                Cut.Center = ChunkOrigin.PieceToChunk(Map, Furniture, Furniture.Position);
+                // Within the piece, so the place it is used from stays.
+                Cut.Radius = Math.Min(Furniture.Width, Furniture.Length) * 0.45f;
+                ListCuts.Add(Cut);
+            }
+
             return ListCuts;
         }
 

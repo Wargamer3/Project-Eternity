@@ -208,6 +208,12 @@ namespace ProjectEternity.Core.Graphics
                 ScreenHeight /= -EyePosition.Z;
             }
 
+            return LevelAtScreenHeight(ScreenHeight);
+        }
+
+        // The level shown for a group that fills this share of the screen's height, or -1 when it is hidden.
+        public int LevelAtScreenHeight(float ScreenHeight)
+        {
             for (int L = 0; L < ArrayScreenHeights.Length; L++)
             {
                 if (ScreenHeight >= ArrayScreenHeights[L])

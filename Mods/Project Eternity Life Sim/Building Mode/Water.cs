@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public enum WaterLook { Tropical, Northern, Cave, Clear }
+    public enum WaterLook { Tropical, Northern, Cave, Clear, Stream }
 
     // The presets the sea colors start from in the Environment tab.
     public enum SeaLooks { Northern, Tropical }
@@ -19,6 +19,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The froth along the banks, how much the light breaks over the surface, and the froth where the water falls. A vertex keeps its share of the fall in W.
         public Vector4 Strengths;
         public float Specular;
+        // How much of the water is the thin layers of a clear stream, from 0 to 1.
+        public float StreamShare;
 
         public static WaterLookStyle Of(WaterLook Look)
         {
@@ -50,6 +52,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Style;
             }
 
+            if (Look == WaterLook.Stream)
+            {
+                Style.Shallow = new Vector4(0.36f, 0.55f, 0.45f, 1f);
+                Style.Deep = new Vector4(0.17f, 0.33f, 0.29f, 1f);
+                Style.Strengths = new Vector4(0f, 0.06f, 0.05f, 0f);
+                Style.Specular = 0.85f;
+                Style.StreamShare = 1f;
+                return Style;
+            }
+
             Style.Shallow = new Vector4(0.18f, 0.72f, 0.48f, 1f);
             Style.Deep = new Vector4(0.02f, 0.35f, 0.38f, 1f);
             Style.Specular = 0.85f;
@@ -65,6 +77,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Mixed.Deep = A.Deep * Weight + B.Deep * Added;
             Mixed.Strengths = A.Strengths * Weight + B.Strengths * Added;
             Mixed.Specular = A.Specular * Weight + B.Specular * Added;
+            Mixed.StreamShare = A.StreamShare * Weight + B.StreamShare * Added;
             return Mixed;
         }
     }
@@ -126,7 +139,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Course != null)
             {
-                float Distance = Course.Distance(new Vector2(X, Y), out Surface, out Vector2 Direction);
+                float Distance;
+                Vector2 Direction;
+                if (Width * .5f <= Course.Radius)
+                {
+                    // Most of the ground is dry: only the stretches near the place can cover it.
+                    Distance = Course.DistanceWithinRadius(new Vector2(X, Y), out Surface, out Direction);
+                }
+                else
+                {
+                    Distance = Course.Distance(new Vector2(X, Y), out Surface, out Direction);
+                }
+
                 Flow = Direction * Speed;
                 return Distance <= Width * .5f;
             }
@@ -226,6 +250,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return MathHelper.Lerp(Start.Z, End.Z, T);
         }
 
+        internal WaterVolume Copy()
+        {
+            WaterVolume Copy = new WaterVolume();
+            Copy.Kind = Kind;
+            Copy.Look = Look;
+            Copy.Course = Course;
+            Copy.Start = Start;
+            Copy.End = End;
+            Copy.Radius = Radius;
+            Copy.Width = Width;
+            Copy.Depth = Depth;
+            Copy.Speed = Speed;
+            Copy.Cell = Cell;
+            Copy.LakeCells = LakeCells;
+            return Copy;
+        }
+
         public void SetLakeCells(int[] Cells)
         {
             LakeCells = Cells;
@@ -296,6 +337,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return -1f;
         }
 
+        // Whether WetDepth is over 0 there. Most of a large area is away from a river, and only the stretches near the place can wet it.
+        internal bool IsWet(HeightField Ground, float X, float Y)
+        {
+            if (Course != null && Width * .5f <= Course.Radius && Course.DistanceWithinRadius(new Vector2(X, Y), out _) >= Width * .5f)
+            {
+                return false;
+            }
+
+            return WetDepth(Ground, X, Y) > 0f;
+        }
+
         public bool Covers(HeightField Ground, float X, float Y)
         {
             return Covers(Ground, X, Y, -0.05f);
@@ -306,6 +358,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Ground == null)
             {
                 return false;
+            }
+
+            if (Course != null && DryAbove <= 0f && Width * .5f <= Course.Radius)
+            {
+                // Ground over the highest water around is dry, wherever it is.
+                if (Ground.Excavation == null && Ground.Sample(X, Y, out float DryHeight, out _, out _) && DryHeight >= Course.LocalHighLevel + DryAbove)
+                {
+                    return false;
+                }
+
+                // The ground asks this for every one of its vertices. Only the stretches near the place can cover it.
+                float Inside = Width * .5f - Course.DistanceWithinRadius(new Vector2(X, Y), out float Level);
+                return Inside > -DryAbove && BedAt(Ground, X, Y, Level, out float Bed) && Level - Bed > -DryAbove;
             }
 
             if (Kind == WaterKind.Basin || Course != null)

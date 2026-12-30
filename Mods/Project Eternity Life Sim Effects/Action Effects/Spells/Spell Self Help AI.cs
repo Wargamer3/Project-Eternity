@@ -14,11 +14,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void PreviewSelfHelpAI(LifeSimCharacterParams Params, OverworldEncounter Encounter, CastableSpell SpellToCast, LifeSimSpellCastContext SpellCastContext)
         {
             PlayerCharacter SpellUser = Params.Owner;
-            Params.AIActionPreview.ExpectedDamageAvoided = GetAIDamageAvoided(Encounter, SpellUser, SpellCastContext.LastingSpell);
+            // A shape that can do nothing against its foes, as a vapor, keeps the harm away but loses the fight. One that fades in the light is no help where it is bright.
+            if (!StopsFightingAI(SpellCastContext) && !SuffersFromLightAI(Encounter.Fight, SpellUser, SpellCastContext.LastingSpell))
+            {
+                Params.AIActionPreview.ExpectedDamageAvoided = GetAIDamageAvoided(Encounter, SpellUser, SpellCastContext.LastingSpell);
+            }
+
             if (SpellToCast.CastSpell.IsAction())
             {
                 Params.AIActionPreview.ExpectedAddedStrikeDamage = GetAIAddedStrikeDamage(Encounter.Fight, SpellUser, SpellCastContext);
             }
+        }
+
+        // True when its user can't Strike while the spell lasts, and gets no action of the spell to use instead.
+        private static bool StopsFightingAI(LifeSimSpellCastContext SpellCastContext)
+        {
+            return SpellCastAIPreview.GivesFlagAI(SpellCastContext, ConditionRules.CannotStrikeFlag) && SpellCastContext.LastingSpell.ListGrantedAction.Count == 0;
+        }
+
+        private static bool SuffersFromLightAI(Skirmish Fight, PlayerCharacter SpellUser, ActiveSpell PreviewSpell)
+        {
+            foreach (LightCondition GivenCondition in PreviewSpell.ListLightCondition)
+            {
+                if (GivenCondition.IsLitEnough(Fight, SpellUser))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // The damage the Strikes of the hostile deal the creature this round, when two of them hit, or 0 when it can't get within reach.

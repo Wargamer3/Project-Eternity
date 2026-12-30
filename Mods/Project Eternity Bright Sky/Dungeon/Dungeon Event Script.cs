@@ -327,6 +327,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsAskingExit;
 
         /// <summary>
+        /// _MAP_JUMP_BGM_STOP(0) and _MAP_JUMP_BGM_PLAY(0): the music goes on over the map jump the program asks for, and the floor it leads to does not
+        /// start its own. Neither as a program starts.
+        /// </summary>
+        public bool IsJumpMusicKept;
+        public bool IsFloorMusicHeld;
+
+        /// <summary>
+        /// _ALL_DRAW_FLAG(0): only the fade is drawn, as while the program changes the character played.
+        /// </summary>
+        public bool IsPictureHidden;
+
+        /// <summary>
+        /// _WORLD_MAP: the script waits for the place chosen on the world map (ED_MENU_WORLD_MAP).
+        /// </summary>
+        public bool IsAskingWorldMap;
+
+        /// <summary>
         /// _NAME_REGISTRY: the script waits until the screen's name board names the character of this number.
         /// </summary>
         public bool IsAskingName;
@@ -347,6 +364,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int PlayerFootSound;
         public const float OwnMotionSpeed = -1f;
         private const int FootSoundOnMode = 2;
+        private const int GroundFootSoundMode = 1;
+
+        /// <summary>
+        /// The ground of GetGroundUnder has no polygon.
+        /// </summary>
+        public const int NoFootSound = -1;
 
         /// <summary>
         /// Where the script sends the player once it ends: _RUN_SCRIPT_NO(100) to the next floor, _MAP_JUMP out of the dungeon.
@@ -457,6 +480,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// npc_draw_before: the characters a town's program wants drawn before the shadows, which then fall on them; they cast none.
         /// </summary>
         private readonly bool[] ArrayDrawnBeforeShadows;
+
+        /// <summary>
+        /// EdEventInfo's npc_collision and player_collision (_NPC_COL): whether a character is kept on the ground, none as a program starts.
+        /// </summary>
+        private readonly bool[] ArrayKeptOnGround;
+        private bool IsMainCharacterOnGround;
+
+        /// <summary>
+        /// npc_foot_sound and player_foot_sound (_SET_NPC_FOOT_SOUND): no steps (0), those of the ground (1, as a program starts) or those of the ground
+        /// _SET_NPC_FLOOR_ID names (2).
+        /// </summary>
+        private readonly int[] ArrayFootSoundMode;
+        private int MainFootSoundMode;
 
         private bool IsTownScript;
         private readonly DungeonActionSequence[] ArraySequence;
@@ -616,6 +652,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int SecondBubbleCharacter;
         private readonly MessageBubble Bubble;
         private int ExitAnswerSlot;
+        private int WorldMapAnswerSlot;
         private DungeonBoxItem LoadedItem;
         private CharacterModel LoadedItemModel;
         private CharacterModel ItemModel;
@@ -663,6 +700,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListUnknownFunction = new List<int>();
             ArrayCharacter = new DungeonEventCharacter[CharacterCount];
             ArrayDrawnBeforeShadows = new bool[CharacterCount];
+            ArrayKeptOnGround = new bool[CharacterCount];
+            ArrayFootSoundMode = new int[CharacterCount];
+            MainFootSoundMode = GroundFootSoundMode;
+            IsMainCharacterOnGround = false;
             IsTownScript = false;
             ArraySequence = new DungeonActionSequence[SequenceCount];
             for (int S = 0; S < SequenceCount; ++S)
@@ -760,7 +801,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             get
             {
-                return IsAskingItem || IsAskingExit || IsAskingName || AskedFishingBoard != FishingBoards.None;
+                return IsAskingItem || IsAskingExit || IsAskingWorldMap || IsAskingName || AskedFishingBoard != FishingBoards.None;
             }
         }
 
@@ -953,6 +994,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsAskingBait = false;
             AskedFishingBoard = FishingBoards.None;
             IsAskingExit = false;
+            IsAskingWorldMap = false;
+            IsJumpMusicKept = false;
+            IsFloorMusicHeld = false;
+            IsPictureHidden = false;
             IsAskingName = false;
             PlayerMotion = 0;
             PlayerMotionSerial = 0;
@@ -1174,6 +1219,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             IsAskingExit = false;
             Machine.SetIntegerAt(ExitAnswerSlot, Answer);
+        }
+
+        /// <summary>
+        /// The map chosen on the world map, counted from 1 as _MAP_JUMP counts them (MenuMapJumpMode + 1), or 0 for none, and the script goes on.
+        /// </summary>
+        public void AnswerWorldMap(int MapNumber)
+        {
+            IsAskingWorldMap = false;
+            Machine.SetIntegerAt(WorldMapAnswerSlot, MapNumber);
         }
 
         /// <summary>
@@ -1421,9 +1475,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     CallingMachine.SetInteger(A, Host.GetOldMapNumber());
                     break;
 
-                case 20: // _WORLD_MAP: Bright Sky's entrance board stands in for the world map, so the party leaves; no map is chosen here.
-                    MapJump = MapJumps.LeaveDungeon;
-                    CallingMachine.SetInteger(A, 0);
+                case 20: // _WORLD_MAP: the world map opens and the script waits for the place chosen on it.
+                    WorldMapAnswerSlot = CallingMachine.GetReference(A);
+                    IsAskingWorldMap = true;
                     break;
 
                 case 256: // _CHECK_COMPLETE_PARTS: whether every element of the plot's part is set.
@@ -1681,7 +1735,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     LoadTownCharacter(CallingMachine.GetString(A), CallingMachine.GetString(A + 1), CallingMachine.GetInteger(A + 2) != 0);
                     break;
 
-                case 142: // _NPC_COL: the event characters do not block the player here.
+                case 142: // _NPC_COL: the characters after the first argument stay on the ground (1) or where they are put (0).
+                    for (int C = 1; C < ArgumentCount; ++C)
+                    {
+                        Index = CallingMachine.GetInteger(A + C);
+                        if (Index == MainCharacterNumber)
+                        {
+                            IsMainCharacterOnGround = CallingMachine.GetInteger(A) != 0;
+                        }
+                        else if (Index >= 0 && Index < CharacterCount)
+                        {
+                            ArrayKeptOnGround[Index] = CallingMachine.GetInteger(A) != 0;
+                        }
+                    }
+                    break;
+
+                case 1072: // _ALL_DRAW_FLAG
+                    IsPictureHidden = ArgumentCount == 1 && CallingMachine.GetInteger(A) == 0;
+                    break;
+
                 case 822: // _LOAD_VOICE_SET: every voice is at hand.
                 case 826: // _SOUND_OFF_COUNT: the placed sounds are not held.
                     break;
@@ -1821,17 +1893,29 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     MapJumpFloor = CallingMachine.GetInteger(A);
                     break;
 
-                case 23: // _MAP_JUMP_BGM_STOP and _MAP_JUMP_BGM_PLAY: Bright Sky's floors start their own music as they load, the boss floor's
-                case 27: // being the one the scene leaves playing.
+                case 23: // _MAP_JUMP_BGM_STOP: whether the music stops as the player leaves the map, as it does unless told.
+                    IsJumpMusicKept = CallingMachine.GetInteger(A) == 0;
+                    break;
+
+                case 27: // _MAP_JUMP_BGM_PLAY: whether the dungeon arrived in starts its own music, as it does unless told.
+                    IsFloorMusicHeld = CallingMachine.GetInteger(A) == 0;
+                    break;
+
                 case 527: // _MAP_TITLE_OFF (now_loading_off): there is no loading title.
                     break;
 
-                case 149: // _SET_NPC_FOOT_SOUND: mode 2 turns on the steps of the characters after it; the event characters make none.
+                case 149: // _SET_NPC_FOOT_SOUND: what the steps of the characters after the first argument sound like.
                     for (int C = 1; C < ArgumentCount; ++C)
                     {
-                        if (CallingMachine.GetInteger(A + C) == MainCharacterNumber && CallingMachine.GetInteger(A) == FootSoundOnMode)
+                        Index = CallingMachine.GetInteger(A + C);
+                        if (Index == MainCharacterNumber)
                         {
-                            IsPlayerFootSoundOn = true;
+                            MainFootSoundMode = CallingMachine.GetInteger(A);
+                            IsPlayerFootSoundOn |= MainFootSoundMode == FootSoundOnMode;
+                        }
+                        else if (Index >= 0 && Index < CharacterCount)
+                        {
+                            ArrayFootSoundMode[Index] = CallingMachine.GetInteger(A);
                         }
                     }
                     break;
@@ -2050,10 +2134,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Battle.PlaysFanfare = CallingMachine.GetInteger(A + 1) != 0;
                     break;
 
-                case 152: // _SET_NPC_FLOOR_ID: the character's footstep sound (SetFootSoundID); the event characters play none.
+                case 152: // _SET_NPC_FLOOR_ID: the character's footstep sound (SetFootSoundID).
                     if (CallingMachine.GetInteger(A) == MainCharacterNumber)
                     {
                         PlayerFootSound = CallingMachine.GetInteger(A + 1);
+                    }
+
+                    ActiveCharacter = GetCharacter(CallingMachine.GetInteger(A));
+                    if (ActiveCharacter != null)
+                    {
+                        ActiveCharacter.FootSound = CallingMachine.GetInteger(A + 1);
                     }
                     break;
 
@@ -2366,7 +2456,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
                     break;
 
-                case 335: // _SET_OBJ_FOG: the handle's character in the map's fog (the Turtle's ride, s29); characters are drawn without it here.
+                case 335: // _SET_OBJ_FOG: the handle's character in the map's fog (the Turtle's ride, s29), where every event character already is.
                     break;
 
                 case 814: // _GET_OUT_BGM_NO: the music to play again outside (EdBeforeInBgmNo, the town's as the door opened).
@@ -2386,7 +2476,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 12: // _SKIP: the scenes are not skipped.
                 case 36: // _LOAD_CHARA_TEXTURE: the models carry their textures.
                 case 810: // _LOAD_SPECIAL_SE: every special sound is at hand.
-                case 1072: // _ALL_DRAW_FLAG: the frames the character changes in are not hidden.
                     break;
 
                 case 160: // _NPC_CLOTH_STEP: so many ticks of the character's cloths at once.
@@ -3292,7 +3381,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     CallingMachine.SetInteger(A, Host.GetPartyCount());
                     break;
 
-                case 517: // _SET_DOF_LEVEL (EdSetDOFLevel): the map's depth of field, which Bright Sky does not draw; the robot's inside sets it.
+                case 517: // _SET_DOF_LEVEL (EdSetDOFLevel): the map's depth of field.
+                    Host.SetDepthBlurLevel(CallingMachine.GetInteger(A));
                     break;
 
                 case 710: // _SSET_PARTY_NUM: the story's party size (party_size), which _SGET_PARTY_NUM gives back; every character stays playable.
@@ -3680,8 +3770,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Host.SetTrapAilment((DungeonPlayer.Ailments)CallingMachine.GetInteger(A));
                     break;
 
-                case 1086: // _CHECK_MARDAN: no fish is caught in the mod.
-                    CallingMachine.SetInteger(A, 0);
+                case 1086: // _CHECK_MARDAN: with a Garayan caught, a trapped box asks its question without telling its trap.
+                    CallingMachine.SetInteger(A, Host.GetGarayanCount());
                     break;
 
                 case 1097: // _GET_ITEM_UNIT_NO
@@ -3738,8 +3828,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 RemoveCharacter(C);
                 ArrayDrawnBeforeShadows[C] = false;
+                ArrayKeptOnGround[C] = false;
+                ArrayFootSoundMode[C] = GroundFootSoundMode;
             }
 
+            IsMainCharacterOnGround = false;
+            MainFootSoundMode = GroundFootSoundMode;
             for (int S = 0; S < SequenceCount; ++S)
             {
                 ArraySequence[S].Clear();
@@ -3781,6 +3875,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ItemParentNode = string.Empty;
             ItemAnswerSlot = -1;
             ExitAnswerSlot = -1;
+            WorldMapAnswerSlot = -1;
             IsWeaponShown = true;
             WindVelocity = NoWind;
             CameraRoll = 0f;
@@ -3867,6 +3962,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 PreviousCharacter.ReleaseTextures();
                 MainCharacter.IsDrawn = PreviousCharacter.IsDrawn;
                 MainCharacter.IsShadowDrawn = PreviousCharacter.IsShadowDrawn;
+                MainCharacter.FootSound = PreviousCharacter.FootSound;
                 MainCharacter.Position = PreviousCharacter.Position;
                 MainCharacter.Rotation = PreviousCharacter.Rotation;
             }
@@ -4257,6 +4353,52 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// VillagerCollision: the characters _NPC_COL names stand on the town's ground wherever the scene walks them, such as down the steps of a
+        /// house; the others stay at the height they were given.
+        /// </summary>
+        private void KeepCharactersOnGround()
+        {
+            for (int C = 0; C < CharacterCount; ++C)
+            {
+                if (ArrayCharacter[C] != null && ArrayCharacter[C].IsDrawn)
+                {
+                    StandCharacter(ArrayCharacter[C], ArrayKeptOnGround[C], ArrayFootSoundMode[C]);
+                }
+            }
+
+            if (MainCharacter != null)
+            {
+                StandCharacter(MainCharacter, IsMainCharacterOnGround, MainFootSoundMode);
+            }
+        }
+
+        /// <summary>
+        /// One character over the ground, and the sounds of its motion: its steps are those of the ground, and none where it has no polygon.
+        /// </summary>
+        private void StandCharacter(DungeonEventCharacter StandingCharacter, bool IsKeptOnGround, int FootSoundMode)
+        {
+            float Height;
+            int GroundFootSound;
+            bool AreStepsHeard = false;
+            if (Host.GetGroundUnder(StandingCharacter.Position, out Height, out GroundFootSound))
+            {
+                if (IsKeptOnGround)
+                {
+                    StandingCharacter.Position.Y = Height;
+                }
+
+                AreStepsHeard = FootSoundMode == FootSoundOnMode;
+                if (FootSoundMode == GroundFootSoundMode && GroundFootSound != NoFootSound)
+                {
+                    StandingCharacter.FootSound = GroundFootSound;
+                    AreStepsHeard = true;
+                }
+            }
+
+            StandingCharacter.PlayMotionSounds(Sounds, AreStepsHeard, 1);
+        }
+
+        /// <summary>
         /// The action sequences play (ActSeqPlay), then the characters step (motionDrive).
         /// </summary>
         private void UpdateCharacters()
@@ -4291,6 +4433,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     * Matrix.CreateRotationZ(PlayerLocalRotation.Z) * Matrix.CreateTranslation(PlayerLocalPosition) * GetCharacterNodeWorld(PlayerParent, PlayerParentNode));
             }
 
+            KeepCharactersOnGround();
             // EdEventNPCStep: the cloths once every character is in its place, one that hangs from another's frame included.
             foreach (DungeonEventCharacter ActiveCharacter in ArrayCharacter)
             {
@@ -4358,6 +4501,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 MainCharacter.KeepMotionSets(PreviousCharacter);
                 PreviousCharacter.ReleaseTextures();
                 MainCharacter.IsShadowDrawn = PreviousCharacter.IsShadowDrawn;
+                MainCharacter.FootSound = PreviousCharacter.FootSound;
             }
             else if (MainCharacterBasePackPath.Length > 0)
             {

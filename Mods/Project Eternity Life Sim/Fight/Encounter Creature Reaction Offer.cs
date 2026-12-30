@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             WouldBeReducedToZeroHitPoints, ReducedToZeroHitPoints, WouldDie, Dies, LandsFromFall, GainsCondition, CheckResult, RegainsConsciousness, Touches, Grabs, FinishesMove,
             FinishesOwnMove, Grows, SeekFails, WouldBeMoved, CompletesLastAction, CastsOwnSpell, MadeStrikePair, LandedUnharmed,
-            SeekFinds, Escapes
+            SeekFinds, Escapes, Transforms
         }
 
         private readonly Skirmish Fight;
@@ -112,6 +112,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ListReactor.Clear();
             ListReactor.Add(AnsweringCreature);
+        }
+
+        // The creature takes another shape, which its allies answer.
+        public EncounterCreatureReactionOffer(Skirmish Fight, PlayerCharacter TransformedCreature, CombatRelations Relations)
+            : this(Fight, CreatureMoments.Transforms, TransformedCreature, null, null, null, null, null, null)
+        {
+            for (int R = ListReactor.Count - 1; R >= 0; R--)
+            {
+                if (!Relations.IsAllied(ListReactor[R], TransformedCreature))
+                {
+                    ListReactor.RemoveAt(R);
+                }
+            }
         }
 
         // The creature answers the pair of Strikes it just made at the target, whose results the pair context keeps.
@@ -224,6 +237,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case CreatureMoments.Grows:
                     return LifeSimRequirement.GrowsRequirementName;
+
+                case CreatureMoments.Transforms:
+                    return LifeSimRequirement.AllyTransformsRequirementName;
 
                 case CreatureMoments.SeekFails:
                     return LifeSimRequirement.SeekFailsRequirementName;
@@ -398,6 +414,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case CreatureMoments.Grows:
                     return Creature.Name + " grows bigger.";
+
+                case CreatureMoments.Transforms:
+                    return Creature.Name + " takes another shape.";
 
                 case CreatureMoments.SeekFails:
                     return Creature.Name + " missed something.";

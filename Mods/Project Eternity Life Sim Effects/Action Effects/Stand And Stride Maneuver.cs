@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly bool OncePerRound;
 
         public StandAndStrideManeuver(string CapabilityName, string CapabilityPath, bool OncePerRound)
-            : base(false, false, true, false, ManeuverMotion.StandUp)
+            : base(false, false, true, false, ManeuverNames.StandUp)
         {
             this.CapabilityName = CapabilityName;
             this.CapabilityPath = CapabilityPath;

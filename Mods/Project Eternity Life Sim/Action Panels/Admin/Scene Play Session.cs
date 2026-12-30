@@ -29,7 +29,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static int StartX, StartZ;
         static Vector3 Feet;
         static string CharacterKind, CharacterKey;
-        string CopyRoot, SourceFolder;
+        string CopyRoot;
+        WorldSlot SourceWorld;
         Task Copying;
         Process Child;
         int ChunkX, ChunkZ;
@@ -97,7 +98,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ChunkX = Hit.Chunk.ChunkX;
             ChunkZ = Hit.Chunk.ChunkZ;
             CopyRoot = Path.Combine(Path.GetTempPath(), Prefix + Guid.NewGuid().ToString("N"));
-            SourceFolder = WorldStream.Slot.Folder;
+            SourceWorld = WorldStream.Slot;
             Choosing = false;
             Message = "Preparing the playtest world...";
             Copying = Task.Run(CopyWorldFiles);
@@ -105,7 +106,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void CopyWorldFiles()
         {
-            WorldSnapshot.CopyFiles(SourceFolder, Path.Combine(CopyRoot, "Overworld"));
+            WorldSnapshot.CopyWorld(SourceWorld, Path.Combine(CopyRoot, "Overworld"));
             Choice Character = ListChoices[Selected];
             if (Character.Saved != null)
             {

@@ -187,7 +187,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // other. The spell isn't used when a reaction already gave one.
         private void RollWithFortune()
         {
-            bool HasMisfortune = FightRoll.EndMisfortuneConditions(Defender, Save);
+            bool HasMisfortune = FightRoll.EndMisfortuneConditions(Defender, Save) || (Effect.Source != null && Effect.Source.ActiveSpells.UseTurnFate(Defender));
             bool HasFortune = Effect.Reactions.RollsTwice(Defender);
             if (!HasFortune)
             {

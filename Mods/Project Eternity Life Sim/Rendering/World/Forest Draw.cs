@@ -185,13 +185,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public List<ScatterSpot> Source;
             public int Count;
             public readonly List<ForestTreeSet> Models;
+            // The plants drawn one by one. The turf draws the grass, so none of these lists holds it.
             public readonly List<ScatterSpot> ListIndividualPlacements;
+            // Those of them tall enough to cast a shadow. Finding them reads their models' names, too long to do for every shadow map.
+            public readonly List<ScatterSpot> ListShadowPlacements;
             public double DetailReadyAt = double.MinValue;
 
             public ChunkTrees()
             {
                 Models = new List<ForestTreeSet>();
                 ListIndividualPlacements = new List<ScatterSpot>();
+                ListShadowPlacements = new List<ScatterSpot>();
             }
 
         }
@@ -958,7 +962,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     if (string.IsNullOrEmpty(Spot.Model) || !DicModel.TryGetValue(Spot.Model, out LifeSimForestModel Model) || Model == null || !ForestScatter.GlbWorld(Spot, Vector3.Zero, out Matrix World))
                     {
-                        Result.ListIndividualPlacements.Add(Spot);
+                        AddIndividualPlacement(Spot);
                         continue;
                     }
 
@@ -972,6 +976,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Trees.Add(World, Spot.Height);
                 }
             }
+
+            void AddIndividualPlacement(ScatterSpot Spot)
+            {
+                if (!ForestScatter.IsDrawnAlone(Spot))
+                {
+                    return;
+                }
+
+                Result.ListIndividualPlacements.Add(Spot);
+                if (!ForestScatter.IsLow(Spot.Model))
+                {
+                    Result.ListShadowPlacements.Add(Spot);
+                }
+            }
         }
 
         internal List<ScatterSpot> GetIndividualPlacements(GraphicsDevice Device, MapInfo Info)
@@ -982,6 +1000,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListEmptyPlacements;
             }
             return Prepared.ListIndividualPlacements;
+        }
+
+        // The same, without the bushes and flowers, too low for a shadow map.
+        public List<ScatterSpot> GetShadowPlacements(GraphicsDevice Device, MapInfo Info)
+        {
+            ChunkTrees Prepared = TreesOf(Device, Info);
+            if (Prepared == null)
+            {
+                return ListEmptyPlacements;
+            }
+
+            return Prepared.ListShadowPlacements;
         }
 
         void EnsureShaders(GraphicsDevice Device)
@@ -1147,6 +1177,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Chunk.Models.Clear();
             Chunk.ListIndividualPlacements.Clear();
+            Chunk.ListShadowPlacements.Clear();
         }
 
         public void Dispose()

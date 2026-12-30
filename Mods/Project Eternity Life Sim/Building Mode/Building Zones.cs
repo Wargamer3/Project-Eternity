@@ -68,7 +68,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             World.Add(Zone, Loaded);
             Grade(Zone, Grading);
-            Rebuild(Zone);
             WorldStream.QueueLotsSave(World);
         }
 
@@ -478,32 +477,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Found;
         }
 
-        public static void Rebuild(BuildingZone Zone)
-        {
-            if (Zone == null)
-            {
-                return;
-            }
-
-            for (int F = 0; F < Zone.Footprints.Count; F++)
-            {
-                Zone.Footprints[F].Stale();
-            }
-        }
-
-        public static void Refresh(MapInfo Chunk)
-        {
-            if (Chunk == null || Chunk.Zones == null)
-            {
-                return;
-            }
-
-            for (int Z = 0; Z < Chunk.Zones.Count; Z++)
-            {
-                Rebuild(Chunk.Zones[Z]);
-            }
-        }
-
         public static List<ChunkHop> Walk(BuildingZone Zone, MapInfo Start, MapInfo Goal)
         {
             List<ChunkHop> ListEmpty = new List<ChunkHop>();
@@ -690,72 +663,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return LocalX >= Foot.Min.X && LocalY >= Foot.Min.Y && LocalX <= Foot.Max.X && LocalY <= Foot.Max.Y;
         }
 
-        internal static NavSourceGeometry Clip(ZoneFootprint Foot)
-        {
-            NavSourceGeometry Geometry = new NavSourceGeometry();
-            if (Foot.Chunk == null || Foot.Chunk.MapMapContainer == null)
-            {
-                return Geometry;
-            }
-
-            HeightField Field = Foot.Chunk.Heights;
-            if (Field != null && Field.Spacing > 0.01f)
-            {
-                float Step = Field.Spacing;
-                for (float Y = Foot.Min.Y; Y < Foot.Max.Y - 0.01f; Y += Step)
-                {
-                    float Y1 = Math.Min(Y + Step, Foot.Max.Y);
-                    for (float X = Foot.Min.X; X < Foot.Max.X - 0.01f; X += Step)
-                    {
-                        float X1 = Math.Min(X + Step, Foot.Max.X);
-                        if (!Inside(Foot, (X + X1) * 0.5f, (Y + Y1) * 0.5f))
-                        {
-                            continue;
-                        }
-
-                        float A;
-                        float B;
-                        float C;
-                        float D;
-                        if (!FieldHeight(Field, X, Y, out A) || !FieldHeight(Field, X, Y1, out B) || !FieldHeight(Field, X1, Y1, out C) || !FieldHeight(Field, X1, Y, out D))
-                        {
-                            continue;
-                        }
-
-                        Geometry.Triangles.Add(new NavTriangle(new Vector3(X, Y, A), new Vector3(X, Y1, B), new Vector3(X1, Y1, C), NavArea.Ground));
-                        Geometry.Triangles.Add(new NavTriangle(new Vector3(X, Y, A), new Vector3(X1, Y1, C), new Vector3(X1, Y, D), NavArea.Ground));
-                    }
-                }
-            }
-            else
-            {
-                LifeSimMap Map = Foot.Chunk.MapMapContainer.ActiveMap;
-                if (Map != null)
-                {
-                    NavSourceGeometry Full = GridNavGeometry.Build(Map);
-                    for (int T = 0; T < Full.Triangles.Count; T++)
-                    {
-                        NavTriangle Triangle = Full.Triangles[T];
-                        Vector3 Center = (Triangle.A + Triangle.B + Triangle.C) / 3f;
-                        if (Inside(Foot, Center.X, Center.Y))
-                        {
-                            Geometry.Triangles.Add(Triangle);
-                        }
-                    }
-                }
-            }
-
-            // A wall or closed leaf can extend into this footprint from the adjoining chunk.
-            StructureWorld.SolidsWithin(Foot.Chunk, Foot.Min.X, Foot.Min.Y, Foot.Max.X, Foot.Max.Y, Geometry.Blockers);
-            return Geometry;
-        }
-
-        static bool FieldHeight(HeightField Field, float LocalX, float LocalY, out float Height)
-        {
-            float SlopeX;
-            float SlopeY;
-            return Field.Sample(LocalX, LocalY, out Height, out SlopeX, out SlopeY);
-        }
     }
 
 }

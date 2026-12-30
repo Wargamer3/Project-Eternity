@@ -30,6 +30,8 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         // The woods are seen from the ground and from the castle, where each tree has to stand on its own.
         private const float FarRoofStart = 40000f;
         private const float FarRoofEnd = 52000f;
+        // The lawns are short. Blades of grass grow in the woods only.
+        private const float WoodsMostLight = 0.88f;
         // The sun stands low enough in the morning for the walls and the houses to cast long shadows. At noon the city looks flat.
         private const double ArrivalHour = 10.25d;
         // The cape of a sorcerer streams behind them at a run and hangs again when they stop.
@@ -80,6 +82,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             TownTexture.Size = FarTextureSize;
             ForestCanopy.RoofStart = FarRoofStart;
             ForestCanopy.RoofEnd = FarRoofEnd;
+            GrassDraw.MostLight = WoodsMostLight;
             // The camera follows close behind the sorcerer, so nothing has to leave its way.
             HidesViewBlockers = false;
             Encounters.RealTimeEncounters = true;
@@ -141,7 +144,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         // A new game starts looking toward the first board to play.
         private void FaceNearestBoard()
         {
-            IniFile IniPlaces = BoardPlace.ReadPlaces(WorldStream.Slot.Folder);
+            IniFile IniPlaces = BoardPlace.ReadPlaces(WorldStream.Slot);
             Vector3 BodyPosition = ArenaGround.GetWorldPosition(PlayedSorcerer.Body);
             string NearestBoardPath = BoardPlace.GetNearestBoardPath(IniPlaces, BodyPosition);
             if (NearestBoardPath != string.Empty)
@@ -167,7 +170,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         // The board nearest to them is the one they are most likely to play first.
         public void PrepareNearestMatch()
         {
-            string NearestBoardPath = BoardPlace.GetNearestBoardPath(BoardPlace.ReadPlaces(WorldStream.Slot.Folder), ArenaGround.GetWorldPosition(PlayedSorcerer.Body));
+            string NearestBoardPath = BoardPlace.GetNearestBoardPath(BoardPlace.ReadPlaces(WorldStream.Slot), ArenaGround.GetWorldPosition(PlayedSorcerer.Body));
             if (NearestBoardPath != string.Empty)
             {
                 PlayedSorcerer.PrepareMatch(new MatchSetup(NearestBoardPath, string.Empty));
@@ -489,6 +492,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             TownTexture.Size = TownTexture.DefaultSize;
             ForestCanopy.RoofStart = ForestCanopy.DefaultRoofStart;
             ForestCanopy.RoofEnd = ForestCanopy.DefaultRoofEnd;
+            GrassDraw.MostLight = GrassDraw.DefaultMostLight;
             LifeSimRenderResources RenderResources = LifeSimRenderResources.Get(GraphicsDevice);
             RenderResources.Shadows.SkyBlock = CharacterShadow.DefaultSkyBlock;
             RenderResources.Shadows.CoversCity = false;

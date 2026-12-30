@@ -180,7 +180,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AddFixture(Church + "Church 15.glb", Plinth, new Vector3(0f, FloorTop, 3.96f), MathHelper.PiOver2, BoxKind.SmallCube, null);
             AddFixture(Church + "Statue.glb", Statue, new Vector3(0f, 2.49f, 3.96f), MathHelper.PiOver2, BoxKind.SmallCube, null);
             BoundingBox Chandelier = new BoundingBox(new Vector3(-0.86836f, -0.36453f, -0.87573f), new Vector3(0.87393f, 1.54319f, 0.87111f));
-            AddFixture(Pack + "Props/Chandelier.glb", Chandelier, new Vector3(0f, 3.52f, -0.3f), 0f, BoxKind.Passable, "Lamp");
+            AddFixture(Pack + "Props/Chandelier.glb", Chandelier, new Vector3(0f, 3.52f, -0.3f), 0f, BoxKind.Passable, FurnitureItem.LampName);
         }
 
         void AddFloor(float X, float Z, float Width, float Depth)

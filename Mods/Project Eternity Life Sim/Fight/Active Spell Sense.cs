@@ -20,9 +20,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly bool NeedsGroundMovement;
         // The names of the conditions, separated by |, one of which the creature needs to be sensed, as the fear a creature smells of. Empty for any creature.
         public readonly string NeededConditionNames;
+        // Only a creature that bleeds, or that lost half its Hit Points, is sensed, as by the smell of fresh blood.
+        public readonly bool NeedsBlood;
 
         public ActiveSpellSense(int RangeFeet, bool IsPrecise, string NeededTraitPaths, string NeededArmorGroups, string ExcludedTraitPaths, string ExcludedImmunities,
-            bool NeedsGroundMovement, string NeededConditionNames)
+            bool NeedsGroundMovement, string NeededConditionNames, bool NeedsBlood)
         {
             this.RangeFeet = RangeFeet;
             this.IsPrecise = IsPrecise;
@@ -32,6 +34,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.ExcludedImmunities = ExcludedImmunities;
             this.NeedsGroundMovement = NeedsGroundMovement;
             this.NeededConditionNames = NeededConditionNames;
+            this.NeedsBlood = NeedsBlood;
         }
 
         public bool Senses(PlayerCharacter Observer, PlayerCharacter Creature)
@@ -59,8 +62,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            if (NeedsBlood && !IsBloody(Creature))
+            {
+                return false;
+            }
+
             bool NeedsSomething = NeededTraitPaths.Length > 0 || NeededArmorGroups.Length > 0;
             return !NeedsSomething || CharacterActiveSpells.HasOneTrait(Creature, NeededTraitPaths) || WearsNeededArmor(Creature);
+        }
+
+        private static bool IsBloody(PlayerCharacter Creature)
+        {
+            if (Creature.CurrentHP * 2 <= Creature.MaxHP)
+            {
+                return true;
+            }
+
+            foreach (DamagePacket SufferedDamage in Creature.Combat.Persistent)
+            {
+                if (SufferedDamage.Type == "Bleed")
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private bool HasNeededCondition(PlayerCharacter Creature)

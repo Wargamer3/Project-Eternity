@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // The ground of a dungeon floor under the open sky, and of the land around it: an island. It rolls gently where people walk, and is level and beaten bare where they stay. Banks too
-    // steep to climb close it, and past them hills and mountains go on until the sea. Points are in the floor's units.
+    // steep to climb close it, and past them hills and mountains go on until the sea, which may come to one side of the floor itself. Points are in the floor's units.
     public sealed class OpenLand
     {
         const float Meter = PracticeMath.UnitsPerMeter;
@@ -37,8 +37,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float RangeEnd = 200f;
         const float SnowStart = 74f;
         const float SnowEnd = 96f;
+        // On a coast, the hills get as high as they are this far from the water, and the dunes rise from here to there.
+        const float CoastHills = 70f;
+        const float DuneStart = 9f;
+        const float DuneEnd = 46f;
+        const float DuneHeight = 0.3f;
+        // Near the water, nothing grows on the rock this far from its foot.
+        const float BareRockReach = 5f;
 
         readonly LandShape Shape;
+        // Null when the sea is far from the floor.
+        readonly CoastLine Coast;
         readonly CellDistances Edges;
         readonly CellDistances Trails;
         // Two corners of the land.
@@ -53,6 +62,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Shape = Shape;
             this.LandStart = LandStart;
             this.LandEnd = LandEnd;
+            if (Shape.HasCoast)
+            {
+                Coast = CoastLine.GetCoast(Floor);
+            }
+
             HashSet<DungeonCell> SetOpenCell = new HashSet<DungeonCell>();
             HashSet<DungeonCell> SetTrailCell = new HashSet<DungeonCell>();
             foreach (DungeonCell FloorCell in Floor.Cells)
@@ -76,7 +90,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Vector2 Middle = DungeonKit.GetCenter(Floor.Rooms[R].Center);
                 bool IsBeaten = Floor.RoomDetails[R].Purpose != DungeonPurpose.Entrance && Floor.RoomDetails[R].Purpose != DungeonPurpose.Shrine;
-                ListLevelGround.Add(new LevelGround(Floor.Rooms[R], GetNaturalRoll(Middle / Meter + Drift), IsBeaten));
+                if (Shipwreck.FindIn(Floor, R) == null)
+                {
+                    ListLevelGround.Add(new LevelGround(Floor.Rooms[R], GetNaturalGround(Middle.X, Middle.Y, Middle / Meter + Drift), IsBeaten));
+                }
             }
         }
 
@@ -86,27 +103,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Edges.Get(X, Y);
         }
 
+        // How far from the edge of the water a point is, in meters: under 0 in the sea. Only for a land with a coast.
+        public float GetInland(float X, float Y)
+        {
+            return Coast.GetInland(X, Y);
+        }
+
         public float GetHeight(float X, float Y)
         {
             Vector2 Place = new Vector2(X, Y) / Meter + Drift;
             float Edge = GetBankEdge(X, Y, Place);
-            float Height = GetNaturalRoll(Place);
+            float Height = GetNaturalGround(X, Y, Place);
             if (Edge < WalkedReach)
             {
-                Height = GetRoll(X, Y, Height);
+                Height = GetWalkedGround(X, Y, Height);
             }
 
-            Height += Fade(Edge, BankStart, BankEnd) * MathF.Max(LowestBank, Shape.BankHeight * (1f + GetWave(Place, 34f) * 0.4f + GetWave(Place, 11f) * 0.12f + GetWave(Place, 4.3f) * 0.08f));
-            Height += Fade(Edge, BankEnd, CrownEnd) * CrownHeight;
-            Height += Fade(Edge, 5f, 75f) * Shape.HillHeight * (0.9f + GetWave(Place, 95f) * 0.7f + GetWave(Place, 31f) * 0.22f);
-            float RangeShare = Fade(Edge, RangeStart, RangeEnd) * (0.22f + 0.78f * Fade(GetWave(Place, 410f), -0.4f, 0.4f));
+            float BankShare = Fade(Edge, BankStart, BankEnd) * GetBankShare(X, Y);
+            if (Coast != null)
+            {
+                // The rock of the sea stands on its own foot, however deep the water is.
+                Height = MathF.Max(Height, MathHelper.Lerp(Height, Ocean.Level / Meter, BankShare));
+            }
+
+            Height += BankShare * MathF.Max(LowestBank, Shape.BankHeight * (1f + GetWave(Place, 34f) * 0.4f + GetWave(Place, 11f) * 0.12f + GetWave(Place, 4.3f) * 0.08f));
+            float HillShare = GetHillShare(X, Y);
+            Height += Fade(Edge, BankEnd, CrownEnd) * GetBankShare(X, Y) * CrownHeight;
+            Height += Fade(Edge, 5f, 75f) * HillShare * Shape.HillHeight * (0.9f + GetWave(Place, 95f) * 0.7f + GetWave(Place, 31f) * 0.22f);
+            float RangeShare = Fade(Edge, RangeStart, RangeEnd) * HillShare * (0.22f + 0.78f * Fade(GetWave(Place, 410f), -0.4f, 0.4f));
             if (RangeShare > 0f)
             {
                 Height += RangeShare * Shape.RangeHeight * GetRidges(Place);
             }
 
             float Shore = Fade(GetSeaDistance(X, Y) + GetWave(Place, 260f) * 38f + GetWave(Place, 88f) * 14f + GetWave(Place, 31f) * 5f, ShoreStart, ShoreEnd);
-            return MathHelper.Lerp(SeaBed, Shape.Level + Height, Shore) * Meter;
+            return MathHelper.Lerp(SeaBed, Height, Shore) * Meter;
         }
 
         // Grass, bare earth, rock and snow, for a point this high on a slope this steep.
@@ -115,11 +146,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector2 Place = new Vector2(X, Y) / Meter + Drift;
             float Snow = Fade(Height / Meter + GetWave(Place, 26f) * 7f, SnowStart, SnowEnd) * (1f - Fade(Slope, 0.9f, 1.5f));
             float Edge = GetBankEdge(X, Y, Place) + GetWave(Place, 2.1f) * 0.2f;
-            float BankRock = Fade(Edge, BankStart - RockFringe, BankStart) * (1f - Fade(Edge, BankEnd, BankEnd + RockFringe));
+            float RockEnd = BankEnd;
+            if (Coast != null)
+            {
+                RockEnd += BareRockReach * (1f - Fade(Coast.GetInland(X, Y), 0f, CoastHills));
+            }
+
+            float BankRock = Fade(Edge, BankStart - RockFringe, BankStart) * (1f - Fade(Edge, RockEnd, RockEnd + RockFringe));
             float Rock = MathF.Max(BankRock, Fade(Slope + GetWave(Place, 7f) * 0.08f, 0.62f, 1.05f)) * (1f - Snow);
-            float Beach = 1f - Fade(Height, Ocean.Level + 6f, Ocean.Level + 44f);
             float Cover = MathF.Max(0f, 1f - Snow - Rock);
-            float Earth = Cover * MathF.Max(GetBareShare(X, Y), Beach);
+            float Earth = Cover * MathF.Max(GetBareShare(X, Y), GetSandShare(Height, Place));
             return new Vector4(Cover - Earth, Earth, Rock, Snow);
         }
 
@@ -133,7 +169,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Bare = MathF.Max(Bare, GetBeaten(X, Y, Place));
             }
 
+            if (Coast != null)
+            {
+                Bare = MathF.Max(Bare, GetSandShare(GetHeight(X, Y), Place));
+            }
+
             return Bare;
+        }
+
+        // From 0 where the land is too high for sand to 1 near the sea. On a coast, grass takes hold here and there on the dunes.
+        float GetSandShare(float Height, Vector2 Place)
+        {
+            float OverSea = (Height - Ocean.Level) / Meter;
+            if (Coast != null)
+            {
+                OverSea += GetWave(Place, 9f) * 0.34f + GetWave(Place, 3.1f) * 0.22f;
+            }
+
+            return 1f - Fade(OverSea, Shape.SandStart, Shape.SandEnd);
+        }
+
+        // How much of the rock of the banks stands there: all of it but for a coast, where the sea ends it.
+        float GetBankShare(float X, float Y)
+        {
+            if (Coast == null)
+            {
+                return 1f;
+            }
+
+            return Coast.GetBankShare(X, Y);
+        }
+
+        float GetHillShare(float X, float Y)
+        {
+            if (Coast == null)
+            {
+                return 1f;
+            }
+
+            return Fade(Coast.GetInland(X, Y), 0f, CoastHills);
         }
 
         // The same as GetEdge, for banks that are not as straight as the floor's cells.
@@ -142,21 +216,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return MathF.Max(0f, Edges.Get(X, Y) + GetWave(Place, 6.5f) * 0.3f);
         }
 
-        float GetNaturalRoll(Vector2 Place)
+        // How high the land lies without its banks, its hills and the places people come to, in meters.
+        float GetNaturalGround(float X, float Y, Vector2 Place)
         {
-            return (GetWave(Place, 63f) * 0.8f + GetWave(Place, 19f) * 0.2f) * Shape.RollHeight;
+            float Roll = (GetWave(Place, 63f) * 0.8f + GetWave(Place, 19f) * 0.2f) * Shape.RollHeight;
+            if (Coast == null)
+            {
+                return Shape.Level + Roll;
+            }
+
+            float Inland = Coast.GetInland(X, Y);
+            float DuneShare = Fade(Inland, DuneStart, DuneEnd);
+            return CoastLine.GetGround(Inland, Shape.Level, SeaBed) + (Roll + GetWave(Place, 12f) * DuneHeight) * DuneShare;
         }
 
         // Natural is how high the land would be there without the places people come to.
-        float GetRoll(float X, float Y, float Natural)
+        float GetWalkedGround(float X, float Y, float Natural)
         {
-            float Roll = Natural;
+            float Walked = Natural;
             foreach (LevelGround PlaceGround in ListLevelGround)
             {
-                Roll = MathHelper.Lerp(PlaceGround.Level, Roll, PlaceGround.GetLandShare(X, Y));
+                Walked = MathHelper.Lerp(PlaceGround.Level, Walked, PlaceGround.GetLandShare(X, Y));
             }
 
-            return Roll;
+            return Walked;
         }
 
         // How bare the ground is on the trails and in the places people stay at, where grass still grows here and there.

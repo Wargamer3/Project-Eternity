@@ -110,34 +110,78 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            if (People != null)
+            foreach (PlayerCharacter NearbyCharacter in GetPeopleNear(People, Area, Cursor, Floor))
             {
-                for (int P = 0; P < People.Count; P++)
+                if (NearbyCharacter == InteractingCharacter)
                 {
-                    PlayerCharacter NearbyCharacter = People[P];
-                    if (!Near(NearbyCharacter, Cursor, Floor) || NearbyCharacter == InteractingCharacter)
-                    {
-                        continue;
-                    }
-
-                    InteractTarget Found = new InteractTarget();
-                    if (string.IsNullOrEmpty(NearbyCharacter.Name))
-                    {
-                        Found.Label = "Someone";
-                    }
-                    else
-                    {
-                        Found.Label = NearbyCharacter.Name;
-                    }
-
-                    Found.Person = NearbyCharacter;
-                    Found.InteractingCharacter = InteractingCharacter;
-                    Found.Session = Session;
-                    AddTargetWithCapabilities(Found, ListFound);
+                    continue;
                 }
+
+                InteractTarget Found = new InteractTarget();
+                Found.Label = GetPersonLabel(NearbyCharacter, InteractingCharacter);
+                Found.Person = NearbyCharacter;
+                Found.InteractingCharacter = InteractingCharacter;
+                Found.Session = Session;
+                AddTargetWithCapabilities(Found, ListFound);
             }
 
             return ListFound;
+        }
+
+        // People: those of the area. The ones of the chunks around it are added.
+        private static List<PlayerCharacter> GetPeopleNear(IList<PlayerCharacter> People, MapInfo Area, Vector3 Cursor, int Floor)
+        {
+            List<PlayerCharacter> ListPersonNear = new List<PlayerCharacter>();
+            if (People != null)
+            {
+                foreach (PlayerCharacter Person in People)
+                {
+                    if (Near(Person, Cursor, Floor))
+                    {
+                        ListPersonNear.Add(Person);
+                    }
+                }
+            }
+
+            if (Area == null || Area.Kind != GroundKind.Heightmap || ChunkCross.Maps == null)
+            {
+                return ListPersonNear;
+            }
+
+            foreach (MapInfo OtherChunk in ChunkCross.Maps)
+            {
+                if (OtherChunk == Area || OtherChunk.People == null || OtherChunk.People.Count == 0)
+                {
+                    continue;
+                }
+
+                Vector3 CursorThere = ChunkOrigin.Rebase(Cursor, Area, OtherChunk);
+                foreach (PlayerCharacter Person in OtherChunk.People)
+                {
+                    if (Near(Person, CursorThere, Floor))
+                    {
+                        ListPersonNear.Add(Person);
+                    }
+                }
+            }
+
+            return ListPersonNear;
+        }
+
+        // The name, and how a resident of a town feels about the character who comes to them.
+        private static string GetPersonLabel(PlayerCharacter Person, PlayerCharacter InteractingCharacter)
+        {
+            if (string.IsNullOrEmpty(Person.Name))
+            {
+                return "Someone";
+            }
+
+            if (string.IsNullOrEmpty(Person.TownPersonId) || AttitudeRules.IsOfHousehold(Person))
+            {
+                return Person.Name;
+            }
+
+            return Person.Name + ", " + AttitudeRules.GetName(AttitudeRules.GetAttitude(Person, InteractingCharacter));
         }
 
         internal static bool PickUpGroundWeapon(PlayerCharacter Character, DroppedWeapon Drop)

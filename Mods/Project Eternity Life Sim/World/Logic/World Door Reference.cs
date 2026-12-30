@@ -110,7 +110,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Logic.KeepDoorForTest(Map, OtherLeaf);
                 SetLeaf(OtherLeaf, Open);
             }
-            BuildingZones.Refresh(Map);
             LifeKnowledge.ShareFurnitureState(null, Map, Leaf);
             Logic.QueueDoorChange(Logic.EventCharacter, Map, Leaf, OtherLeaf, Open);
             return true;

@@ -42,19 +42,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        internal static CatalogPlacement Read(BinaryReader Reader, int Version)
+        internal static CatalogPlacement Read(BinaryReader Reader)
         {
             CatalogPlacement Placement = new CatalogPlacement { Id = new Guid(Reader.ReadBytes(16)), Source = Reader.ReadString(), HouseId = Reader.ReadInt32(),
                 ChunkX = Reader.ReadInt32(), ChunkZ = Reader.ReadInt32(), Floor = Reader.ReadInt32(), Origin = PlaytestStop.ReadPoint(Reader), Angle = Reader.ReadSingle(), Baseline = new BuildResult() };
             Placement.Baseline.AddBuilding.AddRange(ChunkFile.ReadBuildings(Reader));
             Placement.Baseline.AddFurniture.AddRange(ChunkFile.ReadFurniture(Reader));
-            if (Version >= 17)
+            int OverrideCount = Reader.ReadInt32();
+            for (int O = 0; O < OverrideCount; O++)
             {
-                int OverrideCount = Reader.ReadInt32();
-                for (int O = 0; O < OverrideCount; O++)
-                {
-                    Placement.ListOverriddenMember.Add(new Guid(Reader.ReadBytes(16)));
-                }
+                Placement.ListOverriddenMember.Add(new Guid(Reader.ReadBytes(16)));
             }
             return Placement;
         }
@@ -146,9 +143,149 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         internal const string Cottage = "Furnished cottage";
         internal const string Tavern = "Hearthvale roadside inn";
+        internal const string TimberHouse = "Timber house";
+        internal const string TimberCottage = "Timber cottage";
+        internal const string TimberLongHouse = "Timber long house";
+        internal const string TimberInn = "Timber inn";
+        internal const string TimberBakery = "Timber bakery";
+        internal const string TimberApothecary = "Timber apothecary";
+        internal const string SlateHouse = "Slate house";
+        internal const string SlateCottage = "Slate cottage";
+        internal const string SlateLongHouse = "Slate long house";
+        internal const string SlateSmithy = "Slate smithy";
+        internal const string SlateSawmill = "Slate sawmill";
+        internal const string SlatePotter = "Slate potter";
+        internal const string SlateBellTower = "Slate bell tower";
+        internal const string SlateVillageHall = "Slate village hall";
+        internal const string WornHouse = "Worn house";
+        internal const string WornCottage = "Worn cottage";
+        internal const string WornLongHouse = "Worn long house";
+        internal const string WornMill = "Worn mill";
+        internal const string WornStable = "Worn stable";
+        internal const string WornMarket = "Worn covered market";
         internal const string Prefix = "Group / ";
         // Separates a variant's name from the source it varies, as in "Group / Hearthvale roadside inn ~ Winter".
         internal const string VariantSeparator = " ~ ";
+
+        // The houses a layout of the game builds, unlike the groups saved from the editor.
+        internal static readonly string[] ArrayHouse = new string[]
+        {
+            Cottage, Tavern, TimberHouse, TimberCottage, TimberLongHouse, TimberInn, TimberBakery, TimberApothecary,
+            SlateHouse, SlateCottage, SlateLongHouse, SlateSmithy, SlateSawmill, SlatePotter, SlateBellTower, SlateVillageHall,
+            WornHouse, WornCottage, WornLongHouse, WornMill, WornStable, WornMarket,
+        };
+
+        internal static bool IsHouse(string Source)
+        {
+            return Array.IndexOf(ArrayHouse, Source) >= 0;
+        }
+
+        // Adds the pieces of the house to the group. Returns false when one of its models is missing.
+        internal static bool AddHouse(string Source, BuildResult Group)
+        {
+            switch (Source)
+            {
+                case Cottage:
+                    CottageLayout CottageHouse = new CottageLayout(true);
+                    Group.Valid = CottageHouse.Build();
+                    Group.AddBuilding.AddRange(CottageHouse.Buildings);
+                    Group.AddFurniture.AddRange(CottageHouse.Furniture);
+                    break;
+
+                case Tavern:
+                    AddVillageHouse(new TavernLayout(), Group);
+                    break;
+
+                case TimberHouse:
+                    AddVillageHouse(new GableHouseLayout(VillageHouses.TimberStyle), Group);
+                    break;
+
+                case TimberCottage:
+                    AddVillageHouse(new SmallHouseLayout(VillageHouses.TimberStyle), Group);
+                    break;
+
+                case TimberLongHouse:
+                    AddVillageHouse(new LongHouseLayout(VillageHouses.TimberStyle), Group);
+                    break;
+
+                case TimberInn:
+                    AddVillageHouse(new TimberInnLayout(), Group);
+                    break;
+
+                case TimberBakery:
+                    AddVillageHouse(new TimberBakeryLayout(), Group);
+                    break;
+
+                case TimberApothecary:
+                    AddVillageHouse(new TimberApothecaryLayout(), Group);
+                    break;
+
+                case SlateHouse:
+                    AddVillageHouse(new GableHouseLayout(VillageHouses.SlateStyle), Group);
+                    break;
+
+                case SlateCottage:
+                    AddVillageHouse(new SmallHouseLayout(VillageHouses.SlateStyle), Group);
+                    break;
+
+                case SlateLongHouse:
+                    AddVillageHouse(new LongHouseLayout(VillageHouses.SlateStyle), Group);
+                    break;
+
+                case SlateSmithy:
+                    AddVillageHouse(new SlateSmithyLayout(), Group);
+                    break;
+
+                case SlateSawmill:
+                    AddVillageHouse(new SlateSawmillLayout(), Group);
+                    break;
+
+                case SlatePotter:
+                    AddVillageHouse(new SlatePotterLayout(), Group);
+                    break;
+
+                case SlateBellTower:
+                    AddVillageHouse(new SlateBellTowerLayout(), Group);
+                    break;
+
+                case SlateVillageHall:
+                    AddVillageHouse(new SlateVillageHallLayout(), Group);
+                    break;
+
+                case WornHouse:
+                    AddVillageHouse(new GableHouseLayout(VillageHouses.WornStyle), Group);
+                    break;
+
+                case WornCottage:
+                    AddVillageHouse(new SmallHouseLayout(VillageHouses.WornStyle), Group);
+                    break;
+
+                case WornLongHouse:
+                    AddVillageHouse(new LongHouseLayout(VillageHouses.WornStyle), Group);
+                    break;
+
+                case WornMill:
+                    AddVillageHouse(new WornMillLayout(), Group);
+                    break;
+
+                case WornStable:
+                    AddVillageHouse(new WornStableLayout(), Group);
+                    break;
+
+                case WornMarket:
+                    AddVillageHouse(new WornCoveredMarketLayout(), Group);
+                    break;
+            }
+
+            return Group.Valid;
+        }
+
+        static void AddVillageHouse(VillageHouseLayout House, BuildResult Group)
+        {
+            Group.Valid = House.Complete;
+            Group.AddBuilding.AddRange(House.Buildings);
+            Group.AddFurniture.AddRange(House.Furniture);
+        }
 
         internal static string SourcePath(string Source)
         {
@@ -198,25 +335,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal static BuildResult Load(string Source)
         {
             BuildResult Group = new BuildResult();
-            if (Source == Cottage)
+            if (IsHouse(Source))
             {
-                CottageLayout House = new CottageLayout(true);
-                if (!House.Build())
+                if (!AddHouse(Source, Group))
                 {
-                    throw new InvalidDataException("The furnished cottage could not load its pieces.");
+                    throw new InvalidDataException("The house could not load its pieces.");
                 }
-                Group.AddBuilding.AddRange(House.Buildings);
-                Group.AddFurniture.AddRange(House.Furniture);
-            }
-            else if (Source == Tavern)
-            {
-                TavernLayout House = new TavernLayout();
-                if (!House.Build())
-                {
-                    throw new InvalidDataException("The roadside inn could not load its pieces.");
-                }
-                Group.AddBuilding.AddRange(House.Buildings);
-                Group.AddFurniture.AddRange(House.Furniture);
             }
             else
             {
@@ -241,7 +365,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Role = "furniture/";
                 }
                 Role += Label(Piece);
-                if (Source == Cottage || Source == Tavern)
+                if (IsHouse(Source))
                 {
                     // Generated layouts have no authored IDs. Inserting a repeated wall should not renumber the others.
                     Role += FormattableString.Invariant($"/{Piece.Position.X:R}/{Piece.Position.Y:R}/{Piece.Position.Z:R}/{Piece.Angle:R}/{Piece.Floor}");

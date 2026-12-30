@@ -168,6 +168,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return FormSpell.Form.Size;
         }
 
+        public CharacterAncestry.CharacterSizes GetSizeOr(CharacterAncestry.CharacterSizes OwnSize)
+        {
+            if (HasSize())
+            {
+                return GetSize();
+            }
+
+            return OwnSize;
+        }
+
         // The modifier of the skill: the form's, unless the creature's own is higher.
         public int GetSkillModifier(string SkillProficiency, int OwnModifier)
         {

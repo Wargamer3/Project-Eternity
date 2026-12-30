@@ -2,6 +2,7 @@
 using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Graphics.PackedVector;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.GameScreens.BattleMapScreen;
 
@@ -17,7 +18,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Whether the sun of the hour is up, wherever a scene puts its own.
         public static bool IsSunUp;
 
+        // The cells along each side of CloudCells, as in Cloud Layer.fxh.
+        const int CloudCellCount = 512;
+
         static Effect Effect;
+        // The random values the clouds are made of, which every shader that shows them or their shadows reads.
+        static Texture2D CloudCells;
         static VertexPosition[] Vertices;
         static short[] Indices;
         static DepthStencilState Depth;
@@ -29,12 +35,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float CenterWeight = .4f;
         const float EdgeWeight = .15f;
         const float IndoorFog = .2f;
+        // What a clear day sheds on a surface that faces the high sun, and on one that sees the whole sky from the shade.
+        const float DaySunStrength = 2.4f;
+        const float DaySkyStrength = 0.4f;
+        // What the screen shows of a white surface under the sky of the night.
+        const float NightSkyShown = 0.3f;
+        // The part of the sky's light that comes from the side away from the sun.
+        const float FillShare = 0.23f;
+        // The clothes and the hair of people are painted much lighter than the world: the whole sun would whiten them.
+        const float SunShareOnPeople = 0.6f;
+        // How much of the sky's color the light it sheds takes, by day and at night, and in the pale light that sets how strong it is.
+        const float DayHueShare = 1.1f;
+        const float NightHueShare = 0.85f;
+        const float PaleHueShare = 0.55f;
         static readonly SkyAir Air;
+        static readonly GroundGlow Glow;
 
         public static Vector3 ZenithColor;
         public static Vector3 SunTint;
         public static Vector3 KeyDirection;
+        // KeyColor, SkyAmbient and FillColor are amounts of light, as ScreenLight counts them: 1 shows a white surface white.
         public static Vector3 KeyColor;
+        // The color of the key as the screen shows it, for the glints that are added to the picture.
+        public static Vector3 KeyTint;
         public static Vector3 SkyAmbient;
         // How much daylight there is, from 0 at night to 1 once the sun is up: rain and snow catch less light at night.
         public static float Daylight = 1f;
@@ -46,6 +69,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static Vector3 NightKeyDirection = new Vector3(0.2f, 1f, 0.15f);
         // The moon's light where water mirrors it: none by day, under clouds or with a new moon.
         public static Vector3 MoonShine;
+        // The light that comes from the ground, for each unit of the one that comes from the sky, in each color. 1 where both are the same.
+        public static Vector3 GroundShare;
         public static Vector3 FillDirection;
         public static Vector3 FillColor;
         static float CloudCover = 0.22f;
@@ -83,11 +108,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ZenithColor = new Vector3(0.34f, 0.50f, 0.72f);
             SunTint = new Vector3(1f, 0.92f, 0.78f);
             KeyDirection = new Vector3(0.35f, 0.86f, 0.25f);
-            KeyColor = new Vector3(0.62f, 0.58f, 0.50f);
-            SkyAmbient = new Vector3(0.32f, 0.34f, 0.38f);
+            KeyTint = new Vector3(0.62f, 0.58f, 0.50f);
+            KeyColor = ScreenLight.FromScreen(KeyTint);
+            SkyAmbient = ScreenLight.FromScreen(new Vector3(0.42f, 0.45f, 0.50f));
             FillDirection = new Vector3(-0.2f, 0.92f, -0.15f);
-            FillColor = new Vector3(0.14f, 0.15f, 0.17f);
+            FillColor = SkyAmbient * FillShare;
+            GroundShare = Vector3.One;
             Air = new SkyAir();
+            Glow = new GroundGlow();
         }
 
 
@@ -119,8 +147,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SunTint = Vector3.Zero;
             MoonShine = Vector3.Zero;
             KeyColor = Vector3.Zero;
+            KeyTint = Vector3.Zero;
             FillColor = Vector3.Zero;
-            SkyAmbient = new Vector3(0.055f, 0.048f, 0.04f);
+            SkyAmbient = ScreenLight.FromScreen(new Vector3(0.055f, 0.048f, 0.04f));
+            GroundShare = Vector3.One;
         }
 
         public static void Draw(GraphicsDevice Device, Camera3D Camera, WorldClock Clock, NavMapGameManager World)
@@ -190,6 +220,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["SunColor"].SetValue(SunTint);
             Effect.Parameters["MoonDir"].SetValue(MoonDirection);
             Effect.Parameters["MoonFullness"].SetValue(MoonFullness);
+            Effect.Parameters["CloudCells"].SetValue(CloudCells);
             Effect.Parameters["Cloud"].SetValue(CloudCover);
             Effect.Parameters["CloudDrift"].SetValue(CloudDrift);
             Effect.Parameters["CloudBase"].SetValue(CloudBase);
@@ -277,6 +308,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CloudCover = Cover;
             CloudBase = Air.Height * UnitsPerMetre;
             RememberLight(Cover, Storm);
+            GroundShare = Glow.GetSkyShare(new Vector2(EyeX, EyeY), SkyAmbient + FillColor, KeyColor, KeyDirection, Day);
             float Bolt = WeatherDraw.Light;
             if (Bolt > 1.001f)
             {
@@ -334,17 +366,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 HueSource = Vector3.One;
             }
 
-            Vector3 Hue = Vector3.Lerp(Vector3.One, Vector3.Normalize(HueSource), 0.55f);
+            Vector3 NightHue = GetSkyHue(HueSource, NightHueShare);
+            Vector3 DayHue = GetSkyHue(HueSource, DayHueShare);
             // A cloud layer thick enough to hide the sun spreads its light over the sky, which grows brighter as the sun fades.
             float Spread = (1f + GetOvercast(Cover) * 0.5f) * (1f - Storm * 0.4f);
             float Bolt = WeatherDraw.Light;
-            // The sun is three to four times the sky on open ground, so the ground in shadow reads as shade and not as a dimmer sun.
-            SkyAmbient = Hue * (MathHelper.Lerp(0.24f, 0.40f, Lift) * Spread) * Bolt;
+            float BoltLight = ScreenLight.FromScreen(Bolt);
+            Vector3 NightSky = ScreenLight.FromScreen(NightHue * NightSkyShown);
+            Vector3 DaySky = ScreenLight.FromScreen(DayHue) * DaySkyStrength;
+            Vector3 SkyLight = Vector3.Lerp(NightSky, DaySky, Lift) * (ScreenLight.FromScreen(Spread) * BoltLight);
+            FillColor = SkyLight * FillShare;
+            SkyAmbient = SkyLight - FillColor;
             // At night the key is the moon's cold light, strong under a high full moon and faint starlight without one.
             float Clear = (1f - GetOvercast(Cover) * 0.9f) * (1f - Storm * 0.35f);
             float MoonLit = MoonUp * MoonFullness;
             Vector3 NightColor = new Vector3(0.78f, 0.86f, 1f) * (MathHelper.Lerp(0.12f, 0.42f, MoonLit) * Clear);
-            KeyColor = Vector3.Lerp(NightColor, SunTint, Lift) * Bolt;
+            KeyTint = Vector3.Lerp(NightColor, SunTint, Lift) * Bolt;
+            Vector3 NightKey = ScreenLight.GetLightOver(NightHue * NightSkyShown, NightColor);
+            KeyColor = Vector3.Lerp(NightKey, ScreenLight.FromScreen(SunTint) * DaySunStrength, Lift) * BoltLight;
             float Night = MathHelper.Clamp(-SunDirection.Y * 4f, 0f, 1f);
             MoonShine = new Vector3(0.85f, 0.9f, 1f) * (MoonLit * Night * (1f - GetOvercast(Cover) * 0.95f) * (1f - Storm * 0.5f));
             Vector3 Flat = new Vector3(SunDirection.X, 0f, SunDirection.Z);
@@ -368,7 +407,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             FillDirection = Fill;
-            FillColor = Hue * (MathHelper.Lerp(0.06f, 0.12f, Lift) * (1f - Cover * 0.2f) * (1f - Storm * 0.35f)) * Bolt;
+        }
+
+        // The color of the sky's light, as the screen shows it, with Share of the sky's own. It is as strong whatever its color.
+        static Vector3 GetSkyHue(Vector3 HueSource, float Share)
+        {
+            Vector3 SkyColor = Vector3.Normalize(HueSource);
+            Vector3 PaleHue = Vector3.Lerp(Vector3.One, SkyColor, PaleHueShare);
+            Vector3 Hue = Vector3.Lerp(Vector3.One, SkyColor, Share);
+            float PaleStrength = ScreenLight.GetStrength(ScreenLight.FromScreen(PaleHue));
+            return Hue * ScreenLight.ToScreen(PaleStrength / ScreenLight.GetStrength(ScreenLight.FromScreen(Hue)));
         }
 
         // How much of the sun a cloud cover hides: none under scattered clouds, whose shadows pass over the ground, and nearly all of it
@@ -401,9 +449,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             return new ModelLight
             {
-                Ambient = SkyAmbient,
+                Ambient = SkyAmbient + FillColor,
                 Direction = new Vector4(Toward, 1f),
-                Color = KeyColor * 1.41421356f,
+                Color = KeyColor * (1.41421356f * SunShareOnPeople),
             };
         }
 
@@ -526,6 +574,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Effect = new Effect(Device, File.ReadAllBytes(PathName));
+                CloudCells = CreateCloudCells(Device);
                 BuildSphere();
                 Depth = new DepthStencilState();
                 Depth.DepthBufferEnable = true;
@@ -536,6 +585,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Failed = true;
             }
+        }
+
+        public static Texture2D GetCloudCells(GraphicsDevice Device)
+        {
+            Ensure(Device);
+            return CloudCells;
+        }
+
+        // Each texel holds the random values at the four corners of one cell of the noise: the cells from 0 up to half the table, then the ones below 0.
+        // The processor makes them, as the first shader that asks for the table does so in the middle of a picture.
+        static Texture2D CreateCloudCells(GraphicsDevice Device)
+        {
+            Rgba64[] ArrayCell = new Rgba64[CloudCellCount * CloudCellCount];
+            for (int C = 0; C < ArrayCell.Length; C++)
+            {
+                int CellX = C % CloudCellCount;
+                int CellY = C / CloudCellCount;
+                if (CellX >= CloudCellCount / 2)
+                {
+                    CellX -= CloudCellCount;
+                }
+
+                if (CellY >= CloudCellCount / 2)
+                {
+                    CellY -= CloudCellCount;
+                }
+
+                ArrayCell[C] = new Rgba64(GetCloudHash(CellX, CellY), GetCloudHash(CellX + 1, CellY), GetCloudHash(CellX, CellY + 1), GetCloudHash(CellX + 1, CellY + 1));
+            }
+
+            Texture2D Cells = new Texture2D(Device, CloudCellCount, CloudCellCount, false, SurfaceFormat.Rgba64);
+            Cells.SetData(ArrayCell);
+            return Cells;
+        }
+
+        // A random value from 0 to 1 that is always the same for a cell.
+        static float GetCloudHash(int CellX, int CellY)
+        {
+            // In turns, as the graphics card takes a sine: the clouds keep the shapes it gave them.
+            float Turns = (CellX * 127.1f + CellY * 311.7f) * .15915494f;
+            float Scattered = MathF.Sin((Turns - MathF.Floor(Turns)) * MathHelper.TwoPi) * 43758.5453f;
+            return Scattered - MathF.Floor(Scattered);
         }
 
         static void BuildSphere()

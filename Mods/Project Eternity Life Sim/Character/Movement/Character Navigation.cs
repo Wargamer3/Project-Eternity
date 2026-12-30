@@ -124,8 +124,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private List<PathSegment> FindLocalPath(MapInfo Chunk, Vector3 Goal, RouteStyle Style, bool PreferLinks, List<NavCut> ListCuts, List<NavOffMeshLink> ListLinks, List<NavTriangle> ListSurfaces)
         {
-            return LocalPathQuery.Find(Chunk, Character.Position, Goal, Character.Movement.Body, Style, PreferLinks, ListCuts, ListLinks, null, null, null, null,
-                RoadTravel.Preference(Character), null, ListSurfaces);
+            return LocalPathQuery.Find(Chunk, Character.Position, Goal, Character.Movement.Body, Style, PreferLinks, ListCuts, ListLinks, null, RoadTravel.Preference(Character),
+                null, ListSurfaces);
         }
 
         // The way of a combatant around the walls of a dungeon, which goes further aside than the local search looks. The search finds its first stretch, as long as a move,

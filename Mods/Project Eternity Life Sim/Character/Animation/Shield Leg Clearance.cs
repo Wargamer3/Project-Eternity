@@ -41,7 +41,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void PoseArm(PlayerCharacter Owner, float Seconds, float Weight)
         {
-            GltfModel Body = Owner.Animation.BodyModel;
+            LifeSimModel Body = Owner.Animation.BodyModel;
             IReadOnlyList<NodeInstance> ListNodes = Body.Armature.LogicalNodes;
             if (Rig != Body.Armature)
             {
@@ -74,7 +74,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TurnJoint(ListNodes[ForearmNode].Name, Forearm, Turn, Elbow);
             foreach (NodeInstance ArmChild in ListArmChildren)
             {
-                Rig.SetLocalMatrix(ArmChild.Name, ArmChild.LocalMatrix);
+                ArmChild.LocalMatrix = ArmChild.LocalMatrix;
             }
         }
 

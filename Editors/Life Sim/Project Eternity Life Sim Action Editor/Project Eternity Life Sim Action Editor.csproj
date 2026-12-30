@@ -71,6 +71,15 @@
     <Compile Include="Arena Deployable Editor.Designer.cs" DependentUpon="Arena Deployable Editor.cs" />
     <Compile Include="Arena Weapon Editor.cs" />
     <Compile Include="Arena Weapon Editor.Designer.cs" DependentUpon="Arena Weapon Editor.cs" />
+    <Compile Include="Gesture Editor.cs" />
+    <Compile Include="Gesture Editor.Designer.cs" DependentUpon="Gesture Editor.cs" />
+    <Compile Include="Gesture Preview.cs" SubType="Component" />
+    <Compile Include="Gesture Timeline.cs" SubType="Component" />
+    <Compile Include="Weapon Technique Editor.cs" />
+    <Compile Include="Weapon Technique Editor.Designer.cs" DependentUpon="Weapon Technique Editor.cs" />
+    <Compile Include="Scheduled Blow.cs" />
+    <Compile Include="Chain Schedule.cs" />
+    <Compile Include="Chain Timeline.cs" SubType="Component" />
     <Compile Include="Weapon Editor.cs" />
     <Compile Include="Weapon Editor.Designer.cs" DependentUpon="Weapon Editor.cs" />
     <Compile Include="Level Gain Table.cs" SubType="UserControl" />

@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // Life Sim's own options: the window, then its picture settings in groups, with what the selected one does written under them.
     public sealed class LifeSimOptionMenu : GameScreen
     {
-        enum Settings { Fullscreen, Msaa, Shadows, SoftShade, LightShafts, TreeShadows, Grass, TreeDetail, TreeLodDistance, TreeTriangles, Lamps, LampLight, ViewDistance, FastTime, VoxelGi,
+        public enum Settings { Fullscreen, Msaa, Shadows, SoftShade, LightShafts, TreeShadows, Grass, TreeDetail, TreeLodDistance, TreeTriangles, Lamps, LampLight, ViewDistance, FastTime, VoxelGi,
             EffectVolume, FootstepVolume, AmbienceVolume }
 
         const int SettingCount = 18;
@@ -155,6 +155,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     SoundOptions.CycleAmbience(Direction);
                     break;
             }
+
+            SavedOptions.Keep(Setting);
         }
 
         public override void Draw(CustomSpriteBatch g)

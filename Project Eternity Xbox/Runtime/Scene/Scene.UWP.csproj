@@ -81,6 +81,7 @@
     <Compile Include="$(RuntimeSource)Scene Expression Part.cs"><Link>Shared\Scene Expression Part.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Face Pose.cs"><Link>Shared\Scene Face Pose.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Face.cs"><Link>Shared\Scene Face.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Face Look.cs"><Link>Shared\Scene Face Look.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Film Filter.cs"><Link>Shared\Scene Film Filter.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Film Look.cs"><Link>Shared\Scene Film Look.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Film.cs"><Link>Shared\Scene Film.cs</Link></Compile>

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Graphics.PackedVector;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -21,6 +20,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const int MaxLamps = 16;
         // The lamps a bake lights with: the structure's own, and the ones of the rooms around it.
         public const int MaxLightingLamps = 48;
+        // The part of the sky's light that the ground around a house sends back in a traced bake.
+        public const float GroundShare = 0.3f;
+        // A fast bake sees no light come back from the walls. It gives this share of what a lamp sends straight, which has its own shadows.
+        const float ReturnedShare = 0.25f;
+        // A fast bake does not see the color of the walls either. It takes the one of plaster and wood, about what a traced bake finds in most houses.
+        static readonly Vector3 UsualWallTint = new Vector3(1.25f, 0.94f, 0.68f);
         const int SkyRayCount = 32;
         const int SkyColumns = 8;
         const int LampColumns = 12;
@@ -63,6 +68,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         int LightmapPaths;
         bool VolumeTraced;
         Vector4[] ArrayResultSun;
+        float[] ArrayResultSkyReturned;
+        Vector3 WallTint;
         int BakingRevision;
         List<BakedLamp> ListBakedLamp;
         Vector3 Origin;
@@ -178,14 +185,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FitVolume(House);
             List<Structure> ListOtherRoom = WorldStream.DungeonPlaces.GetOtherRooms(House);
             Scene = new StructureTraceScene(Device);
-            Scene.AddStructure(House, Vector3.Zero);
+            Scene.AddStructure(House, Vector3.Zero, true);
             float SkyShare = 1f;
-            float GroundShare = 0.3f;
+            float SentBackShare = GroundShare;
             SkyCount = SkyRayCount;
+            // The game draws the light that comes straight from the lamps of a house, with their shadows: the volume only holds what comes back from the walls.
+            bool HoldsStraightLight = ListOtherRoom.Count > 0;
             if (ListOtherRoom.Count > 0)
             {
                 SkyShare = 0f;
-                GroundShare = 0f;
+                SentBackShare = 0f;
                 SkyCount = 0;
             }
 
@@ -195,8 +204,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Quality)
             {
                 // Cells finer than a voxel keep thin walls solid for the rays.
-                Tracer.Start(Scene, Origin, Step, SizeX, SizeY, SizeZ, Step / Settings.CellsPerVoxel, ArrayLamp, ArrayLampColor, LampCount, SkyShare, GroundShare, Settings);
+                Tracer.Start(Scene, Origin, Step, SizeX, SizeY, SizeZ, Step / Settings.CellsPerVoxel, ArrayLamp, ArrayLampColor, LampCount, SkyShare, SentBackShare, HoldsStraightLight, Settings);
                 return;
+            }
+
+            if (!HoldsStraightLight)
+            {
+                for (int L = 0; L < LampCount; L++)
+                {
+                    ArrayLampColor[L] *= ReturnedShare;
+                }
             }
 
             RenderTargetBinding[] ArrayPrevious = Device.GetRenderTargets();
@@ -224,9 +241,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     if (ArrayResultSun == null)
                     {
                         ArrayResultSun = new Vector4[ArrayResultLight.Length];
+                        ArrayResultSkyReturned = new float[ArrayResultLight.Length];
                     }
 
-                    Tracer.Read(ArrayResultLight, ArrayResultAim, ArrayResultSun);
+                    WallTint = Tracer.GetWallTint();
+                    Tracer.Read(ArrayResultLight, ArrayResultAim, ArrayResultSun, ArrayResultSkyReturned);
                     VolumeTraced = true;
                     VolumeSeconds = BakeTime.Elapsed.TotalSeconds;
                     LightmapSeconds = 0d;
@@ -377,7 +396,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (Structure OtherRoom in ListOtherRoom)
             {
                 Vector3 Shift = new Vector3(Convert.ToSingle(OtherRoom.OriginX - House.OriginX), 0f, Convert.ToSingle(OtherRoom.OriginY - House.OriginY));
-                Scene.AddStructure(OtherRoom, Shift);
+                Scene.AddStructure(OtherRoom, Shift, true);
                 foreach (BakedLamp OtherLamp in BakedLamps(OtherRoom))
                 {
                     BoundingSphere Glow = new BoundingSphere(new Vector3(OtherLamp.Bulb.X, OtherLamp.Bulb.Y, OtherLamp.Bulb.Z) + Shift, OtherLamp.Bulb.W);
@@ -494,23 +513,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         StructureLightBake CopyResult(BakedLightmap Lightmap)
         {
-            int VoxelCount = SizeX * SizeY * SizeZ;
-            StructureLightBake Bake = new StructureLightBake(BakingRevision, Origin, Step, SizeX, SizeY, SizeZ, ListBakedLamp, Level, Lightmap);
-            for (int V = 0; V < VoxelCount; V++)
-            {
-                Bake.ArrayLight[V] = new HalfVector4(ArrayResultLight[V]);
-                Bake.ArrayAim[V] = new HalfVector4(ArrayResultAim[V]);
-            }
-
+            LightingVolumeData Volume;
             if (Quality)
             {
-                for (int V = 0; V < VoxelCount; V++)
-                {
-                    Bake.ArraySun[V] = new HalfVector4(ArrayResultSun[V]);
-                }
+                Volume = new LightingVolumeData(Level, Origin, Step, SizeX, SizeY, SizeZ, ArrayResultLight, ArrayResultAim, ArrayResultSun, ArrayResultSkyReturned, WallTint);
+            }
+            else
+            {
+                Volume = new LightingVolumeData(Level, Origin, Step, SizeX, SizeY, SizeZ, ArrayResultLight, ArrayResultAim, null, null, UsualWallTint);
             }
 
-            return Bake;
+            return new StructureLightBake(BakingRevision, Volume, ListBakedLamp, Lightmap);
         }
 
         public void Dispose()
@@ -536,9 +549,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Shift goes from the structure to the one being baked.
-        public void AddStructure(Structure House, Vector3 Shift)
+        public void AddStructure(Structure House, Vector3 Shift, bool WithFurniture)
         {
-            PlacedBoxDraw.CopyLightBlockers(Resources.Device, House, Matrix.CreateTranslation(Shift), ListBlocker);
+            PlacedBoxDraw.CopyLightBlockers(Resources.Device, House, Matrix.CreateTranslation(Shift), WithFurniture, ListBlocker);
         }
 
         public override void DrawGeometry(GraphicsDevice Device, Effect Voxel, Matrix ViewProjection, bool FloorsOnly)

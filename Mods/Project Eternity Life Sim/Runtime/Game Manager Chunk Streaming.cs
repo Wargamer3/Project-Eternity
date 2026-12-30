@@ -23,10 +23,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void UpdateChunkStreaming(IList<PlayerCharacter> Characters)
         {
-            UpdateChunkStreaming(Characters, 1f / 60f);
+            UpdateChunkStreaming(Characters, 1f / 60f, false);
         }
 
-        void UpdateChunkStreaming(IList<PlayerCharacter> Characters, float Seconds)
+        // While the world opens, everyone who lives in sight comes at once. After that they come one at a time.
+        void UpdateChunkStreaming(IList<PlayerCharacter> Characters, float Seconds, bool IsOpening)
         {
             List<PlayerCharacter> ListAnchors = new List<PlayerCharacter>();
             if (Characters != null)
@@ -88,7 +89,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.Streaming);
             WorldStream.DungeonPlaces.Update(Seconds);
             WorldStream.Gather(Physics, Keep, ListEyes, ListEyeVelocity);
+            WorldStream.PrepareGroundMeshes(Physics, ListEyes);
             WorldStream.StreamStructures(ListEyes);
+            WorldStream.Paths.Update(Structures, GetWalkerPlaces(Characters, ListAnchors, ListEyes));
+            LifeSimRenderResources Resources = LifeSimRenderResources.Get(GraphicsDevice);
+            Resources.LeftPlaceModels.Update(Resources, WorldStream.Slot, WorldStream.Structures, ListEyes, Seconds);
             for (int A = 0; A < ListAnchors.Count; A++)
             {
                 PlayerCharacter Who = ListAnchors[A];
@@ -126,6 +131,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AwakeMap(RetainedChunk);
             }
 
+            LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.TownLife);
+            List<Vector3> ListViewpoint = GetViewpoints(ListEyes, IsOpening);
+            if (IsOpening)
+            {
+                WorldStream.DistantResidents.WakeEveryone(this, ListViewpoint);
+            }
+            else
+            {
+                WorldStream.DistantResidents.Update(this, ListViewpoint);
+            }
+
+            FollowDistantResidents(ListViewpoint);
+            LifeSimPassTimings.EndUpdatePass();
             RefreshSimulation(ListEyes);
             SetCollisionCells.Clear();
             foreach (Vector3 ViewingPosition in ListEyes)
@@ -144,6 +162,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WorldStream.ForgetOutside(ListEyes, Keep, ListIdleMap, Physics, RootMapContainer, FarChunk);
             LifeSimPassTimings.EndUpdatePass();
             LifeSimPassTimings.EndUpdatePass();
+        }
+
+        // Where everyone who can walk is in the world, with the height in Y: the players and those who keep the ground open first, then the townspeople.
+        static List<Vector3> GetWalkerPlaces(IList<PlayerCharacter> Characters, List<PlayerCharacter> ListAnchors, List<Vector3> ListEyes)
+        {
+            List<Vector3> ListPlace = new List<Vector3>(ListEyes);
+            if (Characters == null)
+            {
+                return ListPlace;
+            }
+
+            foreach (PlayerCharacter Walker in Characters)
+            {
+                if (Walker.SharedMapContex != null && Walker.SharedMapContex.CurrentMapInfo != null && !ListAnchors.Contains(Walker))
+                {
+                    Vector3 Shift = ChunkOrigin.Shift(Walker.SharedMapContex.CurrentMapInfo);
+                    ListPlace.Add(new Vector3(Walker.Position.X + Shift.X, Walker.Position.Z, Walker.Position.Y + Shift.Z));
+                }
+            }
+
+            return ListPlace;
         }
 
         void TrackEye(object Observer, Vector3 Position, float Seconds, List<Vector3> ListEyes)
@@ -187,6 +226,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ListIdleMap.Remove(MapToWake);
+            ListDistantMap.Remove(MapToWake);
             ListUpdatedMap.Add(MapToWake);
             LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.TownLife);
             TownLife.Wake(this, MapToWake);
@@ -203,17 +243,111 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.TownLife);
             TownLife.Stow(this, MapToSleep);
             LifeSimPassTimings.EndUpdatePass();
+            ListUpdatedMap.Remove(MapToSleep);
+            if (ChunkHasPeople(MapToSleep))
+            {
+                ListDistantMap.Add(MapToSleep);
+            }
+            else
+            {
+                CloseMap(MapToSleep);
+            }
+        }
+
+        // Nobody lives in the chunk any more. It stays loaded for a while.
+        void CloseMap(MapInfo EmptyChunk)
+        {
             if (WorldStream.Slot != null)
             {
-                WorldStream.Slot.Logic.ForgetChunk(MapToSleep);
-            }
-            ListUpdatedMap.Remove(MapToSleep);
-            if (!ListIdleMap.Contains(MapToSleep))
-            {
-                ListIdleMap.Add(MapToSleep);
+                WorldStream.Slot.Logic.ForgetChunk(EmptyChunk);
             }
 
-            Physics.DetachChunk(MapToSleep);
+            if (!ListIdleMap.Contains(EmptyChunk))
+            {
+                ListIdleMap.Add(EmptyChunk);
+            }
+
+            Physics.DetachChunk(EmptyChunk);
+        }
+
+        // Someone comes to live in the chunk, away from the players.
+        public void OpenDistantMap(MapInfo DistantChunk)
+        {
+            if (ListUpdatedMap.Contains(DistantChunk) || ListDistantMap.Contains(DistantChunk))
+            {
+                return;
+            }
+
+            DistantChunk.Physics = Physics;
+            EnsureLoaded(DistantChunk);
+            ListIdleMap.Remove(DistantChunk);
+            ListDistantMap.Add(DistantChunk);
+        }
+
+        // The chunks that live for their people only are those the residents and the dwellers of the dungeon floors walk in now.
+        void FollowDistantResidents(List<Vector3> ListEye)
+        {
+            foreach (PlayerCharacter AwakeResident in TownLife.GetAwakeResidents())
+            {
+                OpenDistantMap(AwakeResident.SharedMapContex.CurrentMapInfo);
+            }
+
+            foreach (PlayerCharacter Dweller in WorldStream.DungeonPlaces.GetDwellers())
+            {
+                OpenDistantMap(Dweller.SharedMapContex.CurrentMapInfo);
+            }
+
+            for (int M = ListDistantMap.Count - 1; M >= 0; M--)
+            {
+                MapInfo DistantChunk = ListDistantMap[M];
+                if (!ChunkHasPeople(DistantChunk))
+                {
+                    ListDistantMap.RemoveAt(M);
+                    CloseMap(DistantChunk);
+                }
+            }
+
+            DicDistanceByDistantMap.Clear();
+            foreach (MapInfo DistantChunk in ListDistantMap)
+            {
+                DicDistanceByDistantMap.Add(DistantChunk, ChunkDistance(DistantChunk, ListEye));
+            }
+        }
+
+        // Where the players see the world from: their characters and their cameras. The life cursor can stay far behind the character a player follows.
+        List<Vector3> GetViewpoints(List<Vector3> ListEye, bool IsOpening)
+        {
+            List<Vector3> ListViewpoint = new List<Vector3>();
+            foreach (PlayerOverseer LocalPlayer in ListLocalPlayer)
+            {
+                PlayerCharacter FollowedCharacter = LocalPlayer.ActiveControlledCharacter;
+                if (FollowedCharacter != null && FollowedCharacter.SharedMapContex != null && FollowedCharacter.SharedMapContex.CurrentMapInfo != null)
+                {
+                    Vector3 Shift = ChunkOrigin.Shift(FollowedCharacter.SharedMapContex.CurrentMapInfo);
+                    ListViewpoint.Add(new Vector3(FollowedCharacter.Position.X + Shift.X, FollowedCharacter.Position.Z, FollowedCharacter.Position.Y + Shift.Z));
+                }
+
+                // The camera takes its place once the world is open.
+                if (LocalPlayer.Camera != null && !IsOpening)
+                {
+                    ListViewpoint.Add(LocalPlayer.Camera.CameraPosition3D);
+                }
+            }
+
+            if (ListViewpoint.Count == 0)
+            {
+                return ListEye;
+            }
+
+            return ListViewpoint;
+        }
+
+        // Every chunk where the world goes on: those open around the players, then those that live for their residents.
+        List<MapInfo> GetLivingMaps()
+        {
+            List<MapInfo> ListLivingMap = new List<MapInfo>(ListUpdatedMap);
+            ListLivingMap.AddRange(ListDistantMap);
+            return ListLivingMap;
         }
 
         void EnsureLoaded(MapInfo Map)
@@ -230,7 +364,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void ReloadWorld()
         {
-            ReloadWorld(WorldSlot.ReadFolder(WorldStream.Slot.Folder));
+            ReloadWorld(WorldSlot.ReadSavedGame(WorldStream.Slot.Folder, WorldStream.Slot.OriginalFolder));
         }
 
         internal void ReloadWorld(WorldSlot Destination)
@@ -253,9 +387,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            foreach (PlayerCharacter KeptPerson in ListPeople)
+            {
+                TownLife.LeaveBondsToBook(KeptPerson, ListPeople);
+            }
+
             Physics.Reset();
 
             ListUpdatedMap.Clear();
+            ListDistantMap.Clear();
             ListIdleMap.Clear();
             WorldStream.Start(this, Destination);
             AutosaveElapsedTicks = 0;
@@ -308,6 +448,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            foreach (PlayerCharacter KeptPerson in ListPeople)
+            {
+                TownLife.RestoreBonds(KeptPerson);
+            }
+
             foreach (PlayerOverseer LocalPlayer in ListLocalPlayer)
             {
                 WorldCursor Cursor = LocalPlayer.Cursor;
@@ -330,9 +475,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         void RefreshSimulation(List<Vector3> Eyes)
         {
             SimChunks.Clear();
-            for (int U = 0; U < ListUpdatedMap.Count; U++)
+            foreach (MapInfo Info in GetLivingMaps())
             {
-                MapInfo Info = ListUpdatedMap[U];
                 float Distance = ChunkDistance(Info, Eyes);
                 bool People = ChunkHasPeople(Info);
                 if (People || Distance <= SimChunkRadius)

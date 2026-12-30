@@ -10,7 +10,7 @@ using Pages = ProjectEternity.GameScreens.LifeSimScreen.ActionPanelWorldEditor.P
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    internal enum EditorControls { None, Tab, Search, Row, SceneTools, FrameScene, NewSceneLot, EditSceneLot, Undo, Redo, Play, Save, Snap, Floor, Radius, Transform, Scroll, WaterLook, SkyLook, SeaPanel, SeaPreset, SeaLayer, SeaSetting, MeadowPanel, MeadowCommand, MeadowSetting, WaterLevel, RiverMode, RemovePoint, ApplyRiver, Resize, Duplicate, Delete, Lot, Character, AssignedSlot, ScrollAssignments, Weather, Lighting, Bake, MapSize, Generate, InspectPage, InspectUse, InspectScroll, DungeonStyle, Seed, SeedDigit, RegenerateDungeon, DrawDungeon, StartDrawing, OpenDrawing, ForgetDrawing, EntrancePanel, MultiSelect, RotateCopy, GroupPanel, Arrange, SaveGroup, CancelGroup, Hide, Isolate, ShowAll, SelectBlocker, RouteStart, RouteGround, RouteClear, RouteSolids, RunRoute, PlayHere, PlayCharacter, PlayScroll, CancelPlayHere, EditPlaytest, SurfaceDrag, PointSnap, SnapHeading, SnapApply, SnapRestart, SnapCancel, ReplaceProp, FindProps, PropScope, PropInclude, PropIncludeAll, PropView, PropScroll, ReplaceChoice, ReplaceSearch, ReplaceFilter, ReplaceScroll, ReplaceApply, ReplaceCancel, CatalogLinks, CatalogScan, CatalogQueue, CatalogBatch, CatalogTest, CatalogLinkMode, CatalogSource, CatalogInstance, CatalogAdopt, CatalogReview, CatalogApply, CatalogPublish, CatalogDetach, CatalogBack, CatalogScroll, CatalogDetailScroll, CopyTest, CopyBuilding, CopyRow, CopyOption, CopySave, CopyBack, CopyScroll, CopyOptionScroll, Timeline, TimelineBack, PreviousMarker, LatestMarker, PreviousScroll, LatestScroll, RequireMarker, RemoveCheck, PlaytestRoster, PlaytestPerson, RosterScroll, StepCommand, StepRow, RunNearbyPlaytests, RunAllPlaytests, StopPlaytests, RerunPlaytest, SavePlaytest, FollowRoute, StopRoute, JumpOnMap, SaveView, RenameView, DeleteView, ConfirmDeleteView, CancelDeleteView, TreeTool, TreeRadius, TreeSpacing, TreeDensity, TreeSlope, TreeElevation, TreeKeep, TreeZones, TreeGeneratorAction, TreeSettingDown, TreeSettingUp, TreeGraphNode, TreeLeavesInput, TreeLeavesOutput, RoadMaterial, RoadSnap, RoadCurve, RoadPoint, ApplyRoad, DeleteRoad, CrossingKind, NumericTransform, NumericField, NumericMode, NumericSpace, NumericApply, NumericCancel, SelectSupportedProps, PickThrough, PickThroughRow, LockSelection, ToggleShellLock, UnlockAll, BoxSelect, BoxSelectFilter, TopView, FrontView, SideView, SceneBack, SceneForward, RenameBuilding, NumericPivot, ToggleRemoteControl, ClearRemoteLog, History, HistoryRow, TextSize, AssetCategory, AssetPack, AssetShow, AssetUsable, AssetFavorite, AssetThumbnails, CatalogTrace, CatalogOverride, CatalogSelectMembers, CatalogVariant, CatalogVariantChoice, PivotPoint, ClearPivot, MirrorCopy, MirrorAxis, MirrorApply, MirrorCancel, TerrainFalloff, TerrainStrength, TerrainLotMask, TerrainDoorways, TerrainHeightMask, TerrainLevel, TerrainMix, RoadPreset, WaterPreset, GenerationOption, GenerationWeight, NewSeed, RegionTown, RegionReach, RegionProtect, RegionApply, InteriorCheck, InteriorBack, InteriorRoom, InteriorScroll, InteriorEntrance, InteriorSetEntrance, InteriorRole, InteriorTab, InteriorPerson, InteriorPeopleScroll, InteriorJob, InteriorShiftStart, InteriorShiftEnd, PlaytestHour, PlaytestWeather, ValidateMap, ValidationBack, ValidationRescan, ValidationTab, ValidationIssue, ValidationScroll, ValidationTest, ValidationTestScroll, RunStaleTests, BakeScope, EmitterOpen, EmitterBack, EmitterColor, EmitterIntensity, EmitterReach, EmitterSchedule, EmitterSound, EmitterRadius, EmitterVolume, PreviewHour, PreviewPreset, Performance, PerformanceTab, PerformanceGroup, PerformanceScroll, TogglePanel, NumericRotation, SelectionOpen, SelectionBack, SelectionType, SelectionFloor, SelectionKeep, SelectionListed, SelectionClearFilter, SelectionSave, SelectionSet, SelectionSetAdd, SelectionSetRemove, SelectionSetRename, SelectionSetDelete, SelectionSetScroll, Measure, MaterialOpen, MaterialBack, MaterialPaint, MaterialVariant, MaterialEffect, MaterialEditEffect, PlaytestPause, PlaytestStep, PlaytestSpeed, PlaytestClock, PlaytestRestart, PlaytestSpawnPerson, PlaytestSpawnPlace, RealTimeEncounters, JumpToUser, SaveCheckpoint, AssetPackage, AssetRenameGroup, AssetPackages, AssetImport, ValidationKind, ValidationFloor, ValidationSearch, MeasureRuler, MeasureUndo, MeasureClear, DiagnosticOverlay, ScreenKey, Shortcuts, ShortcutKey, ShortcutPad, ShortcutSearch, ShortcutScroll, ShortcutReset, LogicView, LogicCommand, LogicProperty, LogicNode, LogicInput, LogicOutput, TagFolder, TagFolderBack }
+    internal enum EditorControls { None, Tab, Search, Row, SceneTools, FrameScene, NewSceneLot, EditSceneLot, Undo, Redo, Play, Save, Snap, Floor, Radius, Transform, Scroll, WaterLook, SkyLook, SeaPanel, SeaPreset, SeaLayer, SeaSetting, MeadowPanel, MeadowCommand, MeadowSetting, WaterLevel, LeftGravel, RightGravel, RiverMode, RemovePoint, ApplyRiver, Resize, Duplicate, Delete, Lot, Character, AssignedSlot, ScrollAssignments, Weather, Lighting, Bake, MapSize, Generate, InspectPage, InspectUse, InspectScroll, DungeonStyle, Seed, SeedDigit, RegenerateDungeon, DrawDungeon, StartDrawing, OpenDrawing, ForgetDrawing, EntrancePanel, MultiSelect, RotateCopy, GroupPanel, Arrange, SaveGroup, CancelGroup, Hide, Isolate, ShowAll, SelectBlocker, RouteStart, RouteGround, RouteClear, RouteSolids, RunRoute, PlayHere, PlayCharacter, PlayScroll, CancelPlayHere, EditPlaytest, SurfaceDrag, PointSnap, SnapHeading, SnapApply, SnapRestart, SnapCancel, ReplaceProp, FindProps, PropScope, PropInclude, PropIncludeAll, PropView, PropScroll, ReplaceChoice, ReplaceSearch, ReplaceFilter, ReplaceScroll, ReplaceApply, ReplaceCancel, CatalogLinks, CatalogScan, CatalogQueue, CatalogBatch, CatalogTest, CatalogLinkMode, CatalogSource, CatalogInstance, CatalogAdopt, CatalogReview, CatalogApply, CatalogPublish, CatalogDetach, CatalogBack, CatalogScroll, CatalogDetailScroll, CopyTest, CopyBuilding, CopyRow, CopyOption, CopySave, CopyBack, CopyScroll, CopyOptionScroll, Timeline, TimelineBack, PreviousMarker, LatestMarker, PreviousScroll, LatestScroll, RequireMarker, RemoveCheck, PlaytestRoster, PlaytestPerson, RosterScroll, StepCommand, StepRow, RunNearbyPlaytests, RunAllPlaytests, StopPlaytests, RerunPlaytest, SavePlaytest, FollowRoute, StopRoute, JumpOnMap, SaveView, RenameView, DeleteView, ConfirmDeleteView, CancelDeleteView, TreeTool, TreeRadius, TreeSpacing, TreeDensity, TreeSlope, TreeElevation, TreeKeep, TreeZones, TreeGeneratorAction, TreeSettingDown, TreeSettingUp, TreeGraphNode, TreeLeavesInput, TreeLeavesOutput, RoadMaterial, RoadSnap, RoadCurve, RoadPoint, ApplyRoad, DeleteRoad, CrossingKind, NumericTransform, NumericField, NumericMode, NumericSpace, NumericApply, NumericCancel, SelectSupportedProps, PickThrough, PickThroughRow, LockSelection, ToggleShellLock, UnlockAll, BoxSelect, BoxSelectFilter, TopView, FrontView, SideView, SceneBack, SceneForward, RenameBuilding, NumericPivot, ToggleRemoteControl, ClearRemoteLog, History, HistoryRow, TextSize, AssetCategory, AssetPack, AssetShow, AssetUsable, AssetFavorite, AssetThumbnails, CatalogTrace, CatalogOverride, CatalogSelectMembers, CatalogVariant, CatalogVariantChoice, PivotPoint, ClearPivot, MirrorCopy, MirrorAxis, MirrorApply, MirrorCancel, TerrainFalloff, TerrainStrength, TerrainLotMask, TerrainDoorways, TerrainHeightMask, TerrainLevel, TerrainMix, RoadPreset, WaterPreset, GenerationOption, GenerationWeight, NewSeed, RegionTown, RegionReach, RegionProtect, RegionApply, InteriorCheck, InteriorBack, InteriorRoom, InteriorScroll, InteriorEntrance, InteriorSetEntrance, InteriorRole, InteriorTab, InteriorPerson, InteriorPeopleScroll, InteriorJob, InteriorShiftStart, InteriorShiftEnd, PlaytestHour, PlaytestWeather, ValidateMap, ValidationBack, ValidationRescan, ValidationTab, ValidationIssue, ValidationScroll, ValidationTest, ValidationTestScroll, RunStaleTests, BakeScope, EmitterOpen, EmitterBack, EmitterColor, EmitterIntensity, EmitterReach, EmitterSchedule, EmitterSound, EmitterRadius, EmitterVolume, PreviewHour, PreviewPreset, Performance, PerformanceTab, PerformanceGroup, PerformanceScroll, TogglePanel, NumericRotation, SelectionOpen, SelectionBack, SelectionType, SelectionFloor, SelectionKeep, SelectionListed, SelectionClearFilter, SelectionSave, SelectionSet, SelectionSetAdd, SelectionSetRemove, SelectionSetRename, SelectionSetDelete, SelectionSetScroll, Measure, MaterialOpen, MaterialBack, MaterialPaint, MaterialVariant, MaterialEffect, MaterialEditEffect, PlaytestPause, PlaytestStep, PlaytestSpeed, PlaytestClock, PlaytestRestart, PlaytestSpawnPerson, PlaytestSpawnPlace, RealTimeEncounters, JumpToUser, SaveCheckpoint, AssetPackage, AssetRenameGroup, AssetPackages, AssetImport, ValidationKind, ValidationFloor, ValidationSearch, MeasureRuler, MeasureUndo, MeasureClear, DiagnosticOverlay, ScreenKey, Shortcuts, ShortcutKey, ShortcutPad, ShortcutSearch, ShortcutScroll, ShortcutReset, LogicView, LogicCommand, LogicProperty, LogicNode, LogicInput, LogicOutput, TagFolder, TagFolderBack }
 
     internal sealed class EditorButton
     {
@@ -1949,8 +1949,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Step = Math.Clamp((Footer - Top) / 11, 20, 28);
             LogicPage Tab = LogicTab;
             LogicAreaTool.Modes Mode = Tab.AreaTool.Mode;
-            Button(Left, Top, Column - 2, Step - 2, EditorControls.LogicView, 0, "Areas", Tab.View == LogicPage.Views.Areas);
-            Button(Left + Column, Top, Span - Column, Step - 2, EditorControls.LogicView, 1, "Graph", Tab.View == LogicPage.Views.Graph);
+            int Third = Span / 3;
+            Button(Left, Top, Third - 2, Step - 2, EditorControls.LogicView, 0, "Areas", Tab.View == LogicPage.Views.Areas);
+            Button(Left + Third, Top, Third - 2, Step - 2, EditorControls.LogicView, 1, "Graph", Tab.View == LogicPage.Views.Graph);
+            Button(Left + Third * 2, Top, Span - Third * 2, Step - 2, EditorControls.LogicView, 2, "Groups", Tab.View == LogicPage.Views.Groups);
             LogicButton(Left, Top + Step, Span + 2, Step, LogicPage.Commands.AddNode, "+ Node", Tab.Adding);
             LogicButton(Left, Top + Step * 2, Column, Step, LogicPage.Commands.Rectangle, "+ Rectangle", Mode == LogicAreaTool.Modes.Rectangle);
             LogicButton(Left + Column, Top + Step * 2, Span - Column + 2, Step, LogicPage.Commands.Circle, "+ Circle", Mode == LogicAreaTool.Modes.Circle);
@@ -1992,6 +1994,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Y += Rows * Step;
                 LogicButton(Left, Y, Column, Step, LogicPage.Commands.UnlinkNode, "Unlink", false);
                 LogicButton(Left + Column, Y, Span - Column + 2, Step, LogicPage.Commands.DeleteNode, "Delete", false);
+            }
+            else if (Tab.View == LogicPage.Views.Groups)
+            {
+                LayoutLogicGroup(Tab, Left, Y, Span, Column, Step);
+            }
+        }
+
+        // The tools of the picked town or group. Towns only have points: their members are their residents.
+        void LayoutLogicGroup(LogicPage Tab, int Left, int Y, int Span, int Column, int Step)
+        {
+            ReputationGroupTool GroupTool = Tab.GroupTool;
+            LogicButton(Left, Y, Span + 2, Step, LogicPage.Commands.AddGroup, "+ Group", false);
+            if (!GroupTool.HasSelection())
+            {
+                return;
+            }
+            LogicButton(Left, Y + Step, Span + 2, Step, LogicPage.Commands.GroupPoints, "Points: " + GroupTool.GetScore().Points + ", " + GroupTool.GetScore().GetTier(), false);
+            if (!GroupTool.HasGroupSelected())
+            {
+                return;
+            }
+            LogicButton(Left, Y + Step * 2, Span + 2, Step, LogicPage.Commands.RenameGroup, "Rename " + GroupTool.SelectedName, false);
+            LogicButton(Left, Y + Step * 3, Column, Step, LogicPage.Commands.AddMember, "+ Member", Tab.Pick == LogicPage.Picks.Member);
+            LogicButton(Left + Column, Y + Step * 3, Span - Column + 2, Step, LogicPage.Commands.DeleteGroup, "Delete", false);
+            if (GroupTool.SelectedMemberId.Length > 0)
+            {
+                LogicButton(Left, Y + Step * 4, Span + 2, Step, LogicPage.Commands.RemoveMember, "Remove " + ReputationGroupTool.GetMemberName(GroupTool.SelectedMemberId), false);
             }
         }
 
@@ -2586,16 +2615,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Mode = "Curved reach";
                 }
-                Button(Left, 252, Inspector - 20, 26, EditorControls.RiverMode, 0, Mode + "  (C)", Water.Curved);
-                Button(Left, 284, Inspector - 20, 26, EditorControls.RemovePoint, 0, "Remove point", false);
-                Button(Left, 316, Inspector - 20, 26, EditorControls.ApplyRiver, 0, "Apply river  (Enter)", Water.ListPoints.Count >= 2);
+                Button(Left, 246, Half, 26, EditorControls.LeftGravel, -1, "Left gravel -", false);
+                Button(Left + Half + 2, 246, Half, 26, EditorControls.LeftGravel, 1, "Left gravel +", false);
+                Button(Left, 278, Half, 26, EditorControls.RightGravel, -1, "Right gravel -", false);
+                Button(Left + Half + 2, 278, Half, 26, EditorControls.RightGravel, 1, "Right gravel +", false);
+                Button(Left, 316, Inspector - 20, 26, EditorControls.RiverMode, 0, Mode + "  (C)", Water.Curved);
+                Button(Left, 348, Inspector - 20, 26, EditorControls.RemovePoint, 0, "Remove point", false);
+                Button(Left, 380, Inspector - 20, 26, EditorControls.ApplyRiver, 0, "Apply river  (Enter)", Water.ListPoints.Count >= 2);
             }
             if (Brush == TerrainStroke.Pool || Brush == TerrainStroke.River)
             {
                 int ProfileTop = 246;
                 if (Brush == TerrainStroke.River)
                 {
-                    ProfileTop = 348;
+                    ProfileTop = 412;
                 }
                 Button(Left, ProfileTop, Inspector - 20, 26, EditorControls.WaterPreset, 0, Water.GetProfileLabel(Radius), false);
                 AddPathReadout(Left, ProfileTop + 32);
@@ -4306,11 +4339,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Left = PlanBounds.X + (PlanBounds.Width - ShownFloor.Width * Cell) / 2;
             foreach (DungeonCell FloorCell in ShownFloor.Cells)
             {
-                if (FloorCell == null || !FloorCell.Walkable())
+                bool IsSea = FloorCell != null && FloorCell.Role == DungeonRole.Sea;
+                if (FloorCell == null || (!FloorCell.Walkable() && !IsSea))
                 {
                     continue;
                 }
                 Color Tile = new Color(102, 112, 119);
+                if (IsSea)
+                {
+                    Tile = new Color(48, 92, 118);
+                }
                 if (FloorCell.Role == DungeonRole.StairUp || FloorCell.Role == DungeonRole.StairDown)
                 {
                     Tile = Color.Gold;

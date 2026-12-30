@@ -58,6 +58,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListActiveSequence.Count > 0 || ActiveStrikePair != null || PendingAreaDamage.Count > 0;
         }
 
+        // True while something the creature does still plays.
+        public bool HasSequenceOf(PlayerCharacter Creature)
+        {
+            foreach (EncounterSequence ActiveSequence in ListActiveSequence)
+            {
+                if (ActiveSequence.Participant == Creature)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // The same, or while a move is contested: the creature can't start anything else.
         public bool IsWaiting()
         {

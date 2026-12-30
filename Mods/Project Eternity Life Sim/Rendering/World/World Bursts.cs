@@ -48,6 +48,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Loads the effects of anyone who walks while the world loads, so their first step waits for no file.
+        public static void Warm(ContentManager Content)
+        {
+            GetAnimation(Content, FootstepDust);
+            GetAnimation(Content, WaterSplash);
+            GetAnimation(Content, StrikeSparks);
+        }
+
         public static void Add(string AnimationName, Vector3 WorldPosition)
         {
             Add(AnimationName, WorldPosition, Matrix.Identity);

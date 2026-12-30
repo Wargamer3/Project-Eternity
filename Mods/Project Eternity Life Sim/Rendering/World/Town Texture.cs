@@ -23,11 +23,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly int Slice;
         private Texture2D Texture;
 
-        private TownTexture(ReadOnlyMemory<byte> Source, int Slice)
+        private TownTexture(int Slice)
         {
             ListLevels = new List<byte[]>();
             this.Slice = Slice;
             TextureSize = Size;
+        }
+
+        private void ReadLevels(ReadOnlyMemory<byte> Source)
+        {
             using MemoryStream Stream = new MemoryStream(Source.ToArray(), false);
             using Drawing.Bitmap Original = new Drawing.Bitmap(Stream);
             Drawing.Bitmap Previous = Original;
@@ -93,11 +97,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static TownTexture GetTexture(Dictionary<string, TownTexture> DicTextures, ReadOnlyMemory<byte> Source)
         {
             string Key = Convert.ToHexString(SHA256.HashData(Source.Span));
-            if (!DicTextures.TryGetValue(Key, out TownTexture MaterialTexture))
+            TownTexture MaterialTexture;
+            // Models read at the same time share their images: the first one that needs an image reads it, and the others wait for it.
+            lock (DicTextures)
             {
-                MaterialTexture = new TownTexture(Source, DicTextures.Count + 1);
-                DicTextures.Add(Key, MaterialTexture);
+                if (!DicTextures.TryGetValue(Key, out MaterialTexture))
+                {
+                    MaterialTexture = new TownTexture(DicTextures.Count + 1);
+                    DicTextures.Add(Key, MaterialTexture);
+                }
             }
+
+            lock (MaterialTexture.ListLevels)
+            {
+                if (MaterialTexture.ListLevels.Count == 0)
+                {
+                    MaterialTexture.ReadLevels(Source);
+                }
+            }
+
             return MaterialTexture;
         }
 

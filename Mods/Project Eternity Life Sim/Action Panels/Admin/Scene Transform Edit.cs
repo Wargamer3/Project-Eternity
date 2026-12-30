@@ -996,7 +996,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (MapInfo Chunk in SetTouchedChunks)
             {
                 WorldStream.QueueChunkSave(Chunk);
-                BuildingZones.Refresh(Chunk);
             }
             Applied = !Applied;
             return true;

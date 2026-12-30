@@ -78,13 +78,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Way = "amped, 1 Focus Point, " + Way;
             }
 
-            if (ChosenSpell.Choice.Length == 0)
+            // A duplicate shows its own name.
+            string ShownName = Capability.Name;
+            if (ChosenSpell.Part != null)
             {
-                return Capability.Name + " (" + Way + ActionCost + ")";
+                ShownName = ChosenSpell.CastSpell.Name;
             }
 
-            // A choice that is a path, such as a summoned creature, shows its name.
-            return Capability.Name + " (" + System.IO.Path.GetFileName(ChosenSpell.Choice) + ", " + Way + ActionCost + ")";
+            if (ChosenSpell.Choice.Length == 0)
+            {
+                return ShownName + " (" + Way + ActionCost + ")";
+            }
+
+            return ShownName + " (" + CastChoiceText.GetShownOption(ChosenSpell.Choice) + ", " + Way + ActionCost + ")";
         }
 
         public override void Draw(CustomSpriteBatch g)

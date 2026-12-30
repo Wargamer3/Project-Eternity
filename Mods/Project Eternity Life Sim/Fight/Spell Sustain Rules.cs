@@ -24,6 +24,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool TargetsInZone;
         // How far a Sustain moves the spell's zone, in a straight line. 0 for a zone that stays.
         public int ZoneMoveFeet;
+        // The zone moves as the turn of the spell user starts, without a Sustain, as a wave that rolls on.
+        public bool MovesZoneEachTurn;
         // The option that moves it. Empty when every Sustain does.
         public string ZoneMoveChoice;
         // The spell user moves the zone as it casts the spell too, as terrain that rolls onto its foes at once.

@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly TownRecord DestinationTown;
 
         public SpellTravelActivity(NavMapGameManager MapManager, CastableSpell SpellToCast, TownRecord DestinationTown)
-            : base("Casting " + SpellToCast.CastSpell.Name, SpellToCast.GetHoursToCast())
+            : base("Casting " + SpellToCast.CastSpell.Name, SpellToCast.GetTravelHours(DestinationTown))
         {
             this.MapManager = MapManager;
             this.SpellToCast = SpellToCast;

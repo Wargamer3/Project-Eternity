@@ -21,7 +21,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How long the fists stay up after a blow of theirs.
         private const double RaisedFistsSeconds = 3d;
         // The next attack of a chain waits for this part of the recovery only.
-        private const double ChainedRecoveryShare = .4d;
+        public const double ChainedRecoveryShare = .4d;
         // How long the body keeps its footing after a blow shook it.
         private const double SteadySeconds = 1.2d;
         // How long the body holds after a heavy blow threw it off its balance: the next ones don't, so that it gets to answer.
@@ -35,6 +35,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const double NoticeSeconds = 1.6d;
         // Where the clip of an announced attack holds, between its start and its contact.
         private const float AnnouncedShare = .55f;
+        // Where a blow starts at the latest, as a part of its way.
+        public const float LatestStartShare = .55f;
         // How far the body steps into its blow.
         private const float LungeMeters = .8f;
         // How long a large body takes to reach its pace, and the part of it it sets off with.
@@ -76,7 +78,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Asked for as a blow was about to land.
         private bool IsDodgeQueued;
         // The attack under way and what it is made with. Null before the first one.
-        private ActionAttack CurrentAttack;
+        private ChainedBlow CurrentBlow;
+        // What the body does for it.
+        private GestureMotion BlowMotion;
+        private float BlowStartSeconds;
         private Weapon AttackWeapon;
         private StrikeChoice AttackChoice;
         // Who it performs something on. Null for nobody else.
@@ -147,7 +152,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True for a body that struck with its bare hands a moment ago.
         public bool KeepsFistsRaised()
         {
-            return AttackWeapon != null && SecondsSinceAttack < RaisedFistsSeconds && CanAct() && ActionMoveset.StrikesWithFists(AttackWeapon, Combatant.Combat.HasShield);
+            return AttackWeapon != null && SecondsSinceAttack < RaisedFistsSeconds && CanAct() && AttackWeapon.GetTechnique().Chain.KeepsFistsRaised;
         }
 
         public bool IsEvading()
@@ -322,7 +327,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // AnnounceSeconds: how long the body shows the attack before it strikes. 0 for none.
         public void StartAttack(Weapon ChosenWeapon, StrikeChoice Choice, float Yaw, double AnnounceSeconds)
         {
-            List<ActionAttack> ListChain = ActionMoveset.GetChain(ChosenWeapon, Combatant.Combat.HasShield);
+            List<ChainedBlow> ListChain = ActionMoveset.GetChain(ChosenWeapon, Combatant.Combat.HasShield);
             if (SecondsSinceAttack >= ChainSeconds || ChosenWeapon != AttackWeapon)
             {
                 NextChainIndex = 0;
@@ -330,13 +335,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             AttackWeapon = ChosenWeapon;
             AttackChoice = Choice;
-            CurrentAttack = ListChain[NextChainIndex];
+            CurrentBlow = ListChain[NextChainIndex];
+            BlowMotion = Combatant.Animation.GetKnownMotion(ChosenWeapon, CurrentBlow.GetMotion(ChosenWeapon));
+            // The usual blow of a body that has no clip for this one can land before this one starts.
+            BlowStartSeconds = Math.Min(CurrentBlow.StartSeconds, BlowMotion.ContactSeconds * LatestStartShare);
             NextChainIndex = (NextChainIndex + 1) % ListChain.Count;
             FacingYaw = Yaw;
             IsAttackQueued = false;
             LowerGuard();
-            ClipSeconds = CurrentAttack.StartSeconds;
-            Combatant.Animation.PlayActionAttack(ChosenWeapon, CurrentAttack.ClipName);
+            ClipSeconds = BlowStartSeconds;
+            Combatant.Animation.PlayActionAttack(ChosenWeapon, BlowMotion);
             Combatant.Animation.SetActionClipSeconds(ClipSeconds);
             if (AnnounceSeconds > 0d)
             {
@@ -360,7 +368,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             IsAttackQueued = false;
             DodgeDirection = Direction;
             DodgeYaw = Yaw;
-            if (_Stage == Stages.Strike && CurrentAttack.ContactSeconds - ClipSeconds <= CommittedSeconds)
+            if (_Stage == Stages.Strike && BlowMotion.ContactSeconds - ClipSeconds <= CommittedSeconds)
             {
                 IsDodgeQueued = true;
                 return;
@@ -539,7 +547,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case Stages.Ready:
                     if (Combatant.Combat.Prone && !Combatant.Combat.Grabbed && !Combatant.Combat.HasFlag(ConditionRules.CannotStandFlag))
                     {
-                        Enter(Stages.Rise, Combatant.Animation.PlayManeuver(ManeuverMotion.StandUp));
+                        Enter(Stages.Rise, Combatant.Animation.StandUp());
                     }
                     break;
 
@@ -587,8 +595,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void AdvanceAnnouncement()
         {
             double Share = Math.Min(1d, StageSeconds / (StageLength * .6d));
-            double AnnouncedSeconds = MathHelper.Lerp(CurrentAttack.StartSeconds, CurrentAttack.ContactSeconds, AnnouncedShare);
-            ClipSeconds = CurrentAttack.StartSeconds + (AnnouncedSeconds - CurrentAttack.StartSeconds) * Share * (2d - Share);
+            double AnnouncedSeconds = MathHelper.Lerp(BlowStartSeconds, BlowMotion.ContactSeconds, AnnouncedShare);
+            ClipSeconds = BlowStartSeconds + (AnnouncedSeconds - BlowStartSeconds) * Share * (2d - Share);
             Combatant.Animation.SetActionClipSeconds(ClipSeconds);
             if (StageSeconds >= StageLength)
             {
@@ -602,10 +610,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ClipSeconds += Seconds * Speed;
             Combatant.Animation.SetActionClipSeconds(ClipSeconds);
             StepIntoBlow(Seconds, Speed);
-            if (ClipSeconds >= CurrentAttack.ContactSeconds)
+            if (ClipSeconds >= BlowMotion.ContactSeconds)
             {
-                Enter(Stages.Recover, CurrentAttack.RecoverySeconds);
-                Combat.LandAttack(this, AttackWeapon, AttackChoice, CurrentAttack);
+                Enter(Stages.Recover, CurrentBlow.RecoverySeconds);
+                Combat.LandAttack(this, AttackWeapon, AttackChoice, CurrentBlow);
                 if (IsDodgeQueued && _Stage == Stages.Recover)
                 {
                     StartDodge();
@@ -622,7 +630,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            float StrikeSeconds = (CurrentAttack.ContactSeconds - CurrentAttack.StartSeconds) / Speed;
+            float StrikeSeconds = (BlowMotion.ContactSeconds - BlowStartSeconds) / Speed;
             float Yaw = ThirdPersonRig.YawOf(Combatant.RotationMatrix);
             ActionStep.Dash(Combatant, new Vector3(MathF.Sin(Yaw), MathF.Cos(Yaw), 0f), LungeMeters / StrikeSeconds, Seconds);
         }
@@ -712,7 +720,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void Strike()
         {
             Enter(Stages.Strike, 0d);
-            BlowEffects.ShowSwing(Combatant, AttackWeapon, Convert.ToSingle(CurrentAttack.ContactSeconds - ClipSeconds) / ActionMoveset.GetSpeed(AttackWeapon));
+            BlowEffects.ShowSwing(Combatant, AttackWeapon, Convert.ToSingle(BlowMotion.ContactSeconds - ClipSeconds) / ActionMoveset.GetSpeed(AttackWeapon));
         }
 
         private void Enter(Stages NewStage, double Length)

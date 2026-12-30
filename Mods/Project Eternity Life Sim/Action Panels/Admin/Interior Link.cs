@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // A way between two rooms: a doorway, a flight of stairs or a ladder, with the point a character stands on at each end.
-    sealed class InteriorLink
+    public sealed class InteriorLink
     {
         public enum Kinds { Door, Stairs, Ladder }
 

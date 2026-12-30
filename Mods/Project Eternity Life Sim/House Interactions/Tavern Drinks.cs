@@ -37,7 +37,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Ordered)
             {
-                return Innkeeper.Orders.TopObjective() != null;
+                return Innkeeper.Orders.TopObjective() == ServiceOrder;
             }
 
             if (!GroundController.IsAtGroundDestination(Owner.Position, FurnitureUsePosition, 2f))
@@ -46,7 +46,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             AtCounter = true;
-            if (Innkeeper.Orders.TopObjective() != null || Innkeeper.SceneHold != null)
+            bool WaitsForOrders = WorkSchedule.WaitsAtPost(Innkeeper);
+            if (Innkeeper.SceneHold != null || (Innkeeper.Orders.TopObjective() != null && !WaitsForOrders))
             {
                 return true;
             }
@@ -79,6 +80,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Owner.Logs.AddLog("Ordered an ale from " + Innkeeper.Name + ".");
             Handoff = new GiveItemAction(Innkeeper, Owner, Drink, this);
             ListSteps.Add(Handoff);
+            if (WaitsForOrders)
+            {
+                Innkeeper.Orders.PopTopObjective();
+            }
+
             TavernLife.StartAIPlan(Innkeeper, "Serve ale", ListSteps);
             ServiceOrder = Innkeeper.Orders.TopObjective();
             Ordered = true;
@@ -262,7 +268,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Pose = SeatMotion.Blend(Pose, BodyJoint.LocalMatrix, Blend);
                 }
 
-                Armature.SetLocalMatrix(BodyJoint.Name, Pose);
+                BodyJoint.LocalMatrix = Pose;
             }
 
             AlignSip(Armature, ListJoints);

@@ -53,8 +53,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float BaseMoveSpeed = 30f;
         public float MovePace = 1f;
         public float SwimPace = 1f;
-        public float WetLine;
-        public float WetAmount;
+        public readonly BodyWetness Wetness;
+        public readonly WindShelter WindShelter;
         public bool WasInWater;
         public readonly SwimMotion Swimming;
         public readonly SeatMotion Seating;
@@ -64,6 +64,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly GroundLocomotion Locomotion;
         public readonly GroundTurnMotion Turning;
         public readonly WallBraceMotion WallBrace;
+        public readonly WallClearance WallClearance;
         public readonly WallRunMotion WallRun;
         public readonly JumpMotion Jumping;
         public readonly DashMotion Dash;
@@ -79,6 +80,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float ClimbPace = 1f;
         // Jumps the character can still make in the air before landing again.
         public int AirJumps;
+        // How much faster it travels outside a fight, in feet of Speed, as one that knows no weariness on the road.
+        public int TravelSpeedBonusFeet;
         // The pace given by what the body stands on, such as an arena speed strip. The match sets it again every update.
         public float ZoneSpeedMultiplier = 1f;
         public TraversalCapabilities Body;
@@ -114,7 +117,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             get
             {
-                return MovePace * ZoneSpeedMultiplier * RoadTravel.MovementMultiplier(Character) * Locomotion.StairPace;
+                return MovePace * ZoneSpeedMultiplier * Character.ActiveSpells.GetOverlandPace(RoadTravel.MovementMultiplier(Character)) * Locomotion.StairPace * GetTravelPace();
             }
         }
 
@@ -129,6 +132,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal CharacterMovement(PlayerCharacter Character)
         {
             this.Character = Character;
+            Wetness = new BodyWetness();
+            WindShelter = new WindShelter();
             Swimming = new SwimMotion();
             Seating = new SeatMotion();
             BedRest = new BedMotion();
@@ -137,6 +142,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Locomotion = new GroundLocomotion();
             Turning = new GroundTurnMotion();
             WallBrace = new WallBraceMotion();
+            WallClearance = new WallClearance();
             WallRun = new WallRunMotion();
             Jumping = new JumpMotion();
             Dash = new DashMotion();
@@ -455,12 +461,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Back to the movement of a character without passive bonuses, before its traits apply theirs.
+        // How many times its usual pace the bonus to its Speed on a journey gives it. It counts for nothing in a fight.
+        private float GetTravelPace()
+        {
+            int SpeedFeet = Character.Combat.GetSpeedFeet();
+            if (TravelSpeedBonusFeet == 0 || SpeedFeet <= 0 || Character.Combat.CombatEncounter != null)
+            {
+                return 1f;
+            }
+
+            return 1f + TravelSpeedBonusFeet / (float)SpeedFeet;
+        }
+
         public void ResetPassiveMovement()
         {
             SwimPace = 1f;
             WallRunPace = 1f;
             ClimbPace = 1f;
             AirJumps = 0;
+            TravelSpeedBonusFeet = 0;
         }
 
         public bool Jump()
@@ -595,12 +614,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 foreach (BuildingItem ActiveBuilding in ActiveGroup.Buildings)
                 {
-                    if (ActiveBuilding == null || ActiveBuilding.Kind != BuildingKind.Stairs || !ActiveBuilding.FootprintContains(MapX - ActiveGroup.Shift.X, MapY - ActiveGroup.Shift.Y))
+                    if (ActiveBuilding == null || ActiveBuilding.Kind != BuildingKind.Stairs || !ActiveBuilding.HasTreadAt(MapX - ActiveGroup.Shift.X, MapY - ActiveGroup.Shift.Y))
                     {
                         continue;
                     }
 
                     if (Feet < ActiveBuilding.Position.Z - 2f || Feet > ActiveBuilding.Position.Z + ActiveBuilding.Height + 2f)
+                    {
+                        continue;
+                    }
+
+                    // Whoever brushes past the side of the stairs stays on the floor: only a step at most as high as they can climb takes them up.
+                    float TreadHeight = ActiveBuilding.Tread(new Vector3(MapX, MapY, Feet) - ActiveGroup.Shift);
+                    if (TreadHeight > Feet + PhysicsManager.CharacterStepHeight)
                     {
                         continue;
                     }
@@ -696,13 +722,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             Vector3 Feet = Character.Position;
             BuildingItem Stair = StairsUnder(Here, Feet.X, Feet.Y, Feet.Z, out Vector3 Shift);
-            if (Stair == null || !Stair.FootprintContains(Point.X - Shift.X, Point.Y - Shift.Y))
+            if (Stair == null || !Stair.HasTreadAt(Point.X - Shift.X, Point.Y - Shift.Y))
             {
                 return false;
             }
-            // The rasterized route can lie above the tread that supports the walker's feet.
+            // The rasterized route can lie above the tread that supports the walker's feet, up to the height of the next tread and a cell more.
             return Math.Abs(Feet.Z - Stair.Tread(Feet - Shift)) <= 1f
-                && Math.Abs(Point.Z - Stair.Tread(Point - Shift)) <= PhysicsManager.CharacterStepHeight;
+                && Math.Abs(Point.Z - Stair.Tread(Point - Shift)) <= NavMeshLimits.AgentMaxClimb;
         }
 
         float StairHeight(Vector3 Point)

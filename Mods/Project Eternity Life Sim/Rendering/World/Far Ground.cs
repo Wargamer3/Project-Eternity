@@ -16,6 +16,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int LookCount = 8;
         // How many samples past its shore a water's surface is carried on, so four levels of the sheet read it flat.
         const int ShoreReach = 12;
+        // The wet share of a coarse texel that keeps its water, and how deep it then shows at the least.
+        const float WetEnough = 0.35f;
+        const float NarrowDepth = 12f;
         const int PatchCells = 32;
         const int MaximumLevels = 16;
         // The shortest a level reaches, in its own patch sides, before the next level, twice as coarse, takes over. Four sides keep a patch
@@ -52,6 +55,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         byte[] ArrayWaterLook;
         readonly Vector4[] ArrayShallowByLook;
         readonly Vector4[] ArrayDeepByLook;
+        readonly float[] ArrayStreamByLook;
         // Whether any sample has water over its ground.
         bool HasWater;
         int LevelCount;
@@ -71,6 +75,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         int PatchCount;
         // The parts of the sheet, in smallest patches, that a finer ground draws this frame.
         readonly List<Rectangle> ListLeftOut;
+        // The only parts of the sheet, in smallest patches, that DrawDepth draws.
+        readonly List<Rectangle> ListDepthPart;
+        // Writes the depth and leaves the picture as it is.
+        public static readonly BlendState DepthOnly = new BlendState { ColorWriteChannels = ColorWriteChannels.None };
         // The eye and the view the patches are chosen for, across the ground's absolute frame.
         Vector3 SelectionEye;
         BoundingFrustum SelectionSight;
@@ -93,13 +101,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListHighest = new List<float[]>();
             ArrayPatches = new Vector3[256];
             ListLeftOut = new List<Rectangle>();
+            ListDepthPart = new List<Rectangle>();
             ArrayShallowByLook = new Vector4[LookCount];
             ArrayDeepByLook = new Vector4[LookCount];
+            ArrayStreamByLook = new float[LookCount];
             foreach (WaterLook Look in Enum.GetValues<WaterLook>())
             {
                 WaterLookStyle Style = WaterLookStyle.Of(Look);
                 ArrayShallowByLook[Convert.ToInt32(Look)] = new Vector4(Style.Shallow.X, Style.Shallow.Y, Style.Shallow.Z, Style.Strengths.X);
                 ArrayDeepByLook[Convert.ToInt32(Look)] = new Vector4(Style.Deep.X, Style.Deep.Y, Style.Deep.Z, Style.Strengths.Y);
+                ArrayStreamByLook[Convert.ToInt32(Look)] = Style.StreamShare;
             }
         }
 
@@ -191,6 +202,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Leaves the ground between two corners to a finer ground, until ClearLeftOut. Returns false when its patches do not end there.
         public bool LeaveOut(Vector2 Low, Vector2 High)
         {
+            return AddPart(ListLeftOut, Low, High);
+        }
+
+        // DrawDepth draws nothing.
+        public void ClearDepthParts()
+        {
+            ListDepthPart.Clear();
+        }
+
+        // Has DrawDepth draw the ground between two corners too, until ClearDepthParts. Returns false when its patches do not end there.
+        public bool AddDepthPart(Vector2 Low, Vector2 High)
+        {
+            return AddPart(ListDepthPart, Low, High);
+        }
+
+        // Adds the smallest patches between two corners to a list of parts. Returns false when the patches do not end there.
+        bool AddPart(List<Rectangle> ListPart, Vector2 Low, Vector2 High)
+        {
             float SideX = StepX * PatchCells;
             float SideZ = StepZ * PatchCells;
             float FirstX = (Low.X - OriginX) / SideX;
@@ -204,7 +233,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             int Column = Convert.ToInt32(FirstX);
             int Row = Convert.ToInt32(FirstZ);
-            ListLeftOut.Add(new Rectangle(Column, Row, Convert.ToInt32(EndX) - Column, Convert.ToInt32(EndZ) - Row));
+            ListPart.Add(new Rectangle(Column, Row, Convert.ToInt32(EndX) - Column, Convert.ToInt32(EndZ) - Row));
             return true;
         }
 
@@ -220,6 +249,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (Rectangle LeftOut in ListLeftOut)
             {
                 if (LeftOut.Intersects(Covered))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Whether a patch covers ground that DrawDepth draws.
+        bool HoldsDepthPart(int Level, int X, int Z)
+        {
+            Rectangle Covered = new Rectangle(X << Level, Z << Level, 1 << Level, 1 << Level);
+            foreach (Rectangle DepthPart in ListDepthPart)
+            {
+                if (DepthPart.Intersects(Covered))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Whether all the ground a patch covers is in one part that DrawDepth draws.
+        bool IsWholeDepthPart(int Level, int X, int Z)
+        {
+            Rectangle Covered = new Rectangle(X << Level, Z << Level, 1 << Level, 1 << Level);
+            foreach (Rectangle DepthPart in ListDepthPart)
+            {
+                if (DepthPart.Contains(Covered))
                 {
                     return true;
                 }
@@ -249,7 +308,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             EnsureResources(Device);
-            SelectPatches(View, Projection, Origin);
+            SelectPatches(View, Projection, Origin, false);
             if (PatchCount == 0)
             {
                 return;
@@ -267,23 +326,76 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ShadeFrame = Vector4.Zero;
             }
 
-            SheetEffect.Parameters["FarHeight"].SetValue(HeightTexture);
+            BindShape(SheetEffect);
             SheetEffect.Parameters["FarPaint"].SetValue(PaintTexture);
             SheetEffect.Parameters["CanopyShade"].SetValue(CanopyShade);
             SheetEffect.Parameters["CanopyShadeFrame"].SetValue(ShadeFrame);
-            SheetEffect.Parameters["FarSheet"].SetValue(new Vector4(OriginX - StepX * 0.5f, OriginZ - StepZ * 0.5f, 1f / (StepX * CountX), 1f / (StepZ * CountZ)));
-            SheetEffect.Parameters["FarBounds"].SetValue(new Vector4(OriginX, OriginZ, OriginX + StepX * (CountX - 1), OriginZ + StepZ * (CountZ - 1)));
-            SheetEffect.Parameters["FarGridCells"].SetValue(Convert.ToSingle(PatchCells));
-            SheetEffect.Parameters["FarLeaf"].SetValue(new Vector2(StepX * PatchCells, StepZ * PatchCells));
-            SheetEffect.Parameters["FarMorph"].SetValue(ArrayMorph);
             // The ground reads the water's level too, to soak what lies under it.
             SheetEffect.Parameters["FarWater"].SetValue(WaterTexture);
             SheetEffect.Parameters["FarWaterLook"].SetValue(WaterLookTexture);
             SheetEffect.Parameters["FarWaterShallow"].SetValue(ArrayShallowByLook);
             SheetEffect.Parameters["FarWaterDeep"].SetValue(ArrayDeepByLook);
+            SheetEffect.Parameters["FarWaterStream"].SetValue(ArrayStreamByLook);
             SheetEffect.Parameters["FarWaterTime"].SetValue(WaterDraw.Time);
+            SheetEffect.Parameters["FarZenith"].SetValue(SkyDraw.ZenithColor);
             SheetEffect.Parameters["RainWet"].SetValue(Climate.Now.WetGround);
-            SheetEffect.CurrentTechnique = SheetEffect.Techniques["FarGround"];
+            DrawPatches(Device, SheetEffect, "FarGround");
+            if (HasWater)
+            {
+                SheetEffect.Parameters["WashMap"].SetValue(LifeSimRenderResources.Get(Device).GetSurfaceTexture("Water/Wake Froth", Color.White));
+                // The far ground is already drawn under it.
+                Device.BlendState = BlendState.NonPremultiplied;
+                DrawPatches(Device, SheetEffect, "FarWater");
+                Device.BlendState = BlendState.Opaque;
+            }
+
+            Device.SetVertexBuffer(null);
+        }
+
+        // Puts the depth parts of the ground in the depth, without color. The projection can differ from the one the ground was drawn with.
+        public void DrawDepth(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Origin)
+        {
+            if (!Held || ListDepthPart.Count == 0)
+            {
+                return;
+            }
+
+            Effect SheetEffect = HeightDraw.BindSheet(Device, View, Projection, Origin, 0f, 1f, Vector3.One, Vector3.One, true);
+            if (SheetEffect == null)
+            {
+                return;
+            }
+
+            EnsureResources(Device);
+            SelectPatches(View, Projection, Origin, true);
+            if (PatchCount == 0)
+            {
+                return;
+            }
+
+            UploadPatches(Device);
+            Device.BlendState = DepthOnly;
+            Device.DepthStencilState = DepthStencilState.Default;
+            Device.RasterizerState = RasterizerState.CullNone;
+            BindShape(SheetEffect);
+            DrawPatches(Device, SheetEffect, "FarDepth");
+            Device.SetVertexBuffer(null);
+        }
+
+        // Binds what places the vertices of the patches.
+        void BindShape(Effect SheetEffect)
+        {
+            SheetEffect.Parameters["FarHeight"].SetValue(HeightTexture);
+            SheetEffect.Parameters["FarSheet"].SetValue(new Vector4(OriginX - StepX * 0.5f, OriginZ - StepZ * 0.5f, 1f / (StepX * CountX), 1f / (StepZ * CountZ)));
+            SheetEffect.Parameters["FarBounds"].SetValue(new Vector4(OriginX, OriginZ, OriginX + StepX * (CountX - 1), OriginZ + StepZ * (CountZ - 1)));
+            SheetEffect.Parameters["FarGridCells"].SetValue(Convert.ToSingle(PatchCells));
+            SheetEffect.Parameters["FarLeaf"].SetValue(new Vector2(StepX * PatchCells, StepZ * PatchCells));
+            SheetEffect.Parameters["FarMorph"].SetValue(ArrayMorph);
+        }
+
+        void DrawPatches(GraphicsDevice Device, Effect SheetEffect, string Technique)
+        {
+            SheetEffect.CurrentTechnique = SheetEffect.Techniques[Technique];
             ArrayBindings[0] = new VertexBufferBinding(GridVertices, 0, 0);
             ArrayBindings[1] = new VertexBufferBinding(PatchBuffer, 0, 1);
             Device.SetVertexBuffers(ArrayBindings);
@@ -293,18 +405,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ActivePass.Apply();
                 Device.DrawInstancedPrimitives(PrimitiveType.TriangleList, 0, 0, PatchCells * PatchCells * 2, PatchCount);
             }
-
-            if (HasWater)
-            {
-                SheetEffect.CurrentTechnique = SheetEffect.Techniques["FarWater"];
-                foreach (EffectPass ActivePass in SheetEffect.CurrentTechnique.Passes)
-                {
-                    ActivePass.Apply();
-                    Device.DrawInstancedPrimitives(PrimitiveType.TriangleList, 0, 0, PatchCells * PatchCells * 2, PatchCount);
-                }
-            }
-
-            Device.SetVertexBuffer(null);
         }
 
         // Gives the sea's horizon mesh the far ground's heights, so the sea past the loaded chunks knows its depth. FarBed stays 0
@@ -318,6 +418,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             OceanEffect.Parameters["FarHeight"].SetValue(HeightTexture);
+            OceanEffect.Parameters["FarWater"].SetValue(WaterTexture);
             OceanEffect.Parameters["FarSheet"].SetValue(new Vector4(OriginX - StepX * 0.5f, OriginZ - StepZ * 0.5f, 1f / (StepX * CountX), 1f / (StepZ * CountZ)));
             OceanEffect.Parameters["FarBounds"].SetValue(new Vector4(OriginX, OriginZ, OriginX + StepX * (CountX - 1), OriginZ + StepZ * (CountZ - 1)));
             OceanEffect.Parameters["GroundShift"].SetValue(new Vector2(Convert.ToSingle(WorldAnchor.X), Convert.ToSingle(WorldAnchor.Z)));
@@ -440,7 +541,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        void SelectPatches(Matrix View, Matrix Projection, Vector3 Origin)
+        void SelectPatches(Matrix View, Matrix Projection, Vector3 Origin, bool OnlyDepthParts)
         {
             PatchCount = 0;
             SelectionShift = Origin;
@@ -451,15 +552,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 for (int X = 0; X < ArrayPatchesAcross[Top]; X++)
                 {
-                    SelectPatch(Top, X, Z);
+                    SelectPatch(Top, X, Z, OnlyDepthParts);
                 }
             }
         }
 
         // Keeps the patch whole when it is the smallest, or when it lies beyond the next finer level's range. Otherwise its children
         // take its place.
-        void SelectPatch(int Level, int X, int Z)
+        void SelectPatch(int Level, int X, int Z, bool OnlyDepthParts)
         {
+            if (OnlyDepthParts && !HoldsDepthPart(Level, X, Z))
+            {
+                return;
+            }
+
             float SideX = StepX * PatchCells * (1 << Level);
             float SideZ = StepZ * PatchCells * (1 << Level);
             int Patch = Z * ArrayPatchesAcross[Level] + X;
@@ -477,7 +583,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (Level == 0 || (!LeavesOut && Vector3.Distance(SelectionEye, Vector3.Clamp(SelectionEye, Lowest, Highest)) > ArrayRange[Level - 1]))
+            // One that goes past the depth parts gives way too.
+            bool KeepsWhole = !LeavesOut && (!OnlyDepthParts || IsWholeDepthPart(Level, X, Z));
+            if (Level == 0 || (KeepsWhole && Vector3.Distance(SelectionEye, Vector3.Clamp(SelectionEye, Lowest, Highest)) > ArrayRange[Level - 1]))
             {
                 AddPatch(new Vector3(Lowest.X, Lowest.Z, Level));
                 return;
@@ -487,7 +595,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 for (int C = X * 2; C < Math.Min(X * 2 + 2, ArrayPatchesAcross[Level - 1]); C++)
                 {
-                    SelectPatch(Level - 1, C, R);
+                    SelectPatch(Level - 1, C, R, OnlyDepthParts);
                 }
             }
         }
@@ -589,6 +697,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float[] ArrayLevelHeights = ArrayHeights;
             Color[] ArrayLevelPaint = ArrayPaint;
             float[] ArrayLevelWater = CreateFlatWater();
+            float[] ArrayLevelWet = CreateWetShares();
             int Width = CountX;
             int Height = CountZ;
             for (int L = 0; L < HeightTexture.LevelCount; L++)
@@ -600,13 +709,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ArrayLevelHeights = HalveHeights(ArrayLevelHeights, Width, Height, Narrower, Shorter);
                     ArrayLevelPaint = HalvePaint(ArrayLevelPaint, Width, Height, Narrower, Shorter);
                     ArrayLevelWater = HalveHeights(ArrayLevelWater, Width, Height, Narrower, Shorter);
+                    ArrayLevelWet = HalveHeights(ArrayLevelWet, Width, Height, Narrower, Shorter);
                     Width = Narrower;
                     Height = Shorter;
                 }
 
                 HeightTexture.SetData(L, null, ArrayLevelHeights, 0, Width * Height);
                 PaintTexture.SetData(L, null, ArrayLevelPaint, 0, Width * Height);
-                WaterTexture.SetData(L, null, ArrayLevelWater, 0, Width * Height);
+                if (L == 0)
+                {
+                    // The samples themselves are not mixed: their water keeps its own level up to the bank.
+                    WaterTexture.SetData(L, null, ArrayLevelWater, 0, Width * Height);
+                }
+                else
+                {
+                    WaterTexture.SetData(L, null, KeepNarrowWater(ArrayLevelWater, ArrayLevelHeights, ArrayLevelWet), 0, Width * Height);
+                }
             }
 
             if (ArrayWaterLook == null)
@@ -617,8 +735,68 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else
             {
                 WaterLookTexture = new Texture2D(Device, CountX, CountZ, false, SurfaceFormat.Alpha8);
-                WaterLookTexture.SetData(ArrayWaterLook);
+                WaterLookTexture.SetData(CreateShoreLooks());
             }
+        }
+
+        // The look of the water at each sample. The water reaches past its last wet sample, so the dry ones beside it take its look.
+        byte[] CreateShoreLooks()
+        {
+            byte[] ArrayShoreLook = new byte[ArrayWaterLook.Length];
+            Array.Copy(ArrayWaterLook, ArrayShoreLook, ArrayShoreLook.Length);
+            for (int S = 0; S < ArrayWaterLook.Length; S++)
+            {
+                if (ArrayWaterLevel[S] <= ArrayHeights[S])
+                {
+                    continue;
+                }
+
+                for (int Z = Math.Max(0, S / CountX - 1); Z <= Math.Min(CountZ - 1, S / CountX + 1); Z++)
+                {
+                    for (int X = Math.Max(0, S % CountX - 1); X <= Math.Min(CountX - 1, S % CountX + 1); X++)
+                    {
+                        int Beside = Z * CountX + X;
+                        if (ArrayWaterLevel[Beside] <= ArrayHeights[Beside])
+                        {
+                            ArrayShoreLook[Beside] = ArrayWaterLook[S];
+                        }
+                    }
+                }
+            }
+
+            return ArrayShoreLook;
+        }
+
+        // One for a wet sample and none for a dry one.
+        float[] CreateWetShares()
+        {
+            float[] ArrayWet = new float[ArrayWaterLevel.Length];
+            for (int S = 0; S < ArrayWet.Length; S++)
+            {
+                if (ArrayWaterLevel[S] > ArrayHeights[S])
+                {
+                    ArrayWet[S] = 1f;
+                }
+            }
+
+            return ArrayWet;
+        }
+
+        // A coarse texel mixes a river's bed with its banks, which would stand over the water and break a narrow river into pieces. Where enough
+        // of the texel is wet, its water shows over its ground.
+        static float[] KeepNarrowWater(float[] ArrayLevels, float[] ArrayGround, float[] ArrayWet)
+        {
+            float[] ArrayKept = new float[ArrayLevels.Length];
+            for (int T = 0; T < ArrayKept.Length; T++)
+            {
+                ArrayKept[T] = ArrayLevels[T];
+                if (ArrayWet[T] >= WetEnough)
+                {
+                    ArrayKept[T] = Math.Max(ArrayKept[T], ArrayGround[T] + NarrowDepth);
+                }
+            }
+
+            return ArrayKept;
         }
 
         // The levels of the water, with each surface carried on flat under its shores, as far as the coarser levels of the sheet read. Between a wet
@@ -665,7 +843,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                             ArrayReached[Dry] = true;
                             ArraySurface[Dry] = ArraySurface[Shore];
-                            ArrayFlat[Dry] = Math.Min(ArraySurface[Dry], ArrayHeights[Dry] - HorizonSheet.DryDepth);
+                            // Over a bank that rises out of the water, the surface goes on exactly as it is: the water then ends where the bank crosses
+                            // it, between two samples. Any lower, the shore would jump from sample to sample in teeth.
+                            if (ArrayHeights[Dry] > ArraySurface[Dry])
+                            {
+                                ArrayFlat[Dry] = ArraySurface[Dry];
+                            }
+                            else
+                            {
+                                ArrayFlat[Dry] = ArrayHeights[Dry] - HorizonSheet.DryDepth;
+                            }
+
                             ListNext.Add(Dry);
                         }
                     }

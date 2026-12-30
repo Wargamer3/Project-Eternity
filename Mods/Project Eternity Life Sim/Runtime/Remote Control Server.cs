@@ -201,6 +201,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     WriteText(Request, 200, EncounterCommands.GetEncounterReport(Manager));
                     return;
 
+                case "/encounter/decisions":
+                    WriteText(Request, 200, EncounterCommands.GetDecisionReport(Request.Request.QueryString));
+                    return;
+
+                case "/town":
+                    WriteText(Request, 200, RemoteTownCommands.GetTownReport(Manager));
+                    return;
+
                 case "/state":
                     WriteText(Request, 200, GetStateReport(Manager));
                     return;
@@ -309,6 +317,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     WriteText(Request, 200, EncounterCommands.EndEncounter(Manager));
                     return;
 
+                case "/encounter/turn":
+                    int TurnStatusCode;
+                    string TurnResult = EncounterCommands.EndTurn(Manager, out TurnStatusCode);
+                    WriteText(Request, TurnStatusCode, TurnResult);
+                    return;
+
+                case "/time":
+                    int TimeStatusCode;
+                    string TimeResult = RemoteTownCommands.PassHours(Manager, Request.Request.QueryString, out TimeStatusCode);
+                    WriteText(Request, TimeStatusCode, TimeResult);
+                    return;
+
                 case "/place":
                     int PlaceStatusCode;
                     string PlaceResult = PlaceCommands.Place(Manager, Request.Request.QueryString, out PlaceStatusCode);
@@ -407,11 +427,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PathList.AppendLine("POST /inventory/coins?name=<character>&add=<n>  adds coins, or takes them with a negative n");
             PathList.AppendLine("GET /screenshot  the frame as a BMP");
             PathList.AppendLine("GET /encounter  the current or last encounter: round, turn, combatants with Hit Points and spell slots, and its result log");
+            PathList.AppendLine("GET /encounter/decisions?name=<combatant>  what the AI weighed, chose and planned at each of its decisions in that encounter; without a name, for everyone");
+            PathList.AppendLine("GET /town  what each town thinks of the household and holds against it, the crimes not told yet, the requests and those who follow it for a pay");
+            PathList.AppendLine("POST /time?hours=<n>  lets hours go by at once, for the clock and the towns");
             PathList.AppendLine("POST /spawn?character=<path>&x=<feet>&y=<feet>&ai=0|1  places a character beside the controlled one, or on the ground at the center of the camera");
             PathList.AppendLine("POST /spawn?bestiary=<path>&count=<n>&x=<feet>&y=<feet>  places a pack of creatures, 5 feet apart");
             PathList.AppendLine("POST /spawn/clear  ends the encounter and takes away everything /spawn placed");
             PathList.AppendLine("POST /encounter/start?watch=0|1  starts an encounter with everything /spawn placed, without waiting for anyone to see an enemy; the local players watch it unless watch=0");
             PathList.AppendLine("POST /encounter/end  ends the encounter");
+            PathList.AppendLine("POST /encounter/turn  ends the turn of the controlled character");
             PathList.AppendLine("POST /place?item=<catalog name>&x=<feet>&y=<feet>&angle=<degrees>&grid=0|1&name=<character>  places a piece as admin mode does, x and y from the character "
                 + "(the controlled or selected one without a name), or from the ground at the center of the camera");
             PathList.AppendLine("POST /place/clear  takes back every piece /place put down");

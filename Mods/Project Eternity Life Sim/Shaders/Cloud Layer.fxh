@@ -9,21 +9,17 @@ float2 CloudAnchor;
 
 static const float CloudScale = 1.0 / 12000.0;
 
-float CloudHash(float2 p)
-{
-    return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
-}
+// The random values at the four corners of each cell of the noise, for 512 cells along each side, repeated past them. SkyDraw makes it once.
+static const int CloudCellCount = 512;
+Texture2D<float4> CloudCells;
 
 float CloudNoise(float2 p)
 {
     float2 cell = floor(p);
     float2 f = frac(p);
     f = f * f * (3.0 - 2.0 * f);
-    float a = CloudHash(cell);
-    float b = CloudHash(cell + float2(1, 0));
-    float c = CloudHash(cell + float2(0, 1));
-    float d = CloudHash(cell + float2(1, 1));
-    return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+    float4 Corners = CloudCells.Load(int3((int2)cell & (CloudCellCount - 1), 0));
+    return lerp(lerp(Corners.x, Corners.y, f.x), lerp(Corners.z, Corners.w, f.x), f.y);
 }
 
 // How thick the layer is over a place: 0 for clear sky, 1 where a cloud turns opaque, and more toward the core of a thick cloud.

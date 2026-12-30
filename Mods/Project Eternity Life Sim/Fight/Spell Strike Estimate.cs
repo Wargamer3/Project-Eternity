@@ -246,6 +246,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The average damage of the prepared Strike when it hits.
         public static double GetAIHitDamage(StrikeRoll Roll)
         {
+            if (Roll.DealsNoDamage)
+            {
+                return 0d;
+            }
+
             double AverageDamage = GetAverageDice(Roll.DiceCount, Roll.DiceFaces);
             if (Roll.DealsMaximumDamage)
             {

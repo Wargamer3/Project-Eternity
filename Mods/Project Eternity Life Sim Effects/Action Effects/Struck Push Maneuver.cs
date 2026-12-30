@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public StruckPushManeuver(StrikeContext FollowedStrike, bool FlattensTarget, bool FollowsStrikeDegree, int PushFeet)
-            : base(true, false, false, false, ManeuverMotion.Shove)
+            : base(true, false, false, false, ManeuverNames.Shove)
         {
             this.PushFeet = PushFeet;
             this.FollowedStrike = FollowedStrike;

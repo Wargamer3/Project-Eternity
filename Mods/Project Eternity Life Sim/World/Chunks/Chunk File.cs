@@ -7,10 +7,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class ChunkFile
     {
-        const int UnnamedStructureFormat = 4;
-        // Excavations held round bores only.
-        const int RoundCutFormat = 5;
-        public const int Format = 6;
+        public const int Format = 8;
         // A heightmap with a cut list has its own body type in the native chunk header.
         internal const int ExcavatedHeightmap = 5;
 
@@ -63,7 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static bool Read(WorldSlot Slot, MapInfo Info, bool Body, bool Props, bool SkipTerrain)
         {
-            string PathName = Slot.ChunkPath(Info.ChunkX, Info.ChunkZ);
+            string PathName = Slot.GetReadPath(Slot.ChunkPath(Info.ChunkX, Info.ChunkZ));
             if (!File.Exists(PathName))
             {
                 return false;
@@ -82,7 +79,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
                     int Version = BR.ReadInt32();
-                    if (Version != Format && Version != RoundCutFormat && Version != UnnamedStructureFormat)
+                    if (Version != Format)
                     {
                         throw new InvalidDataException(PathName + " is chunk format " + Version + ", this build reads " + Format + ".");
                     }
@@ -121,7 +118,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
                     Info.GroundBodyOffset = BodyAt;
-                    Info.StoredChunkFormat = Version;
                     Info.HeaderReady = true;
                     if (!Body)
                     {
@@ -129,7 +125,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
         
         
-                    ReadBody(BR, Info, Slot, Version, SkipTerrain);
+                    ReadBody(BR, Info, Slot, SkipTerrain);
                     CheckBodyLength(PathName, BodyAt, BodyLength, BR.BaseStream.Position);
                     Info.BodyReady = true;
                 }
@@ -195,7 +191,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     if (!Snapshot)
                     {
                         Info.GroundBodyOffset = Stream.Position;
-                        Info.StoredChunkFormat = Format;
                     }
                     BW.Write(ArrayBodyBytes);
                 }
@@ -376,7 +371,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
         
-            string PathName = Slot.ChunkPath(Info.ChunkX, Info.ChunkZ);
+            string PathName = Slot.GetReadPath(Slot.ChunkPath(Info.ChunkX, Info.ChunkZ));
             using (FileStream Stream = new FileStream(PathName, FileMode.Open, FileAccess.Read))
             {
                 using (BinaryReader BR = new BinaryReader(Stream))
@@ -483,12 +478,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Field.Excavation.Write(BW);
                 }
+                GroundStrip.WriteList(BW, Field.ListStrip);
             }
 
             WriteLists(BW, Info);
         }
 
-        static void ReadBody(BinaryReader BR, MapInfo Info, WorldSlot Slot, int Version, bool SkipTerrain)
+        static void ReadBody(BinaryReader BR, MapInfo Info, WorldSlot Slot, bool SkipTerrain)
         {
             if (Info.Kind == GroundKind.Grid)
             {
@@ -499,7 +495,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Info.Kind == GroundKind.Mesh)
             {
                 ReadMesh(BR, Info);
-                ReadLists(BR, Info, Version);
+                ReadLists(BR, Info);
                 return;
             }
 
@@ -508,11 +504,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 throw new InvalidDataException("Chunk " + Info.ChunkX + "_" + Info.ChunkZ + " has ground kind " + Info.Kind + ", which has no body format.");
             }
 
-            ReadHeight(BR, Info, Slot, Version, SkipTerrain);
-            ReadLists(BR, Info, Version);
+            ReadHeight(BR, Info, Slot, SkipTerrain);
+            ReadLists(BR, Info);
         }
 
-        static void ReadHeight(BinaryReader BR, MapInfo Info, WorldSlot Slot, int Version, bool SkipTerrain)
+        static void ReadHeight(BinaryReader BR, MapInfo Info, WorldSlot Slot, bool SkipTerrain)
         {
             int SamplesX = BR.ReadInt32();
             int SamplesZ = BR.ReadInt32();
@@ -541,8 +537,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     BR.BaseStream.Position += BytesRequired;
                     if (Info.HasStoredExcavation)
                     {
-                        TerrainExcavation.Read(BR, Version >= Format);
+                        TerrainExcavation.Read(BR);
                     }
+                    GroundStrip.ReadList(BR);
                     return;
                 }
                 HeightField Field = new HeightField();
@@ -571,8 +568,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (Info.HasStoredExcavation)
                 {
-                    Field.Excavation = TerrainExcavation.Read(BR, Version >= Format);
+                    Field.Excavation = TerrainExcavation.Read(BR);
                 }
+                Field.ListStrip = GroundStrip.ReadList(BR);
                 Field.Rebuild();
                 Info.Heights = Field;
                 Info.Kind = GroundKind.Heightmap;
@@ -586,7 +584,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             internal readonly MapInfo Target;
             readonly WorldSlot Source;
             readonly long Offset;
-            readonly int Version;
             readonly MapInfo Detached;
             byte[] ArrayObjects;
             List<WaterVolume> ListWater;
@@ -598,7 +595,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 this.Source = Source;
                 this.Target = Target;
                 Offset = Target.GroundBodyOffset;
-                Version = Target.StoredChunkFormat;
                 Detached = new MapInfo(null, null, null);
                 Detached.ChunkX = Target.ChunkX;
                 Detached.ChunkZ = Target.ChunkZ;
@@ -609,12 +605,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             void ReadGround()
             {
-                string PathName = Source.ChunkPath(Detached.ChunkX, Detached.ChunkZ);
+                string PathName = Source.GetReadPath(Source.ChunkPath(Detached.ChunkX, Detached.ChunkZ));
                 using (FileStream Stream = File.OpenRead(PathName))
                 using (BinaryReader Reader = new BinaryReader(Stream))
                 {
                     Stream.Position = Offset;
-                    ReadHeight(Reader, Detached, Source, Version, false);
+                    ReadHeight(Reader, Detached, Source, false);
                     ListWater = ReadWater(Reader, Source.ChunkSize);
                     ArrayObjects = Reader.ReadBytes(Convert.ToInt32(Stream.Length - Stream.Position));
                 }
@@ -627,7 +623,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 using (MemoryStream Objects = new MemoryStream(ArrayObjects, false))
                 using (BinaryReader Reader = new BinaryReader(Objects))
                 {
-                    ReadObjects(Reader, Target, Version, ListWater);
+                    ReadObjects(Reader, Target, ListWater);
                     CheckBodyLength(Source.ChunkPath(Target.ChunkX, Target.ChunkZ), 0, Objects.Length, Objects.Position);
                 }
                 Target.Heights = Detached.Heights;
@@ -728,12 +724,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        static void ReadLists(BinaryReader BR, MapInfo Info, int Version)
+        static void ReadLists(BinaryReader BR, MapInfo Info)
         {
-            ReadObjects(BR, Info, Version, ReadWater(BR, Convert.ToSingle(Info.MapMapContainer.SpanX)));
+            ReadObjects(BR, Info, ReadWater(BR, Convert.ToSingle(Info.MapMapContainer.SpanX)));
         }
 
-        static void ReadObjects(BinaryReader BR, MapInfo Info, int Version, List<WaterVolume> ListWater)
+        static void ReadObjects(BinaryReader BR, MapInfo Info, List<WaterVolume> ListWater)
         {
             ForestRecipe Forest = ReadRecipe(BR);
             Info.Water.Clear();
@@ -743,23 +739,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Info.LooseBuildings.AddRange(ReadBuildings(BR));
             Info.LooseFurniture.Clear();
             Info.LooseFurniture.AddRange(ReadFurniture(BR));
-            if (Version >= UnnamedStructureFormat)
+            ReadWildStructures(BR, Info);
+            if (BR.BaseStream.Position < BR.BaseStream.Length)
             {
-                ReadWildStructures(BR, Info, Version);
-                if (BR.BaseStream.Position < BR.BaseStream.Length)
+                int Count = BR.ReadInt32();
+                if (Count <= 0 || Count > (BR.BaseStream.Length - BR.BaseStream.Position) / 13)
                 {
-                    int Count = BR.ReadInt32();
-                    if (Count <= 0 || Count > (BR.BaseStream.Length - BR.BaseStream.Position) / 13)
-                    {
-                        throw new InvalidDataException("Invalid forest edit count.");
-                    }
-                    for (int Index = 0; Index < Count; Index++)
-                    {
-                        Vector2 Site = new Vector2(BR.ReadSingle(), BR.ReadSingle());
-                        string Model = BR.ReadString();
-                        float Height = BR.ReadSingle();
-                        Forest.TreeEdits.Add(Site, new ScatterSpot { Model = Model, Height = Height });
-                    }
+                    throw new InvalidDataException("Invalid forest edit count.");
+                }
+                for (int Index = 0; Index < Count; Index++)
+                {
+                    Vector2 Site = new Vector2(BR.ReadSingle(), BR.ReadSingle());
+                    string Model = BR.ReadString();
+                    float Height = BR.ReadSingle();
+                    Forest.TreeEdits.Add(Site, new ScatterSpot { Model = Model, Height = Height });
                 }
             }
         }
@@ -791,7 +784,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        static void ReadWildStructures(BinaryReader BR, MapInfo Info, int Version)
+        static void ReadWildStructures(BinaryReader BR, MapInfo Info)
         {
             int Count = BR.ReadInt32();
             if (Count > 0 && Info.Structures == null)
@@ -804,11 +797,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int Id = BR.ReadInt32();
                 double OriginX = BR.ReadDouble();
                 double OriginY = BR.ReadDouble();
-                string Name = string.Empty;
-                if (Version > UnnamedStructureFormat)
-                {
-                    Name = BR.ReadString();
-                }
+                string Name = BR.ReadString();
                 List<BuildingItem> ListBuildings = ReadBuildings(BR);
                 List<FurnitureItem> ListFurniture = ReadFurniture(BR);
                 Info.Structures.RestoreWild(Id, Info, OriginX, OriginY, ListBuildings, ListFurniture, Name);

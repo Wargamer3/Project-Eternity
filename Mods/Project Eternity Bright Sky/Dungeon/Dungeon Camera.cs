@@ -274,6 +274,27 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// A house's fixed camera (SetCameraPos: SetPos and SetRef, with FollowOff): the eye stands there and the angle is the one of its view, which
+        /// the player's stick counts from (GetAngleH).
+        /// </summary>
+        public void WatchFrom(Vector3 Eye, Vector3 LookAt, float SceneProjectionScale)
+        {
+            Position = Eye;
+            NextPosition = Eye;
+            DrawPosition = Eye;
+            Target = LookAt;
+            NextTarget = LookAt;
+            Vector3 Backward = Eye - LookAt;
+            if (Backward.X != 0f || Backward.Z != 0f)
+            {
+                Angle = (float)Math.Atan2(Backward.X, Backward.Z);
+                NextAngle = Angle;
+            }
+
+            ShowScene(Eye, LookAt, 0f, SceneProjectionScale);
+        }
+
+        /// <summary>
         /// The view and projection of a scene of the scene editor. The next SetProjectionScale takes the projection back.
         /// </summary>
         public void ShowScene(Matrix SceneView, Matrix SceneProjection)

@@ -148,13 +148,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListRun;
         }
 
-        // The open cell the point stands on, or the nearest one when it stands past the cells, before a wall. Null in the rock.
+        // The open cell or the cell of the sea the point stands on, or the nearest open one when it stands past the cells, before a wall. Null in the rock.
         public DungeonCell GetCell(Vector2 Point)
         {
             int X = Convert.ToInt32(MathF.Floor(Point.X / DungeonKit.CellSize));
             int Y = Convert.ToInt32(MathF.Floor(Point.Y / DungeonKit.CellSize));
             DungeonCell PointCell = Plan.Floor.At(X, Y);
-            if (PointCell == null || PointCell.Walkable())
+            if (PointCell == null || PointCell.Walkable() || PointCell.Role == DungeonRole.Sea)
             {
                 return PointCell;
             }

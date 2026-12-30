@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _Damage = 10;
             _ReachMeters = 2f;
             _ArcDegrees = 120f;
-            _SwingSeconds = 0.6f;
+            _SwingSeconds = 1.6f;
             _HandType = Weapon.HandTypes.OneHand;
         }
 
@@ -171,8 +171,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Swing")]
-        [Description("How long a swing lasts, in seconds, when the body has no strike animation to time it.")]
-        [DefaultValue(0.6f)]
+        [Description("How long a swing takes, in seconds, until the next one can start. It hits halfway.")]
+        [DefaultValue(1.6f)]
         public float SwingSeconds
         {
             get

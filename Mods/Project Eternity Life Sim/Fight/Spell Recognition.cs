@@ -65,6 +65,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GetRankDifficulty(SeenSpell.CastRank) + GetRarityAdjustment(SeenSpell.CastSpell);
         }
 
+        // The circumstance penalty to a check at it: that of the watcher, or that of a creature that hides its gestures when it is worse.
+        private static int GetPenalty(PlayerCharacter Watcher, string SkillPath, TriggeringSpell SeenSpell)
+        {
+            return Math.Max(Watcher.Combat.CircumstancePenalty(SkillPath), SeenSpell.SpellUser.Combat.SpellRecognitionPenalty);
+        }
+
         public static int GetModifier(PlayerCharacter Watcher, string SkillPath)
         {
             return Watcher.Combat.GetSkillCheckModifier(SkillPath);
@@ -97,7 +103,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             string SkillPath = Watcher.Combat.GetUsableSkill(GetTraditionSkill(SeenSpell.Tradition));
             Proficiency.ProficiencyRanks Rank = Watcher.Combat.GetSkillRank(SkillPath);
-            StrikeDegree Degree = FightRoll.RollCheck(Watcher, CheckEvent.CheckKinds.Skill, SkillPath, Natural, GetModifier(Watcher, SkillPath), Watcher.Combat.CircumstancePenalty(SkillPath),
+            StrikeDegree Degree = FightRoll.RollCheck(Watcher, CheckEvent.CheckKinds.Skill, SkillPath, Natural, GetModifier(Watcher, SkillPath), GetPenalty(Watcher, SkillPath, SeenSpell),
                 GetDifficulty(SeenSpell));
             if (Rank == Proficiency.ProficiencyRanks.None && Degree > StrikeDegree.Failure)
             {
@@ -122,7 +128,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             AIDegreeOdds Odds = new AIDegreeOdds();
-            Odds.AddRoll(GetModifier(Watcher, SkillPath), Watcher.Combat.CircumstancePenalty(SkillPath), GetDifficulty(SeenSpell));
+            Odds.AddRoll(GetModifier(Watcher, SkillPath), GetPenalty(Watcher, SkillPath, SeenSpell), GetDifficulty(SeenSpell));
             return Odds.GetNaturals(StrikeDegree.CriticalSuccess);
         }
     }

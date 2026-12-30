@@ -75,6 +75,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GetHiddenSky(Chunk, WorldX - Chunk.MapMapContainer.OffsetX, WorldZ - Chunk.MapMapContainer.OffsetY, Height);
         }
 
+        // Whether the ground is dug anywhere under the box, whose X and Y are the world's ground plane. Nowhere else can rock hide the sky.
+        public static bool IsDugUnder(BoundingBox Bounds)
+        {
+            if (ChunkCross.Maps == null)
+            {
+                return false;
+            }
+
+            foreach (MapInfo Chunk in ChunkCross.Maps)
+            {
+                if (Chunk == null || Chunk.Heights == null || Chunk.Heights.Excavation == null || Chunk.MapMapContainer == null)
+                {
+                    continue;
+                }
+
+                float X = Chunk.MapMapContainer.OffsetX;
+                float Y = Chunk.MapMapContainer.OffsetY;
+                if (Bounds.Max.X >= X && Bounds.Max.Y >= Y && Bounds.Min.X <= X + Chunk.MapMapContainer.SpanX && Bounds.Min.Y <= Y + Chunk.MapMapContainer.SpanY)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // As IsUnderRock, for a place on the world's ground plane, in the frame the chunks' offsets use.
         public static bool IsUnderRockAt(float WorldX, float WorldZ, float Height)
         {

@@ -167,6 +167,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // What clings to a creature, as a chain or a vine, goes where it goes.
+        public void FollowClungCreature()
+        {
+            if (Form.Shape != SpellBarrierForm.Shapes.Clinging || CagedCreature == null || ListSection.Count == 0)
+            {
+                return;
+            }
+
+            Vector3 Across = new Vector3(CagedCreature.CreatureSize.GetSpaceRadiusUnits(), 0f, 0f);
+            Vector3 Offset = ToBarrierFrame(CagedCreature.Position, CombatFrame.FrameOf(CagedCreature)) - Across - ListSection[0].Start;
+            if (Offset.LengthSquared() > 1f)
+            {
+                ReplaceSection(ListSection[0], ListSection[0].CreateMoved(Offset));
+            }
+        }
+
         // A section that moved takes the place of the one it was.
         public void ReplaceSection(BarrierSection OldSection, BarrierSection NewSection)
         {
@@ -364,6 +380,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The spell acts on the creatures in the space of a section that falls or adjacent to it, as steel that shatters.
         private void ApplySectionFallMoment(Skirmish Fight, BarrierSection FallenSection)
         {
+            // What clings to a creature only concerns that one.
+            if (Form.Shape == SpellBarrierForm.Shapes.Clinging && CagedCreature != null)
+            {
+                if (CagedCreature.CurrentHP > 0)
+                {
+                    SourceSpell.SourceCastableSpell.ApplyMoment(Fight, SourceSpell, CagedCreature, LifeSimRequirement.BarrierSectionDestroyedRequirementName, false);
+                }
+
+                return;
+            }
+
             foreach (PlayerCharacter Combatant in new List<PlayerCharacter>(Fight.Bodies))
             {
                 Vector3 CombatantPoint = ToBarrierFrame(Combatant.Position, CombatFrame.FrameOf(Combatant));

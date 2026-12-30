@@ -219,14 +219,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            CharacterRelationship FirstRelationship;
-            if (First.DicRelationshipByCharacter.TryGetValue(Second, out FirstRelationship) && FirstRelationship.Status == RelationshipStatus.Hated)
-            {
-                return true;
-            }
-
-            CharacterRelationship SecondRelationship;
-            if (Second.DicRelationshipByCharacter.TryGetValue(First, out SecondRelationship) && SecondRelationship.Status == RelationshipStatus.Hated)
+            if (HaveQuarrel(First, Second))
             {
                 return true;
             }
@@ -263,14 +256,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            CharacterRelationship FirstRelationship;
-            if (First.DicRelationshipByCharacter.TryGetValue(Second, out FirstRelationship) && FirstRelationship.Status == RelationshipStatus.Hated)
-            {
-                return false;
-            }
-
-            CharacterRelationship SecondRelationship;
-            if (Second.DicRelationshipByCharacter.TryGetValue(First, out SecondRelationship) && SecondRelationship.Status == RelationshipStatus.Hated)
+            if (HaveQuarrel(First, Second))
             {
                 return false;
             }
@@ -285,19 +271,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            CharacterRelationship FirstRelationship;
-            if (First.DicRelationshipByCharacter.TryGetValue(Second, out FirstRelationship) && FirstRelationship.Status == RelationshipStatus.Hated)
-            {
-                return false;
-            }
-
-            CharacterRelationship SecondRelationship;
-            if (Second.DicRelationshipByCharacter.TryGetValue(First, out SecondRelationship) && SecondRelationship.Status == RelationshipStatus.Hated)
+            if (HaveQuarrel(First, Second))
             {
                 return false;
             }
 
             return GetFactionDisposition(FactionOf(First), FactionOf(Second)) == CombatDisposition.Allied;
+        }
+
+        // One of the two hates the other, or fights them for now.
+        private static bool HaveQuarrel(PlayerCharacter First, PlayerCharacter Second)
+        {
+            return IsAgainst(First, Second) || IsAgainst(Second, First);
+        }
+
+        private static bool IsAgainst(PlayerCharacter Person, PlayerCharacter Other)
+        {
+            CharacterRelationship Bond;
+            if (!Person.DicRelationshipByCharacter.TryGetValue(Other, out Bond) || !Bond.IsEnemy(Person.SimHour))
+            {
+                return false;
+            }
+
+            // Nobody hates a stranger, but someone who was just attacked fights back whoever it is.
+            return Bond.HasFeud(Person.SimHour) || !Other.Disguise.Hides(Person);
         }
 
         private void SetDirectedDisposition(string Faction, string OtherFaction, CombatDisposition Disposition)

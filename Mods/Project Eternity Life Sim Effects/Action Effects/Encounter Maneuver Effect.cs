@@ -100,7 +100,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private sealed class StandRules : EncounterManeuver
         {
             internal StandRules(bool ProvokesReactions)
-                : base(false, false, ProvokesReactions, false, ManeuverMotion.StandUp)
+                : base(false, false, ProvokesReactions, false, ManeuverNames.StandUp)
             {
             }
 

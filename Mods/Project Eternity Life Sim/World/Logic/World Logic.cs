@@ -23,6 +23,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string EventDoorOpened = "Door opened";
         public const string EventDoorClosed = "Door closed";
         public const string EventSceneSignal = "Scene signal";
+        public const string EventInformationGathered = "Information gathered";
         public const string ErrandGoal = "Logic errand";
         public const int TraceLimit = 200;
 
@@ -45,6 +46,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public FurnitureItem EventDoorLeaf;
         public FurnitureItem EventOtherDoorLeaf;
         public string EventSignal;
+        // The town someone asked around in, and the subject.
+        public string EventTown;
+        public string EventTopic;
         // The variables of the world.
         public readonly Dictionary<string, int> DicValueByVariable;
         // The latest steps of the runs, oldest first. TraceRevision rises with each step, so lists know to rebuild.
@@ -76,6 +80,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicMapEvent.Add(EventDoorOpened, new DoorEvent(this, EventDoorOpened, "Opened"));
             DicMapEvent.Add(EventDoorClosed, new DoorEvent(this, EventDoorClosed, "Closed"));
             DicMapEvent.Add(EventSceneSignal, new SceneSignalEvent(this));
+            DicMapEvent.Add(EventInformationGathered, new InformationEvent(this));
             DicValueByVariable = new Dictionary<string, int>();
             ListTrace = new List<LogicTraceEntry>();
             TestRecord = null;
@@ -84,6 +89,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListFiredDoorChange = new List<LogicDoorChange>();
             EventHour = -1;
             EventSignal = string.Empty;
+            EventTown = string.Empty;
+            EventTopic = string.Empty;
         }
 
         // The conditions and actions of the Scripts plugins, loaded the first time the graph is read or edited.
@@ -237,7 +244,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TraceRevision++;
         }
 
-        // Puts back the doors, weather, characters and variables of the test run, then pauses with the admin.
+        // Puts back the doors, weather, characters, reputations and variables of the test run, then pauses with the admin.
         public void StopTest()
         {
             TestRecord.Restore(this);
@@ -263,6 +270,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (TestRecord != null)
             {
                 TestRecord.KeepStory(StoryCharacter);
+            }
+        }
+
+        // Called before a run changes what a town or a group thinks of the household.
+        public void KeepReputationForTest(ReputationScore Score)
+        {
+            if (TestRecord != null)
+            {
+                TestRecord.KeepReputation(Score);
             }
         }
 
@@ -354,6 +370,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The people of a chunk that goes to sleep stop counting as inside, without firing Leave area.
+        public void FireInformationGathered(PlayerCharacter Asker, string Topic, bool IsTrue)
+        {
+            EventTown = TownLife.Book.Towns[TownLife.GetTownAround(Asker)].Name;
+            EventTopic = Topic;
+            EventCharacter = Asker;
+            EventChunk = Asker.SharedMapContex.CurrentMapInfo;
+            if (IsTrue)
+            {
+                UpdateMapEvent(EventInformationGathered, 0);
+            }
+            else
+            {
+                UpdateMapEvent(EventInformationGathered, 1);
+            }
+
+            EventTown = string.Empty;
+            EventTopic = string.Empty;
+            EventCharacter = null;
+            EventChunk = null;
+        }
+
         public void ForgetChunk(MapInfo SleepingChunk)
         {
             Presence.ForgetChunk(SleepingChunk);

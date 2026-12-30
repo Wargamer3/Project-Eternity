@@ -17,21 +17,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public DisplacementManeuver(bool PushAway, string WeaponTraitPath, int ReachBonusFeet)
-            : base(true, true, false, false, GetMotion(PushAway))
+            : base(true, true, false, false, GetManeuverName(PushAway))
         {
             this.PushAway = PushAway;
             this.WeaponTraitPath = WeaponTraitPath;
             this.ReachBonusFeet = ReachBonusFeet;
         }
 
-        private static ManeuverMotion GetMotion(bool PushAway)
+        private static string GetManeuverName(bool PushAway)
         {
             if (PushAway)
             {
-                return ManeuverMotion.Shove;
+                return ManeuverNames.Shove;
             }
 
-            return ManeuverMotion.Reposition;
+            return ManeuverNames.Reposition;
         }
 
         private string GetManeuverName()

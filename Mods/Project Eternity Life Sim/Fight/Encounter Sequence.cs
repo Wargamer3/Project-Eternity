@@ -7,6 +7,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public abstract class EncounterSequence
     {
         public bool IsComplete;
+        // The creature that does what it plays.
+        public PlayerCharacter Participant;
 
         /// <summary>Plays the stages in order and stops at the first one that has to wait. Called again every frame until IsComplete is set.</summary>
         public abstract void PlayStages();

@@ -167,6 +167,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The unarmed attack the spell gives its user that Grapples the creature the spell acts on. Empty for none.
         public string GrapplingAttackName;
         public List<SpellForcedMovement> ListForcedMovement;
+        // The share of its air a creature keeps on each degree.
+        public readonly List<SpellBreathTheft> ListBreathTheft;
+        // How far it lets the creatures go on each degree.
+        public readonly List<SpellLeash> ListLeash;
         // The shares of the hurt the spell user would take that the creature takes instead on the degree of its save, as one that throws itself in front of the blow.
         public List<SpellHurtShare> ListHurtShare;
         // The falls the creature takes at the degree of its result, one per degree: the falls a spell adds at the same degree add up, as its heightened distances.
@@ -189,6 +193,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool StopsAtCriticalSuccess;
         // The hunger the spell takes from the creature, as a full meal of conjured food. 0 for none.
         public int HungerRelief;
+        // How much it lowers their needs.
+        public readonly List<SpellNeedRelief> ListNeedRelief;
+        // The meal and the bed it offers them. Null for none.
+        public SpellHospitality Hospitality;
+        // The talk its user has with each of them. Null for none.
+        public SpellWords Words;
+        // Each of them lights something it carries, as a torch.
+        public bool LightsFires;
+        // What burns on each of them goes out, as a torch.
+        public bool SnuffsFires;
+        // What it does once, to the world around its user.
+        public readonly List<SpellDeed> ListDeed;
         // The nights of rest it gives, and how many times the Hit Points of one each of them gives back. 0 for none.
         public int RestNights;
         public int RestHitPointsMultiplier;
@@ -236,6 +252,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool ShapesNextSpell;
         // The action makes the next spell of its user cost fewer actions. Null for one that doesn't.
         public SpellQuickening NextSpellQuickening;
+        // What follows the spell depends on its result, which is rolled even when nothing else does.
+        public bool NeedsResult;
+        // The user of the action looks from the place of the spell that grants it, or with its own eyes again.
+        public bool SwitchesViewpoint;
+        // It stands in for another spell its user chooses. Null for one that doesn't.
+        public SpellDuplication Duplication;
+        // The spell its user casts with it, which it keeps until its trigger comes. Null for none.
+        public CompanionSpell Companion;
+        // How many ranks higher its damage and its healing are than the rest of the spell. 0 for its own rank.
+        public int AddedDamageRanks;
+        // The damage types the creatures it affects resist by the rank of the spell its user casts, until its next turn. Empty for none.
+        public string CastRankResistanceTypes;
+        // The check its user makes as it shapes its next spell. Null for none.
+        public ShapingCheck ShapingCheck;
         // The action that keeps the place of a spell that waits for a creature. Empty for a spell that takes effect at once.
         public string WaitingActionPath;
         // The spell its user has waiting takes effect on the creature of the moment.
@@ -337,6 +367,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             GoesOnWithResult = false;
             EndsGrantingSpellWhen = string.Empty;
             ListForcedMovement = new List<SpellForcedMovement>();
+            ListBreathTheft = new List<SpellBreathTheft>();
+            ListLeash = new List<SpellLeash>();
+            ListNeedRelief = new List<SpellNeedRelief>();
+            ListDeed = new List<SpellDeed>();
             ListHurtShare = new List<SpellHurtShare>();
             ListMovementHindrance = new List<SpellMovementHindrance>();
             ListAttackBacklash = new List<SpellAttackBacklash>();
@@ -366,6 +400,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RaisesSaveWhen = string.Empty;
             ShapesNextSpell = false;
             NextSpellQuickening = null;
+            NeedsResult = false;
+            SwitchesViewpoint = false;
+            Duplication = null;
+            Companion = null;
+            AddedDamageRanks = 0;
+            CastRankResistanceTypes = string.Empty;
+            ShapingCheck = null;
             WaitingActionPath = string.Empty;
             ReleasesWaitingCast = false;
             NextSpellRankChange = null;
@@ -470,6 +511,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EndsGrantingSpellWhen = string.Empty;
             GrapplingAttackName = "";
             ListForcedMovement.Clear();
+            ListBreathTheft.Clear();
+            ListLeash.Clear();
             ListHurtShare.Clear();
             ListMovementHindrance.Clear();
             ListZonePlacement.Clear();
@@ -485,6 +528,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             KillsAtZeroHitPoints = false;
             StopsAtCriticalSuccess = false;
             HungerRelief = 0;
+            ListNeedRelief.Clear();
+            Hospitality = null;
+            Words = null;
+            LightsFires = false;
+            SnuffsFires = false;
+            ListDeed.Clear();
             RestNights = 0;
             RestHitPointsMultiplier = 0;
             SharesInitiativeRoll = false;
@@ -510,6 +559,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RaisesSaveWhen = string.Empty;
             ShapesNextSpell = false;
             NextSpellQuickening = null;
+            NeedsResult = false;
+            SwitchesViewpoint = false;
+            Duplication = null;
+            Companion = null;
+            AddedDamageRanks = 0;
+            CastRankResistanceTypes = string.Empty;
+            ShapingCheck = null;
             WaitingActionPath = string.Empty;
             ReleasesWaitingCast = false;
             NextSpellRankChange = null;
@@ -567,6 +623,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True when the result against a creature does something beside damage and conditions, such as a fall or a push: the spell rolls for it.
         public bool ActsOnResult()
         {
+            if (NeedsResult || ListBreathTheft.Count > 0 || ListLeash.Count > 0 || CaresForCreatures())
+            {
+                return true;
+            }
+
             return ListForcedMovement.Count > 0 || ListAffliction.Count > 0 || ListSpellUserHitPoints.Count > 0 || ListConditionIncrease.Count > 0 || ListFall.Count > 0 || GroundsWhen.Length > 0
                 || ListZonePlacement.Count > 0 || SelfStrikeWhen.Length > 0 || DischargedDamageType.Length > 0 || KillsWhen.Length > 0 || ListMovementHindrance.Count > 0
                 || EndsGrantingSpellWhen.Length > 0 || RedirectsAttackWhen.Length > 0 || AddedWounds > 0 || DropsToZeroHitPoints
@@ -575,7 +636,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 || ListZoneChange.Count > 0 || EndsSpellWhen.Length > 0 || BarsZonesWhen.Length > 0 || HoldsInZonesWhen.Length > 0 || ListPersistentRecovery.Count > 0 || ListAfflictionChange.Count > 0
                 || TimedOutcome.GivesSomething() || ListResultDuration.Count > 0 || ExtendsSpellWhen.Length > 0 || WastesActionWhen.Length > 0 || SparesDefenderWhen.Length > 0
                 || DropsWeaponsWhen.Length > 0 || LoosensGripWhen.Length > 0
-                || BanishesWhen.Length > 0 || RaisesSaveWhen.Length > 0 || ListSaveAid.Count > 0 || HungerRelief > 0 || RestNights > 0 || ListGivenHitPoints.Count > 0
+                || BanishesWhen.Length > 0 || RaisesSaveWhen.Length > 0 || ListSaveAid.Count > 0 || RestNights > 0 || ListGivenHitPoints.Count > 0
                 || ListSpellUserDamage.Count > 0 || WeaponFall != null || MovesFallenWeapon();
         }
 
@@ -595,6 +656,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (LastingEffectWhen.Length > 0 && Creature.CurrentHP > 0 && FightRoll.ConditionMatches(LastingEffectWhen, Degree))
             {
                 SourceSpell.SpellUser.ActiveSpells.GiveLastingEffect(SourceSpell, Creature, Fight);
+            }
+        }
+
+        // The creature starts to hold its breath with only a share of its air, on the degree that says so.
+        public void StealBreath(PlayerCharacter Creature, StrikeDegree Degree, Skirmish Fight)
+        {
+            foreach (SpellBreathTheft ActiveTheft in ListBreathTheft)
+            {
+                if (FightRoll.ConditionMatches(ActiveTheft.When, Degree) && Creature.CurrentHP > 0)
+                {
+                    Creature.Combat.Breath.Steal(Fight, ActiveTheft.KeptPercent);
+                }
+            }
+        }
+
+        // The user of the spell that grants the action looks from the place of that spell, or with its own eyes again.
+        public void SwitchViewpoint(ActiveSpell GrantingSpell)
+        {
+            if (SwitchesViewpoint && GrantingSpell != null && GrantingSpell.Viewpoint != null)
+            {
+                GrantingSpell.Viewpoint.IsLookedThrough = !GrantingSpell.Viewpoint.IsLookedThrough;
+            }
+        }
+
+        // The spell holds the creature on a leash when its result says so.
+        public void TieCreature(PlayerCharacter Creature, StrikeDegree Degree)
+        {
+            foreach (SpellLeash ActiveLeash in ListLeash)
+            {
+                if (FightRoll.ConditionMatches(ActiveLeash.When, Degree) && Creature.CurrentHP > 0 && Creature.Combat.CombatEncounter != null)
+                {
+                    CreatureLeashes.Tie(SourceSpell, Creature, ActiveLeash);
+                }
             }
         }
 
@@ -912,8 +1006,64 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Fight.ReportOutcome(new CombatLogLine().AddCombatant(Creature).AddText(" rests in an instant and regains ").AddNumber(Creature.CurrentHP - HitPointsBefore).AddText(" HP."));
         }
 
+        // True when the spell feeds, eases, hosts, talks to or lights something for those it reaches.
+        public bool CaresForCreatures()
+        {
+            return HungerRelief > 0 || ListNeedRelief.Count > 0 || Hospitality != null || Words != null || LightsFires || SnuffsFires;
+        }
+
+        public void CareFor(PlayerCharacter SpellUser, PlayerCharacter Creature)
+        {
+            Nourish(Creature);
+            foreach (SpellNeedRelief ActiveRelief in ListNeedRelief)
+            {
+                LifeNeedCare.Ease(Creature, ActiveRelief.Need, ActiveRelief.Amount, ActiveRelief.LeastLeft);
+            }
+
+            if (Hospitality != null)
+            {
+                Hospitality.Welcome(Creature);
+            }
+
+            if (Words != null)
+            {
+                Words.Exchange(SpellUser, Creature);
+            }
+
+            if (LightsFires)
+            {
+                Creature.Inventory.LightOneFire();
+            }
+
+            if (SnuffsFires)
+            {
+                Creature.Inventory.SnuffFires();
+            }
+        }
+
+        public bool HasDeedToDo(PlayerCharacter SpellUser, string Choice)
+        {
+            foreach (SpellDeed PlannedDeed in ListDeed)
+            {
+                if (PlannedDeed.CanAct(SpellUser, Choice))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public void DoDeeds(ActiveSpell DoingSpell)
+        {
+            foreach (SpellDeed PlannedDeed in ListDeed)
+            {
+                PlannedDeed.Act(DoingSpell);
+            }
+        }
+
         // The creature gets the nourishment of a meal: its hunger goes down, and it recovers as after eating.
-        public void Nourish(PlayerCharacter Creature)
+        private void Nourish(PlayerCharacter Creature)
         {
             if (HungerRelief <= 0)
             {
@@ -954,6 +1104,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ListForcedMovement.AddRange(CreatureOutcome.ListForcedMovement);
+            ListBreathTheft.AddRange(CreatureOutcome.ListBreathTheft);
+            ListLeash.AddRange(CreatureOutcome.ListLeash);
             ListMovementHindrance.AddRange(CreatureOutcome.ListMovementHindrance);
             ListHurtShare.AddRange(CreatureOutcome.ListHurtShare);
             ListAffliction.AddRange(CreatureOutcome.ListAffliction);
@@ -968,6 +1120,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (SpellFall CreatureFall in CreatureOutcome.ListFall)
             {
                 AddFall(CreatureFall.When, CreatureFall.FallFeet, CreatureFall.Arrest);
+            }
+
+            if (CreatureOutcome.DropsWeaponsWhen.Length > 0)
+            {
+                DropsWeaponsWhen = CreatureOutcome.DropsWeaponsWhen;
+                DropsOneWeapon = CreatureOutcome.DropsOneWeapon;
             }
 
             if (CreatureOutcome.GroundsWhen.Length > 0)
@@ -1628,19 +1786,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (ActiveMovement.Direction == SpellForcedMovement.Directions.SwapWithSpellUser)
                 {
-                    Encounter.Fight.Spells.SwapPlaces(SpellUser, Creature);
+                    Encounter.Fight.Spells.SwapPlaces(SpellUser, Creature, SourceSpell);
+                    continue;
+                }
+
+                if (ActiveMovement.Direction == SpellForcedMovement.Directions.TeleportAtRandom)
+                {
+                    BlindTeleport.SendAway(Encounter.Fight, Creature, ActiveMovement.DistanceFeet, SourceSpell);
+                    continue;
+                }
+
+                if (ActiveMovement.Direction == SpellForcedMovement.Directions.TeleportOutOfOtherArea)
+                {
+                    BlindTeleport.SendOutOfOtherArea(Encounter.Fight, Creature, SourceSpell);
                     continue;
                 }
 
                 if (ActiveMovement.Direction == SpellForcedMovement.Directions.TeleportTowardSpellUser)
                 {
-                    Encounter.Fight.Spells.TeleportToward(Creature, SpellUser, ActiveMovement.DistanceFeet);
+                    Encounter.Fight.Spells.TeleportToward(Creature, SpellUser, ActiveMovement.DistanceFeet, SourceSpell);
                     continue;
                 }
 
                 Vector3 Direction = GetMovementDirection(SpellUser, Creature, ActiveMovement.Direction);
                 Direction.Z = 0f;
                 int Steps = ActiveMovement.DistanceFeet / 5;
+                if (ActiveMovement.Direction == SpellForcedMovement.Directions.AsSpellUserMoved)
+                {
+                    Steps = Math.Min(Steps, Convert.ToInt32(Direction.Length() / PracticeMath.ToUnits(5f)));
+                }
+
                 if (ActiveMovement.Direction == SpellForcedMovement.Directions.TowardSpellUser || ActiveMovement.Direction == SpellForcedMovement.Directions.TowardAreaOrigin
                     || ActiveMovement.Direction == SpellForcedMovement.Directions.IntoLine)
                 {
@@ -1670,7 +1845,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (ActiveMovement.Direction == SpellForcedMovement.Directions.TeleportChosenBySpellUser)
                 {
-                    ListFollowUpSequence.Add(new EncounterChosenTeleport(Encounter, SpellUser, Creature, ActiveMovement.DistanceFeet));
+                    ListFollowUpSequence.Add(new EncounterChosenTeleport(Encounter, SpellUser, Creature, ActiveMovement.DistanceFeet, SourceSpell));
                     continue;
                 }
 
@@ -1901,6 +2076,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                     return Creature.Position - SpellUserPosition;
 
+                case SpellForcedMovement.Directions.AsSpellUserMoved:
+                    return SpellUser.Position - SourceSpell.UserPlaceAtCast.GetPointFor(SpellUser);
+
                 case SpellForcedMovement.Directions.IntoLine:
                     if (MovementArea == null)
                     {
@@ -2015,6 +2193,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.EndsGrantingSpellWhen = EndsGrantingSpellWhen;
             CopyRules.GrapplingAttackName = GrapplingAttackName;
             CopyRules.ListForcedMovement.AddRange(ListForcedMovement);
+            CopyRules.ListBreathTheft.AddRange(ListBreathTheft);
+            CopyRules.ListLeash.AddRange(ListLeash);
             CopyRules.ListHurtShare.AddRange(ListHurtShare);
             CopyRules.ListAffliction.AddRange(ListAffliction);
             CopyRules.ListZonePlacement.AddRange(ListZonePlacement);
@@ -2029,6 +2209,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.KillsAtZeroHitPoints = KillsAtZeroHitPoints;
             CopyRules.StopsAtCriticalSuccess = StopsAtCriticalSuccess;
             CopyRules.HungerRelief = HungerRelief;
+            CopyRules.ListNeedRelief.AddRange(ListNeedRelief);
+            CopyRules.Hospitality = Hospitality;
+            CopyRules.Words = Words;
+            CopyRules.LightsFires = LightsFires;
+            CopyRules.SnuffsFires = SnuffsFires;
+            CopyRules.ListDeed.AddRange(ListDeed);
             CopyRules.RestNights = RestNights;
             CopyRules.RestHitPointsMultiplier = RestHitPointsMultiplier;
             CopyRules.SharesInitiativeRoll = SharesInitiativeRoll;
@@ -2053,6 +2239,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.RaisesSaveWhen = RaisesSaveWhen;
             CopyRules.ShapesNextSpell = ShapesNextSpell;
             CopyRules.NextSpellQuickening = NextSpellQuickening;
+            CopyRules.NeedsResult = NeedsResult;
+            CopyRules.SwitchesViewpoint = SwitchesViewpoint;
+            CopyRules.Duplication = Duplication;
+            CopyRules.Companion = Companion;
+            CopyRules.AddedDamageRanks = AddedDamageRanks;
+            CopyRules.CastRankResistanceTypes = CastRankResistanceTypes;
+            CopyRules.ShapingCheck = ShapingCheck;
             CopyRules.WaitingActionPath = WaitingActionPath;
             CopyRules.ReleasesWaitingCast = ReleasesWaitingCast;
             CopyRules.NextSpellRankChange = NextSpellRankChange;

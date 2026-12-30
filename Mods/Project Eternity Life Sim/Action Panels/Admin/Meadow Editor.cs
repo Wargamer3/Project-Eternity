@@ -9,11 +9,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // Every change is one undoable MeadowZoneEdit, which world.bin saves.
     internal sealed class MeadowEditor
     {
-        public enum Settings { Size, Length, Edge, Red, Green, Blue, BladeHeight, BareEarth }
+        public enum Settings { Size, Length, Edge, Red, Green, Blue, BladeHeight, BareEarth, Ground }
 
         public enum Commands { Previous, Next, PickHere, AddCircle, AddSquare, MoveHere, Delete }
 
-        public static readonly Settings[] ArraySetting = { Settings.Size, Settings.Length, Settings.Edge, Settings.Red, Settings.Green, Settings.Blue, Settings.BladeHeight, Settings.BareEarth };
+        public static readonly Settings[] ArraySetting = { Settings.Size, Settings.Length, Settings.Edge, Settings.Red, Settings.Green, Settings.Blue, Settings.BladeHeight, Settings.BareEarth, Settings.Ground };
         public static readonly Commands[] ArrayCommand = { Commands.Previous, Commands.Next, Commands.PickHere, Commands.AddCircle, Commands.AddSquare, Commands.MoveHere, Commands.Delete };
         private const float SizeStep = 2f * PracticeMath.UnitsPerMeter;
         private const float EdgeStep = PracticeMath.UnitsPerMeter;
@@ -122,6 +122,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case Settings.Blue:
                     return "Blue " + GetPercentLabel(ShownZone.Look.Tint.Z);
 
+                case Settings.Ground:
+                    return "Ground " + ShownZone.Ground;
+
                 case Settings.BladeHeight:
                     return "Grass height " + GetPercentLabel(ShownZone.Look.BladeHeight);
 
@@ -185,7 +188,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ZoneShape Moved = CopyShape(EditedZone.Shape);
             Moved.Position = Focus - Moved.Size / 2f;
-            Commit(EditedZone, new MeadowZone(EditedZone.Name, Moved, EditedZone.EdgeWidth, EditedZone.Look));
+            Commit(EditedZone, new MeadowZone(EditedZone.Name, Moved, EditedZone.EdgeWidth, EditedZone.Look, EditedZone.Ground));
             return "Moved " + EditedZone.Name + ".";
         }
 
@@ -227,7 +230,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Name = "Grass zone " + Number;
             }
 
-            Commit(null, new MeadowZone(Name, Shape, FirstEdge, new MeadowLook(new Vector3(1.2f, 1.1f, .9f), .5f, 0f)));
+            Commit(null, new MeadowZone(Name, Shape, FirstEdge, new MeadowLook(new Vector3(1.2f, 1.1f, .9f), .5f, 0f), MeadowZone.Grounds.Meadow));
         }
 
         private static bool HasZoneNamed(string Name)
@@ -255,6 +258,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector2 Center = Shape.Position + Shape.Size / 2f;
             float EdgeWidth = EditedZone.EdgeWidth;
             MeadowLook Look = EditedZone.Look;
+            MeadowZone.Grounds Ground = EditedZone.Ground;
             switch (Setting)
             {
                 case Settings.Size:
@@ -300,10 +304,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case Settings.BareEarth:
                     Look.BareShare = Math.Clamp(Look.BareShare + Direction * ShareStep, 0f, 1f);
                     break;
+
+                case Settings.Ground:
+                    int GroundCount = Enum.GetValues<MeadowZone.Grounds>().Length;
+                    Ground = (MeadowZone.Grounds)(((int)Ground + Direction + GroundCount) % GroundCount);
+                    break;
             }
 
             Shape.Position = Center - Shape.Size / 2f;
-            Commit(EditedZone, new MeadowZone(EditedZone.Name, Shape, EdgeWidth, Look));
+            Commit(EditedZone, new MeadowZone(EditedZone.Name, Shape, EdgeWidth, Look, Ground));
             return GetSettingLabel(Setting);
         }
 

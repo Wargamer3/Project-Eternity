@@ -10,10 +10,10 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // A row of the Logic page's list: an area, a node, a node type to add, a name to give a setting, or a step of the trace.
+    // A row of the Logic page's list: an area, a node, a node type to add, a name to give a setting, a step of the trace, a town or a group, or a group's member.
     sealed class LogicRow
     {
-        internal enum Kinds { Area, Node, Choice, OfferedName, Trace }
+        internal enum Kinds { Area, Node, Choice, OfferedName, Trace, Group, Member }
 
         internal readonly Kinds Kind;
         internal readonly int Index;
@@ -26,21 +26,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     }
 
     // The Logic page: the areas that logic events watch, drawn on the ground in the Areas view, and the graph of events, conditions
-    // and actions, shown as a canvas over the view in the Graph view. Settings are edited in the right panel. Every change is one
-    // undoable WorldLogicEdit. The logic runs in play and in Play here. While the editor is open it runs only during a test run,
-    // which puts back the doors, weather, characters and variables it changed when it stops. The trace lists the steps of the runs.
+    // and actions, shown as a canvas over the view in the Graph view. Settings are edited in the right panel. The Groups view holds what
+    // the towns and the other groups think of the household, saved with the towns. Every change is one undoable edit.
+    // The logic runs in play and in Play here. While the editor is open it runs only during a test run,
+    // which puts back the doors, weather, characters, reputations and variables it changed when it stops. The trace lists the steps of the runs.
     sealed class LogicPage
     {
-        internal enum Views { Areas, Graph }
-        internal enum Commands { AddNode, Rectangle, Circle, Move, Reshape, Rename, LowestFloorDown, LowestFloorUp, HighestFloorDown, HighestFloorUp, DeleteArea, UnlinkNode, DeleteNode, Test, Trace, Role, Team }
-        internal enum Picks { None, Door, Person, Point }
+        internal enum Views { Areas, Graph, Groups }
+        internal enum Commands
+        {
+            AddNode, Rectangle, Circle, Move, Reshape, Rename, LowestFloorDown, LowestFloorUp, HighestFloorDown, HighestFloorUp, DeleteArea, UnlinkNode, DeleteNode, Test, Trace, Role, Team,
+            AddGroup, RenameGroup, GroupPoints, AddMember, RemoveMember, DeleteGroup
+        }
+        internal enum Picks { None, Door, Person, Point, Member }
+        // What the open text prompt asks for.
+        enum Prompts { AreaName, Setting, GroupName, GroupPoints }
+
+        // The rings around what a node names stand clear of a character's body.
+        const float RingRadius = PhysicsManager.CharacterRadius * 1.5f;
 
         readonly WorldEditHistory History;
         readonly EditorTextPrompt TextPrompt;
         internal readonly LogicAreaTool AreaTool;
+        internal readonly ReputationGroupTool GroupTool;
         readonly List<LogicNodeChoice> ListNodeChoice;
         // The names the list offers for the picked setting. Empty while it shows the areas and the nodes.
         readonly List<string> ListOfferedName;
+        // The name of the town or the group, or the id of the member, that each row of the Groups view stands for.
+        readonly List<string> ListGroupRowKey;
         internal readonly List<LogicRow> ListRows;
         internal WorldLogic Logic;
         internal Views View;
@@ -52,6 +65,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal int LinkSourceOutput;
         internal int ListedRevision;
         internal int ListedTraceRevision;
+        int ListedReputationRevision;
         internal bool ShowsTrace;
         // The history revision the test run started at. Any edit stops the run.
         int TestRevision;
@@ -66,15 +80,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         byte[] ArrayBeforeDrag;
         Task<string> PendingText;
         int PendingProperty;
-        bool PendingAreaName;
+        Prompts PendingPrompt;
 
         internal LogicPage(WorldEditHistory History, EditorTextPrompt TextPrompt)
         {
             this.History = History;
             this.TextPrompt = TextPrompt;
             AreaTool = new LogicAreaTool();
+            GroupTool = new ReputationGroupTool(History);
             ListNodeChoice = new List<LogicNodeChoice>();
             ListOfferedName = new List<string>();
+            ListGroupRowKey = new List<string>();
             ListRows = new List<LogicRow>();
             SelectedArea = -1;
             SelectedNode = -1;
@@ -122,6 +138,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 LinkSourceNode = -1;
             }
+            GroupTool.Reconcile();
         }
 
         internal bool PicksGround()
@@ -131,18 +148,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal bool PicksPerson()
         {
-            return Pick == Picks.Person;
+            return Pick == Picks.Person || Pick == Picks.Member;
         }
 
         internal bool NeedsRows()
         {
-            return ListedRevision != Logic.Revision || (ShowsTrace && ListedTraceRevision != Logic.TraceRevision);
+            return ListedRevision != Logic.Revision || (ShowsTrace && ListedTraceRevision != Logic.TraceRevision)
+                || (View == Views.Groups && ListedReputationRevision != GroupTool.GetReputations().Revision);
         }
 
         internal void AddRows(List<string> ListLabels, string Search)
         {
             ListedRevision = Logic.Revision;
             ListedTraceRevision = Logic.TraceRevision;
+            ListedReputationRevision = GroupTool.GetReputations().Revision;
             ListRows.Clear();
             if (Adding)
             {
@@ -168,6 +187,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 return;
             }
+            if (View == Views.Groups)
+            {
+                AddGroupRows(ListLabels, Search);
+                return;
+            }
             for (int A = 0; A < Logic.ListArea.Count; A++)
             {
                 AddRow(ListLabels, "Area / " + Logic.ListArea[A].Name, LogicRow.Kinds.Area, A, Search);
@@ -175,6 +199,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int N = 0; N < Logic.ListMapScript.Count; N++)
             {
                 AddRow(ListLabels, (N + 1) + ". " + LogicGraph.GetNodeLabel(Logic.ListMapScript[N]), LogicRow.Kinds.Node, N, Search);
+            }
+        }
+
+        // The towns and the groups, with the members of the picked group under it.
+        void AddGroupRows(List<string> ListLabels, string Search)
+        {
+            ListGroupRowKey.Clear();
+            foreach (string GroupName in GroupTool.GetReputations().GetNames())
+            {
+                AddRow(ListLabels, GroupName + ": " + GroupTool.GetReputations().GetScore(GroupName).GetLabel(), LogicRow.Kinds.Group, ListGroupRowKey.Count, Search);
+                ListGroupRowKey.Add(GroupName);
+                if (GroupName != GroupTool.SelectedName || !GroupTool.HasGroupSelected())
+                {
+                    continue;
+                }
+                foreach (string MemberId in GroupTool.GetGroup().ListMemberId)
+                {
+                    AddRow(ListLabels, "   " + ReputationGroupTool.GetMemberName(MemberId), LogicRow.Kinds.Member, ListGroupRowKey.Count, Search);
+                    ListGroupRowKey.Add(MemberId);
+                }
             }
         }
 
@@ -192,7 +236,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int R = 0; R < ListRows.Count; R++)
             {
                 if ((ListRows[R].Kind == LogicRow.Kinds.Area && ListRows[R].Index == SelectedArea && View == Views.Areas)
-                    || (ListRows[R].Kind == LogicRow.Kinds.Node && ListRows[R].Index == SelectedNode && View == Views.Graph))
+                    || (ListRows[R].Kind == LogicRow.Kinds.Node && ListRows[R].Index == SelectedNode && View == Views.Graph)
+                    || (ListRows[R].Kind == LogicRow.Kinds.Group && GroupTool.SelectedMemberId.Length == 0 && ListGroupRowKey[ListRows[R].Index] == GroupTool.SelectedName)
+                    || (ListRows[R].Kind == LogicRow.Kinds.Member && ListGroupRowKey[ListRows[R].Index] == GroupTool.SelectedMemberId))
                 {
                     return R;
                 }
@@ -208,6 +254,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SelectedArea = ChosenRow.Index;
                 View = Views.Areas;
                 return "Selected area " + Logic.ListArea[SelectedArea].Name + ".";
+            }
+            if (ChosenRow.Kind == LogicRow.Kinds.Group)
+            {
+                Pick = Picks.None;
+                GroupTool.Select(ListGroupRowKey[ChosenRow.Index]);
+                ListedRevision = -1;
+                return string.Empty;
+            }
+            if (ChosenRow.Kind == LogicRow.Kinds.Member)
+            {
+                GroupTool.SelectedMemberId = ListGroupRowKey[ChosenRow.Index];
+                return string.Empty;
             }
             if (ChosenRow.Kind == LogicRow.Kinds.Node)
             {
@@ -272,7 +330,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 case EditorControls.LogicView:
                     View = Enum.GetValues<Views>()[Button.Value];
+                    ShowsTrace = ShowsTrace && View != Views.Groups;
                     Cancel();
+                    if (View == Views.Groups)
+                    {
+                        return "Each town and each group has its own opinion of the household. Favors and disservices change it.";
+                    }
                     return string.Empty;
 
                 case EditorControls.LogicCommand:
@@ -364,7 +427,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return "Redraw the boundary. Drag opposite corners, or from the circle center to its edge.";
 
                 case Commands.Rename:
-                    PendingAreaName = true;
+                    PendingPrompt = Prompts.AreaName;
                     PendingText = TextPrompt.Show("Rename area", "Events that name this area follow the new name.", Logic.ListArea[SelectedArea].Name);
                     return string.Empty;
 
@@ -400,8 +463,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Adding = false;
                     return string.Empty;
 
-                default:
+                case Commands.DeleteNode:
                     return DeleteNode();
+
+                default:
+                    return RunGroupCommand(Command);
+            }
+        }
+
+        // A test run is over before the points change, so stopping it does not undo the edit.
+        string RunGroupCommand(Commands Command)
+        {
+            StopTest();
+            switch (Command)
+            {
+                case Commands.AddGroup:
+                    return GroupTool.AddGroup();
+
+                case Commands.RenameGroup:
+                    PendingPrompt = Prompts.GroupName;
+                    PendingText = TextPrompt.Show("Rename group", "Nodes that name this group follow the new name.", GroupTool.SelectedName);
+                    return string.Empty;
+
+                case Commands.GroupPoints:
+                    PendingPrompt = Prompts.GroupPoints;
+                    PendingText = TextPrompt.ShowNumber("Reputation points", "What " + GroupTool.SelectedName + " thinks of the household, from " + ReputationTable.LowestPoints + " to "
+                        + ReputationTable.HighestPoints + ".", GroupTool.GetScore().Points.ToString());
+                    return string.Empty;
+
+                case Commands.AddMember:
+                    if (Pick == Picks.Member)
+                    {
+                        Pick = Picks.None;
+                        return string.Empty;
+                    }
+                    Pick = Picks.Member;
+                    return "Click the residents who belong to " + GroupTool.SelectedName + ". Esc stops.";
+
+                case Commands.RemoveMember:
+                    return GroupTool.RemoveMember();
+
+                default:
+                    return GroupTool.DeleteGroup();
             }
         }
 
@@ -410,7 +513,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Logic.IsTesting())
             {
                 Logic.StopTest();
-                return "Stopped the test. The doors, weather, characters and variables it changed are back.";
+                return "Stopped the test. The doors, weather, characters, reputations and variables it changed are back.";
             }
             Logic.StartTest();
             TestRevision = HistoryRevision;
@@ -533,6 +636,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return DeleteArea();
             }
+            if (View == Views.Groups && GroupTool.SelectedMemberId.Length > 0)
+            {
+                return RunGroupCommand(Commands.RemoveMember);
+            }
+            if (View == Views.Groups && GroupTool.HasGroupSelected())
+            {
+                return RunGroupCommand(Commands.DeleteGroup);
+            }
             return string.Empty;
         }
 
@@ -624,7 +735,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Pick = Picks.Person;
                 return "Click a character in the world. Esc cancels.";
             }
-            PendingAreaName = false;
+            PendingPrompt = Prompts.Setting;
             PendingProperty = PropertyIndex;
             if (ValueType == typeof(int))
             {
@@ -665,7 +776,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return PendingText != null;
         }
 
-        // Once the player answered the text prompt, applies the area name or the setting. Message is empty when they cancelled.
+        // Once the player answered the text prompt, applies the name, the points or the setting. Message is empty when they cancelled.
         internal bool HasAnswered(out string Message)
         {
             Message = string.Empty;
@@ -680,11 +791,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
             Answer = Answer.Trim();
-            if (PendingAreaName)
+            switch (PendingPrompt)
             {
-                Message = RenameArea(Answer);
-                return true;
+                case Prompts.AreaName:
+                    Message = RenameArea(Answer);
+                    return true;
+
+                case Prompts.GroupName:
+                    Message = GroupTool.Rename(Answer, Logic);
+                    return true;
+
+                case Prompts.GroupPoints:
+                    int Points;
+                    if (!int.TryParse(Answer, out Points))
+                    {
+                        Message = "Type a whole number.";
+                        return true;
+                    }
+                    Message = GroupTool.SetPoints(Points);
+                    return true;
+
+                default:
+                    Message = AnswerSetting(Answer);
+                    return true;
             }
+        }
+
+        string AnswerSetting(string Answer)
+        {
             MapScript Script = Logic.ListMapScript[SelectedNode];
             PropertyDescriptor Property = LogicGraph.GetProperties(Script)[PendingProperty];
             if (Property.PropertyType == typeof(int))
@@ -692,14 +826,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int Number;
                 if (!int.TryParse(Answer, out Number))
                 {
-                    Message = "Type a whole number.";
-                    return true;
+                    return "Type a whole number.";
                 }
-                Message = ChangeProperty(Script, Property, Number);
-                return true;
+                return ChangeProperty(Script, Property, Number);
             }
-            Message = ChangeProperty(Script, Property, Answer);
-            return true;
+            return ChangeProperty(Script, Property, Answer);
         }
 
         string RenameArea(string NewName)
@@ -746,6 +877,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return "Click a character, or Esc to cancel.";
                 }
                 return SetPicked(WorldPersonReference.From(HoverPerson));
+            }
+            if (Pick == Picks.Member)
+            {
+                if (HoverPerson == null)
+                {
+                    return "Click a resident, or Esc to stop.";
+                }
+                return GroupTool.AddMember(HoverPerson);
+            }
+            if (View == Views.Groups)
+            {
+                return string.Empty;
             }
             if (View == Views.Graph)
             {
@@ -894,6 +1037,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return Logic.ListArea[SelectedArea].Name + ", " + GetFloorsLabel(Logic.ListArea[SelectedArea]);
             }
+            if (View == Views.Groups && GroupTool.HasSelection())
+            {
+                return GroupTool.SelectedName + ": " + GroupTool.GetScore().GetLabel();
+            }
             return "World logic";
         }
 
@@ -902,9 +1049,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Logic.ListArea.Count + " areas, " + Logic.ListMapScript.Count + " nodes";
         }
 
-        // In the Areas view: the areas, and rings on the door, the character and the destination the selected node names.
+        // In the Areas view: the areas, and rings on the door, the character and the destination the selected node names. In the Groups view: rings on the members.
         internal void Draw(CustomSpriteBatch Batch, Viewport Pane, Matrix View, Matrix Lens)
         {
+            if (this.View == Views.Groups)
+            {
+                GroupTool.Draw(Batch, Pane, View, Lens, Logic);
+            }
             if (this.View != Views.Areas)
             {
                 return;
@@ -924,7 +1075,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     if (Leaf != null)
                     {
                         Vector3 LeafPoint = ChunkOrigin.ModelWorld(ChunkOrigin.PieceToChunk(DoorChunk, Leaf, Leaf.Position), ChunkOrigin.Shift(DoorChunk));
-                        GroundOutline.DrawRing(Batch, Pane, View, Lens, LeafPoint, 1.2f, Color.Orange);
+                        GroundOutline.DrawRing(Batch, Pane, View, Lens, LeafPoint, RingRadius, Color.Orange);
                     }
                 }
                 else if (Property.PropertyType == typeof(WorldPersonReference))
@@ -933,7 +1084,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     if (Person != null)
                     {
                         Vector3 Feet = ChunkOrigin.ModelWorld(Person.Position, ChunkOrigin.Shift(Person.SharedMapContex.CurrentMapInfo));
-                        GroundOutline.DrawRing(Batch, Pane, View, Lens, Feet, .8f, Color.Cyan);
+                        GroundOutline.DrawRing(Batch, Pane, View, Lens, Feet, RingRadius, Color.Cyan);
                     }
                 }
                 else if (Property.PropertyType == typeof(WorldPointReference))
@@ -942,7 +1093,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     MapInfo PointChunk = Destination.GetLoadedChunk();
                     if (PointChunk != null)
                     {
-                        GroundOutline.DrawRing(Batch, Pane, View, Lens, ChunkOrigin.ModelWorld(Destination.Position, ChunkOrigin.Shift(PointChunk)), .8f, Color.Gold);
+                        GroundOutline.DrawRing(Batch, Pane, View, Lens, ChunkOrigin.ModelWorld(Destination.Position, ChunkOrigin.Shift(PointChunk)), RingRadius, Color.Gold);
                     }
                 }
             }

@@ -25,7 +25,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly float ColorExposure;
         // What the air does to the colours of what is far: how much of them stays, the blue and the red it adds to them, and how much of the light stays.
         private readonly Vector4 AirSettings;
-        // Where that starts, then where it is complete (0 without it).
+        // Where that starts, where it is complete (0 without it), how much the blue and the red follow the light, then 1 when the effects shine over it.
         private readonly Vector4 AirRange;
         // The sun behind the clouds, null in a place that doesn't show it.
         private readonly StageSunRays SunRays;
@@ -62,14 +62,21 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public StagePlace(ModelRoot ModelFile, string FolderPath, StagePictures Pictures)
         {
             JsonNode Textures = ModelFile.DefaultScene.Extras["Textures"];
-            JsonArray ListSurroundings = Textures["Surroundings"].AsArray();
-            ArraySurroundings = new Texture[ListSurroundings.Count];
-            for (int S = 0; S < ArraySurroundings.Length; S++)
+            // A place that says nothing of what is around the characters: they reflect nothing.
+            ArraySurroundings = new Texture[0];
+            Ambient = Pictures.PlainSurroundings;
+            if (Textures["Surroundings"] != null)
             {
-                ArraySurroundings[S] = Pictures.Read(Path.Combine(FolderPath, ListSurroundings[S].GetValue<string>()));
+                JsonArray ListSurroundings = Textures["Surroundings"].AsArray();
+                ArraySurroundings = new Texture[ListSurroundings.Count];
+                for (int S = 0; S < ArraySurroundings.Length; S++)
+                {
+                    ArraySurroundings[S] = Pictures.Read(Path.Combine(FolderPath, ListSurroundings[S].GetValue<string>()));
+                }
+
+                Ambient = Pictures.Read(Path.Combine(FolderPath, Textures["Ambient"].GetValue<string>()));
             }
 
-            Ambient = Pictures.Read(Path.Combine(FolderPath, Textures["Ambient"].GetValue<string>()));
             FogCurve = new Vector4(1, 1, 0, 0);
             JsonNode Values = ModelFile.DefaultScene.Extras["Values"];
             ArrayGlowChange = ReadNumbers(Values, "GlowChanges");
@@ -190,7 +197,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             {
                 Finish.SetPlace(Colors, ColorSteps, ColorExposure, GlowSettings, GlowCurves, EdgeSettings);
                 Finish.SetGlowRise(GlowCurves, GlowRise);
-                Finish.SetAir(AirSettings, AirRange.X, AirRange.Y, SunRays);
+                Finish.SetAir(AirSettings, AirRange.X, AirRange.Y, AirRange.Z, AirRange.W > 0, SunRays);
             }
         }
 

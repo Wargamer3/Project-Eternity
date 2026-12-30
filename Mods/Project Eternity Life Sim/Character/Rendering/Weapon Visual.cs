@@ -22,10 +22,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float OffsetX { get; set; }
         public float OffsetY { get; set; }
         public float OffsetZ { get; set; }
-        // It has cords or a chain instead of a haft. Only the looks of the groups set it.
-        public bool HangsFromHand;
         // The weapon file that a creature's strike is named after is made for two hands, which the strike itself doesn't say.
         public bool TakesBothHands;
+        // A shield is tied to the arm: the hand doesn't close on the middle of it.
+        public bool IsStrapped;
+
+        // Where the models are laid in the right hand they were made with, in the units of that body, and how long a meter is there. A model that is held elsewhere differs from it.
+        private const float UsualOffsetX = .23684311f;
+        private const float UsualOffsetY = 2.4931726f;
+        private const float UsualOffsetZ = .5484252f;
+        private const float UsualMeter = 20.880037f;
+        // What there is to hold when the model doesn't tell, in meters, then the thinnest and the thickest that a hand closes on.
+        private const float UsualHandleRadius = .013f;
+        private const float ThinnestHandleRadius = .008f;
+        private const float ThickestHandleRadius = .03f;
+        // Half as wide as the fingers side by side, in meters.
+        private const float HalfHandWidth = .035f;
 
         GltfModel LastBody;
         NodeInstance Hand;
@@ -71,6 +83,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return !IsOnBone("RightHand") && !IsOnBone("LeftHand");
         }
 
+        // Of what is worn, a launcher that shoots over the shoulder.
+        public bool IsOnBack()
+        {
+            return IsWorn() && !BoneName.EndsWith("ForeArm", StringComparison.Ordinal);
+        }
+
         private bool IsOnBone(string Name)
         {
             return BoneName == Name || BoneName.EndsWith(":" + Name, StringComparison.Ordinal);
@@ -104,8 +122,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 OffsetX = OffsetX,
                 OffsetY = OffsetY,
                 OffsetZ = OffsetZ,
-                HangsFromHand = HangsFromHand,
                 TakesBothHands = TakesBothHands,
+                IsStrapped = IsStrapped,
             };
         }
 
@@ -166,7 +184,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Visual;
         }
 
-        public Matrix AttachmentWorld(GltfModel Body, Matrix BodyWorld)
+        // True for what a hand closes on.
+        public bool HasHandle()
+        {
+            return !IsStrapped && !IsWorn();
+        }
+
+        public bool IsInLeftHand()
+        {
+            return IsOnBone("LeftHand");
+        }
+
+        // Half as thick as the weapon is where a hand holds it, in the units of the body. Height: along the model from the hand it was made for, in its own units.
+        public float GetHandleRadius(LifeSimModel Body, float Height)
+        {
+            float Meter = Body.GetHandleHand(IsInLeftHand()).GetMeterLength();
+            float Radius = 0f;
+            if (HasReadModel(Body.GetRenderResources()))
+            {
+                Radius = GetHandle(Body.GetRenderResources()).GetRadius(Height, HalfHandWidth * Meter / Scale) * Scale;
+            }
+
+            if (Radius == 0f)
+            {
+                Radius = UsualHandleRadius * Meter;
+            }
+
+            return MathHelper.Clamp(Radius, ThinnestHandleRadius * Meter, ThickestHandleRadius * Meter);
+        }
+
+        public Matrix AttachmentWorld(LifeSimModel Body, Matrix BodyWorld)
         {
             if (Body == null)
             {
@@ -203,11 +250,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // Imported armatures can contain a unit-conversion scale. The weapon's authored scale is in body model units.
             Matrix Bone = Matrix.CreateFromQuaternion(new Quaternion(BoneRotation.X, BoneRotation.Y, BoneRotation.Z, BoneRotation.W)) * Matrix.CreateTranslation(BonePosition.X, BonePosition.Y,
                 BonePosition.Z);
-            return Matrix.CreateScale(Scale) * Matrix.CreateFromYawPitchRoll(MathHelper.ToRadians(Yaw), MathHelper.ToRadians(Pitch), MathHelper.ToRadians(Roll)) * Matrix.CreateTranslation(OffsetX,
-                OffsetY, OffsetZ) * Bone * BodyWorld;
+            Matrix Turned = GetTurn();
+            HandleHand HoldingHand = Body.GetHandleHand(IsInLeftHand());
+            if (!HasHandle() || !HoldingHand.HasPalm())
+            {
+                return Turned * Matrix.CreateTranslation(OffsetX, OffsetY, OffsetZ) * Bone * BodyWorld;
+            }
+
+            // Hands are of all sizes, and handles too: the weapon lies in the palm of this one.
+            System.Numerics.Vector3 Handle = HoldingHand.GetHandlePlace(GetHandleRadius(Body, GetHeldHeight(Body)));
+            Matrix Held = Turned * Matrix.CreateTranslation(GetHeldAside(Body)) * Bone;
+            Held.Translation += new Vector3(Handle.X, Handle.Y, Handle.Z) - Bone.Translation;
+            return Held * BodyWorld;
         }
 
-        public void Draw(GraphicsDevice Device, GltfModel Body, Matrix View, Matrix Projection, Matrix BodyWorld)
+        // Where along the model the hand that carries it holds it, in its own units.
+        public float GetHeldHeight(LifeSimModel Body)
+        {
+            Vector3 Along = Vector3.Normalize(GetTurn().Up);
+            return -Vector3.Dot(GetHeldAside(Body), Along) / Scale;
+        }
+
+        private Matrix GetTurn()
+        {
+            return Matrix.CreateScale(Scale) * Matrix.CreateFromYawPitchRoll(MathHelper.ToRadians(Yaw), MathHelper.ToRadians(Pitch), MathHelper.ToRadians(Roll));
+        }
+
+        // How far from the usual place the model is laid, in the frame of the hand.
+        private Vector3 GetHeldAside(LifeSimModel Body)
+        {
+            Vector3 Usual = new Vector3(UsualOffsetX, UsualOffsetY, UsualOffsetZ);
+            if (IsInLeftHand())
+            {
+                Usual.X = -Usual.X;
+            }
+
+            return (new Vector3(OffsetX, OffsetY, OffsetZ) - Usual) * Body.GetHandleHand(IsInLeftHand()).GetMeterLength() / UsualMeter;
+        }
+
+        public void Draw(GraphicsDevice Device, LifeSimModel Body, Matrix View, Matrix Projection, Matrix BodyWorld)
         {
             if (string.IsNullOrWhiteSpace(ModelPath))
             {
@@ -232,6 +313,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BowString.Release(Bow);
         }
 
+        // Draws a flail or a whip, whose chain is where the motion of the hand has it.
+        public void DrawSwung(LifeSimRenderResources Resources, Matrix View, Matrix Projection, Matrix World, ModelLight Light, float Opacity, WeaponChainMotion Chains, Weapon Swung)
+        {
+            // Every one in sight is drawn with the same model.
+            LifeSimModel SwungModel = GetModel(Resources);
+            Chains.PoseModel(Swung, this, SwungModel, World);
+            DrawAt(Resources, View, Projection, World, Light, Opacity);
+            SwungModel.Armature.SetPoseTransforms();
+        }
+
+        // True for a model with a chain, a cord or a lash that bends.
+        public bool HasChain(LifeSimRenderResources Resources)
+        {
+            return !string.IsNullOrWhiteSpace(ModelPath) && IsGltf() && WeaponTail.HasTail(GetModel(Resources));
+        }
+
         // True for the model of a bow whose string moves.
         public bool HasString(LifeSimRenderResources Resources)
         {
@@ -251,28 +348,60 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GetModel(Resources).GetUnskinnedHeight();
         }
 
-        // The box around the model, in its own units.
+        // The box around the stiff part of the model, in its own units.
         public BoundingBox GetModelBounds(LifeSimRenderResources Resources)
         {
             BoundingBox ModelBounds;
             if (!Resources.DicWeaponBoundsByModelPath.TryGetValue(ModelPath, out ModelBounds))
             {
-                List<Vector3> ListPoint = new List<Vector3>();
-                if (IsGltf())
-                {
-                    BoundingBox Everything = new BoundingBox(new Vector3(float.MinValue), new Vector3(float.MaxValue));
-                    GetModel(Resources).CopyBodyContactTriangles(ListPoint, Matrix.Identity, Everything);
-                }
-                else
-                {
-                    GetFbxModel(Resources).CollectTriangles(ListPoint, new List<int>());
-                }
-
-                ModelBounds = BoundingBox.CreateFromPoints(ListPoint);
+                ModelBounds = BoundingBox.CreateFromPoints(GetStiffTriangles(Resources));
                 Resources.DicWeaponBoundsByModelPath.Add(ModelPath, ModelBounds);
             }
 
             return ModelBounds;
+        }
+
+        // The model is read when it is first drawn. A body that nobody sees doesn't read it to close its hands.
+        public bool HasReadModel(LifeSimRenderResources Resources)
+        {
+            return Resources.DicWeaponModel.ContainsKey(ModelPath) || Resources.DicWeaponFbxModel.ContainsKey(ModelPath);
+        }
+
+        public WeaponHandle GetHandle(LifeSimRenderResources Resources)
+        {
+            WeaponHandle Handle;
+            if (!Resources.DicWeaponHandleByModelPath.TryGetValue(ModelPath, out Handle))
+            {
+                Handle = new WeaponHandle(GetStiffTriangles(Resources));
+                Resources.DicWeaponHandleByModelPath.Add(ModelPath, Handle);
+            }
+
+            return Handle;
+        }
+
+        // The stiff part of the model, three points for each triangle.
+        private List<Vector3> GetStiffTriangles(LifeSimRenderResources Resources)
+        {
+            List<Vector3> ListPoint = new List<Vector3>();
+            if (IsGltf())
+            {
+                BoundingBox Everything = new BoundingBox(new Vector3(float.MinValue), new Vector3(float.MaxValue));
+                LifeSimModel Model = GetModel(Resources);
+                WeaponTail.Fold(Model);
+                Model.CopyBodyContactTriangles(ListPoint, Matrix.Identity, Everything);
+                Model.Armature.SetPoseTransforms();
+                return ListPoint;
+            }
+
+            List<Vector3> ListVertex = new List<Vector3>();
+            List<int> ListIndex = new List<int>();
+            GetFbxModel(Resources).CollectTriangles(ListVertex, ListIndex);
+            foreach (int VertexIndex in ListIndex)
+            {
+                ListPoint.Add(ListVertex[VertexIndex]);
+            }
+
+            return ListPoint;
         }
 
         // True for a gun whose model has the node where its fire comes out. One that shoots with air or with a spring has none.
@@ -313,7 +442,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!Resources.DicWeaponModel.TryGetValue(ModelPath, out Model))
             {
                 string FilePath = Path.Combine("Content", "Life Sim", "Assets", "Models", "Weapons", ModelPath);
-                GltfModelImportOptions Options = new GltfModelImportOptions { UseRigidLighting = true, SkinnedEffectAsset = LifeSimModelLighting.ShaderAsset };
+                GltfModelImportOptions Options = new GltfModelImportOptions { UseRigidLighting = true, SkinnedEffectAsset = LifeSimModelLighting.ShaderAsset, LoadMaterialMaps = true };
                 Model = new LifeSimModel(Resources.Device, Resources.Content, FilePath, Options);
                 Model.CharacterDraw = true;
                 Resources.DicWeaponModel.Add(ModelPath, Model);

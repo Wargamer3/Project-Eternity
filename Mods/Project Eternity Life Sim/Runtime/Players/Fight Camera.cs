@@ -75,8 +75,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Vector3 FighterPosition = new Vector3(WatchedFighter.Position.X, WatchedFighter.Position.Z, WatchedFighter.Position.Y);
-            Vector3 Target = ChunkOrigin.Camera(WatchedFighter.SharedMapContex.CurrentMapInfo, FighterPosition);
+            Vector3 WatchedPosition = WatchedFighter.Position;
+            MapInfo WatchedFrame = WatchedFighter.SharedMapContex.CurrentMapInfo;
+            SpellViewpoint LookedViewpoint = WatchedFighter.ActiveSpells.GetLookedThroughViewpoint();
+            if (LookedViewpoint != null)
+            {
+                WatchedPosition = LookedViewpoint.GetPosition();
+                WatchedFrame = LookedViewpoint.GetFrame();
+            }
+
+            Vector3 Target = ChunkOrigin.Camera(WatchedFrame, new Vector3(WatchedPosition.X, WatchedPosition.Z, WatchedPosition.Y));
             Target.Y += 0.85f * PracticeMath.UnitsPerMeter;
             Target += PanOffset;
             if (HasFocus)

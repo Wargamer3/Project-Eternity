@@ -101,7 +101,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Height = float.NegativeInfinity;
             if (Floor == 0)
             {
-                Height = HeightField.View(Map, Terrain.X, Terrain.Y, 0);
+                // The foot can stand on the ground of the next chunk.
+                MapInfo FootMap = Map;
+                Vector3 FootPoint = Terrain;
+                if (ChunkCross.Outside(Map, Terrain.X, Terrain.Y))
+                {
+                    Vector2 WorldFoot = StructureWorld.OriginOf(Map) + new Vector2(Terrain.X, Terrain.Y);
+                    MapInfo NextMap = ChunkCross.At(WorldFoot.X, WorldFoot.Y);
+                    if (NextMap != null)
+                    {
+                        FootMap = NextMap;
+                        FootPoint = ChunkOrigin.Rebase(Terrain, Map, NextMap);
+                    }
+                }
+
+                Height = HeightField.View(FootMap, FootPoint.X, FootPoint.Y, 0);
             }
             foreach (BuildingItem FloorPiece in Buildings)
             {

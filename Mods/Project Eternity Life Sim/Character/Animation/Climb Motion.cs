@@ -144,7 +144,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float RightHeight = ListNodes[SeatMotion.Find(ListNodes, "RightHand")].ModelMatrix.Translation.Y;
             for (int N = 0; N < ListNodes.Count; N++)
             {
-                Armature.SetLocalMatrix(ListNodes[N].Name, ListPose[N]);
+                ListNodes[N].LocalMatrix = ListPose[N];
             }
 
             return (LeftHeight + RightHeight) * .5f / ClipWay.BodyUnitsPerMeter + ClimbGrasp.TipsDrop;
@@ -564,7 +564,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WayLeft -= Way;
                 System.Numerics.Matrix4x4 Pelvis = ListNodes[Hips].ModelMatrix;
                 Pelvis.Translation += Shift;
-                Armature.SetModelMatrix(ListNodes[Hips].Name, Pelvis);
+                ListNodes[Hips].ModelMatrix = Pelvis;
                 Array.Clear(ArrayPosed, 0, ArrayPosed.Length);
                 ArrayPosed[Hips] = true;
                 FootPlant.SettleChildren(Armature, ListNodes, ArrayPosed);

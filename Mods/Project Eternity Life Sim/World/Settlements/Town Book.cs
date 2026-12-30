@@ -16,11 +16,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float Radius = TownBook.DefaultRadius;
         public List<int> Roads;
         public Dictionary<string, int> Stock;
+        // What its residents think of the household.
+        public readonly ReputationScore Reputation;
+        public readonly TownLaw Law;
 
         public TownRecord()
         {
             Roads = new List<int>();
             Stock = new Dictionary<string, int>();
+            Reputation = new ReputationScore();
+            Law = new TownLaw();
         }
 
     }
@@ -39,7 +44,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool Traveling;
         public bool Playable = true;
         public string Template = string.Empty;
-        public float StandingHeight;
+        // Where its feet were when it was last seen. Unknown before that: it stands on the ground of its place.
+        public float StandingHeight = float.NaN;
         internal byte[] SavedInventory;
         public int HomeLotId;
         public Vector3 HomeBedPosition;
@@ -54,6 +60,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int WorkLotId;
         public float ShiftStart;
         public float ShiftEnd;
+        // Someone who died stays in the book, for those who remember them, but not in the world.
+        public bool IsDead;
 
         static TownPerson()
         {
@@ -169,8 +177,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // Format 6 adds each person's job, work lot and shift. Format 7 saves the spell each item of a resident's inventory holds,
         // format 8 its daily uses and whether it is broken, format 9 the charges of a staff and whether its carrier prepares it,
-        // format 10 whether its light is lit, the hours it still burns and the light a spell gave it, format 11 the damage type its weapons are set to.
-        public const int Format = 11;
+        // format 10 whether its light is lit, the hours it still burns and the light a spell gave it, format 11 the damage type its weapons are set to,
+        // format 12 what the towns and the other groups think of the household, and the friendships between the people of the world, format 13 the crimes
+        // the witnesses still have to tell, what each town holds against the household, who died, what the residents ask for and who goes along for a pay.
+        public const int Format = 13;
         public const float MetersPerHour = 80f;
         public const float DefaultRadius = 220f;
 
@@ -178,6 +188,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<TownRecord> Towns;
         public List<TownPerson> People;
         public List<TownMail> Mail;
+        public readonly ReputationBook Reputations;
+        public readonly TownBonds Bonds;
+        public readonly CrimeBook Crimes;
+        public readonly List<TownRequest> ListRequest;
+        public readonly List<CompanionHire> ListHire;
         public int NextId = 1;
 
         static readonly string[] TownNames;
@@ -200,9 +215,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             };
             NeighborNames = new string[]
             {
-                "Otto", "Ned", "Hugh", "Ivo", "Pia", "Sybil", "Edith", "Harold", "Marta", "Colin",
-                "Agnes", "Tobin", "Vera", "Oscar", "Hilda", "Bram", "Nessa", "Ellis", "Greta", "Wilf",
-                "Dora", "Leif", "Kit", "Rowan", "Ansel", "Maud", "Cedric", "Iris", "Hob", "Willa",
+                "Alma", "Britta", "Clara", "Elsie", "Pia", "Sybil", "Edith", "Freya", "Marta", "Gwen",
+                "Agnes", "Hazel", "Vera", "Ingrid", "Hilda", "Ivy", "Nessa", "Ellis", "Greta", "Lena",
+                "Dora", "Mabel", "Kit", "Rowan", "Nora", "Maud", "Olive", "Iris", "Petra", "Willa",
             };
         }
 
@@ -212,6 +227,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Towns = new List<TownRecord>();
             People = new List<TownPerson>();
             Mail = new List<TownMail>();
+            Reputations = new ReputationBook(Towns);
+            Bonds = new TownBonds();
+            Crimes = new CrimeBook(Towns, People);
+            ListRequest = new List<TownRequest>();
+            ListHire = new List<CompanionHire>();
         }
 
 
@@ -223,6 +243,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return NeighborNames[Index % NeighborNames.Length];
+        }
+
+        // The neighbor's name at the index, or the first one after it that nobody in the town has.
+        public string GetUnusedNeighborName(int Town, int Index)
+        {
+            int FirstName = Index % NeighborNames.Length;
+            for (int N = 0; N < NeighborNames.Length; N++)
+            {
+                string UnusedName = NeighborName(FirstName + N);
+                if (!HasResidentNamed(Town, UnusedName))
+                {
+                    return UnusedName;
+                }
+            }
+
+            return NeighborName(Index);
+        }
+
+        private bool HasResidentNamed(int Town, string Name)
+        {
+            foreach (TownPerson Resident in People)
+            {
+                if (Resident.Town == Town && Resident.Name == Name)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public static string TownName(int Index)
@@ -421,7 +470,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<TownPerson> ListFound = new List<TownPerson>();
             for (int P = 0; P < People.Count; P++)
             {
-                if (People[P].Town == Town && !People[P].Traveling)
+                if (People[P].Town == Town && !People[P].Traveling && !People[P].IsDead)
                 {
                     ListFound.Add(People[P]);
                 }
@@ -904,6 +953,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 BW.Write(Mail[M].HoursLeft);
             }
 
+            Reputations.Write(BW);
+            Bonds.Write(BW);
+            Crimes.Write(BW);
+            BW.Write(ListRequest.Count);
+            foreach (TownRequest ActiveRequest in ListRequest)
+            {
+                ActiveRequest.Write(BW);
+            }
+
+            BW.Write(ListHire.Count);
+            foreach (CompanionHire ActiveHire in ListHire)
+            {
+                ActiveHire.Write(BW);
+            }
             BW.Flush();
         }
 
@@ -1014,6 +1077,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Book.Mail.Add(Parcel);
             }
 
+            Book.Reputations.Read(BR);
+            Book.Bonds.Read(BR);
+            Book.Crimes.Read(BR);
+            int RequestCount = BR.ReadInt32();
+            for (int R = 0; R < RequestCount; R++)
+            {
+                Book.ListRequest.Add(new TownRequest(BR));
+            }
+
+            int HireCount = BR.ReadInt32();
+            for (int H = 0; H < HireCount; H++)
+            {
+                Book.ListHire.Add(new CompanionHire(BR));
+            }
             return Book;
         }
 

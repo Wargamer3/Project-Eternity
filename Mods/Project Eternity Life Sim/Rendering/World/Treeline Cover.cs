@@ -45,6 +45,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float FloorReach = 420f;
         private const float FernReachShare = 0.6f;
         private const float LitterReachShare = 0.45f;
+        // How far each plant spreads from its foot on the ground, for a scale of one.
+        private const float BushSpread = 1.1f;
+        private const float StoneSpread = 0.09f;
+        private const float FernSpread = 0.8f;
+        private const float SaplingSpread = 1.7f;
+        private const float DeadwoodSpread = 3.2f;
+        private const float LitterSpread = 0.65f;
         // Each layer's models are in meters, in a folder of Forest Floor.
         private static readonly string[] ArrayFernPaths = GetFloorPaths("Ferns");
         private static readonly string[] ArraySaplingPaths = GetFloorPaths("Saplings");
@@ -189,6 +196,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return WorldStream.Slot.Meadows.HasGrass(new Vector2(Chunk.ChunkX, Chunk.ChunkZ) * WorldStream.Slot.ChunkSize + Site);
         }
 
+        // Whether the paint is that of the bare ground of a coast, where nothing of a wood lies.
+        private bool IsSand(Vector4 Surface)
+        {
+            return Ground.Land != null && Ground.Land.HasCoast && Surface.Y > 0.4f;
+        }
+
         private static Point TrunkCell(Vector2 Position)
         {
             return new Point(Convert.ToInt32(MathF.Floor(Position.X / TrunkReach)), Convert.ToInt32(MathF.Floor(Position.Y / TrunkReach)));
@@ -224,8 +237,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
             bool Bush = ForestScatter.Hash(Seed, Index, 67) < 0.58f;
-            if (!ForestCanopy.Grows(Chunk.Forest, Height, MathF.Sqrt(SlopeX * SlopeX + SlopeZ * SlopeZ))
-                || ForestScatter.OnWater(Chunk, Site.X, Site.Y) || ForestScatter.NearBuilding(Chunk, Site.X, Site.Y))
+            if (!ForestCanopy.Grows(Chunk.Forest, Height, MathF.Sqrt(SlopeX * SlopeX + SlopeZ * SlopeZ)) || ForestScatter.OnWater(Chunk, Site.X, Site.Y))
             {
                 return;
             }
@@ -234,7 +246,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
             Vector4 Surface = Ground.ReadBlend(Site.X, Site.Y);
-            if (Bush && (Surface.W > 0.45f || Surface.Z > 0.65f))
+            if (Bush && (Surface.W > 0.45f || Surface.Z > 0.65f || IsSand(Surface)))
             {
                 return;
             }
@@ -246,12 +258,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Scale;
             float HeightScale;
             float Radius;
+            float Spread;
             if (Bush)
             {
                 // The shrub is 1.57 model units tall, with its origin at the roots.
                 Scale = (22f + Size * 32f) / 1.57f;
                 HeightScale = Scale * (0.78f + Size * 0.16f);
                 Radius = Scale * 2.1f + 3f;
+                Spread = Scale * BushSpread;
                 Height -= 1.5f;
             }
             else
@@ -260,7 +274,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Scale = (10f + Size * 16f) / 0.11f;
                 HeightScale = Scale * (0.66f + ForestScatter.Hash(Seed, Index, 89) * 0.22f);
                 Radius = Scale * 0.13f;
+                Spread = Scale * StoneSpread;
                 Height += HeightScale * 0.018f;
+            }
+            if (ForestScatter.HitsBuilding(Chunk, Site.X, Site.Y, Spread))
+            {
+                return;
             }
             Placement Prop = new Placement();
             Prop.Bush = Bush;
@@ -325,7 +344,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             float Slope = MathF.Sqrt(SlopeX * SlopeX + SlopeZ * SlopeZ);
-            if (!ForestCanopy.Grows(Chunk.Forest, Height, Slope) || ForestScatter.OnWater(Chunk, Site.X, Site.Y) || ForestScatter.NearBuilding(Chunk, Site.X, Site.Y))
+            if (!ForestCanopy.Grows(Chunk.Forest, Height, Slope) || ForestScatter.OnWater(Chunk, Site.X, Site.Y))
             {
                 return;
             }
@@ -335,7 +354,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Vector4 Surface = Ground.ReadBlend(Site.X, Site.Y);
-            if (Surface.W > 0.45f || Surface.Z > 0.65f || (Layer == FloorLayers.Deadwood && Slope > 0.35f))
+            if (Surface.W > 0.45f || Surface.Z > 0.65f || IsSand(Surface) || (Layer == FloorLayers.Deadwood && Slope > 0.35f))
             {
                 return;
             }
@@ -349,16 +368,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Yaw = ForestScatter.Hash(Seed, Index, 83) * MathHelper.TwoPi;
             Matrix Tilt = Matrix.Identity;
             float Radius = Scale;
+            float Spread = Scale;
             float Sink = 1f;
             if (Layer == FloorLayers.Fern)
             {
                 // The scanned ferns are young, under a meter: grown ones stand above the grass.
                 Scale *= 1.25f;
                 Radius = Scale;
+                Spread = Scale * FernSpread;
             }
             else if (Layer == FloorLayers.Sapling)
             {
                 Radius = Scale * 2.2f;
+                Spread = Scale * SaplingSpread;
                 Sink = 2f;
             }
             else if (Layer == FloorLayers.Deadwood)
@@ -367,6 +389,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float Rise = SlopeX * MathF.Cos(Yaw) - SlopeZ * MathF.Sin(Yaw);
                 Tilt = Matrix.CreateRotationZ(MathF.Atan(Rise));
                 Radius = Scale * 3f;
+                Spread = Scale * DeadwoodSpread;
                 Sink = Scale * 0.08f;
             }
             else if (Layer == FloorLayers.Litter)
@@ -381,7 +404,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Tilt = Matrix.CreateRotationY(Yaw) * GroundTurn * Matrix.CreateRotationY(-Yaw);
                 }
                 Radius = Scale * 1.2f;
+                Spread = Scale * LitterSpread;
                 Sink = 0.5f;
+            }
+
+            if (ForestScatter.HitsBuilding(Chunk, Site.X, Site.Y, Spread))
+            {
+                return;
             }
 
             Placement Prop = new Placement();

@@ -4,8 +4,7 @@ float Far = 10000;
 float Radius = 130;
 // How much of its light a closed corner loses.
 float Strength = 0.82;
-// How much more light an open place in the shade receives, so that the shade shows its shapes without the whole picture getting darker.
-float OpenShadeLight = 0;
+#include "Screen Light.fxh"
 // Where the fog starts and how much of it each unit adds.
 float2 Fog = float2(0, 0);
 float2 UvPerUnit = float2(1, 1);
@@ -199,9 +198,7 @@ float4 PresentPS(QuadOut input) : SV_Target0
     float Open = saturate(Sum / Weight);
     // The sun still reaches a corner that the sky doesn't, so what it lights keeps more of its colour.
     float Lit = saturate(dot(Color, float3(0.3, 0.59, 0.11)) * 1.5);
-    Color *= lerp(1.0, Open, Strength * lerp(1.0, 0.65, Lit));
-    // A wide view keeps its own contrast.
-    Color *= 1.0 + OpenShadeLight * (1.0 - Lit) * Open * (1.0 - smoothstep(800.0, 3500.0, Center));
+    Color *= LightToScreen(lerp(1.0, Open, Strength * lerp(1.0, 0.65, Lit)));
     Color += SunColor * tex2D(ShaftSampler, input.Uv).r * Shaft;
     return float4(Color, 1);
 }

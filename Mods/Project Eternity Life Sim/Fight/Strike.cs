@@ -1206,7 +1206,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Roll.CircumstancePenalty = 0;
             }
 
-            bool HasSpellFortune = !Context.UsesFortune && (Context.Reactions.GivesFortune() || Attacker.ActiveSpells.UseRollFortune(RollNames.Attack, HasMisfortune));
+            bool HasSpellFortune = !Context.UsesFortune && (Context.Reactions.GivesFortune() || Attacker.ActiveSpells.UseRollFortune(RollNames.Attack, HasMisfortune)
+                || Attacker.ActiveSpells.UseTurnFate(Target));
             if (HasMisfortune != (Context.UsesFortune || HasSpellFortune))
             {
                 FateTwist Twist = FateTwist.Offer(Attacker, HasMisfortune);
@@ -1431,15 +1432,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     AdditionalDamageWhen = "Critical";
                 }
 
-                Damage = GetHitDamage(Roll, Degree, DieFace);
-                if (!Roll.DealsOnlyPackets())
+                if (Roll.DealsNoDamage)
                 {
-                    AddExtraDamage(Context, Roll.Packets, Degree, DieFace);
+                    Roll.Packets.Clear();
                 }
+                else
+                {
+                    Damage = GetHitDamage(Roll, Degree, DieFace);
+                    if (!Roll.DealsOnlyPackets())
+                    {
+                        AddExtraDamage(Context, Roll.Packets, Degree, DieFace);
+                    }
 
-                AddExtraDamage(Context, Context.ListSpellStrikeDamage, Degree, DieFace);
-                AddStruckDamage(Context, Damage, Degree, DieFace);
-                AddSplashDamage(Context);
+                    AddExtraDamage(Context, Context.ListSpellStrikeDamage, Degree, DieFace);
+                    AddStruckDamage(Context, Damage, Degree, DieFace);
+                    AddSplashDamage(Context);
+                }
             }
             else if (Degree == StrikeDegree.Failure)
             {
@@ -1481,6 +1489,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Context.CountStrike = !Context.Hold && !HoldsPenalty;
             Context.ExpendsLoadedShot = Context.Ranged && !Context.SharesProjectile;
             ConditionRules.EndConditionsAfterAttackAgainst(Attacker, Target);
+            if (Roll.Critical)
+            {
+                Target.Combat.Breath.NoteCriticalHit(Field);
+            }
         }
 
         // A Strike without weapon dice deals the damage of its packets. A weapon Strike deals its weapon damage: its packets of other types are added apart, each against
@@ -1689,6 +1701,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     BattleContext.TraitWeapon = null;
                     ActiveSkill.AddSkillEffectsToTarget(LifeSimRequirement.AfterStrikeReceivedRequirementName);
                 }
+            }
+            else
+            {
+                Context.Roll.FailedCritically = Degree == StrikeDegree.CriticalFailure;
+                FightRoll.PlayStrikeMoment(Field, Target, Context.Roll, LifeSimRequirement.AfterStrikeMissedRequirementName);
             }
             return Damage;
         }

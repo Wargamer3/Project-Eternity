@@ -23,6 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string Name;
         public string Description;
         public WeaponVisual Visual;
+        // The file of the technique it is used with, relative to Life Sim/Weapon Techniques. Empty for one that is used as the weapon it is made from, or as those of its group.
+        public string TechniqueName = string.Empty;
 
         public List<Trait> ListTraits;
         public List<string> ListTraitsRelativePath;
@@ -84,6 +86,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Weapon FirstShape;
         private bool HasReadGroupVisual;
         private WeaponVisual GroupVisual;
+        // How it is used, once something asked for it.
+        private WeaponTechnique Technique;
 
         public Weapon()
         {
@@ -150,6 +154,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
             Visual = WeaponVisual.Read(BR);
+            TechniqueName = BR.ReadString();
         }
 
         // The weapon in the shape of another one. An empty path gives it its own shape.
@@ -179,6 +184,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FarRange = Shape.FarRange;
             Reload = Shape.Reload;
             Visual = Shape.Visual;
+            TechniqueName = Shape.TechniqueName;
 
             List<string> ListShapedTraitPath = new List<string>();
             foreach (string ShapeTraitPath in Shape.ListTraitsRelativePath)
@@ -315,6 +321,62 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 MaximumStrikeRangeFeet = RangeFeet;
             }
+        }
+
+        public WeaponTechnique GetTechnique()
+        {
+            if (Technique == null)
+            {
+                Technique = WeaponTechniqueChoice.GetTechnique(this);
+            }
+
+            return Technique;
+        }
+
+        // How it is shot or thrown. One that is only used in reach is thrown as anything else.
+        public WeaponTechnique GetShotTechnique()
+        {
+            if (GetTechnique().Shot.HasGesture())
+            {
+                return GetTechnique();
+            }
+
+            return WeaponTechnique.Get(WeaponTechnique.ThrownWeaponName);
+        }
+
+        // How the hand throws it, whatever it is made for.
+        public WeaponTechnique GetThrowTechnique()
+        {
+            if (GetTechnique().Shot.ThrowsWeapon)
+            {
+                return GetTechnique();
+            }
+
+            return WeaponTechnique.Get(WeaponTechnique.ThrownWeaponName);
+        }
+
+        public bool IsBow()
+        {
+            return WeaponType == WeaponTypes.Range && GetShotTechnique().Shot.DrawsArrow;
+        }
+
+        // True for what is shot with both hands, even when nothing says that it takes more than one.
+        public bool IsShotWithBothHands()
+        {
+            return WeaponType == WeaponTypes.Range && GetShotTechnique().GetShotHandsName(this) == "Two Handed";
+        }
+
+        // True for a sling and a bola in the hand, which hang from it by their cords.
+        public bool HangsFromHand()
+        {
+            bool IsInRightHand = GetShownVisual() != null && GetShownVisual().IsInRightHand();
+            return WeaponType == WeaponTypes.Range && IsInRightHand && GetShotTechnique().Shot.HangsFromHand;
+        }
+
+        // A melee weapon that goes up as its holder leaps to strike, and comes down on the target.
+        public bool IsRaisedInLeap()
+        {
+            return WeaponType == WeaponTypes.Melee && GetTechnique().Blow.RaisesWeaponInLeap;
         }
 
         // What it looks like in a hand, in the air and on the ground: its own model, or a common one of its group. Null for what has neither, as an attack of the body.

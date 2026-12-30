@@ -35,7 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (SpellZone ActiveZone in Fight.GetSpellZones())
             {
                 bool IsShown = ActiveZone.SourceSpell.Look != null && ActiveZone.AlongBarrier == SpellZone.BarrierParts.None && !ActiveZone.FollowsCreature()
-                    && !ActiveZone.FollowsSpellUser();
+                    && !ActiveZone.FollowsSpellUser() && ActiveZone.IsPlaced();
                 if (IsShown && EncounterSpellZoneOutlines.IsSeen(Fight, ActiveZone, ListViewer))
                 {
                     PlayZone(ActiveZone, Clock);

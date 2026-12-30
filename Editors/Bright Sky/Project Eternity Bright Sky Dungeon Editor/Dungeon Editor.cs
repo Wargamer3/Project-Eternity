@@ -262,7 +262,7 @@ namespace ProjectEternity.Editors.BrightSkyDungeonEditor
             ListMotionColumn.Add(new ElementColumn("Element", ElementColumn.ColumnKinds.Text, string.Empty, NameWidth));
             return CreatePage("Event models", nameof(ActiveDungeon.ListEventModel), new ElementList("Event models", ListColumn, true, true), ListSource,
                 CreateSection(DungeonFields.CreateEventModelPanel()),
-                new List<string> { nameof(DungeonEventModel.ListMotion), nameof(DungeonEventModel.ListTextureGroup) },
+                new List<string> { nameof(DungeonEventModel.ListMotion), nameof(DungeonEventModel.ListTextureGroup), nameof(DungeonEventModel.ListMotionSound) },
                 new ElementList("Motions of the model", ListMotionColumn, true, false),
                 MotionFields.CreateMotionSection("Motion"));
         }

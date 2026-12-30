@@ -1,7 +1,7 @@
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // One storey of the survey grid: which cells walls cover, which cells have a floor to stand on, and the room of each cell.
-    sealed class InteriorStorey
+    public sealed class InteriorStorey
     {
         public readonly int Index;
         // The absolute height the storey's floor is expected at.

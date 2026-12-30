@@ -18,14 +18,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (string ReplacedPath in ListReplacedPath)
             {
                 string KeptPath = Path.Combine(Slot.LastGoodFolder, Path.GetRelativePath(Slot.Folder, ReplacedPath));
-                if (!File.Exists(ReplacedPath) || File.Exists(KeptPath))
+                // A saved game may not hold the file yet: putting the original one back undoes the save too.
+                string LastGoodPath = Slot.GetReadPath(ReplacedPath);
+                if (!File.Exists(LastGoodPath) || File.Exists(KeptPath))
                 {
                     continue;
                 }
 
                 Directory.CreateDirectory(Path.GetDirectoryName(KeptPath));
                 string PartialPath = KeptPath + PartialCopySuffix;
-                File.Copy(ReplacedPath, PartialPath, true);
+                File.Copy(LastGoodPath, PartialPath, true);
                 File.Move(PartialPath, KeptPath);
             }
         }
@@ -48,6 +50,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            List<string> ListRestoredPath = new List<string>();
             foreach (string KeptPath in Directory.EnumerateFiles(Slot.LastGoodFolder, "*", SearchOption.AllDirectories))
             {
                 if (KeptPath.EndsWith(PartialCopySuffix, StringComparison.OrdinalIgnoreCase))
@@ -58,11 +61,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 string RestoredPath = Path.Combine(Slot.Folder, Path.GetRelativePath(Slot.LastGoodFolder, KeptPath));
                 Directory.CreateDirectory(Path.GetDirectoryName(RestoredPath));
                 File.Copy(KeptPath, RestoredPath, true);
+                ListRestoredPath.Add(RestoredPath);
             }
 
-            File.Delete(Slot.CanopyPath);
+            Slot.DropCanopy();
             File.Delete(Slot.HorizonPath);
             Directory.Delete(Slot.LastGoodFolder, true);
+            Slot.DropUnchangedFiles(ListRestoredPath);
             return true;
         }
     }

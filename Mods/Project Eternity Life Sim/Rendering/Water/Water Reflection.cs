@@ -17,6 +17,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public double AnchorX, AnchorZ;
             public float Plane;
             public double Time = double.NegativeInfinity;
+            // Whether some water of the pane showed it when the pane was last drawn.
+            public bool IsShown;
         }
         static readonly Dictionary<object, Capture> Captures;
         static readonly object MainView;
@@ -25,6 +27,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const int MaximumMaps = 24;
         public const int MaximumTriangles = 65536;
         public const float Reach = 8192f;
+        // The mirrored picture is stretched over the water: with fewer pixels, or hard edges, the reflection of a bank shows steps.
+        const int LargestSide = 1024;
+        const int EdgeSamples = 4;
         public static int DrawnMaps { get; private set; }
         public static int DrawnTriangles { get; private set; }
         public static bool Rendering { get; private set; }
@@ -51,6 +56,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Active = null;
         }
 
+        static object GetKey(object Viewer)
+        {
+            if (Viewer != null)
+            {
+                return Viewer;
+            }
+
+            return MainView;
+        }
+
+        // Whether water mirrors the world in the pane of a viewer, as it was last drawn, and how high this water lies.
+        public static bool IsMirrored(object Viewer, out float Level)
+        {
+            Level = 0f;
+            if (!Captures.TryGetValue(GetKey(Viewer), out Capture ShownCapture) || !ShownCapture.IsShown)
+            {
+                return false;
+            }
+
+            Level = ShownCapture.Plane;
+            return true;
+        }
+
         public static Matrix ClippedProjection(Matrix View, Matrix Projection, float Level)
         {
             // D3D's near clip is z >= 0. Replace the projection's z column
@@ -75,6 +103,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Active = null;
             DrawnMaps = DrawnTriangles = 0;
+            object Key = GetKey(Viewer);
+            if (Captures.TryGetValue(Key, out Capture Item))
+            {
+                Item.IsShown = false;
+            }
+
             if (Device == null || Maps == null)
             {
                 return;
@@ -103,7 +137,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Vector3 Origin = ChunkOrigin.Near(VisibleChunk);
                 float Width = (Ground.SamplesX - 1) * Ground.Spacing;
                 float Length = (Ground.SamplesZ - 1) * Ground.Spacing;
-                if (Ground.MinimumHeight < Ocean.Level && Sight.Intersects(new BoundingBox(Origin + new Vector3(0, Ocean.Level - 64, 0), Origin + new Vector3(Width, Ocean.Level + 64, Length))))
+                if (OceanReach.GetSeaIndices(VisibleChunk) != null && Sight.Intersects(new BoundingBox(Origin + new Vector3(0, Ocean.Level - 64, 0), Origin + new Vector3(Width, Ocean.Level + 64, Length))))
                 {
                     float Distance = Vector2.DistanceSquared(new Vector2(Eye.X, Eye.Z), new Vector2(MathHelper.Clamp(Eye.X, Origin.X, Origin.X + Width), MathHelper.Clamp(Eye.Z, Origin.Z, Origin.Z + Length)));
                     if (Distance < Best)
@@ -133,11 +167,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
         
+                    float Surface = Water.Start.Z;
                     float Distance = Vector2.DistanceSquared(new Vector2(Eye.X, Eye.Z), new Vector2(MathHelper.Clamp(Eye.X, Min.X, Max.X), MathHelper.Clamp(Eye.Z, Min.Z, Max.Z)));
+                    if (Water.Course != null)
+                    {
+                        // A river goes down along its course: it mirrors at the level it has beside the eye.
+                        float Away = Water.Course.Distance(new Vector2(Eye.X - Origin.X, Eye.Z - Origin.Z), out Surface, out _);
+                        Away = Math.Max(0f, Away - Water.Width * 0.5f);
+                        Distance = Away * Away;
+                    }
+
                     if (Distance < Best)
                     {
                         Best = Distance;
-                        Level = Water.Start.Z;
+                        Level = Surface;
                     }
                 }
             }
@@ -147,17 +190,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
         
-            object Key;
-
-            if (Viewer != null)
-            {
-                Key = Viewer;
-            }
-            else
-            {
-                Key = MainView;
-            }
-            if (!Captures.TryGetValue(Key, out Capture Item))
+            if (Item == null)
             {
                 // Seats are bounded; discard captures belonging to departed sessions.
                 if (Captures.Count >= 4)
@@ -168,13 +201,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Captures[Key] = Item = new Capture();
             }
         
-            int WidthPixels = Math.Max(32, Math.Min(512, Device.Viewport.Width / 2));
+            int WidthPixels = Math.Max(32, Math.Min(LargestSide, Device.Viewport.Width / 2));
             int HeightPixels = Math.Max(32, (int)Math.Round(WidthPixels * Device.Viewport.Height / (float)Math.Max(1, Device.Viewport.Width)));
-            HeightPixels = Math.Min(512, HeightPixels);
+            HeightPixels = Math.Min(LargestSide, HeightPixels);
             double Now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
             bool Resize = Item.Texture == null || Item.Texture.IsDisposed || Item.Texture.GraphicsDevice != Device || Item.Texture.Width != WidthPixels || Item.Texture.Height != HeightPixels;
             bool Moved = Item.AnchorX != WorldAnchor.X || Item.AnchorZ != WorldAnchor.Z || Math.Abs(Item.Plane - Level) > 0.1f;
             Active = Item;
+            Item.IsShown = true;
             if (!Resize && !Moved && Now - Item.Time < 0.10)
             {
                 return;
@@ -186,7 +220,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Item.Texture.Dispose();
                 }
-                Item.Texture = new RenderTarget2D(Device, WidthPixels, HeightPixels, false, SurfaceFormat.Color, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
+                Item.Texture = new RenderTarget2D(Device, WidthPixels, HeightPixels, false, SurfaceFormat.Color, DepthFormat.Depth24, EdgeSamples, RenderTargetUsage.PreserveContents);
             }
         
             RenderTargetBinding[] ArrayTargets = Device.GetRenderTargets();

@@ -160,6 +160,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool HasFog;
 
         /// <summary>
+        /// What of a town is blurred (DOF).
+        /// </summary>
+        public readonly DungeonDepthOfField DepthOfField;
+
+        /// <summary>
         /// The fog's two depths and what of the model shows at each (255 all of it, 0 only the fog colour), as MGSetFogParm takes them.
         /// </summary>
         public float FogNear;
@@ -330,6 +335,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             FogFarAmount = FullFog;
             FogDepthScale = 1f;
             FogColor = Vector3.Zero;
+            DepthOfField = new DungeonDepthOfField();
             Lighting = new DungeonLighting();
             WindDirection = new Vector3(0.3f, 0f, 0.1f);
             WindVelocity = 0.4f;
@@ -764,6 +770,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 else if (Command == "PT_DRAW_FLAG" && ActivePart != null && ListArgument.Count >= 2 && !ParseSwitch(ListArgument[1]))
                 {
                     ListPartHiddenObjectName[ListPart.Count - 1].Add(ListArgument[0]);
+                }
+                else if (Command == "DOF" && ListArgument.Count >= 7)
+                {
+                    DepthOfField.Set(ParseInt(ListArgument[2]), ParseFloat(ListArgument[3]), ParseFloat(ListArgument[4]), ParseInt(ListArgument[5]),
+                        ParseInt(ListArgument[6]));
                 }
                 else if (Command == "BG_COL" && ListArgument.Count >= 3)
                 {

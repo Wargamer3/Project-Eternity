@@ -4,7 +4,8 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Lets the player see its character through a body larger than a person that comes between it and the view, as that of a companion that goes around a foe.
+    // Lets the player see its character through a body larger than a person that comes between it and the view, as that of a companion that goes around a foe, and clears
+    // anyone the view is about to go through.
     public static class ViewClearance
     {
         // What is left to see of a body that hides the character.
@@ -19,12 +20,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float ClearHeightRadii = .6f;
         // The view follows the character when it looks this close to it. The one of a scene, or a free one, looks elsewhere.
         private const float FollowingMeters = 2.5f;
+        // How near the eye a person starts to clear, and how near nothing is left of it.
+        private const float ClearingMeters = 1.4f;
+        private const float GoneMeters = .8f;
 
         // 1 for a body that hides nothing.
         public static float GetBodyOpacity(PlayerCharacter Viewer, PlayerCharacter Creature, Camera3D Camera)
         {
             float Radius = Creature.CreatureSize.GetSpaceRadiusUnits();
-            if (Viewer == null || Creature == Viewer || Radius <= PracticeMath.ToUnits(2.5f) || Viewer.SceneHold != null || Viewer.SharedMapContex == null)
+            if (Viewer == null || Creature == Viewer || Viewer.SceneHold != null || Viewer.SharedMapContex == null)
             {
                 return 1f;
             }
@@ -38,14 +42,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Vector3 Body = GetFeet(Creature);
+            float Height = CharacterAnimation.GetSizeHeight(Creature.CreatureSize.GetSize());
+            if (Radius <= PracticeMath.ToUnits(2.5f))
+            {
+                return GetOpacityNearEye(Eye, Body, Height);
+            }
+
             Vector2 Sight = new Vector2(Aim.X - Eye.X, Aim.Z - Eye.Z);
             Vector2 FromEye = new Vector2(Body.X - Eye.X, Body.Z - Eye.Z);
             float Share = MathHelper.Clamp(Vector2.Dot(FromEye, Sight) / Math.Max(1f, Sight.LengthSquared()), 0f, 1f);
             float Aside = Vector2.Distance(FromEye, Sight * Share) / Radius;
-            float Over = (MathHelper.Lerp(Eye.Y, Aim.Y, Share) - Body.Y - CharacterAnimation.GetSizeHeight(Creature.CreatureSize.GetSize())) / Radius;
+            float Over = (MathHelper.Lerp(Eye.Y, Aim.Y, Share) - Body.Y - Height) / Radius;
             float Clearance = Math.Max(GetShareBetween(HidingRadii, ClearRadii, Aside), GetShareBetween(PassedShare, BesideShare, Share));
             Clearance = Math.Max(Clearance, GetShareBetween(0f, ClearHeightRadii, Over));
             return MathHelper.Lerp(ClearedOpacity, 1f, Clearance);
+        }
+
+        private static float GetOpacityNearEye(Vector3 Eye, Vector3 Body, float Height)
+        {
+            // The closest point of the body stands at the height of the eye, or on the top of the head under it.
+            Vector3 Closest = new Vector3(Body.X, MathHelper.Clamp(Eye.Y, Body.Y, Body.Y + Height), Body.Z);
+            return GetShareBetween(GoneMeters, ClearingMeters, Vector3.Distance(Eye, Closest) / PracticeMath.UnitsPerMeter);
         }
 
         private static Vector3 GetFeet(PlayerCharacter Character)

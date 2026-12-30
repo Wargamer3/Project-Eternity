@@ -81,6 +81,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly DungeonCollision Collision;
 
         /// <summary>
+        /// Whether the characters of a scene map's events have its ground under them: a town's, a house's, or a map of scenes whose parts bring theirs.
+        /// </summary>
+        public readonly bool HasSceneGround;
+
+        /// <summary>
         /// The meshes only the camera meets (each part's PT_CAM mesh), which keep it on the near side of the walls: plain walls without ground,
         /// a few units inside the walls characters meet.
         /// </summary>
@@ -874,6 +879,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ListMissingModelPath.Add(BrightSkyContent.ModelsPath + SceneMap.Folder + "/" + SceneMap.ModelNamePrefix + "*" + BrightSkyContent.ModelExtension);
             }
 
+            HasSceneGround = SceneMap.IsWalkable;
             if (!SceneMap.IsWalkable)
             {
                 // CEditGround::Load: the cfg's GROUND lines place the scene's parts by name, such as East Harbor's pier moved and turned a quarter
@@ -907,6 +913,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         PlacedPartModel GroundModel = AddSceneModel(g, Content, ListGroundModelPath[G], PartSet.ListGround[G].GetWorld(), new List<string>(),
                             new List<DungeonSceneFunction>());
                         AddPartShadow(ListGroundPart[G], GroundModel);
+                        if (ListGroundPart[G].ArrayCollisionMesh != null)
+                        {
+                            Collision.AddRemovableMesh(new DungeonCollisionMesh(ListGroundPart[G].ArrayCollisionMesh), PartSet.ListGround[G].GetWorld());
+                            HasSceneGround = true;
+                        }
                         AddMapPart(PartSet.ListGround[G], null, new GeoramaPartView(null), GroundModel);
                     }
                 }

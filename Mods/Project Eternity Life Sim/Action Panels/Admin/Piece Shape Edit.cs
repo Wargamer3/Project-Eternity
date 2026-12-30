@@ -51,10 +51,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     WorldStream.QueueChunkSave(ListChunks[P]);
                 }
             }
-            foreach (MapInfo ChangedChunk in SetChunks)
-            {
-                BuildingZones.Refresh(ChangedChunk);
-            }
         }
 
         internal override bool Switch()

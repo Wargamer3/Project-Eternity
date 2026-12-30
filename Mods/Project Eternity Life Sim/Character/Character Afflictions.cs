@@ -175,6 +175,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // StatusBonus and StatusPenalty: for this save only.
         private void SaveAgainstStage(ActiveAffliction HeldAffliction, Skirmish Fight, int StatusBonus, int StatusPenalty)
         {
+            ApplyStageSave(HeldAffliction, GetStageSaveDegree(HeldAffliction, StatusBonus, StatusPenalty), Fight);
+        }
+
+        private StrikeDegree GetStageSaveDegree(ActiveAffliction HeldAffliction, int StatusBonus, int StatusPenalty)
+        {
             Affliction Asset = HeldAffliction.Asset;
             List<string> ListTraitPath = new List<string>();
             ListTraitPath.Add(Asset.ImmunityType);
@@ -193,7 +198,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Degree = StrikeDegree.CriticalSuccess;
             }
 
-            ApplyStageSave(HeldAffliction, Degree, Fight);
+            return Degree;
         }
 
         // The afflictions of the character of the types (Curse, Disease or Poison, separated by |), the most serious first, those held back excepted.
@@ -230,8 +235,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // An affliction past its first stage goes down one stage. It can be lowered so only once.
-        public void LowerStageOnce(ActiveAffliction HeldAffliction, Skirmish Fight)
+        // An added save against the affliction, which leaves it at its stage when it fails and doesn't delay the next one.
+        public void SaveWithoutHarm(ActiveAffliction HeldAffliction, int StatusModifier, Skirmish Fight)
+        {
+            if (HeldAffliction.OnsetHoursLeft > 0d || HeldAffliction.KeepsStage)
+            {
+                return;
+            }
+
+            StrikeDegree Degree = GetStageSaveDegree(HeldAffliction, Math.Max(0, StatusModifier), Math.Max(0, -StatusModifier));
+            if (Degree >= StrikeDegree.Success)
+            {
+                ApplyStageSave(HeldAffliction, Degree, Fight);
+            }
+            else
+            {
+                Report(Fight, new CombatLogLine().AddCombatant(Owner).AddText(" doesn't shake off ").AddAction(HeldAffliction.Asset.Name).AddText("."));
+            }
+        }
+
+        // An affliction past its first stage goes down so many stages, but not under the first. It can be lowered so only once.
+        public void LowerStagesOnce(ActiveAffliction HeldAffliction, int Stages, Skirmish Fight)
         {
             if (HeldAffliction.HadStageLowered || HeldAffliction.Stage <= 1 || HeldAffliction.KeepsStage)
             {
@@ -239,7 +263,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             HeldAffliction.HadStageLowered = true;
-            HeldAffliction.Stage--;
+            HeldAffliction.Stage = Math.Max(1, HeldAffliction.Stage - Stages);
             Report(Fight, new CombatLogLine().AddCombatant(Owner).AddText("'s ").AddAction(HeldAffliction.Asset.Name).AddText(" goes down to stage ").AddNumber(HeldAffliction.Stage)
                 .AddText("."));
             if (HeldAffliction.OnsetHoursLeft <= 0d)

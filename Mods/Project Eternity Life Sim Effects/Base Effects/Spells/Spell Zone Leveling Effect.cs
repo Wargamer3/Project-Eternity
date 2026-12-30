@@ -67,7 +67,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Zone")]
-        [Description("Path of the trait of the spells whose difficult terrain the cast attempts to counteract, as Earth. Empty for none.")]
+        [Description("Path of the trait of the spells whose difficult terrain the cast attempts to counteract, as Earth. Any for those of any spell. Empty for none.")]
         [DefaultValue("")]
         public string CounteractedTrait
         {

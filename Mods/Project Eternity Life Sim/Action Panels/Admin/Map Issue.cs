@@ -13,6 +13,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             UnreachableSeat,
             CutOffRoom,
             NoEntrance,
+            HoleInWalls,
+            MissingFloor,
+            TouchingBuildings,
             MissingClimbLink,
             UnsupportedProp,
             MissingModel,
@@ -28,6 +31,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly string Text;
         // The building the issue is in, or null for a loose prop.
         public readonly Structure House;
+        // The other building it touches, or null.
+        public Structure Neighbor;
         // The chunk holding the loose prop, or null inside a building.
         public readonly MapInfo Chunk;
         // The piece to select, or null when the issue is a place, such as a cut-off room without props.
@@ -99,6 +104,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case Kinds.NoEntrance:
                     return "No entrance";
+
+                case Kinds.HoleInWalls:
+                    return "Hole in the walls";
+
+                case Kinds.MissingFloor:
+                    return "Missing floor";
+
+                case Kinds.TouchingBuildings:
+                    return "Touching buildings";
 
                 case Kinds.MissingClimbLink:
                     return "Missing stair or ladder link";

@@ -2,6 +2,7 @@
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
+using System.Windows.Forms;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Editor;
 
@@ -9,11 +10,18 @@ namespace ProjectEternity.Editors.LifeSimSkillChainEditor
 {
     public partial class LifeSimSkillChainEditor : SkillChainEditor.SkillChainEditor
     {
+        // How much of a description a line of the tree shows.
+        private const int LongestLine = 80;
+
         public LifeSimSkillChainEditor()
             : base()
         {
 
             tvSkills.NodeMouseClick += (sender, args) => tvSkills.SelectedNode = args.Node;
+            // A description that was just written shows once the tree is used again.
+            tvSkills.Enter += (sender, args) => ShowDescriptions();
+            tvSkills.AfterSelect += (sender, args) => ShowDescriptions();
+            tvSkills.ShowNodeToolTips = true;
 
             List<BaseSkillRequirement> ListRequirement = new List<BaseSkillRequirement>();
             foreach (BaseSkillRequirement AvailableRequirement in BaseSkillRequirement.DicDefaultRequirement.Values)
@@ -91,7 +99,36 @@ namespace ProjectEternity.Editors.LifeSimSkillChainEditor
             BR.Close();
             FS.Close();
 
+            ShowDescriptions();
             AllowEvent = true;
+        }
+
+        // The rules of a file often start with the same condition: each one bears its description, and its tooltip has the whole of it with that condition.
+        private void ShowDescriptions()
+        {
+            foreach (TreeNode RuleNode in tvSkills.Nodes)
+            {
+                BaseAutomaticSkill Rule = (BaseAutomaticSkill)RuleNode.Tag;
+                string ConditionName = Rule.ListSkillLevel[0].ListActivation[0].ListRequirement[0].SkillRequirementName;
+                string Line = ConditionName;
+                string ToolTip = string.Empty;
+                if (Rule.Description.Length > 0)
+                {
+                    Line = Rule.Description;
+                    ToolTip = ConditionName + Environment.NewLine + Rule.Description;
+                    if (Line.Length > LongestLine)
+                    {
+                        Line = Line.Substring(0, LongestLine) + "...";
+                    }
+                }
+
+                if (RuleNode.Text != Line)
+                {
+                    RuleNode.Text = Line;
+                }
+
+                RuleNode.ToolTipText = ToolTip;
+            }
         }
     }
 }

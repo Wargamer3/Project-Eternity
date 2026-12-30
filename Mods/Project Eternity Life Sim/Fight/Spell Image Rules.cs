@@ -28,6 +28,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int ShatterDifficulty;
         // It is as much its user as the user itself: they have the same Hit Points, and a blow doesn't dispel it.
         public bool SharesLife;
+        // Its defenses and its actions, when it is more than a likeness. Null for one the first blow dispels.
+        public SpellImageBody Body;
 
         public SpellImageRules(string ImageName, string LikenessPath, CharacterAncestry.CharacterSizes Size, int SpeedFeet, Places Place)
         {
@@ -68,8 +70,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ImageStrike.AttackBonus = SpellUser.Combat.GetBestSpellAttackModifier();
                 ImageStrike.Damage = DiceCount + "d" + StrikeDieFace;
                 ImageStrike.DamageType = "Mental";
+                ImageStrike.TechniqueName = WeaponTechnique.BareHandsName;
                 ImageStrike.Traits = "Pathfinder 2e/Traits/Nonlethal [f333705ccb]";
                 Entry.ListStrike.Add(ImageStrike);
+            }
+
+            if (Body != null)
+            {
+                Entry.SpeedFeet = SpeedFeet;
+                Body.Shape(Entry, CallingSpell.CastSpell.GetHeightenSteps(CallingSpell.CastRank));
             }
 
             return Entry;
@@ -78,6 +87,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool CanStrike()
         {
             return StrikeName.Length > 0;
+        }
+
+        // True when it has something to do on the turn of its user.
+        public bool CanAct()
+        {
+            return CanStrike() || (Body != null && Body.AbilityPaths.Length > 0);
         }
 
         public int GetAverageStrikeDamage(int CastRank, Spell CallingSpell)

@@ -198,6 +198,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Weapon Weapon;
     }
 
+    // The gesture a character is about to make, as the chains of effects choose it. The battle context has the character and the first creature it acts on.
+    public class LifeSimGestureContext
+    {
+        // The creatures a cast is aimed at, or the one a maneuver is made on.
+        public readonly List<PlayerCharacter> ListTarget;
+        // The maneuver, as Trip. Empty for a cast.
+        public string ManeuverName;
+        // The file of the gesture chosen so far. Empty for none.
+        public string GestureName;
+
+        public LifeSimGestureContext()
+        {
+            ListTarget = new List<PlayerCharacter>();
+            ManeuverName = string.Empty;
+            GestureName = string.Empty;
+        }
+    }
+
     // The spell a character casts, as its skill chain builds the cast at the Spell Cast moment and checks it at the Spell Cast Check moment.
     public class LifeSimSpellCastContext
     {
@@ -329,6 +347,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<string> ListEffectTraitPath;
         // The spell is cast at most once each round.
         public bool CastsOncePerRound;
+        // The cast is lost without one of the options it offers.
+        public bool NeedsCastChoice;
+        // Outside a fight, it reaches the allies in its area.
+        public bool GathersAllies;
         // The option chosen for the cast, and the options an effect of the Spell Cast moment offers. An effect without its own damage type uses the chosen one.
         public string Choice;
         public readonly List<string> ListCastChoice;
@@ -542,13 +564,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The plan the activated effects add their steps to.
         public List<AutomatedAction> ListPlannedStep;
 
+        // How hard the favor the user wants from the target is, and how long the target goes along with it.
+        public readonly FavorTerms FavorTerms;
+        // False when what the user hears is wrong.
+        public bool IsInformationTrue;
+
         public EffectActivationContext()
         {
+            FavorTerms = new FavorTerms();
+            IsInformationTrue = true;
         }
 
         public EffectActivationContext(EffectActivationContext Clone)
         {
             ActivatedAction = Clone.ActivatedAction;
+            FavorTerms = new FavorTerms();
+            FavorTerms.Raise(Clone.FavorTerms.Difficulty, Clone.FavorTerms.Hours);
+            IsInformationTrue = Clone.IsInformationTrue;
             HasDestination = Clone.HasDestination;
             Destination = Clone.Destination;
             User = Clone.User;
@@ -650,6 +682,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly LifeSimShovePushContext ShovePushContext;
         public readonly LifeSimMovementContestContext MovementContestContext;
         public readonly LifeSimWeaponPropertiesContext WeaponPropertiesContext;
+        public readonly LifeSimGestureContext GestureContext;
         public readonly LifeSimSpellCasts SpellCasts;
         public readonly EffectActivationContext ActivationContext;
         public AIActionPreview AIActionPreview;
@@ -751,10 +784,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static readonly List<CharacterCapability> ListLifeCapability;
         // The exploration activities every character has, such as Refocus or Learn a Spell. A menu shows the ones the character can activate.
         public static readonly List<CharacterCapability> ListExplorationCapability;
+        // What someone can do for whoever asks, threatens or fools them, such as to come along.
+        public static readonly List<CharacterCapability> ListFavorCapability;
+        // What the people of a town can tell about, such as who lives there.
+        public static readonly List<CharacterCapability> ListTopicCapability;
         public static readonly Dictionary<string, UnlcokableItemType> DicUnlockableItemTypeByName;
 
         private const string LifeCapabilityPathPrefix = "Life Actions/";
         private const string ExplorationCapabilityPathPrefix = "Exploration Actions/";
+        private const string FavorCapabilityPathPrefix = "Favors/";
+        private const string TopicCapabilityPathPrefix = "Topics/";
         // Reads every bestiary entry under Life Sim/Bestiary behind the game. Null until the first need for them.
         private static Task<List<BestiaryEntry>> BestiaryReading;
         // Every condition under Life Sim/Conditions, by its name: the rules a condition given by name follows.
@@ -785,6 +824,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicActionEffect = new Dictionary<string, ActionEffect>();
             ListLifeCapability = new List<CharacterCapability>();
             ListExplorationCapability = new List<CharacterCapability>();
+            ListFavorCapability = new List<CharacterCapability>();
+            ListTopicCapability = new List<CharacterCapability>();
             DicUnlockableItemTypeByName = new Dictionary<string, UnlcokableItemType>();
             DicRequirementByName = new Dictionary<string, UnlockRequirementEvaluator>();
             GlobalParams = new LifeSimCharacterParams(null, null, null);
@@ -813,6 +854,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ShovePushContext = new LifeSimShovePushContext();
             MovementContestContext = new LifeSimMovementContestContext();
             WeaponPropertiesContext = new LifeSimWeaponPropertiesContext();
+            GestureContext = new LifeSimGestureContext();
             SpellCasts = new LifeSimSpellCasts();
             ActivationContext = new EffectActivationContext();
         }
@@ -838,6 +880,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ShovePushContext = Clone.ShovePushContext;
             MovementContestContext = Clone.MovementContestContext;
             WeaponPropertiesContext = Clone.WeaponPropertiesContext;
+            GestureContext = Clone.GestureContext;
             SpellCasts = Clone.SpellCasts;
             ActivationContext = new EffectActivationContext(Clone.ActivationContext);
         }
@@ -889,11 +932,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LifeSimLoadScreen.Report("Loading life actions");
                 LoadLifeCapabilities();
                 LoadExplorationCapabilities();
+                LoadCapabilityFolder(FavorCapabilityPathPrefix, ListFavorCapability);
+                LoadCapabilityFolder(TopicCapabilityPathPrefix, ListTopicCapability);
                 LifeSimLoadScreen.Report("Loading proficiencies");
                 LoadProficiencies();
                 LifeSimLoadScreen.Report("Loading conditions");
                 LoadConditions();
                 LoadAfflictions();
+                LifeSimLoadScreen.Report("Loading gestures");
+                Gesture.LoadAll();
+                WeaponTechnique.LoadAll();
+                GestureChoice.Load();
             }
         }
 
@@ -1048,6 +1097,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (string ActivePath in ListCapabilityPath)
             {
                 ListExplorationCapability.Add(new CharacterCapability(ExplorationCapabilityPathPrefix + Path.GetFileNameWithoutExtension(ActivePath), null));
+            }
+        }
+
+        // Folder: under Capabilities, with its slash.
+        protected static void LoadCapabilityFolder(string Folder, List<CharacterCapability> ListCapability)
+        {
+            string CapabilityFolder = "Content/Life Sim/Capabilities/" + Folder;
+            if (!Directory.Exists(CapabilityFolder))
+            {
+                return;
+            }
+
+            List<string> ListCapabilityPath = new List<string>(Directory.EnumerateFiles(CapabilityFolder, "*.pecap"));
+            ListCapabilityPath.Sort(StringComparer.Ordinal);
+            foreach (string ActivePath in ListCapabilityPath)
+            {
+                ListCapability.Add(new CharacterCapability(Folder + Path.GetFileNameWithoutExtension(ActivePath), null));
             }
         }
 

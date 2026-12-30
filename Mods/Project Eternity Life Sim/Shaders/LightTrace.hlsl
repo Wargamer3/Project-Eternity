@@ -7,7 +7,8 @@
 // Grid fills the cells from three stacks of slices drawn along X, Y, and Z. Direct lights each surface cell from the lamps, with soft
 // shadows from points spread over each bulb, from the sky, and from the sun at four hours of the day. Bounce adds the light the other
 // surfaces send back, once per pass. Gather fills the light volume the game reads: lamp light in rgb, the sky share in alpha, in Aim the
-// strength-weighted direction toward the incoming light, and in Sun the light the sun bounces in at each of the four hours.
+// strength-weighted direction toward the incoming light, in Sun the light the sun bounces in at each of the four hours, and in SkyReturned the share of the
+// sky's light that comes back from the walls.
 // Surface cells carry radiosity: albedo times the light reaching them, in rgb for lamps and alpha for the sky, and per hour for the sun.
 // The sun's own direct light is not baked: the game draws it with its shadow maps.
 // Cells and voxels are ordered (Y * DepthCount + Z) * WidthCount + X. Every dispatch handles Count items from Start.
@@ -40,7 +41,8 @@ cbuffer Trace : register(b0)
     uint BulbSamples;
     uint SurfaceRays;
     uint GatherRays;
-    float Pad0;
+    // 1 when the volume also takes the light that comes straight from the lamps. Without it, the game draws that light itself, with its shadows.
+    float StraightLight;
     // Toward the sun at each baked hour.
     float4 SunDirection[4];
 };
@@ -78,6 +80,7 @@ StructuredBuffer<float4> SunRadiosity : register(t8);
 RWStructuredBuffer<float4> Light : register(u0);
 RWStructuredBuffer<float4> Aim : register(u1);
 RWStructuredBuffer<float4> Sun : register(u2);
+RWStructuredBuffer<float> SkyReturned : register(u3);
 #endif
 
 uint Hash(uint Value)
@@ -441,17 +444,24 @@ void GatherVolume(uint Thread : SV_DispatchThreadID)
             Light[Id] = 0;
             Aim[Id] = 0;
             Sun[Id] = 0;
+            SkyReturned[Id] = 0;
             return;
         }
     }
 
     uint State = Hash(Id * 7919 ^ Seed);
     float4 Toward = 0;
-    float3 Gathered = LampLight(Position, float3(0, 0, 0), State, Toward);
+    float3 Gathered = 0;
+    if (StraightLight > 0.5)
+    {
+        Gathered = LampLight(Position, float3(0, 0, 0), State, Toward);
+    }
+
     float3 Returned = 0;
     float4 ReturnedSun = 0;
     float SkyLight = 0;
     float SkyWeight = 0;
+    float SkyFromWalls = 0;
     [loop]
     for (uint R = 0; R < GatherRays; R++)
     {
@@ -476,6 +486,10 @@ void GatherVolume(uint Thread : SV_DispatchThreadID)
         {
             SkyLight += Arriving.a * Direction.y;
             SkyWeight += Direction.y;
+            if (Ending == 1)
+            {
+                SkyFromWalls += Arriving.a * Direction.y;
+            }
         }
     }
 
@@ -488,5 +502,6 @@ void GatherVolume(uint Thread : SV_DispatchThreadID)
     Light[Id] = float4(Gathered + Returned / GatherRays, Sky);
     Aim[Id] = Toward;
     Sun[Id] = ReturnedSun / GatherRays;
+    SkyReturned[Id] = SkyLight > 0.0 ? SkyFromWalls / SkyLight : 0.0;
 }
 #endif

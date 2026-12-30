@@ -55,7 +55,6 @@ namespace ProjectEternity.Core.Graphics.Importing
                     continue;
                 }
 
-                FbxModel.EnsureNative();
                 Import(Root, FilePath, Name);
                 ListClip.Add(Name);
             }
@@ -63,6 +62,56 @@ namespace ProjectEternity.Core.Graphics.Importing
 
         static void Import(ModelRoot Root, string FilePath, string Name)
         {
+            MixamoMotion Motion = ReadMotion(FilePath);
+            Dictionary<string, MixamoBoneMotion> DicMotionByName = new Dictionary<string, MixamoBoneMotion>();
+            foreach (MixamoBoneMotion MovedBone in Motion.ListBone)
+            {
+                DicMotionByName.Add(MovedBone.Name, MovedBone);
+            }
+
+            List<Node> ListBones = new List<Node>();
+            foreach (Node Node in Root.LogicalNodes)
+            {
+                if (!string.IsNullOrEmpty(Node.Name) && DicMotionByName.ContainsKey(Node.Name))
+                {
+                    ListBones.Add(Node);
+                }
+            }
+
+            if (ListBones.Count < MixamoMotion.FewestBones)
+            {
+                return;
+            }
+
+            Animation Clip = Root.CreateAnimation(Name);
+            foreach (Node Bone in ListBones)
+            {
+                MixamoBoneMotion BoneMotion = DicMotionByName[Bone.Name];
+                SharpGLTF.Transforms.AffineTransform Bind = Bone.LocalTransform.GetDecomposed();
+                Dictionary<float, Quaternion> DicRotation = new Dictionary<float, Quaternion>();
+                Dictionary<float, Vector3> DicPosition = new Dictionary<float, Vector3>();
+                for (int F = 0; F <= Motion.LastFrame; F++)
+                {
+                    float Seconds = Motion.GetSeconds(F);
+                    DicRotation[Seconds] = BoneMotion.GetRotation(Bind.Rotation, F, 0f);
+                    if (BoneMotion.ArrayMove != null)
+                    {
+                        DicPosition[Seconds] = BoneMotion.GetPosition(Bind.Rotation, Bind.Translation, F, 0f);
+                    }
+                }
+
+                Clip.CreateRotationChannel(Bone, DicRotation);
+                if (DicPosition.Count > 0)
+                {
+                    Clip.CreateTranslationChannel(Bone, DicPosition);
+                }
+            }
+        }
+
+        // Reads how the bones of a file move away from their rest, which no body changes.
+        public static MixamoMotion ReadMotion(string FilePath)
+        {
+            FbxModel.EnsureNative();
             using (Assimp.AssimpContext Context = new Assimp.AssimpContext())
             {
                 Assimp.Scene Source = Context.ImportFile(FilePath, Assimp.PostProcessSteps.None);
@@ -71,109 +120,40 @@ namespace ProjectEternity.Core.Graphics.Importing
                     throw new InvalidDataException("\"" + FilePath + "\" has no animation.");
                 }
 
-
                 PoseTree Tree = PoseTree.Build(Source);
-                List<Node> ListBones = new List<Node>();
-                foreach (Node Node in Root.LogicalNodes)
-                {
-                    if (!string.IsNullOrEmpty(Node.Name) && Tree.Has(Node.Name))
-                    {
-                        ListBones.Add(Node);
-                    }
-                }
-
-
-                if (ListBones.Count < 8)
-                {
-                    return;
-                }
-
-
-                Animation Clip = Root.CreateAnimation(Name);
                 Assimp.Animation SourceClip = Source.Animations[0];
-                double Ticks;
+                double Ticks = 30;
                 if (SourceClip.TicksPerSecond > 0)
                 {
                     Ticks = SourceClip.TicksPerSecond;
                 }
-                else
-                {
-                    Ticks = 30;
-                }
-                int LastFrame = Math.Max(1, (int)Math.Round(SourceClip.DurationInTicks));
+
+                MixamoMotion Motion = new MixamoMotion(Ticks, Math.Max(1, (int)Math.Round(SourceClip.DurationInTicks)));
                 Dictionary<string, Matrix4x4> DicRest = new Dictionary<string, Matrix4x4>();
                 Tree.Locals(-1, DicRest);
-
-                Dictionary<Node, Dictionary<float, Quaternion>> DicRotations = new Dictionary<Node, Dictionary<float, Quaternion>>();
-                Dictionary<Node, Dictionary<float, Vector3>> DicMotions = new Dictionary<Node, Dictionary<float, Vector3>>();
-                Dictionary<Node, Quaternion> DicBindRotation = new Dictionary<Node, Quaternion>();
-                Dictionary<Node, Vector3> DicBindPosition = new Dictionary<Node, Vector3>();
-                foreach (Node Bone in ListBones)
+                foreach (KeyValuePair<string, Matrix4x4> BoneRest in DicRest)
                 {
-                    SharpGLTF.Transforms.AffineTransform Bind = Bone.LocalTransform.GetDecomposed();
-                    DicBindRotation.Add(Bone, Bind.Rotation);
-                    DicBindPosition.Add(Bone, Bind.Translation);
-                    DicRotations.Add(Bone, new Dictionary<float, Quaternion>());
-                    if (Bone.Name.EndsWith(":Hips", StringComparison.Ordinal) || Bone.Name == "Hips")
-                    {
-                        DicMotions.Add(Bone, new Dictionary<float, Vector3>());
-                    }
+                    Decompose(BoneRest.Value, out Quaternion RestRotation, out Vector3 RestPosition);
+                    bool Moves = BoneRest.Key.EndsWith(":Hips", StringComparison.Ordinal) || BoneRest.Key == "Hips";
+                    Motion.ListBone.Add(new MixamoBoneMotion(BoneRest.Key, RestRotation, RestPosition, Motion.LastFrame + 1, Moves));
                 }
-
 
                 Dictionary<string, Matrix4x4> DicPosed = new Dictionary<string, Matrix4x4>();
-                for (int F = 0; F <= LastFrame; F++)
+                for (int F = 0; F <= Motion.LastFrame; F++)
                 {
-                    float Seconds = (float)(F / Ticks);
-                    Tree.Locals(Seconds, DicPosed);
-                    foreach (Node Bone in ListBones)
+                    Tree.Locals(Motion.GetSeconds(F), DicPosed);
+                    foreach (MixamoBoneMotion MovedBone in Motion.ListBone)
                     {
-                        if (!DicRest.TryGetValue(Bone.Name, out Matrix4x4 SourceRest) || !DicPosed.TryGetValue(Bone.Name, out Matrix4x4 SourcePose))
+                        Decompose(DicPosed[MovedBone.Name], out Quaternion PoseRotation, out Vector3 PosePosition);
+                        MovedBone.ArrayTurn[F] = Quaternion.Inverse(MovedBone.RestRotation) * PoseRotation;
+                        if (MovedBone.ArrayMove != null)
                         {
-                            continue;
+                            MovedBone.ArrayMove[F] = PosePosition - MovedBone.RestPosition;
                         }
-
-
-                        Decompose(SourceRest, out Quaternion RestRotation, out Vector3 RestPosition);
-                        Decompose(SourcePose, out Quaternion PoseRotation, out Vector3 PosePosition);
-                        Quaternion Delta = Quaternion.Inverse(RestRotation) * PoseRotation;
-                        Quaternion Target = Quaternion.Normalize(DicBindRotation[Bone] * Delta);
-                        DicRotations[Bone][Seconds] = Target;
-                        if (!DicMotions.TryGetValue(Bone, out Dictionary<float, Vector3> DicMove))
-                        {
-                            continue;
-                        }
-
-
-                        float Unit;
-                        if (RestPosition.Length() > 0.001f)
-                        {
-                            Unit = DicBindPosition[Bone].Length() / RestPosition.Length();
-                        }
-                        else
-                        {
-                            Unit = 1f;
-                        }
-                        Quaternion Face = DicBindRotation[Bone] * Quaternion.Inverse(RestRotation);
-                        Vector3 Shift = Vector3.Transform(PosePosition - RestPosition, Face) * Unit;
-                        DicMove[Seconds] = DicBindPosition[Bone] + Shift;
                     }
                 }
 
-
-                foreach (Node Bone in ListBones)
-                {
-                    if (DicRotations[Bone].Count > 0)
-                    {
-                        Clip.CreateRotationChannel(Bone, DicRotations[Bone]);
-                    }
-
-
-                    if (DicMotions.TryGetValue(Bone, out Dictionary<float, Vector3> DicMove) && DicMove.Count > 0)
-                    {
-                        Clip.CreateTranslationChannel(Bone, DicMove);
-                    }
-                }
+                return Motion;
             }
         }
 
@@ -410,66 +390,78 @@ namespace ProjectEternity.Core.Graphics.Importing
 
             static Vector3 Lerp(List<Assimp.VectorKey> Keys, double Time)
             {
-                if (Keys.Count == 0)
+                int Next = 0;
+                int End = Keys.Count;
+                while (Next < End)
                 {
-                    return Vector3.Zero;
-                }
-
-                if (Time <= Keys[0].Time)
-                {
-                    return new Vector3(Keys[0].Value.X, Keys[0].Value.Y, Keys[0].Value.Z);
-                }
-
-                for (int K = 0; K < Keys.Count - 1; K++)
-                {
-                    if (Keys[K + 1].Time >= Time)
+                    int Middle = (Next + End) / 2;
+                    if (Keys[Middle].Time < Time)
                     {
-                        double Span = Keys[K + 1].Time - Keys[K].Time;
-                        float Amount;
-                        if (Span <= 0)
-                        {
-                            Amount = 0f;
-                        }
-                        else
-                        {
-                            Amount = (float)((Time - Keys[K].Time) / Span);
-                        }
-                        Vector3 A = new Vector3(Keys[K].Value.X, Keys[K].Value.Y, Keys[K].Value.Z);
-                        Vector3 B = new Vector3(Keys[K + 1].Value.X, Keys[K + 1].Value.Y, Keys[K + 1].Value.Z);
-                        return Vector3.Lerp(A, B, Amount);
+                        Next = Middle + 1;
+                    }
+                    else
+                    {
+                        End = Middle;
                     }
                 }
 
-                Assimp.VectorKey Last = Keys[Keys.Count - 1];
-                return new Vector3(Last.Value.X, Last.Value.Y, Last.Value.Z);
+                if (Next == 0)
+                {
+                    return ToNumerics(Keys[0].Value);
+                }
+
+                if (Next == Keys.Count)
+                {
+                    return ToNumerics(Keys[Next - 1].Value);
+                }
+
+                return Vector3.Lerp(ToNumerics(Keys[Next - 1].Value), ToNumerics(Keys[Next].Value), GetShare(Keys[Next - 1].Time, Keys[Next].Time, Time));
             }
 
             static Assimp.Quaternion Slerp(List<Assimp.QuaternionKey> Keys, double Time)
             {
-                if (Time <= Keys[0].Time)
+                int Next = 0;
+                int End = Keys.Count;
+                while (Next < End)
+                {
+                    int Middle = (Next + End) / 2;
+                    if (Keys[Middle].Time < Time)
+                    {
+                        Next = Middle + 1;
+                    }
+                    else
+                    {
+                        End = Middle;
+                    }
+                }
+
+                if (Next == 0)
                 {
                     return Keys[0].Value;
                 }
 
-                for (int K = 0; K < Keys.Count - 1; K++)
+                if (Next == Keys.Count)
                 {
-                    if (Keys[K + 1].Time >= Time)
-                    {
-                        double Span = Keys[K + 1].Time - Keys[K].Time;
-                        float Amount;
-                        if (Span <= 0)
-                        {
-                            Amount = 0f;
-                        }
-                        else
-                        {
-                            Amount = (float)((Time - Keys[K].Time) / Span);
-                        }
-                        return Assimp.Quaternion.Slerp(Keys[K].Value, Keys[K + 1].Value, Amount);
-                    }
+                    return Keys[Next - 1].Value;
                 }
 
-                return Keys[Keys.Count - 1].Value;
+                return Assimp.Quaternion.Slerp(Keys[Next - 1].Value, Keys[Next].Value, GetShare(Keys[Next - 1].Time, Keys[Next].Time, Time));
+            }
+
+            // How far Time is from Start to End, from 0 to 1.
+            static float GetShare(double Start, double End, double Time)
+            {
+                if (End <= Start)
+                {
+                    return 0f;
+                }
+
+                return (float)((Time - Start) / (End - Start));
+            }
+
+            static Vector3 ToNumerics(Assimp.Vector3D Source)
+            {
+                return new Vector3(Source.X, Source.Y, Source.Z);
             }
 
             static Matrix4x4 ToNumerics(Assimp.Matrix4x4 Source)

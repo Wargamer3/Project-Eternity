@@ -17,6 +17,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private byte _Reload;
         private string _WeaponModel;
         private string _Material;
+        private string _TechniqueName;
         private readonly List<string> ListTraitPath;
 
         public BestiaryStrike()
@@ -30,6 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _Reload = 0;
             _WeaponModel = string.Empty;
             _Material = string.Empty;
+            _TechniqueName = string.Empty;
             ListTraitPath = new List<string>();
         }
 
@@ -50,6 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             _WeaponModel = BR.ReadString();
             _Material = BR.ReadString();
+            _TechniqueName = BR.ReadString();
         }
 
         public void Write(BinaryWriter BW)
@@ -68,6 +71,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             BW.Write(_WeaponModel);
             BW.Write(_Material);
+            BW.Write(_TechniqueName);
         }
 
         // The strike as a weapon of the creature, with the printed attack bonus and no ability added to the damage.
@@ -89,6 +93,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PrintedWeapon.NearRange = PrintedWeapon.FarRange;
             PrintedWeapon.Reload = _Reload;
             PrintedWeapon.Material = _Material;
+            PrintedWeapon.TechniqueName = _TechniqueName;
             PrintedWeapon.HasPrintedAttackBonus = true;
             PrintedWeapon.PrintedAttackBonus = _AttackBonus;
             PrintedWeapon.ListTraits = new List<Trait>();
@@ -253,6 +258,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _Material = value;
+            }
+        }
+
+        [CategoryAttribute("Strike"),
+        DisplayNameAttribute("Technique"),
+        DescriptionAttribute("How the body strikes with it: a file of Weapon Techniques, such as Jaws, Claws or Slam. Leave it empty for a weapon: it is used as the one the strike is named after, such as Longsword."),
+        DefaultValueAttribute(""),
+        TypeConverterAttribute(typeof(WeaponTechniqueNameConverter))]
+        public string TechniqueName
+        {
+            get
+            {
+                return _TechniqueName;
+            }
+            set
+            {
+                _TechniqueName = value;
             }
         }
 

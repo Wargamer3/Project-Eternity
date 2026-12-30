@@ -94,7 +94,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else if (CanMakeNext())
             {
-                Contact = Encounter.StartManeuverMotion(ManeuverUser, ListManeuver[NextManeuverIndex].Motion, ListTarget[NextTargetIndex]);
+                Contact = Encounter.StartManeuverMotion(ManeuverUser, ListManeuver[NextManeuverIndex].ManeuverName, ListTarget[NextTargetIndex]);
                 Stage = Stages.WaitForContact;
             }
             else
@@ -136,7 +136,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ManeuverUser.Combat.ActivityAttackCount = PreviousActivityCount;
-            Encounter.FollowManeuverResult(ManeuverUser, NextManeuver.Motion, NextTarget);
+            Encounter.FollowManeuverResult(ManeuverUser, NextManeuver.ManeuverName, NextTarget);
             Natural = RandomHelper.Next(20) + 1;
         }
 

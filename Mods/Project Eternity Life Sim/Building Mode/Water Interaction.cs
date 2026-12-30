@@ -223,7 +223,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const float CharacterDensity = 0.85f;
         public const float HeavyDensity = 1.4f;
         public const float LightDensity = 0.4f;
-        public const float DrySeconds = 60f;
         public const float RingLife = 1.5f;
         public const int RingCap = 8;
 
@@ -424,32 +423,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Mixed;
-        }
-
-        public static void Soak(ref float Line, ref float Amount, bool InWater, float SurfaceAboveFeet, float Dt)
-        {
-            if (InWater)
-            {
-                if (SurfaceAboveFeet > Line)
-                {
-                    Line = SurfaceAboveFeet;
-                }
-
-                Amount = 1f;
-                return;
-            }
-
-            if (Amount <= 0f)
-            {
-                return;
-            }
-
-            Amount -= Dt / DrySeconds;
-            if (Amount <= 0f)
-            {
-                Amount = 0f;
-                Line = 0f;
-            }
         }
 
         // Origin is where the place Feet counts from lies in the world. The waves of passing hulls raise the water as Water Surface.fx draws them,
@@ -696,18 +669,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Who.Movement.Swimming.UpdateWater(Who, Map, Shift);
             Who.Position = Shift.Position;
             Who.Movement.WasInWater = Shift.InWater;
-            float SelectedSurfaceAboveFeet;
-
             if (Shift.InWater)
             {
-                SelectedSurfaceAboveFeet = Shift.Surface - Shift.Position.Z;
-            }
-            else
-            {
-                SelectedSurfaceAboveFeet = 0f;
+                Who.Movement.Wetness.Dip(Shift.Surface - Shift.Position.Z);
             }
 
-            Soak(ref Who.Movement.WetLine, ref Who.Movement.WetAmount, Shift.InWater, SelectedSurfaceAboveFeet, Dt);
             Vector2 After = new Vector2(Shift.Position.X, Shift.Position.Y);
             Map.Tracks.Note(Who, After, Shift.InWater, Shift.Surface, SwimmerHalfWidth, SwimmerHalfWidth, Vector2.Distance(Before, After) > 0.02f, Origin);
         }

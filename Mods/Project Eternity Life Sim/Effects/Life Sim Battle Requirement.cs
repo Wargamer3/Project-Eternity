@@ -18,6 +18,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string BeforeStrikeDamageRequirementName = "Life Sim Before Strike Damage";
         public const string RefreshPassiveBonusesRequirementName = "Life Sim Refresh Passive Bonuses";
         public const string AfterStrikeHitRequirementName = "Life Sim After Strike Hit";
+        public const string AfterStrikeMissedRequirementName = "Life Sim After Strike Missed";
         public const string StrikeHitReactionRequirementName = "Life Sim Strike Hit Reaction";
         public const string AfterStrikeReceivedRequirementName = "Life Sim After Strike Received";
         public const string AfterStanceUseRequirementName = "Life Sim After Stance Use";
@@ -51,6 +52,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string FateTwistedRequirementName = "Life Sim Fate Twisted";
         public const string BeforeRecoveryCheckRequirementName = "Life Sim Before Recovery Check";
         public const string GrowsRequirementName = "Life Sim Grows";
+        public const string AllyTransformsRequirementName = "Life Sim Ally Transforms";
+        public const string OwnItemBreaksRequirementName = "Life Sim Own Item Breaks";
         public const string SeekFailsRequirementName = "Life Sim Seek Fails";
         public const string SeekFindsRequirementName = "Life Sim Seek Finds";
         public const string WouldBeMovedRequirementName = "Life Sim Would Be Moved";
@@ -81,6 +84,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string OpponentMovesAwayRequirementName = "Life Sim Opponent Moves Away";
         public const string OpponentEntersSpaceRequirementName = "Life Sim Opponent Enters Space";
         public const string ApplyWeaponPropertiesRequirementName = "Life Sim Apply Weapon Properties";
+        public const string ChoosesCastGestureRequirementName = "Life Sim Chooses Cast Gesture";
+        public const string ChoosesManeuverGestureRequirementName = "Life Sim Chooses Maneuver Gesture";
         public const string ArenaAuraPulseRequirementName = "Life Sim Arena Aura Pulse";
         public const string SpellCastCheckRequirementName = "Life Sim Spell Cast Check";
         public const string SpellTargetCheckRequirementName = "Life Sim Spell Target Check";

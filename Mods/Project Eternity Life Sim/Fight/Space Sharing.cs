@@ -19,6 +19,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private CharacterAncestry.CharacterSizes SmallestEnemySize;
         private bool JoinsProneEnemies;
         private CharacterAncestry.CharacterSizes SmallestProneSize;
+        // It goes through any creature and stops in its space, as a swarm.
+        private bool SharesAnySpace;
+        // The same, whatever its traits and feats: it is made that way.
+        public bool SharesAnySpaceByNature;
         // Its melee weapons and its unarmed attacks Trip the enemy whose space it is in.
         public bool TripsSharers;
 
@@ -28,6 +32,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SharesWithAllies = false;
             EndsUnderEnemies = false;
             JoinsProneEnemies = false;
+            SharesAnySpace = false;
             TripsSharers = false;
         }
 
@@ -54,6 +59,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.SmallestProneSize = SmallestProneSize;
         }
 
+        public void AllowAnySpace()
+        {
+            SharesAnySpace = true;
+        }
+
+        public bool GoesThroughEveryone()
+        {
+            return SharesAnySpace || SharesAnySpaceByNature;
+        }
+
         // True when the creature Trips the target with any melee attack, as it is in its space.
         public static bool TripsWithAnyAttack(PlayerCharacter Creature, PlayerCharacter Target)
         {
@@ -62,7 +77,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool IsAllowed()
         {
-            return SharesWithAllies || EndsUnderEnemies || JoinsProneEnemies;
+            return SharesWithAllies || EndsUnderEnemies || JoinsProneEnemies || GoesThroughEveryone();
         }
 
         // True when the mover can end its move in the space of the creature now.
@@ -71,6 +86,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!Mover.Combat.SpaceSharing.Allows(Fight, Mover, Creature))
             {
                 return false;
+            }
+
+            if (Mover.Combat.SpaceSharing.GoesThroughEveryone())
+            {
+                return true;
             }
 
             foreach (PlayerCharacter Combatant in Fight.Bodies)
@@ -86,6 +106,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private bool Allows(Skirmish Fight, PlayerCharacter Mover, PlayerCharacter Creature)
         {
+            if (GoesThroughEveryone())
+            {
+                return true;
+            }
+
             if (Fight.Relations.IsHostile(Mover, Creature))
             {
                 bool JoinsProneCreature = JoinsProneEnemies && Creature.Combat.Prone && Creature.CreatureSize.GetSize() >= SmallestProneSize;

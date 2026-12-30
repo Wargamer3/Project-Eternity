@@ -42,7 +42,7 @@
             {
                 Fight.ReportOutcome(new CombatLogLine().AddCombatant(Result.Target).AddText(" crashed into an obstacle for ").AddNumber(Damage).AddText(" damage."));
             }
-            else
+            else if (Result.BlockingCombatant != SpellUser)
             {
                 Fight.ReportOutcome(new CombatLogLine().AddText("Something stops ").AddCombatant(Result.Target).AddText(" after ").AddNumber(Result.MovedSteps * StepFeet).AddText(" feet."));
             }

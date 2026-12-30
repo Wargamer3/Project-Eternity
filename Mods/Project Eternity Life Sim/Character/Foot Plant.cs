@@ -1132,7 +1132,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Matrix4x4 Posed = Matrix4x4.CreateScale(Scale) * Matrix4x4.CreateFromQuaternion(Rotation) * Matrix4x4.CreateTranslation(Position);
-            Armature.SetModelMatrix(Name, Posed);
+            NodeInstance Bone = BoneIndex.GetBone(Armature, Name);
+            if (Bone != null)
+            {
+                Bone.ModelMatrix = Posed;
+            }
         }
 
         internal static void SettleChildren(ArmatureInstance Armature, IReadOnlyList<NodeInstance> Nodes, bool[] Posed)

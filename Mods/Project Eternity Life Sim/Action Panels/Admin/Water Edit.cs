@@ -40,6 +40,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The chunks whose water it changes.
+        internal List<Point> GetCells()
+        {
+            HashSet<Point> SetCell = new HashSet<Point>(DicBefore.Keys);
+            SetCell.UnionWith(DicAfter.Keys);
+            return new List<Point>(SetCell);
+        }
+
         internal static WaterVolume Offset(WaterVolume Source, Vector3 Shift, float Size)
         {
             WaterVolume Volume = new WaterVolume();
@@ -77,7 +85,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 List<Vector3> ListSamples = Source.Course.ListSamples;
                 for (int S = 1; S < ListSamples.Count; S++)
                 {
-                    Bounds(Slot, SetChunks, ListSamples[S - 1], ListSamples[S], Source.Width * .5f);
+                    Bounds(Slot, SetChunks, ListSamples[S - 1], ListSamples[S], Math.Max(Source.Width * .5f, Source.Course.FarthestBank));
                 }
             }
             foreach (Point Cell in SetChunks)

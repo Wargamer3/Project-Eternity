@@ -1,31 +1,32 @@
 using System;
+using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // The timing of a character's actions in real-time combat: when it may decide, the wind-up of a strike up to its impact, and the recovery after it.
+    // The body follows this timing. RealTimeCombat counts the recovery of everyone.
     // Whoever runs the character applies its own rule at the impact, then calls FinishStrike.
     public sealed class CharacterRealTimeAction
     {
-        public const double StrikeImpactFraction = 1d / 3d;
+        // The part of a strike that goes by before its impact.
+        public const double StrikeImpactFraction = .5d;
         public const double DecisionIntervalSeconds = 0.25d;
-        // Used when the character has no strike animation.
-        public const double FallbackWindupSeconds = 0.15d;
         public const double MinimumRecoverySeconds = 0.2d;
 
         private readonly PlayerCharacter Character;
+        private readonly TimedBlowMotion Blow;
+        // The character strikes this way, as in the arena, rather than by the rules of an encounter.
+        private bool StrikesInRealTime;
         public double RecoveryRemaining;
-        private PlayerCharacter PendingTarget;
         private bool WindingUp;
         private double WindupRemaining;
         private double RecoverySeconds;
         private double DecisionRemaining;
-        private bool _StrikeAnimationPlaying;
-
-        public bool StrikeAnimationPlaying { get { return _StrikeAnimationPlaying; } }
 
         public CharacterRealTimeAction(PlayerCharacter Character)
         {
             this.Character = Character;
+            Blow = new TimedBlowMotion(Character);
         }
 
         public bool IsFree()
@@ -38,24 +39,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return WindingUp;
         }
 
-        // Starts the strike animation and times the impact and the recovery on its clip, or on TotalSeconds without one.
-        // Target is null for a swing that hits whatever it reaches at the impact, as in the arena.
-        public void BeginStrike(PlayerCharacter Target, double TotalSeconds)
+        // StrikesInRealTime: false for a character that leaves the arena.
+        public void TakePart(bool StrikesInRealTime)
         {
-            double ClipSeconds = Character.Animation.BeginRealTimeStrikeAnimation();
-            _StrikeAnimationPlaying = ClipSeconds > 0d;
-            PendingTarget = Target;
+            this.StrikesInRealTime = StrikesInRealTime;
+        }
+
+        // The body, or the weapon in its hands, is new.
+        public void PrepareClips(GltfModel Body)
+        {
+            if (StrikesInRealTime)
+            {
+                Blow.PrepareClip(Body);
+            }
+        }
+
+        // True while the body still makes the blow it began.
+        public bool IsMakingBlow()
+        {
+            return Blow.IsPlaying();
+        }
+
+        // False for a body that strikes as it walks or runs: its legs have their own steps.
+        public bool BlowOwnsBody()
+        {
+            return Blow.OwnsBody();
+        }
+
+        // Starts a strike that takes TotalSeconds and hits whatever it reaches at its impact.
+        public void BeginStrike(double TotalSeconds)
+        {
             WindingUp = true;
-            if (_StrikeAnimationPlaying)
-            {
-                WindupRemaining = ClipSeconds * StrikeImpactFraction;
-                RecoverySeconds = ClipSeconds - WindupRemaining;
-            }
-            else
-            {
-                WindupRemaining = Math.Min(FallbackWindupSeconds, TotalSeconds);
-                RecoverySeconds = Math.Max(MinimumRecoverySeconds, TotalSeconds - WindupRemaining);
-            }
+            WindupRemaining = TotalSeconds * StrikeImpactFraction;
+            RecoverySeconds = TotalSeconds - WindupRemaining;
+            Blow.Begin(WindupRemaining);
         }
 
         // Counts the wind-up down and returns true once the strike reaches its impact.
@@ -67,56 +84,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             WindupRemaining -= Seconds;
+            Blow.Advance(Seconds);
             return WindupRemaining <= 0d;
         }
 
-        // Ends the wind-up at its impact and returns the target it was aimed at.
-        public PlayerCharacter EndWindup()
-        {
-            PlayerCharacter StruckTarget = PendingTarget;
-            PendingTarget = null;
-            WindingUp = false;
-            return StruckTarget;
-        }
-
-        // Starts the recovery after the impact, less the time the last frame ran past it.
+        // The impact: the recovery starts, less the time the last frame ran past it.
         public void FinishStrike()
         {
+            WindingUp = false;
             RecoveryRemaining = Math.Max(0d, RecoverySeconds + WindupRemaining);
         }
 
-        // Drops the strike before its impact; the character still recovers as if it had struck.
-        public void CancelWindup()
+        // The body can't go on with its strike. One dropped before its impact is recovered from as if it had landed.
+        public void DropStrike()
         {
-            PendingTarget = null;
-            WindingUp = false;
-            RecoveryRemaining = Math.Max(RecoveryRemaining, RecoverySeconds);
-        }
-
-        public void EndStrikeAnimation()
-        {
-            if (_StrikeAnimationPlaying)
+            if (WindingUp)
             {
-                _StrikeAnimationPlaying = false;
-                Character.Animation.EndRealTimeActionAnimation();
+                WindingUp = false;
+                RecoveryRemaining = RecoverySeconds;
             }
-        }
 
-        // The animation ends once the strike has landed and the character has recovered.
-        public void EndFinishedStrikeAnimation()
-        {
-            if (_StrikeAnimationPlaying && IsFree())
-            {
-                EndStrikeAnimation();
-            }
+            Blow.Stop();
         }
 
         public void AdvanceRecovery(double Seconds)
         {
-            RecoveryRemaining -= Seconds;
-            if (RecoveryRemaining < 0d)
+            RecoveryRemaining = Math.Max(0d, RecoveryRemaining - Seconds);
+            if (!WindingUp)
             {
-                RecoveryRemaining = 0d;
+                Blow.Advance(Seconds);
+            }
+        }
+
+        // The legs take the body back once it moves and can strike again, before the end of its last blow.
+        public void MoveOn()
+        {
+            if (IsFree())
+            {
+                Blow.Stop();
             }
         }
 

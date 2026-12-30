@@ -395,7 +395,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private static void AddVariants(List<EncounterStrikeVariant> ListStrikeVariant, PlayerCharacter Character, EncounterStrikeVariant.StrikeSources Source, Weapon NamedAttack,
             Weapon Attack, bool ThrowsWeapon)
         {
-            if (!Character.Combat.HasStrikeAction(Attack))
+            if (!Character.Combat.HasStrikeAction(Attack) || !Character.Combat.AllowsStrike(Attack))
             {
                 return;
             }

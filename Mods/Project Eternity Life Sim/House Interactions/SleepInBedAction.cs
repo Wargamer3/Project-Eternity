@@ -128,7 +128,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return;
             }
-            Resting.Sleep(Owner.Life, Comfort, Owner.SimHour, null);
+            Resting.Sleep(Owner.Life, Comfort + Owner.ActiveSpells.GetSleepComfort(), Owner.SimHour, null);
             ConditionRules.RecoverFromNightRest(Owner);
             Owner.Combat.PrepareSpellSlots();
             Owner.DayAttackBonus = Owner.Life.AttackNow(Owner.SimHour);

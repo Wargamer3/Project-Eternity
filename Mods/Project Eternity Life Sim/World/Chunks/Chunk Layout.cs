@@ -530,6 +530,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class ChunkCross
     {
         public static List<MapInfo> Maps;
+        // Where in its list the last chunk was found: the next place asked for is most often in the same one.
+        private static int LastFoundIndex;
 
         public static MapInfo At(float WorldX, float WorldY)
         {
@@ -543,23 +545,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
+            int LastIndex = LastFoundIndex;
+            if (LastIndex < ListMaps.Count && Covers(ListMaps[LastIndex], WorldX, WorldY))
+            {
+                return ListMaps[LastIndex];
+            }
+
             for (int M = 0; M < ListMaps.Count; M++)
             {
-                MapInfo Map = ListMaps[M];
-                if (Map == null || Map.MapMapContainer == null || Map.MapMapContainer.SpanX <= 0f || Map.MapMapContainer.SpanY <= 0f)
+                if (Covers(ListMaps[M], WorldX, WorldY))
                 {
-                    continue;
-                }
-
-                float X = Map.MapMapContainer.OffsetX;
-                float Y = Map.MapMapContainer.OffsetY;
-                if (WorldX >= X && WorldY >= Y && WorldX < X + Map.MapMapContainer.SpanX && WorldY < Y + Map.MapMapContainer.SpanY)
-                {
-                    return Map;
+                    LastFoundIndex = M;
+                    return ListMaps[M];
                 }
             }
 
             return null;
+        }
+
+        private static bool Covers(MapInfo Map, double WorldX, double WorldY)
+        {
+            if (Map == null || Map.MapMapContainer == null || Map.MapMapContainer.SpanX <= 0f || Map.MapMapContainer.SpanY <= 0f)
+            {
+                return false;
+            }
+
+            float X = Map.MapMapContainer.OffsetX;
+            float Y = Map.MapMapContainer.OffsetY;
+            return WorldX >= X && WorldY >= Y && WorldX < X + Map.MapMapContainer.SpanX && WorldY < Y + Map.MapMapContainer.SpanY;
         }
 
         public static bool Outside(MapInfo Here, float LocalX, float LocalY)

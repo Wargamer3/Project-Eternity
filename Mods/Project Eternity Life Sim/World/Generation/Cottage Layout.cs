@@ -107,7 +107,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roof.Height = 1.78f * Meter;
             AddDoorLeaf(0f, BroadFront - .13f, .03f, MathHelper.Pi);
             return AbandonedHouseLayout.Furnish(Furniture, Buildings, new Vector2(-2.65f, 1.36f), MathHelper.Pi, new Vector2(2f, .30f))
-                && AbandonedHouseLayout.AddBed(Furniture, Buildings, new Vector2(-.57f, 1.36f), MathHelper.Pi) && ModelsAvailable();
+                && AbandonedHouseLayout.AddBed(Furniture, Buildings, new Vector2(-.57f, 1.36f), MathHelper.Pi, 0) && ModelsAvailable();
         }
 
         private void AddBroadBay(string Model, BoundingBox Bounds, float X, float Z, float Angle, BuildingKind Kind)

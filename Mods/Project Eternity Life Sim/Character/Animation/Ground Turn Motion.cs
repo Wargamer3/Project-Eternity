@@ -303,7 +303,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 TurnBlend = 1f - Weight;
                 for (int N = 0; N < ListNodes.Count; N++)
                 {
-                    Armature.SetLocalMatrix(ListNodes[N].Name, SeatMotion.Blend(ListExit[N], ListNodes[N].LocalMatrix, Weight));
+                    ListNodes[N].LocalMatrix = SeatMotion.Blend(ListExit[N], ListNodes[N].LocalMatrix, Weight);
                 }
                 if (Weight == 1f)
                 {
@@ -370,7 +370,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     UsedWeight = 0f;
                 }
-                Armature.SetLocalMatrix(Name, SeatMotion.Blend(ListBase[N], ListNodes[N].LocalMatrix, UsedWeight));
+                ListNodes[N].LocalMatrix = SeatMotion.Blend(ListBase[N], ListNodes[N].LocalMatrix, UsedWeight);
             }
         }
 
@@ -413,7 +413,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             for (int N = 0; N < ListNodes.Count; N++)
             {
-                Armature.SetLocalMatrix(ListNodes[N].Name, ListLast[N]);
+                ListNodes[N].LocalMatrix = ListLast[N];
             }
         }
 

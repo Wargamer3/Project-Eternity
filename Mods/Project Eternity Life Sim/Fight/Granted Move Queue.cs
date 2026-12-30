@@ -137,7 +137,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return false;
                 }
 
-                GrantedTeleport.Teleport(Encounter, Move.Mover, Goal);
+                GrantedTeleport.Teleport(Encounter, Move.Mover, Goal, Move.SourceSpell);
                 Move.IsMade = true;
                 Complete();
                 return true;

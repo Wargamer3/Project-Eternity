@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // What a dungeon sounds like: a loop under everything, named after its theme, what is heard now and then from afar, its fires and its water. The loops are sounds of
+    // What a dungeon sounds like: a loop under everything, named after its theme or after what is heard under the open sky, what is heard now and then from afar, its fires and its water. The loops are sounds of
     // Content/SFX/Life Sim/Ambience, and the rest effects of Content/Animations/Life Sim/Ambience.
     public static class DungeonSounds
     {

@@ -27,7 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Stale++;
                 }
-                AddLayer(Area, Sketch, NearHouse, Bake);
+                AddLayer(Area, Sketch, NearHouse, Bake.Volume);
                 if (Sketch.DotCount >= MaximumDots)
                 {
                     break;
@@ -38,29 +38,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListLegend.Add("Outdoors and unbaked buildings use real-time light.");
         }
 
-        static void AddLayer(OverlayArea Area, OverlaySketch Sketch, Structure House, StructureLightBake Bake)
+        static void AddLayer(OverlayArea Area, OverlaySketch Sketch, Structure House, LightingVolumeData Volume)
         {
-            Vector3 Origin = OverlayArea.GetHouseOrigin(House) + Bake.Origin;
+            Vector3 Origin = OverlayArea.GetHouseOrigin(House) + Volume.Origin;
             float Height = OverlayArea.GetHouseLevel(House) + BuildFloor.Surface(Area.Floor) + ChestHeight;
-            int Layer = Convert.ToInt32(MathF.Floor((Height - Origin.Y) / Bake.Step));
-            if (Layer < 0 || Layer >= Bake.SizeY)
+            int Layer = Convert.ToInt32(MathF.Floor((Height - Origin.Y) / Volume.Step));
+            if (Layer < 0 || Layer >= Volume.SizeY)
             {
                 return;
             }
-            for (int Z = 0; Z < Bake.SizeZ; Z++)
+            for (int Z = 0; Z < Volume.SizeZ; Z++)
             {
-                for (int X = 0; X < Bake.SizeX; X++)
+                for (int X = 0; X < Volume.SizeX; X++)
                 {
                     if (Sketch.DotCount >= MaximumDots)
                     {
                         return;
                     }
-                    Vector3 Point = Origin + new Vector3((X + .5f) * Bake.Step, (Layer + .5f) * Bake.Step, (Z + .5f) * Bake.Step);
+                    Vector3 Point = Origin + new Vector3((X + .5f) * Volume.Step, (Layer + .5f) * Volume.Step, (Z + .5f) * Volume.Step);
                     if (!Area.IsNear(Point))
                     {
                         continue;
                     }
-                    Vector4 Light = Bake.ArrayLight[X + Bake.SizeX * (Z + Bake.SizeZ * Layer)].ToVector4();
+                    Vector4 Light = Volume.GetLight(X + Volume.SizeX * (Z + Volume.SizeZ * Layer));
                     Vector3 Lit = new Vector3(Light.X, Light.Y, Light.Z) + new Vector3(.15f, .3f, .6f) * Light.W;
                     float Brightest = Math.Max(1f, Math.Max(Lit.X, Math.Max(Lit.Y, Lit.Z)));
                     Sketch.AddDot(Point, new Color(Lit / Brightest));

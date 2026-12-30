@@ -31,6 +31,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Vector4 Strengths;
         // The share of the sky the rock over the water hides, 0 in the open: water in a cave is lit as the dug ground around it.
         public float UnderRock;
+        // Where the vertex lies along and across the river it belongs to, in units, then how much the current and the pebbles of the bed show there.
+        public Vector4 Current;
 
         public static readonly VertexDeclaration Declaration;
 
@@ -51,7 +53,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 new VertexElement(28, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 2),
                 new VertexElement(44, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 3),
                 new VertexElement(60, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 4),
-                new VertexElement(76, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 5));
+                new VertexElement(76, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 5),
+                new VertexElement(80, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 6));
         }
 
     }

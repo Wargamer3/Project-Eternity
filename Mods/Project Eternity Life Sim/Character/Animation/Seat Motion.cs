@@ -254,7 +254,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Armature.SampleMotionFrame(SittingTrack, IdleTime, true);
             for (int N = 0; N < ListNodes.Count; N++)
             {
-                Armature.SetLocalMatrix(ListNodes[N].Name, Blend(ListStanding[N], ListNodes[N].LocalMatrix, Lower));
+                ListNodes[N].LocalMatrix = Blend(ListStanding[N], ListNodes[N].LocalMatrix, Lower);
             }
             int Hips = Find(ListNodes, "Hips");
             Vector3 FootShift = (ListSeatedFeet[0] + ListSeatedFeet[1] - ListFeet[0] - ListFeet[1]) * .5f + SeatOffset;
@@ -388,7 +388,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             for (int N = 0; N < ListNodes.Count; N++)
             {
-                Armature.SetLocalMatrix(ListNodes[N].Name, ListStanding[N]);
+                ListNodes[N].LocalMatrix = ListStanding[N];
             }
             Prepared = true;
         }
@@ -414,15 +414,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal static int Find(IReadOnlyList<NodeInstance> ListNodes, string Name)
         {
-            string BoneName = "mixamorig:" + Name;
-            for (int N = 0; N < ListNodes.Count; N++)
-            {
-                if (ListNodes[N].Name == BoneName)
-                {
-                    return N;
-                }
-            }
-            return -1;
+            return BoneIndex.FindMixamo(ListNodes, Name);
         }
 
         internal static void Move(ArmatureInstance Armature, NodeInstance Node, Quaternion Swing, Vector3 Position)

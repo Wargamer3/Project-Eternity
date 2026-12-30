@@ -39,7 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Returns what to tell the player.
         public static string Pick(PlayerCharacter Character, DungeonLock GateLock)
         {
-            switch (Roll(Character, PickSkill, PickTools, Character.Combat.GetSkillCheckModifier(PickSkill), 0, CounteractRules.GetLevelDifficulty(GateLock.Level)))
+            switch (Roll(Character, PickSkill, PickTools, Character.Combat.GetSkillCheckModifier(PickSkill) + GateLock.SpellBonus, 0, CounteractRules.GetLevelDifficulty(GateLock.Level)))
             {
                 case StrikeDegree.CriticalSuccess:
                     GateLock.LiftedPins = PinCount;
@@ -65,12 +65,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Character.Name + " lifts a pin of the lock. One more to go.";
         }
 
+        // A spell works the pins from afar: it needs no picks, breaks none, and its user adds its level even untrained. Returns what to tell the player.
+        public static string PickByMagic(PlayerCharacter SpellUser, DungeonLock GateLock)
+        {
+            int Bonus = SpellUser.Combat.GetSkillCheckModifier(PickSkill) + GateLock.SpellBonus;
+            ProficiencyLink Training;
+            if (!SpellUser.DicProficiencyLevelByName.TryGetValue(PickSkill, out Training) || Training.ProficiencyRank < Proficiency.ProficiencyRanks.Trained)
+            {
+                Bonus += SpellUser.Level;
+            }
+
+            StrikeDegree Degree = LifeSimCombatOperations.RollCheck(SpellUser, CheckEvent.CheckKinds.Skill, PickSkill, Core.RandomHelper.Next(20) + 1, Bonus, 0,
+                CounteractRules.GetLevelDifficulty(GateLock.Level));
+            if (Degree == StrikeDegree.CriticalSuccess)
+            {
+                GateLock.LiftedPins = PinCount;
+            }
+            else if (Degree == StrikeDegree.Success)
+            {
+                GateLock.LiftedPins++;
+            }
+
+            if (IsPicked(GateLock))
+            {
+                return "The lock of the gate clicks open.";
+            }
+
+            if (Degree == StrikeDegree.Success)
+            {
+                return "A pin of the lock lifts by itself. One more to go.";
+            }
+
+            return "The lock rattles, but it holds. It is easier to open now.";
+        }
+
         // Whether the gate goes up.
         public static bool Lift(PlayerCharacter Character, DungeonLock GateLock)
         {
             int Difficulty = CounteractRules.GetLevelDifficulty(GateLock.Level) + LiftAdjustment;
             // Forcing something open is an attack, which the armor doesn't hinder.
-            StrikeDegree Degree = Roll(Character, LiftSkill, LiftTools, Character.Combat.GetSkillAttackModifier(LiftSkill), GateLock.LiftPenalty, Difficulty);
+            StrikeDegree Degree = Roll(Character, LiftSkill, LiftTools, Character.Combat.GetSkillAttackModifier(LiftSkill) + GateLock.SpellBonus, GateLock.LiftPenalty, Difficulty);
             if (Degree == StrikeDegree.CriticalFailure)
             {
                 GateLock.LiftPenalty += BotchPenalty;

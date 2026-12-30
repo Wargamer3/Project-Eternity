@@ -48,7 +48,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public int BulbSamples;
             public int SurfaceRays;
             public int GatherRays;
-            public float Pad0;
+            // 1 when the volume also takes the light that comes straight from the lamps.
+            public float StraightLight;
             public Vector4 SunDirection0;
             public Vector4 SunDirection1;
             public Vector4 SunDirection2;
@@ -99,6 +100,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         int LampCount;
         float SkyShare;
         float GroundShare;
+        bool HoldsStraightLight;
         LightTraceSettings Settings;
         RenderTarget2D SlicesX;
         RenderTarget2D SlicesY;
@@ -110,6 +112,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         ComputeBuffer RadiosityB;
         ComputeBuffer Light;
         ComputeBuffer Aim;
+        // The share of each voxel's sky light that comes back from the walls.
+        ComputeBuffer SkyReturned;
         ComputeBuffer DirectSun;
         ComputeBuffer SunA;
         ComputeBuffer SunB;
@@ -154,7 +158,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // ArrayLamp holds each lamp's position and reach, ArrayLampColor its color times its intensity. SkyShare and GroundShare are what a ray leaving the grid brings back above and
         // below the horizon: 1 and 0.3 for a house in the open, 0 and 0 underground.
         public void Start(LightTraceScene Scene, Vector3 Origin, float VolumeStep, int SizeX, int SizeY, int SizeZ, float CellSize, Vector4[] ArrayLamp, Vector3[] ArrayLampColor,
-            int LampCount, float SkyShare, float GroundShare, LightTraceSettings Settings)
+            int LampCount, float SkyShare, float GroundShare, bool HoldsStraightLight, LightTraceSettings Settings)
         {
             ReleaseJob();
             this.Scene = Scene;
@@ -167,6 +171,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.LampCount = LampCount;
             this.SkyShare = SkyShare;
             this.GroundShare = GroundShare;
+            this.HoldsStraightLight = HoldsStraightLight;
             this.Settings = Settings;
             float Cells3 = SizeX * SizeY * SizeZ * VolumeStep * VolumeStep * VolumeStep / (CellSize * CellSize * CellSize);
             if (Cells3 > MaxCells)
@@ -191,6 +196,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RadiosityB = new ComputeBuffer(Device, ComputeBufferKind.Structured, CellCount, 16);
             Light = new ComputeBuffer(Device, ComputeBufferKind.Structured, VoxelCount, 16);
             Aim = new ComputeBuffer(Device, ComputeBufferKind.Structured, VoxelCount, 16);
+            SkyReturned = new ComputeBuffer(Device, ComputeBufferKind.Structured, VoxelCount, 4);
             DirectSun = new ComputeBuffer(Device, ComputeBufferKind.Structured, CellCount, 16);
             SunA = new ComputeBuffer(Device, ComputeBufferKind.Structured, CellCount, 16);
             SunB = new ComputeBuffer(Device, ComputeBufferKind.Structured, CellCount, 16);
@@ -296,13 +302,60 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // ArraySun gets the sun's bounce at each baked hour, in BakedSun's order.
-        public void Read(Vector4[] ArrayLight, Vector4[] ArrayAim, Vector4[] ArraySun)
+        public void Read(Vector4[] ArrayLight, Vector4[] ArrayAim, Vector4[] ArraySun, float[] ArraySkyReturned)
         {
             int VoxelCount = SizeX * SizeY * SizeZ;
             Light.GetData(0, ArrayLight, 0, VoxelCount);
             Aim.GetData(0, ArrayAim, 0, VoxelCount);
             Sun.GetData(0, ArraySun, 0, VoxelCount);
+            SkyReturned.GetData(0, ArraySkyReturned, 0, VoxelCount);
             ReleaseJob();
+        }
+
+        // The color the sky's light takes on the walls inside, at the brightness of white: what each cell in the shade sends back, together. Before Read.
+        public Vector3 GetWallTint()
+        {
+            // Outside, the walls and the roof get more of the sky than this.
+            const float MostSkyInside = 0.35f;
+            int CellCount = GridX * GridY * GridZ;
+            Vector4[] ArrayAlbedo = new Vector4[CellCount];
+            Vector4[] ArraySent = new Vector4[CellCount];
+            Cells.GetData(0, ArrayAlbedo, 0, CellCount);
+            GetLastRadiosity().GetData(0, ArraySent, 0, CellCount);
+            Vector3 Sum = Vector3.Zero;
+            for (int C = 0; C < CellCount; C++)
+            {
+                Vector3 Albedo = new Vector3(ArrayAlbedo[C].X, ArrayAlbedo[C].Y, ArrayAlbedo[C].Z);
+                float Reflected = GetLuminance(Albedo);
+                if (Reflected > 0f && ArraySent[C].W < Reflected * MostSkyInside)
+                {
+                    Sum += Albedo * (ArraySent[C].W / Reflected);
+                }
+            }
+
+            float Brightness = GetLuminance(Sum);
+            if (Brightness <= 0f)
+            {
+                return Vector3.One;
+            }
+
+            return Sum / Brightness;
+        }
+
+        // As in LightTrace.hlsl.
+        static float GetLuminance(Vector3 Color)
+        {
+            return Color.X * 0.299f + Color.Y * 0.587f + Color.Z * 0.114f;
+        }
+
+        ComputeBuffer GetLastRadiosity()
+        {
+            if (Settings.Bounces % 2 == 0)
+            {
+                return RadiosityB;
+            }
+
+            return RadiosityA;
         }
 
         void DrawSlices()
@@ -397,6 +450,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Frame.BulbSamples = Settings.BulbSamples;
             Frame.SurfaceRays = Settings.SurfaceRays;
             Frame.GatherRays = Settings.GatherRays;
+            Frame.StraightLight = Convert.ToSingle(HoldsStraightLight);
             Frame.SunDirection0 = new Vector4(BakedSun.KeyDirection(0), 0f);
             Frame.SunDirection1 = new Vector4(BakedSun.KeyDirection(1), 0f);
             Frame.SunDirection2 = new Vector4(BakedSun.KeyDirection(2), 0f);
@@ -456,20 +510,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else if (Stage == Stages.Gather)
             {
-                ComputeBuffer Final = RadiosityA;
                 ComputeBuffer FinalSun = SunA;
                 if (Settings.Bounces % 2 == 0)
                 {
-                    Final = RadiosityB;
                     FinalSun = SunB;
                 }
 
-                Device.SetComputeResource(6, Final);
+                Device.SetComputeResource(6, GetLastRadiosity());
                 Device.SetComputeResource(8, FinalSun);
                 Written = Light;
                 Device.SetComputeUnorderedAccess(0, Light);
                 Device.SetComputeUnorderedAccess(1, Aim);
                 Device.SetComputeUnorderedAccess(2, Sun);
+                Device.SetComputeUnorderedAccess(3, SkyReturned);
             }
 
             Device.DispatchCompute((Count + 63) / 64, 1, 1);
@@ -528,6 +581,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RadiosityB.Dispose();
             Light.Dispose();
             Aim.Dispose();
+            SkyReturned.Dispose();
             DirectSun.Dispose();
             SunA.Dispose();
             SunB.Dispose();

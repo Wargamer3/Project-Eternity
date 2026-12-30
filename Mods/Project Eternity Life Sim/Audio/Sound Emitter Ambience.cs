@@ -13,17 +13,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float AcrossRoofLevel = 0.35f;
         // The widest radius the emitter inspector allows, which bounds the search around the listener.
         const float MaxSoundRadius = 60f * PracticeMath.UnitsPerMeter;
+        // The furniture of the houses around is looked through this often, and again as soon as the listener walked that far.
+        const float SearchSeconds = 0.5f;
+        const float SearchSlack = 4f * PracticeMath.UnitsPerMeter;
+        const float SearchRadius = MaxSoundRadius + SearchSlack;
 
         // The closest emitters in reach, nearest first.
         readonly List<SoundEmitterReach> ListClosestEmitter;
         readonly List<SoundEmitterVoice> ListVoice;
+        // The pieces that make a sound, as the last search found them.
+        readonly List<SoundEmitterPlace> ListSoundingPiece;
         readonly List<Structure> ListNearbyStructure;
         readonly List<PieceGroup> ListNearbyGroup;
+        Vector3 SearchPosition;
+        float SecondsUntilSearch;
 
         public SoundEmitterAmbience()
         {
             ListClosestEmitter = new List<SoundEmitterReach>();
             ListVoice = new List<SoundEmitterVoice>();
+            ListSoundingPiece = new List<SoundEmitterPlace>();
             ListNearbyStructure = new List<Structure>();
             ListNearbyGroup = new List<PieceGroup>();
         }
@@ -31,7 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Without maps, every voice fades out.
         public void Advance(AmbienceSoundCache SoundCache, IList<MapInfo> ListMaps, Vector3 ListenerPosition, bool IsListenerSheltered, SoundSurroundings Around, float Seconds)
         {
-            GatherClosestEmitters(SoundCache, ListMaps, ListenerPosition);
+            GatherClosestEmitters(SoundCache, ListMaps, ListenerPosition, Seconds);
             foreach (SoundEmitterVoice ActiveVoice in ListVoice)
             {
                 ActiveVoice.Loop.TargetGain = 0f;
@@ -93,15 +102,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
-        // Looks through the loose furniture and the structures of every loaded chunk around the listener.
-        void GatherClosestEmitters(AmbienceSoundCache SoundCache, IList<MapInfo> ListMaps, Vector3 ListenerPosition)
+        void GatherClosestEmitters(AmbienceSoundCache SoundCache, IList<MapInfo> ListMaps, Vector3 ListenerPosition, float Seconds)
         {
             ListClosestEmitter.Clear();
             if (ListMaps == null)
             {
+                ForgetSoundingPieces();
                 return;
             }
 
+            SecondsUntilSearch -= Seconds;
+            if (SecondsUntilSearch <= 0f || Vector3.Distance(ListenerPosition, SearchPosition) > SearchSlack)
+            {
+                ListSoundingPiece.Clear();
+                FindSoundingPieces(ListMaps, ListenerPosition);
+                SearchPosition = ListenerPosition;
+                SecondsUntilSearch = SearchSeconds;
+            }
+
+            foreach (SoundEmitterPlace SoundingPiece in ListSoundingPiece)
+            {
+                float Distance = Vector3.Distance(SoundingPiece.WorldPosition, ListenerPosition);
+                if (!SoundingPiece.Emitter.HasSound() || Distance >= SoundingPiece.Emitter.SoundRadius || !SoundCache.HasFile(SoundingPiece.Emitter.SoundFile))
+                {
+                    continue;
+                }
+
+                KeepClosestEmitter(SoundingPiece.Emitter, SoundingPiece.WorldPosition, Distance);
+            }
+        }
+
+        void ForgetSoundingPieces()
+        {
+            ListSoundingPiece.Clear();
+            SecondsUntilSearch = 0f;
+        }
+
+        // Looks through the loose furniture and the structures of every loaded chunk around the listener.
+        void FindSoundingPieces(IList<MapInfo> ListMaps, Vector3 ListenerPosition)
+        {
             foreach (MapInfo Chunk in ListMaps)
             {
                 if (Chunk == null || Chunk.MapMapContainer == null)
@@ -113,14 +152,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float ChunkY = Chunk.MapMapContainer.OffsetY;
                 float ListenerLocalX = ListenerPosition.X - ChunkX;
                 float ListenerLocalY = ListenerPosition.Z - ChunkY;
-                if (ListenerLocalX + MaxSoundRadius < 0f || ListenerLocalY + MaxSoundRadius < 0f
-                    || ListenerLocalX - MaxSoundRadius >= Chunk.MapMapContainer.SpanX || ListenerLocalY - MaxSoundRadius >= Chunk.MapMapContainer.SpanY)
+                if (ListenerLocalX + SearchRadius < 0f || ListenerLocalY + SearchRadius < 0f
+                    || ListenerLocalX - SearchRadius >= Chunk.MapMapContainer.SpanX || ListenerLocalY - SearchRadius >= Chunk.MapMapContainer.SpanY)
                 {
                     continue;
                 }
 
                 ListNearbyGroup.Clear();
-                StructureWorld.Near(Chunk, ListenerLocalX - MaxSoundRadius, ListenerLocalY - MaxSoundRadius, ListenerLocalX + MaxSoundRadius, ListenerLocalY + MaxSoundRadius, ListNearbyStructure, ListNearbyGroup);
+                StructureWorld.Near(Chunk, ListenerLocalX - SearchRadius, ListenerLocalY - SearchRadius, ListenerLocalX + SearchRadius, ListenerLocalY + SearchRadius, ListNearbyStructure, ListNearbyGroup);
                 foreach (PieceGroup NearbyGroup in ListNearbyGroup)
                 {
                     if (NearbyGroup.Furniture == null)
@@ -144,13 +183,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         }
 
                         Vector3 PieceWorldPosition = new Vector3(ChunkX + LocalX, NearbyPiece.Position.Z, ChunkY + LocalY);
-                        float Distance = Vector3.Distance(PieceWorldPosition, ListenerPosition);
-                        if (Distance >= NearbyPiece.SoundRadius || !SoundCache.HasFile(NearbyPiece.SoundFile))
-                        {
-                            continue;
-                        }
-
-                        KeepClosestEmitter(NearbyPiece, PieceWorldPosition, Distance);
+                        ListSoundingPiece.Add(new SoundEmitterPlace(NearbyPiece, PieceWorldPosition));
                     }
                 }
             }
@@ -186,6 +219,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ListVoice.Clear();
             ListClosestEmitter.Clear();
+            ForgetSoundingPieces();
         }
     }
 }

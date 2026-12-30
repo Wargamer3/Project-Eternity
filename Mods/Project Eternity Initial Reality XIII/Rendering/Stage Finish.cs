@@ -72,6 +72,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         // Where the air starts, then where it is complete (0 without it).
         private float AirStart;
         private float AirEnd;
+        // Whether the effects shine over the air, and the stage behind it; made for the first place like that.
+        private bool IsAirUnderEffects;
+        private RenderTarget2D AiredPicture;
         // The sun behind the clouds, null in a place that doesn't show it. Its rays are as small as the first glow; made for the first place that has them.
         private StageSunRays SunRays;
         private RenderTarget2D RayPicture;
@@ -128,13 +131,17 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// <param name="AirSettings">How much of the colours stays, the blue and the red that are added to them, and how much of the light stays.</param>
         /// <param name="AirStart">The distance where the air starts.</param>
         /// <param name="AirEnd">The distance where the air is complete, 0 without it.</param>
+        /// <param name="TintInLight">How much the blue and the red follow the light of the picture, from zero to one.</param>
+        /// <param name="IsUnderEffects">Whether the effects shine over it, as the stars of a place without any light.</param>
         /// <param name="SunRays">The sun that is seen through it, null without it.</param>
-        public void SetAir(Vector4 AirSettings, float AirStart, float AirEnd, StageSunRays SunRays)
+        public void SetAir(Vector4 AirSettings, float AirStart, float AirEnd, float TintInLight, bool IsUnderEffects, StageSunRays SunRays)
         {
             this.AirStart = AirStart;
             this.AirEnd = AirEnd;
+            IsAirUnderEffects = IsUnderEffects;
             this.SunRays = SunRays;
             FinishEffect.SetValue("AirSettings", AirSettings);
+            FinishEffect.SetValue("AirTint", new Vector4(TintInLight, 0, 0, 0));
         }
 
         /// <param name="Exposure">How much brighter everything is before the glow.</param>
@@ -239,7 +246,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         }
 
         /// <summary>
-        /// Keeps from the stage that was just drawn how much air is in front of each point.
+        /// Keeps from the stage that was just drawn how much air is in front of each point. It can be in the picture of the engine that blurs what is far.
         /// </summary>
         public void MeasureAir(Matrix Projection)
         {
@@ -253,12 +260,45 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 AirAmount = new StageFocusAmount(Device, ScenePicture.Width, ScenePicture.Height);
             }
 
+            RenderTargetBinding[] ArrayStageTarget = Device.GetRenderTargets();
             Viewport StageViewport = Device.Viewport;
             // A depth buffer can't be read while the device draws in it.
             Device.SetRenderTarget(null);
-            AirAmount.Measure(ScenePicture, Projection, new Vector4(0, AirStart, 1, AirEnd - AirStart), new Vector2(0, 1));
-            Device.SetRenderTarget(ScenePicture);
+            AirAmount.Measure((RenderTarget2D)ArrayStageTarget[0].RenderTarget, Projection, new Vector4(0, AirStart, 1, AirEnd - AirStart), new Vector2(0, 1));
+            Device.SetRenderTargets(ArrayStageTarget);
             Device.Viewport = StageViewport;
+        }
+
+        /// <summary>
+        /// Puts the stage that was just drawn behind the air of the place, when its effects shine over it. The end does it for the other places, with the rest.
+        /// </summary>
+        public void PutAirUnderEffects()
+        {
+            if (AirEnd <= 0 || !IsAirUnderEffects)
+            {
+                return;
+            }
+
+            RenderTargetBinding[] ArrayStageTarget = Device.GetRenderTargets();
+            Viewport StageViewport = Device.Viewport;
+            RenderTarget2D StagePicture = (RenderTarget2D)ArrayStageTarget[0].RenderTarget;
+            if (AiredPicture == null || AiredPicture.Format != StagePicture.Format)
+            {
+                if (AiredPicture != null)
+                {
+                    AiredPicture.Dispose();
+                }
+
+                AiredPicture = new RenderTarget2D(Device, StagePicture.Width, StagePicture.Height, false, StagePicture.Format, DepthFormat.None);
+            }
+
+            SetPictureStates();
+            FinishEffect.SetValue("PictureSettings", new Vector4(PictureSettings.X / DrawnLight, PictureSettings.Y, PictureSettings.Z, PictureSettings.W));
+            FinishEffect.SetPicture("AirPicture", AirAmount.Picture);
+            DrawPicture("Air", StagePicture, AiredPicture);
+            Device.SetRenderTargets(ArrayStageTarget);
+            Device.Viewport = StageViewport;
+            DrawCorners("Copy", AiredPicture);
         }
 
         /// <summary>
@@ -459,7 +499,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             }
 
             Texture2D AirPicture = null;
-            if (AirEnd > 0 && AirAmount != null)
+            if (AirEnd > 0 && AirAmount != null && !IsAirUnderEffects)
             {
                 AirPicture = AirAmount.Picture;
             }
@@ -540,6 +580,12 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             {
                 AirAmount.Dispose();
                 AirAmount = null;
+            }
+
+            if (AiredPicture != null)
+            {
+                AiredPicture.Dispose();
+                AiredPicture = null;
             }
 
             if (RayPicture != null)

@@ -43,7 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else
             {
                 List<PathSegment> ListSegment = LocalPathQuery.Find(FlyingWeapon.Frame, FlyingWeapon.Position, TargetPosition, new TraversalCapabilities(), RouteStyle.Direct, false,
-                    GetCuts(), null, null, null, null, ChunkCross.Maps);
+                    GetCuts());
                 foreach (PathSegment WaySegment in ListSegment)
                 {
                     ListWayPoint.AddRange(WaySegment.Polyline);

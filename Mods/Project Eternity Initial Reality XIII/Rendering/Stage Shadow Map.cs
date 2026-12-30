@@ -60,7 +60,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             foreach (StageModel CastingModel in ListModel)
             {
                 SceneShadow ShadowCue = GetShadowCue(Route, Frame, CastingModel);
-                if (ShadowCue != null && CastingModel.LentCharacter.Opacity > 0 && CastingModel.ListPart.Count > 0)
+                if (ShadowCue != null && CastingModel.IsDrawn && CastingModel.ListPart.Count > 0)
                 {
                     BoundingBox Bounds = CastingModel.GetPosedBounds();
                     if (CastingModel.Place != null)
@@ -101,6 +101,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                     {
                         AlphaPictureSetting.SetValue(CastingPart.DrawMaterial.AlphaPicture);
                         ShadowEffect.SetValue("AlphaChannel", CastingPart.DrawMaterial.AlphaChannel);
+                        ShadowEffect.SetValue("AlphaPlace", CastingPart.DrawMaterial.AlphaPlace);
                         ShadowEffect.ApplyTechnique("Shadow");
                         CastingPart.Draw();
                     }

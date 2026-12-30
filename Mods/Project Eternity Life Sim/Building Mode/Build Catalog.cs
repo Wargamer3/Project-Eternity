@@ -37,6 +37,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float Depth;
         public float Rise;
         public Vector3 ModelShift;
+        // The size the piece gets in the world for one unit of its measured size.
+        public float ModelFit;
         public PlaceRule Rule;
         internal BoxKind Kind;
         internal bool FlushWallMount;
@@ -90,8 +92,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public static class BuildCatalog
     {
-        // The FBX packs are authored several times larger than a person. Half of the measured size sits next to the older furniture.
-        public const float FbxFit = 0.5f;
+        // The modern furniture pack is authored several times larger than a person. Half of the measured size sits next to the older furniture.
+        public const float FurniturePackFit = 0.5f;
 
         // Every page, as the world editor shows them.
         public static readonly CatalogPage[] Pages;
@@ -110,6 +112,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const string TavernModels = "Content/Life Sim/Assets/Models/Build Mode/Medieval Tavern/";
         const string CaveModels = "Content/Life Sim/Assets/Models/Build Mode/Cave Of Hidden Tomb/";
         static readonly CatalogItem[] Items;
+        static readonly Dictionary<string, CatalogItem> DicItemByName = new Dictionary<string, CatalogItem>();
         static readonly HashSet<string> SetFogModels;
         static readonly HashSet<string> SetGlazedFurnitureModels;
         static readonly Dictionary<string, int> DicCounterEndJoinSide;
@@ -247,147 +250,166 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DungeonItem("Ruin Fallen Column", "Dungeon Plain/Ruin Fallen Column", 90, "A column on the ground, beside its foot.", 4.103f, 1.425f, 1.299f, PlaceRule.Floor),
                 DungeonItem("Ruin Column Stub", "Dungeon Plain/Ruin Column Stub", 60, "The foot of a broken column.", 0.952f, 0.952f, 1.683f, PlaceRule.Floor),
                 DungeonItem("Ruin Statue", "Dungeon Plain/Ruin Statue", 420, "A statue of a robed god without its head.", 1.157f, 1.683f, 3.492f, PlaceRule.Floor),
+                DungeonItem("Pirate Shack", "Dungeon Beach/Pirate Shack", 360, "A hut of ship planks, open in front and behind.", 4.593f, 4.605f, 4.61f, PlaceRule.Floor),
+                DungeonItem("Pirate Lean-To", "Dungeon Beach/Pirate Lean-To", 300, "A shed of ship planks with a counter behind it.", 4.536f, 5.064f, 3.43f, PlaceRule.Floor),
+                DungeonItem("Pirate Awning", "Dungeon Beach/Pirate Awning", 180, "A sailcloth on a frame of beams.", 6.926f, 4.709f, 3.46f, PlaceRule.Floor),
+                DungeonItem("Pirate Tower", "Dungeon Beach/Pirate Tower", 640, "A watchtower of beams and planks.", 4.349f, 4.626f, 10.8f, PlaceRule.Floor),
+                DungeonItem("Pirate Cannon", "Dungeon Beach/Pirate Cannon", 700, "A ship cannon on its carriage, and its shot.", 2.132f, 2.623f, 1.11f, PlaceRule.Floor),
+                DungeonItem("Pirate Crates", "Dungeon Beach/Pirate Crates", 90, "Two ship crates, with what did not fit in them.", 2.393f, 1.952f, 1.59f, PlaceRule.Floor),
+                DungeonItem("Pirate Barrels", "Dungeon Beach/Pirate Barrels", 90, "Barrels of rum, two of them still full.", 1.871f, 1.732f, 1.34f, PlaceRule.Floor),
+                DungeonItem("Pirate Gibbet", "Dungeon Beach/Pirate Gibbet", 160, "An iron cage that hangs from a post.", 2.037f, 0.592f, 4.59f, PlaceRule.Floor),
+                DungeonItem("Pirate Table", "Dungeon Beach/Pirate Table", 260, "A table where a crew shared its wine and its gold.", 2.196f, 2.548f, 1.33f, PlaceRule.Floor),
+                DungeonItem("Pirate Plunder", "Dungeon Beach/Pirate Plunder", 900, "A chest of coins beside the wheel of a ship.", 2.554f, 1.665f, 2.01f, PlaceRule.Floor),
+                DungeonItem("Pirate Flag", "Dungeon Beach/Pirate Flag", 90, "A skull and two bones on black cloth.", 1.497f, 0.294f, 4.8f, PlaceRule.Floor),
+                DungeonItem("Fishing Rack", "Dungeon Beach/Fishing Rack", 70, "Fish hung out to dry, and a basket of them.", 2.192f, 1.118f, 2.07f, PlaceRule.Floor),
+                DungeonItem("Jolly Boat", "Dungeon Beach/Jolly Boat", 320, "A rowing boat, pulled up on the sand.", 2.29f, 7.103f, 1.16f, PlaceRule.Floor),
+                DungeonItem("Boat Shelter", "Dungeon Beach/Boat Shelter", 200, "A rowing boat turned over on two logs: enough of a roof.", 7.102f, 2.659f, 1.79f, PlaceRule.Floor),
+                DungeonItem("Shore Shells", "Dungeon Beach/Shore Shells", 20, "Large shells and a starfish.", 1.166f, 1.165f, 0.26f, PlaceRule.Floor),
+                DungeonItem("Shore Driftwood", "Dungeon Beach/Shore Driftwood", 10, "A trunk the sea brought back.", 2.817f, 1.536f, 0.42f, PlaceRule.Floor),
+                DungeonItem("Shore Flotsam", "Dungeon Beach/Shore Flotsam", 20, "What was left of a deck, with a barrel and a crate.", 2.953f, 2.203f, 0.33f, PlaceRule.Floor),
+                DungeonItem("Shore Rocks", "Dungeon Beach/Shore Rocks", 20, "Rocks the waves break on.", 3.306f, 2.902f, 1.68f, PlaceRule.Floor),
+                DungeonItem("Shore Boulders", "Dungeon Beach/Shore Boulders", 20, "Boulders worn smooth by the sea.", 1.879f, 1.676f, 0.84f, PlaceRule.Floor),
                 Item(CatalogPage.Miscellaneous, "Tent", 120, "A camp bed. Sleep here and the rest still counts.", 4, 0, 0, 0, 0, new Vector3(0.45f, 0.42f, 0.28f)),
                 Item(CatalogPage.Hobby, "Garden Plot", 60, "A patch of soil for herbs and vegetables.", 0, 2, 0, 0, 1, new Vector3(0.35f, 0.45f, 0.22f)),
                 Item(CatalogPage.Hobby, "Fishing Spot", 80, "A place to sit and fish.", 0, 2, 1, 0, 0, new Vector3(0.3f, 0.45f, 0.62f)),
                 Item(CatalogPage.Hobby, "Forge", 400, "A blacksmith's fire.", 0, 0, 0, 0, 1, new Vector3(0.4f, 0.28f, 0.22f)),
                 Item(CatalogPage.Hobby, "Alchemy Bench", 350, "Bottles, burners, and a working surface.", 0, 0, 0, 0, 1, new Vector3(0.45f, 0.55f, 0.35f)),
-                Item(CatalogPage.Electronics, "Kitchen Fridge", 500, "A tall fridge.", 0, 6, 0, 0, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Appliances/Kitchen_Fridge.fbx", 3.308f, 0.927f, 0.930f, 2.364f, new Vector3(-0.000f, 0.067f, -0.007f), PlaceRule.Floor),
-                Item(CatalogPage.Electronics, "Oven", 350, "A kitchen oven.", 0, 4, 0, 0, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Appliances/Kitchen_Oven.fbx", 1.617f, 0.722f, 0.801f, 1.156f, new Vector3(-0.000f, 0.055f, -0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Electronics, "Large Oven", 480, "A wider oven.", 0, 5, 0, 0, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Appliances/Kitchen_Oven_Large.fbx", 1.593f, 0.837f, 0.765f, 1.138f, new Vector3(-0.000f, 0.022f, -0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "Bunk Bed", 400, "Two bunks, one footprint.", 7, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Bed_Bunk.fbx", 3.031f, 1.550f, 2.857f, 2.166f, new Vector3(-0.186f, 0.000f, 0.028f), PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "King Bed", 520, "A wide bed. Two can sleep.", 8, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Bed_King.fbx", 1.215f, 2.190f, 2.825f, 0.868f, new Vector3(-0.000f, -0.000f, 0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "Single Bed", 320, "A bed for one.", 6, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Bed_Single.fbx", 1.355f, 1.414f, 2.816f, 0.968f, new Vector3(-0.023f, -0.000f, -0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "Chair 1", 80, "A seat for one.", 3, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Chair_1.fbx", 1.768f, 0.544f, 0.590f, 1.263f, new Vector3(-0.000f, -0.032f, 0.003f), PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "Chair 2", 80, "A seat for one.", 3, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Chair_2.fbx", 1.689f, 0.544f, 0.590f, 1.207f, new Vector3(-0.000f, -0.032f, 0.003f), PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "Chair 3", 80, "A seat for one.", 3, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Chair_3.fbx", 1.694f, 0.544f, 0.599f, 1.211f, new Vector3(-0.000f, -0.038f, 0.007f), PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "Chair 4", 80, "A seat for one.", 3, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Chair_4.fbx", 1.768f, 0.544f, 0.590f, 1.263f, new Vector3(-0.000f, -0.032f, 0.003f), PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "Corner Couch", 420, "An L-shaped couch.", 7, 0, 1, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_L.fbx", 2.261f, 4.012f, 3.092f, 1.616f, new Vector3(0.492f, 0.783f, 0.015f), PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "Large Couch 1", 360, "A long couch.", 6, 0, 1, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_Large1.fbx", 2.106f, 3.913f, 1.424f, 1.505f, new Vector3(-0.000f, 0.321f, -0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "Large Couch 2", 360, "A long couch.", 6, 0, 1, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_Large2.fbx", 2.108f, 3.710f, 1.424f, 1.506f, new Vector3(0.000f, 0.229f, 0.015f), PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "Large Couch 3", 380, "A long low couch.", 6, 0, 1, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_Large3.fbx", 1.088f, 5.063f, 2.159f, 0.778f, new Vector3(-0.020f, 0.179f, 0.015f), PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "Medium Couch 1", 280, "A couch for two or three.", 5, 0, 1, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_Medium1.fbx", 1.910f, 3.350f, 1.575f, 1.365f, new Vector3(0.000f, -0.082f, 0.013f),
+                PackItem(CatalogPage.Electronics, "Kitchen Fridge", 500, "A tall fridge.", 0, 6, 0, 0, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Appliances/Kitchen_Fridge.glb", 3.308f, 0.927f, 0.930f, 2.364f, new Vector3(0.000f, -0.007f, -0.067f), PlaceRule.Floor),
+                PackItem(CatalogPage.Electronics, "Oven", 350, "A kitchen oven.", 0, 4, 0, 0, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Appliances/Kitchen_Oven.glb", 1.617f, 0.722f, 0.801f, 1.156f, new Vector3(0.000f, 0.000f, -0.055f), PlaceRule.Floor),
+                PackItem(CatalogPage.Electronics, "Large Oven", 480, "A wider oven.", 0, 5, 0, 0, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Appliances/Kitchen_Oven_Large.glb", 1.593f, 0.837f, 0.765f, 1.138f, new Vector3(0.000f, 0.000f, -0.022f), PlaceRule.Floor),
+                PackItem(CatalogPage.Comfort, "Bunk Bed", 400, "Two bunks, one footprint.", 7, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Bed_Bunk.glb", 3.031f, 1.550f, 2.857f, 2.166f, new Vector3(-0.186f, 0.028f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Comfort, "King Bed", 520, "A wide bed. Two can sleep.", 8, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Bed_King.glb", 1.215f, 2.190f, 2.825f, 0.868f, new Vector3(0.000f, 0.000f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Comfort, "Single Bed", 320, "A bed for one.", 6, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Bed_Single.glb", 1.355f, 1.414f, 2.816f, 0.968f, new Vector3(-0.023f, 0.000f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Comfort, "Chair 1", 80, "A seat for one.", 3, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Chair_1.glb", 1.768f, 0.544f, 0.590f, 1.263f, new Vector3(0.000f, 0.003f, 0.032f), PlaceRule.Floor),
+                PackItem(CatalogPage.Comfort, "Chair 2", 80, "A seat for one.", 3, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Chair_2.glb", 1.689f, 0.544f, 0.590f, 1.207f, new Vector3(0.000f, 0.003f, 0.032f), PlaceRule.Floor),
+                PackItem(CatalogPage.Comfort, "Chair 3", 80, "A seat for one.", 3, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Chair_3.glb", 1.694f, 0.544f, 0.599f, 1.211f, new Vector3(0.000f, 0.007f, 0.038f), PlaceRule.Floor),
+                PackItem(CatalogPage.Comfort, "Chair 4", 80, "A seat for one.", 3, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Chair_4.glb", 1.768f, 0.544f, 0.590f, 1.263f, new Vector3(0.000f, 0.003f, 0.032f), PlaceRule.Floor),
+                PackItem(CatalogPage.Comfort, "Corner Couch", 420, "An L-shaped couch.", 7, 0, 1, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_L.glb", 2.261f, 4.012f, 3.092f, 1.616f, new Vector3(0.492f, 0.015f, -0.783f), PlaceRule.Floor),
+                PackItem(CatalogPage.Comfort, "Large Couch 1", 360, "A long couch.", 6, 0, 1, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_Large1.glb", 2.106f, 3.913f, 1.424f, 1.505f, new Vector3(0.000f, 0.000f, -0.321f), PlaceRule.Floor),
+                PackItem(CatalogPage.Comfort, "Large Couch 2", 360, "A long couch.", 6, 0, 1, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_Large2.glb", 2.108f, 3.710f, 1.424f, 1.506f, new Vector3(0.000f, 0.015f, -0.229f), PlaceRule.Floor),
+                PackItem(CatalogPage.Comfort, "Large Couch 3", 380, "A long low couch.", 6, 0, 1, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_Large3.glb", 1.088f, 5.063f, 2.159f, 0.778f, new Vector3(-0.020f, 0.015f, -0.179f), PlaceRule.Floor),
+                PackItem(CatalogPage.Comfort, "Medium Couch 1", 280, "A couch for two or three.", 5, 0, 1, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_Medium1.glb", 1.910f, 3.350f, 1.575f, 1.365f, new Vector3(0.000f, 0.013f, 0.082f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "Medium Couch 2", 280, "A couch for two or three.", 5, 0, 1, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_Medium2.fbx", 1.959f, 3.229f, 1.429f, 1.400f, new Vector3(-0.000f, 0.054f, -0.000f),
+                PackItem(CatalogPage.Comfort, "Medium Couch 2", 280, "A couch for two or three.", 5, 0, 1, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_Medium2.glb", 1.959f, 3.229f, 1.429f, 1.400f, new Vector3(0.000f, 0.000f, -0.054f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "Small Couch 1", 200, "A short couch.", 4, 0, 0, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_Small1.fbx", 1.910f, 2.062f, 1.575f, 1.365f, new Vector3(0.000f, -0.082f, 0.013f), PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "Small Couch 2", 200, "A short couch.", 4, 0, 0, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_Small2.fbx", 1.269f, 1.510f, 1.424f, 0.907f, new Vector3(-0.000f, 0.321f, 0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Comfort, "Stool", 40, "A backless seat.", 2, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Stool.fbx", 1.372f, 0.483f, 0.507f, 0.981f, new Vector3(-0.000f, -0.000f, 0.009f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Carpet 1", 90, "A rug. You can walk on it.", 1, 0, 0, 0, 2, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Carpet_1.fbx", 0.037f, 1.523f, 2.210f, 0.026f, new Vector3(-0.007f, -0.009f, 0.001f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Carpet 2", 110, "A rug. You can walk on it.", 1, 0, 0, 0, 2, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Carpet_2.fbx", 0.037f, 2.210f, 2.274f, 0.026f, new Vector3(-0.091f, 0.033f, 0.001f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Round Carpet", 80, "A round rug. You can walk on it.", 1, 0, 0, 0, 2, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Carpet_Round.fbx", 0.016f, 1.781f, 1.809f, 0.011f, new Vector3(0.000f, -0.000f, 0.000f),
+                PackItem(CatalogPage.Comfort, "Small Couch 1", 200, "A short couch.", 4, 0, 0, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_Small1.glb", 1.910f, 2.062f, 1.575f, 1.365f, new Vector3(0.000f, 0.013f, 0.082f), PlaceRule.Floor),
+                PackItem(CatalogPage.Comfort, "Small Couch 2", 200, "A short couch.", 4, 0, 0, 0, 1, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Couch_Small2.glb", 1.269f, 1.510f, 1.424f, 0.907f, new Vector3(0.000f, 0.000f, -0.321f), PlaceRule.Floor),
+                PackItem(CatalogPage.Comfort, "Stool", 40, "A backless seat.", 2, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Comfort/Stool.glb", 1.372f, 0.483f, 0.507f, 0.981f, new Vector3(0.000f, 0.009f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Carpet 1", 90, "A rug. You can walk on it.", 1, 0, 0, 0, 2, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Carpet_1.glb", 0.037f, 1.523f, 2.210f, 0.026f, new Vector3(-0.007f, 0.001f, 0.009f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Carpet 2", 110, "A rug. You can walk on it.", 1, 0, 0, 0, 2, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Carpet_2.glb", 0.037f, 2.210f, 2.274f, 0.026f, new Vector3(-0.091f, 0.001f, -0.033f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Round Carpet", 80, "A round rug. You can walk on it.", 1, 0, 0, 0, 2, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Carpet_Round.glb", 0.016f, 1.781f, 1.809f, 0.011f, new Vector3(0.000f, 0.000f, 0.000f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Short Round Column", 80, "A short round column.", 0, 0, 0, 0, 2, new Vector3(0.5f, 0.48f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Column_Round1.fbx", 1.773f, 1.001f, 1.052f, 1.267f, new Vector3(0.000f, 0.000f, -0.000f),
+                PackItem(CatalogPage.Decorative, "Short Round Column", 80, "A short round column.", 0, 0, 0, 0, 2, new Vector3(0.5f, 0.48f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Column_Round1.glb", 1.773f, 1.001f, 1.052f, 1.267f, new Vector3(0.000f, 0.000f, 0.000f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Round Column", 120, "A round column.", 0, 0, 0, 0, 2, new Vector3(0.5f, 0.48f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Column_Round2.fbx", 4.001f, 1.001f, 1.052f, 2.859f, new Vector3(-0.000f, 0.000f, -0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Tall Round Column", 160, "A tall round column.", 0, 0, 0, 0, 2, new Vector3(0.5f, 0.48f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Column_Round3.fbx", 5.429f, 1.001f, 1.052f, 3.880f, new Vector3(0.000f, 0.000f, -0.000f),
+                PackItem(CatalogPage.Decorative, "Round Column", 120, "A round column.", 0, 0, 0, 0, 2, new Vector3(0.5f, 0.48f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Column_Round2.glb", 4.001f, 1.001f, 1.052f, 2.859f, new Vector3(0.000f, 0.000f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Tall Round Column", 160, "A tall round column.", 0, 0, 0, 0, 2, new Vector3(0.5f, 0.48f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Column_Round3.glb", 5.429f, 1.001f, 1.052f, 3.880f, new Vector3(0.000f, 0.000f, 0.000f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Square Column", 120, "A square column.", 0, 0, 0, 0, 2, new Vector3(0.5f, 0.48f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Column_SquareBig.fbx", 4.159f, 0.648f, 0.648f, 2.972f, new Vector3(-0.000f, -0.000f, -0.000f),
+                PackItem(CatalogPage.Decorative, "Square Column", 120, "A square column.", 0, 0, 0, 0, 2, new Vector3(0.5f, 0.48f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Column_SquareBig.glb", 4.159f, 0.648f, 0.648f, 2.972f, new Vector3(0.000f, 0.000f, 0.000f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Short Square Column", 80, "A short square column.", 0, 0, 0, 0, 2, new Vector3(0.5f, 0.48f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Column_SquareSmall.fbx", 2.447f, 0.648f, 0.648f, 1.749f, new Vector3(-0.000f, -0.000f, -0.000f),
+                PackItem(CatalogPage.Decorative, "Short Square Column", 80, "A short square column.", 0, 0, 0, 0, 2, new Vector3(0.5f, 0.48f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Column_SquareSmall.glb", 2.447f, 0.648f, 0.648f, 1.749f, new Vector3(0.000f, 0.000f, 0.000f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Double Curtains", 120, "Curtains for a wide window.", 0, 0, 0, 0, 2, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Curtains_Double.fbx", 4.344f, 2.479f, 0.341f, 3.105f, new Vector3(-0.040f, -0.124f, 0.006f),
+                PackItem(CatalogPage.Decorative, "Double Curtains", 120, "Curtains for a wide window.", 0, 0, 0, 0, 2, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Curtains_Double.glb", 4.344f, 2.479f, 0.341f, 3.105f, new Vector3(-0.040f, 0.006f, 0.124f),
                     PlaceRule.Wall),
-                Item(CatalogPage.Decorative, "Curtains", 70, "Curtains for one window.", 0, 0, 0, 0, 2, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Curtains_Single.fbx", 4.344f, 1.166f, 0.341f, 3.105f, new Vector3(-0.040f, -0.183f, 0.000f),
+                PackItem(CatalogPage.Decorative, "Curtains", 70, "Curtains for one window.", 0, 0, 0, 0, 2, new Vector3(0.45f, 0.32f, 0.55f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Curtains_Single.glb", 4.344f, 1.166f, 0.341f, 3.105f, new Vector3(-0.040f, 0.000f, 0.183f),
                     PlaceRule.Wall),
-                Item(CatalogPage.Decorative, "Houseplant 1", 40, "A pot of leaves.", 0, 0, 0, 0, 3, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_1.fbx", 0.717f, 0.550f, 0.496f, 0.513f, new Vector3(-0.093f, 0.024f, -0.002f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Houseplant 2", 25, "A small pot of leaves.", 0, 0, 0, 0, 2, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_2.fbx", 0.385f, 0.179f, 0.179f, 0.275f, new Vector3(-0.000f, -0.000f, -0.001f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Houseplant 3", 35, "A pot of leaves.", 0, 0, 0, 0, 2, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_3.fbx", 0.845f, 0.245f, 0.242f, 0.604f, new Vector3(-0.002f, -0.000f, -0.001f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Houseplant 4", 35, "A pot of leaves.", 0, 0, 0, 0, 2, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_4.fbx", 0.928f, 0.242f, 0.242f, 0.663f, new Vector3(-0.000f, -0.000f, -0.001f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Houseplant 5", 30, "A low pot of leaves.", 0, 0, 0, 0, 2, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_5.fbx", 0.424f, 0.366f, 0.378f, 0.303f, new Vector3(-0.020f, -0.025f, -0.001f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Houseplant 6", 55, "A wide pot of leaves.", 0, 0, 0, 0, 3, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_6.fbx", 0.959f, 0.743f, 0.750f, 0.685f, new Vector3(-0.045f, -0.046f, -0.001f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Houseplant 7", 55, "A wide pot of leaves.", 0, 0, 0, 0, 3, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_7.fbx", 0.882f, 0.833f, 0.872f, 0.630f, new Vector3(-0.045f, 0.024f, -0.002f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Houseplant 8", 50, "A tall pot of leaves.", 0, 0, 0, 0, 3, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_8.fbx", 1.557f, 0.370f, 0.370f, 1.112f, new Vector3(0.026f, -0.005f, -0.001f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Tall Shelf", 90, "A narrow shelf.", 0, 0, 0, 0, 2, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Shelf_1.fbx", 3.167f, 0.505f, 0.466f, 2.263f, new Vector3(0.000f, 0.000f, 0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Shelf", 120, "A tall shelf.", 0, 0, 0, 0, 3, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Shelf_2.fbx", 4.438f, 0.800f, 0.540f, 3.172f, new Vector3(0.000f, -0.000f, -0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Large Shelf", 180, "A wide tall shelf.", 0, 0, 0, 0, 3, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Shelf_Large.fbx", 4.438f, 2.416f, 0.540f, 3.172f, new Vector3(0.531f, -0.000f, 0.024f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Small Shelf 1", 40, "A short shelf for the wall.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Shelf_Small1.fbx", 0.577f, 1.389f, 0.393f, 0.413f, new Vector3(0.000f, 0.000f, 0.021f),
+                PackItem(CatalogPage.Decorative, "Houseplant 1", 40, "A pot of leaves.", 0, 0, 0, 0, 3, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_1.glb", 0.717f, 0.550f, 0.496f, 0.513f, new Vector3(-0.093f, -0.002f, -0.024f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Houseplant 2", 25, "A small pot of leaves.", 0, 0, 0, 0, 2, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_2.glb", 0.385f, 0.179f, 0.179f, 0.275f, new Vector3(0.000f, -0.001f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Houseplant 3", 35, "A pot of leaves.", 0, 0, 0, 0, 2, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_3.glb", 0.845f, 0.245f, 0.242f, 0.604f, new Vector3(-0.002f, -0.001f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Houseplant 4", 35, "A pot of leaves.", 0, 0, 0, 0, 2, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_4.glb", 0.928f, 0.242f, 0.242f, 0.663f, new Vector3(0.000f, -0.001f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Houseplant 5", 30, "A low pot of leaves.", 0, 0, 0, 0, 2, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_5.glb", 0.424f, 0.366f, 0.378f, 0.303f, new Vector3(-0.020f, -0.001f, 0.025f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Houseplant 6", 55, "A wide pot of leaves.", 0, 0, 0, 0, 3, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_6.glb", 0.959f, 0.743f, 0.750f, 0.685f, new Vector3(-0.045f, -0.001f, 0.046f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Houseplant 7", 55, "A wide pot of leaves.", 0, 0, 0, 0, 3, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_7.glb", 0.882f, 0.833f, 0.872f, 0.630f, new Vector3(-0.045f, -0.002f, -0.024f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Houseplant 8", 50, "A tall pot of leaves.", 0, 0, 0, 0, 3, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Houseplant_8.glb", 1.557f, 0.370f, 0.370f, 1.112f, new Vector3(0.026f, -0.001f, 0.005f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Tall Shelf", 90, "A narrow shelf.", 0, 0, 0, 0, 2, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Shelf_1.glb", 3.167f, 0.505f, 0.466f, 2.263f, new Vector3(0.000f, 0.000f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Shelf", 120, "A tall shelf.", 0, 0, 0, 0, 3, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Shelf_2.glb", 4.438f, 0.800f, 0.540f, 3.172f, new Vector3(0.000f, 0.000f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Large Shelf", 180, "A wide tall shelf.", 0, 0, 0, 0, 3, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Shelf_Large.glb", 4.438f, 2.416f, 0.540f, 3.172f, new Vector3(0.531f, 0.024f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Small Shelf 1", 40, "A short shelf for the wall.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Shelf_Small1.glb", 0.577f, 1.389f, 0.393f, 0.413f, new Vector3(0.000f, 0.021f, 0.000f),
                     PlaceRule.Wall),
-                Item(CatalogPage.Decorative, "Small Shelf 2", 30, "A short shelf for the wall.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Shelf_Small2.fbx", 0.390f, 0.743f, 0.393f, 0.279f, new Vector3(0.000f, 0.000f, 0.021f),
+                PackItem(CatalogPage.Decorative, "Small Shelf 2", 30, "A short shelf for the wall.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Shelf_Small2.glb", 0.390f, 0.743f, 0.393f, 0.279f, new Vector3(0.000f, 0.021f, 0.000f),
                     PlaceRule.Wall),
-                Item(CatalogPage.Decorative, "Small Shelf 3", 30, "A short shelf for the wall.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Shelf_Small3.fbx", 0.390f, 0.743f, 0.393f, 0.279f, new Vector3(0.000f, 0.000f, 0.021f),
+                PackItem(CatalogPage.Decorative, "Small Shelf 3", 30, "A short shelf for the wall.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Decorative/Shelf_Small3.glb", 0.390f, 0.743f, 0.393f, 0.279f, new Vector3(0.000f, 0.021f, 0.000f),
                     PlaceRule.Wall),
-                Item(CatalogPage.Hobby, "Bookcase", 180, "A case of books.", 0, 0, 4, 0, 3, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Hobbies/Bookshelf.fbx", 4.438f, 1.657f, 0.540f, 3.172f, new Vector3(-0.000f, -0.000f, 0.024f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Ceiling Light 1", 70, "A light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Ceiling1.fbx", 0.822f, 0.315f, 0.312f, 0.587f, new Vector3(-0.000f, -0.005f, 0.823f),
+                PackItem(CatalogPage.Hobby, "Bookcase", 180, "A case of books.", 0, 0, 4, 0, 3, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Hobbies/Bookshelf.glb", 4.438f, 1.657f, 0.540f, 3.172f, new Vector3(0.000f, 0.024f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Ceiling Light 1", 70, "A light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Ceiling1.glb", 0.822f, 0.315f, 0.312f, 0.587f, new Vector3(0.000f, 0.823f, 0.005f),
                     PlaceRule.Ceiling),
-                Item(CatalogPage.Decorative, "Ceiling Light 2", 70, "A light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Ceiling2.fbx", 1.012f, 0.258f, 0.255f, 0.723f, new Vector3(-0.000f, -0.004f, 1.013f),
+                PackItem(CatalogPage.Decorative, "Ceiling Light 2", 70, "A light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Ceiling2.glb", 1.012f, 0.258f, 0.255f, 0.723f, new Vector3(0.000f, 1.013f, 0.004f),
                     PlaceRule.Ceiling),
-                Item(CatalogPage.Decorative, "Ceiling Light 3", 60, "A light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Ceiling3.fbx", 0.678f, 0.384f, 0.384f, 0.484f, new Vector3(-0.000f, -0.000f, 0.678f),
+                PackItem(CatalogPage.Decorative, "Ceiling Light 3", 60, "A light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Ceiling3.glb", 0.678f, 0.384f, 0.384f, 0.484f, new Vector3(0.000f, 0.678f, 0.000f),
                     PlaceRule.Ceiling),
-                Item(CatalogPage.Decorative, "Ceiling Light 4", 90, "A light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Ceiling4.fbx", 1.297f, 0.554f, 0.554f, 0.927f, new Vector3(-0.000f, -0.000f, 1.297f),
+                PackItem(CatalogPage.Decorative, "Ceiling Light 4", 90, "A light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Ceiling4.glb", 1.297f, 0.554f, 0.554f, 0.927f, new Vector3(0.000f, 1.297f, 0.000f),
                     PlaceRule.Ceiling),
-                Item(CatalogPage.Decorative, "Ceiling Light 5", 50, "A flat light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Ceiling5.fbx", 0.136f, 0.380f, 0.399f, 0.097f, new Vector3(-0.000f, -0.000f, 0.134f),
+                PackItem(CatalogPage.Decorative, "Ceiling Light 5", 50, "A flat light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Ceiling5.glb", 0.136f, 0.380f, 0.399f, 0.097f, new Vector3(0.000f, 0.134f, 0.000f),
                     PlaceRule.Ceiling),
-                Item(CatalogPage.Decorative, "Ceiling Light 6", 50, "A flat light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Ceiling6.fbx", 0.129f, 0.380f, 0.399f, 0.092f, new Vector3(-0.000f, -0.000f, 0.126f),
+                PackItem(CatalogPage.Decorative, "Ceiling Light 6", 50, "A flat light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Ceiling6.glb", 0.129f, 0.380f, 0.399f, 0.092f, new Vector3(0.000f, 0.126f, 0.000f),
                     PlaceRule.Ceiling),
-                Item(CatalogPage.Decorative, "Ceiling Light", 40, "A small ceiling light.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_CeilingSingle.fbx", 0.478f, 0.189f, 0.199f, 0.342f, new Vector3(-0.000f, -0.000f, 0.476f),
+                PackItem(CatalogPage.Decorative, "Ceiling Light", 40, "A small ceiling light.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_CeilingSingle.glb", 0.478f, 0.189f, 0.199f, 0.342f, new Vector3(0.000f, 0.476f, 0.000f),
                     PlaceRule.Ceiling),
-                Item(CatalogPage.Decorative, "Chandelier", 220, "A hanging chandelier.", 0, 0, 0, 0, 3, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Chandelier.fbx", 0.519f, 0.581f, 0.581f, 0.371f, new Vector3(-0.000f, -0.000f, 0.519f),
+                PackItem(CatalogPage.Decorative, "Chandelier", 220, "A hanging chandelier.", 0, 0, 0, 0, 3, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Chandelier.glb", 0.519f, 0.581f, 0.581f, 0.371f, new Vector3(0.000f, 0.519f, 0.000f),
                     PlaceRule.Ceiling),
-                Item(CatalogPage.Decorative, "Cube Light", 80, "A cube light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Cube.fbx", 1.035f, 0.403f, 0.403f, 0.740f, new Vector3(-0.000f, -0.000f, 1.034f),
+                PackItem(CatalogPage.Decorative, "Cube Light", 80, "A cube light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Cube.glb", 1.035f, 0.403f, 0.403f, 0.740f, new Vector3(0.000f, 1.034f, 0.000f),
                     PlaceRule.Ceiling),
-                Item(CatalogPage.Decorative, "Cube Light 2", 80, "A cube light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Cube2.fbx", 0.922f, 0.396f, 0.458f, 0.659f, new Vector3(-0.000f, 0.000f, 0.921f),
+                PackItem(CatalogPage.Decorative, "Cube Light 2", 80, "A cube light for the ceiling.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Cube2.glb", 0.922f, 0.396f, 0.458f, 0.659f, new Vector3(0.000f, 0.921f, 0.000f),
                     PlaceRule.Ceiling),
-                Item(CatalogPage.Decorative, "Desk Light", 40, "A lamp for a table.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Desk.fbx", 0.573f, 0.180f, 0.324f, 0.410f, new Vector3(-0.000f, 0.101f, -0.000f), PlaceRule.Surface),
-                Item(CatalogPage.Decorative, "Floor Light 1", 60, "A lamp for the floor.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Floor1.fbx", 1.603f, 0.201f, 0.211f, 1.146f, new Vector3(-0.000f, 0.000f, -0.014f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Floor Light 2", 50, "A lamp for the floor.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Floor2.fbx", 0.757f, 0.224f, 0.235f, 0.541f, new Vector3(-0.000f, -0.000f, -0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Floor Light 3", 55, "A lamp for the floor.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Floor3.fbx", 0.894f, 0.286f, 0.301f, 0.639f, new Vector3(-0.000f, -0.000f, 0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Floor Light 4", 50, "A lamp for the floor.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Floor4.fbx", 0.763f, 0.251f, 0.251f, 0.545f, new Vector3(-0.000f, -0.000f, 0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Facet Light", 90, "A faceted ceiling light.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Icosahedron.fbx", 0.880f, 0.359f, 0.343f, 0.629f, new Vector3(-0.000f, -0.000f, 0.878f),
+                PackItem(CatalogPage.Decorative, "Desk Light", 40, "A lamp for a table.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Desk.glb", 0.573f, 0.180f, 0.324f, 0.410f, new Vector3(0.000f, 0.000f, -0.101f), PlaceRule.Surface),
+                PackItem(CatalogPage.Decorative, "Floor Light 1", 60, "A lamp for the floor.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Floor1.glb", 1.603f, 0.201f, 0.211f, 1.146f, new Vector3(0.000f, -0.014f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Floor Light 2", 50, "A lamp for the floor.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Floor2.glb", 0.757f, 0.224f, 0.235f, 0.541f, new Vector3(0.000f, 0.000f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Floor Light 3", 55, "A lamp for the floor.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Floor3.glb", 0.894f, 0.286f, 0.301f, 0.639f, new Vector3(0.000f, 0.000f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Floor Light 4", 50, "A lamp for the floor.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Floor4.glb", 0.763f, 0.251f, 0.251f, 0.545f, new Vector3(0.000f, 0.000f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Facet Light", 90, "A faceted ceiling light.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Icosahedron.glb", 0.880f, 0.359f, 0.343f, 0.629f, new Vector3(0.000f, 0.878f, 0.000f),
                     PlaceRule.Ceiling),
-                Item(CatalogPage.Decorative, "Facet Light 2", 110, "A longer faceted ceiling light.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Icosahedron2.fbx", 0.880f, 1.162f, 0.359f, 0.629f, new Vector3(0.008f, 0.000f, 0.880f),
+                PackItem(CatalogPage.Decorative, "Facet Light 2", 110, "A longer faceted ceiling light.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Icosahedron2.glb", 0.880f, 1.162f, 0.359f, 0.629f, new Vector3(0.008f, 0.880f, 0.000f),
                     PlaceRule.Ceiling),
-                Item(CatalogPage.Decorative, "Small Light", 25, "A tiny lamp for a table.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Small.fbx", 0.106f, 0.111f, 0.117f, 0.076f, new Vector3(0.000f, -0.000f, 0.110f), PlaceRule.Surface),
-                Item(CatalogPage.Decorative, "Stand Light 1", 90, "A tall floor lamp.", 0, 0, 0, 0, 2, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Stand1.fbx", 2.994f, 0.553f, 0.581f, 2.139f, new Vector3(-0.000f, -0.000f, -0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Decorative, "Stand Light 2", 90, "A tall floor lamp.", 0, 0, 0, 0, 2, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Stand2.fbx", 2.945f, 0.484f, 0.484f, 2.105f, new Vector3(-0.000f, -0.000f, -0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Miscellaneous, "Fireplace", 400, "A fireplace.", 2, 0, 0, 0, 3, new Vector3(0.5f, 0.48f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Miscellaneous/Fireplace.fbx", 2.561f, 2.322f, 0.827f, 1.830f, new Vector3(-0.000f, 0.086f, 0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Miscellaneous, "Cylinder Bin", 30, "A round bin.", 0, 0, 0, 1, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Miscellaneous/Trashcan_Cylindric.fbx", 1.074f, 0.539f, 0.539f, 0.768f, new Vector3(-0.000f, -0.000f, 0.000f),
+                PackItem(CatalogPage.Decorative, "Small Light", 25, "A tiny lamp for a table.", 0, 0, 0, 0, 1, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Small.glb", 0.106f, 0.111f, 0.117f, 0.076f, new Vector3(0.000f, 0.110f, 0.000f), PlaceRule.Surface),
+                PackItem(CatalogPage.Decorative, "Stand Light 1", 90, "A tall floor lamp.", 0, 0, 0, 0, 2, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Stand1.glb", 2.994f, 0.553f, 0.581f, 2.139f, new Vector3(0.000f, 0.000f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Decorative, "Stand Light 2", 90, "A tall floor lamp.", 0, 0, 0, 0, 2, new Vector3(0.9f, 0.82f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Lighting/Light_Stand2.glb", 2.945f, 0.484f, 0.484f, 2.105f, new Vector3(0.000f, 0.000f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Miscellaneous, "Fireplace", 400, "A fireplace.", 2, 0, 0, 0, 3, new Vector3(0.5f, 0.48f, 0.45f), "Content/Life Sim/Assets/Models/Build Mode/Miscellaneous/Fireplace.glb", 2.561f, 2.322f, 0.827f, 1.830f, new Vector3(0.000f, 0.000f, -0.086f), PlaceRule.Floor),
+                PackItem(CatalogPage.Miscellaneous, "Cylinder Bin", 30, "A round bin.", 0, 0, 0, 1, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Miscellaneous/Trashcan_Cylindric.glb", 1.074f, 0.539f, 0.539f, 0.768f, new Vector3(0.000f, 0.000f, 0.000f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Miscellaneous, "Green Bin", 40, "A large green bin.", 0, 0, 0, 1, 1, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Miscellaneous/Trashcan_Green.fbx", 2.211f, 0.870f, 1.137f, 1.580f, new Vector3(-0.002f, -0.075f, 0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Miscellaneous, "Large Bin", 35, "A large bin.", 0, 0, 0, 1, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Miscellaneous/Trashcan_Large.fbx", 1.846f, 0.874f, 0.874f, 1.319f, new Vector3(-0.000f, 0.000f, 0.005f), PlaceRule.Floor),
-                Item(CatalogPage.Miscellaneous, "Small Bin 1", 20, "A small bin.", 0, 0, 0, 1, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Miscellaneous/Trashcan_Small1.fbx", 0.712f, 0.359f, 0.219f, 0.509f, new Vector3(-0.000f, 0.011f, 0.007f), PlaceRule.Floor),
-                Item(CatalogPage.Miscellaneous, "Small Bin 2", 20, "A small bin.", 0, 0, 0, 1, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Miscellaneous/Trashcan_Small2.fbx", 0.560f, 0.332f, 0.306f, 0.400f, new Vector3(-0.000f, -0.000f, 0.070f), PlaceRule.Floor),
-                Item(CatalogPage.Plumbing, "Bathroom Tub", 600, "A tub for a long soak.", 4, 0, 1, 7, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Bathtub.fbx", 1.260f, 1.149f, 2.787f, 0.901f, new Vector3(-0.000f, -0.174f, 0.008f), PlaceRule.Floor),
-                Item(CatalogPage.Plumbing, "Bathroom Mirror 1", 80, "A mirror for the wall.", 0, 0, 0, 1, 2, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Mirror1.fbx", 0.930f, 0.463f, 0.073f, 0.664f, new Vector3(-0.000f, 0.011f, 0.465f),
+                PackItem(CatalogPage.Miscellaneous, "Green Bin", 40, "A large green bin.", 0, 0, 0, 1, 1, new Vector3(0.28f, 0.5f, 0.3f), "Content/Life Sim/Assets/Models/Build Mode/Miscellaneous/Trashcan_Green.glb", 2.211f, 0.870f, 1.137f, 1.580f, new Vector3(-0.002f, 0.000f, 0.075f), PlaceRule.Floor),
+                PackItem(CatalogPage.Miscellaneous, "Large Bin", 35, "A large bin.", 0, 0, 0, 1, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Miscellaneous/Trashcan_Large.glb", 1.846f, 0.874f, 0.874f, 1.319f, new Vector3(0.000f, 0.005f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Miscellaneous, "Small Bin 1", 20, "A small bin.", 0, 0, 0, 1, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Miscellaneous/Trashcan_Small1.glb", 0.712f, 0.359f, 0.219f, 0.509f, new Vector3(0.000f, 0.007f, -0.011f), PlaceRule.Floor),
+                PackItem(CatalogPage.Miscellaneous, "Small Bin 2", 20, "A small bin.", 0, 0, 0, 1, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Miscellaneous/Trashcan_Small2.glb", 0.560f, 0.332f, 0.306f, 0.400f, new Vector3(0.000f, 0.070f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Plumbing, "Bathroom Tub", 600, "A tub for a long soak.", 4, 0, 1, 7, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Bathtub.glb", 1.260f, 1.149f, 2.787f, 0.901f, new Vector3(0.000f, 0.008f, 0.174f), PlaceRule.Floor),
+                PackItem(CatalogPage.Plumbing, "Bathroom Mirror 1", 80, "A mirror for the wall.", 0, 0, 0, 1, 2, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Mirror1.glb", 0.930f, 0.463f, 0.073f, 0.664f, new Vector3(0.000f, 0.465f, -0.011f),
                     PlaceRule.Wall),
-                Item(CatalogPage.Plumbing, "Bathroom Mirror 2", 60, "A smaller wall mirror.", 0, 0, 0, 1, 2, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Mirror2.fbx", 0.774f, 0.384f, 0.027f, 0.553f, new Vector3(-0.000f, -0.011f, 0.387f),
+                PackItem(CatalogPage.Plumbing, "Bathroom Mirror 2", 60, "A smaller wall mirror.", 0, 0, 0, 1, 2, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Mirror2.glb", 0.774f, 0.384f, 0.027f, 0.553f, new Vector3(0.000f, 0.387f, 0.011f),
                     PlaceRule.Wall),
-                Item(CatalogPage.Plumbing, "Shower Stall", 450, "A closed shower.", 0, 0, 0, 8, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Shower1.fbx", 3.548f, 1.355f, 1.353f, 2.536f, new Vector3(-0.124f, -0.078f, 0.095f), PlaceRule.Floor),
-                Item(CatalogPage.Plumbing, "Bathroom Sink", 180, "A sink on a stand.", 0, 0, 0, 4, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Sink.fbx", 1.447f, 0.993f, 0.583f, 1.034f, new Vector3(-0.000f, 0.104f, -0.151f), PlaceRule.Floor),
-                Item(CatalogPage.Plumbing, "Bathroom Toilet", 280, "A toilet.", 0, 0, 0, 6, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Toilet.fbx", 1.901f, 0.855f, 1.209f, 1.358f, new Vector3(-0.000f, -0.054f, 0.013f), PlaceRule.Floor),
-                Item(CatalogPage.Plumbing, "Bathroom Toilet 2", 220, "A smaller toilet.", 0, 0, 0, 5, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Toilet2.fbx", 1.008f, 0.794f, 1.100f, 0.720f, new Vector3(-0.000f, 0.022f, 0.013f), PlaceRule.Floor),
-                Item(CatalogPage.Plumbing, "Toilet Paper", 10, "A roll on the wall.", 0, 0, 0, 1, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_ToiletPaper.fbx", 0.344f, 0.214f, 0.125f, 0.246f, new Vector3(0.016f, -0.000f, 0.098f), PlaceRule.Wall),
-                Item(CatalogPage.Plumbing, "Toilet Paper Pile", 15, "Spare rolls.", 0, 0, 0, 1, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_ToiletPaperPile.fbx", 0.375f, 0.239f, 0.250f, 0.268f, new Vector3(-0.000f, 0.000f, -0.002f),
+                PackItem(CatalogPage.Plumbing, "Shower Stall", 450, "A closed shower.", 0, 0, 0, 8, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Shower1.glb", 3.548f, 1.355f, 1.353f, 2.536f, new Vector3(-0.124f, 0.095f, 0.078f), PlaceRule.Floor),
+                PackItem(CatalogPage.Plumbing, "Bathroom Sink", 180, "A sink on a stand.", 0, 0, 0, 4, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Sink.glb", 1.447f, 0.993f, 0.583f, 1.034f, new Vector3(0.000f, -0.151f, -0.104f), PlaceRule.Floor),
+                PackItem(CatalogPage.Plumbing, "Bathroom Toilet", 280, "A toilet.", 0, 0, 0, 6, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Toilet.glb", 1.901f, 0.855f, 1.209f, 1.358f, new Vector3(0.000f, 0.013f, 0.054f), PlaceRule.Floor),
+                PackItem(CatalogPage.Plumbing, "Bathroom Toilet 2", 220, "A smaller toilet.", 0, 0, 0, 5, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Toilet2.glb", 1.008f, 0.794f, 1.100f, 0.720f, new Vector3(0.000f, 0.013f, -0.022f), PlaceRule.Floor),
+                PackItem(CatalogPage.Plumbing, "Toilet Paper", 10, "A roll on the wall.", 0, 0, 0, 1, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_ToiletPaper.glb", 0.344f, 0.214f, 0.125f, 0.246f, new Vector3(0.016f, 0.098f, 0.000f), PlaceRule.Wall),
+                PackItem(CatalogPage.Plumbing, "Toilet Paper Pile", 15, "Spare rolls.", 0, 0, 0, 1, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_ToiletPaperPile.glb", 0.375f, 0.239f, 0.250f, 0.268f, new Vector3(0.000f, -0.002f, 0.000f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Plumbing, "Towel", 20, "A towel on the wall.", 0, 0, 0, 1, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Towel.fbx", 0.654f, 0.847f, 0.115f, 0.467f, new Vector3(-0.031f, -0.046f, 0.621f), PlaceRule.Wall),
-                Item(CatalogPage.Plumbing, "Washing Machine", 320, "Washes clothes.", 0, 0, 0, 3, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_WashingMachine.fbx", 1.470f, 0.923f, 0.946f, 1.051f, new Vector3(-0.000f, 0.044f, -0.000f),
+                PackItem(CatalogPage.Plumbing, "Towel", 20, "A towel on the wall.", 0, 0, 0, 1, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_Towel.glb", 0.654f, 0.847f, 0.115f, 0.467f, new Vector3(-0.031f, 0.621f, 0.046f), PlaceRule.Wall),
+                PackItem(CatalogPage.Plumbing, "Washing Machine", 320, "Washes clothes.", 0, 0, 0, 3, 1, new Vector3(0.7f, 0.72f, 0.75f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Bathroom_WashingMachine.glb", 1.470f, 0.923f, 0.946f, 1.051f, new Vector3(0.000f, 0.000f, -0.044f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Plumbing, "Kitchen Sink", 200, "A sink for dishes.", 0, 1, 0, 4, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Kitchen_Sink.fbx", 1.924f, 0.722f, 0.801f, 1.375f, new Vector3(-0.000f, 0.055f, -0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Dresser 1", 160, "A low dresser.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Drawer_1.fbx", 1.353f, 1.997f, 0.799f, 0.967f, new Vector3(0.000f, 0.001f, 0.009f), PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Dresser 2", 200, "A long dresser.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Drawer_2.fbx", 1.305f, 2.884f, 0.799f, 0.933f, new Vector3(0.000f, 0.001f, 0.009f), PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Dresser 3", 220, "A long dresser.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Drawer_3.fbx", 1.577f, 2.968f, 0.955f, 1.127f, new Vector3(-0.000f, 0.000f, 0.000f), PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Dresser 4", 180, "A taller dresser.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Drawer_4.fbx", 2.070f, 1.997f, 0.799f, 1.479f, new Vector3(-0.000f, -0.004f, 0.007f), PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Dresser 5", 160, "A low dresser.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Drawer_5.fbx", 1.332f, 1.997f, 0.824f, 0.952f, new Vector3(-0.000f, 0.021f, -0.011f), PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Kitchen Drawers 1", 140, "One row of kitchen drawers.", 0, 1, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Kitchen_1Drawers.fbx", 1.614f, 0.722f, 0.801f, 1.153f, new Vector3(0.000f, 0.055f, -0.007f),
+                PackItem(CatalogPage.Plumbing, "Kitchen Sink", 200, "A sink for dishes.", 0, 1, 0, 4, 1, new Vector3(0.9f, 0.9f, 0.92f), "Content/Life Sim/Assets/Models/Build Mode/Plumbing/Kitchen_Sink.glb", 1.924f, 0.722f, 0.801f, 1.375f, new Vector3(0.000f, 0.000f, -0.055f), PlaceRule.Floor),
+                PackItem(CatalogPage.Surfaces, "Dresser 1", 160, "A low dresser.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Drawer_1.glb", 1.353f, 1.997f, 0.799f, 0.967f, new Vector3(0.000f, 0.009f, -0.001f), PlaceRule.Floor),
+                PackItem(CatalogPage.Surfaces, "Dresser 2", 200, "A long dresser.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Drawer_2.glb", 1.305f, 2.884f, 0.799f, 0.933f, new Vector3(0.000f, 0.009f, -0.001f), PlaceRule.Floor),
+                PackItem(CatalogPage.Surfaces, "Dresser 3", 220, "A long dresser.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Drawer_3.glb", 1.577f, 2.968f, 0.955f, 1.127f, new Vector3(0.000f, 0.000f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Surfaces, "Dresser 4", 180, "A taller dresser.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Drawer_4.glb", 2.070f, 1.997f, 0.799f, 1.479f, new Vector3(0.000f, 0.007f, 0.004f), PlaceRule.Floor),
+                PackItem(CatalogPage.Surfaces, "Dresser 5", 160, "A low dresser.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Drawer_5.glb", 1.332f, 1.997f, 0.824f, 0.952f, new Vector3(0.000f, -0.011f, -0.021f), PlaceRule.Floor),
+                PackItem(CatalogPage.Surfaces, "Kitchen Drawers 1", 140, "One row of kitchen drawers.", 0, 1, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Kitchen_1Drawers.glb", 1.614f, 0.722f, 0.801f, 1.153f, new Vector3(0.000f, -0.007f, -0.055f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Kitchen Drawers 2", 150, "Two rows of kitchen drawers.", 0, 1, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Kitchen_2Drawers.fbx", 1.625f, 0.722f, 0.801f, 1.161f, new Vector3(-0.000f, 0.055f, -0.000f),
+                PackItem(CatalogPage.Surfaces, "Kitchen Drawers 2", 150, "Two rows of kitchen drawers.", 0, 1, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Kitchen_2Drawers.glb", 1.625f, 0.722f, 0.801f, 1.161f, new Vector3(0.000f, 0.000f, -0.055f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Kitchen Drawers 3", 160, "Three rows of kitchen drawers.", 0, 1, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Kitchen_3Drawers.fbx", 1.625f, 0.722f, 0.801f, 1.161f, new Vector3(-0.000f, 0.055f, -0.000f),
+                PackItem(CatalogPage.Surfaces, "Kitchen Drawers 3", 160, "Three rows of kitchen drawers.", 0, 1, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Kitchen_3Drawers.glb", 1.625f, 0.722f, 0.801f, 1.161f, new Vector3(0.000f, 0.000f, -0.055f),
                     PlaceRule.Floor),
                 Item(CatalogPage.Surfaces, "Kitchen Cabinet 1", 140, "A kitchen cabinet.", 0, 1, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Kitchen_Cabinet1.glb", 1.567f, 0.722f, 0.766f, 1.120f, new Vector3(-0.000f, 0.030f, -0.007f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Kitchen Cabinet 2", 140, "A kitchen cabinet.", 0, 1, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Kitchen_Cabinet2.fbx", 1.567f, 0.722f, 0.766f, 1.120f, new Vector3(-0.000f, 0.030f, -0.007f),
+                PackItem(CatalogPage.Surfaces, "Kitchen Cabinet 2", 140, "A kitchen cabinet.", 0, 1, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Kitchen_Cabinet2.glb", 1.567f, 0.722f, 0.766f, 1.120f, new Vector3(0.000f, -0.007f, -0.030f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Small Kitchen Cabinet", 90, "A short kitchen cabinet.", 0, 1, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Kitchen_CabinetSmall.fbx", 0.947f, 0.615f, 0.766f, 0.677f, new Vector3(-0.000f, 0.030f, -0.000f),
+                PackItem(CatalogPage.Surfaces, "Small Kitchen Cabinet", 90, "A short kitchen cabinet.", 0, 1, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Kitchen_CabinetSmall.glb", 0.947f, 0.615f, 0.766f, 0.677f, new Vector3(0.000f, 0.000f, -0.030f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Nightstand 1", 60, "A table beside a bed.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/NightStand_1.fbx", 0.825f, 0.680f, 0.680f, 0.590f, new Vector3(-0.000f, -0.000f, -0.004f), PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Nightstand 2", 70, "A table beside a bed.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/NightStand_2.fbx", 0.945f, 0.680f, 0.680f, 0.676f, new Vector3(-0.000f, -0.000f, -0.004f), PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Nightstand 3", 60, "A table beside a bed.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/NightStand_3.fbx", 0.827f, 0.680f, 0.680f, 0.591f, new Vector3(-0.000f, -0.000f, -0.002f), PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Large Round Table", 220, "A round table for several people.", 1, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Table_RoundLarge.fbx", 1.121f, 2.654f, 1.387f, 0.801f, new Vector3(0.000f, 0.000f, -0.005f),
+                PackItem(CatalogPage.Surfaces, "Nightstand 1", 60, "A table beside a bed.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/NightStand_1.glb", 0.825f, 0.680f, 0.680f, 0.590f, new Vector3(0.000f, -0.004f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Surfaces, "Nightstand 2", 70, "A table beside a bed.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/NightStand_2.glb", 0.945f, 0.680f, 0.680f, 0.676f, new Vector3(0.000f, -0.004f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Surfaces, "Nightstand 3", 60, "A table beside a bed.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/NightStand_3.glb", 0.827f, 0.680f, 0.680f, 0.591f, new Vector3(0.000f, -0.002f, 0.000f), PlaceRule.Floor),
+                PackItem(CatalogPage.Surfaces, "Large Round Table", 220, "A round table for several people.", 1, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Table_RoundLarge.glb", 1.121f, 2.654f, 1.387f, 0.801f, new Vector3(0.000f, -0.005f, 0.000f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Small Round Table", 90, "A small round table.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Table_RoundSmall.fbx", 1.147f, 1.387f, 1.387f, 0.820f, new Vector3(-0.000f, -0.000f, 0.003f),
+                PackItem(CatalogPage.Surfaces, "Small Round Table", 90, "A small round table.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Table_RoundSmall.glb", 1.147f, 1.387f, 1.387f, 0.820f, new Vector3(0.000f, 0.003f, 0.000f),
                     PlaceRule.Floor),
-                Item(CatalogPage.Surfaces, "Small Round Table 2", 90, "A small round table.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Table_RoundSmall2.fbx", 1.208f, 1.387f, 1.387f, 0.863f, new Vector3(-0.000f, -0.000f, 0.063f),
+                PackItem(CatalogPage.Surfaces, "Small Round Table 2", 90, "A small round table.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.36f, 0.18f), "Content/Life Sim/Assets/Models/Build Mode/Surfaces/Table_RoundSmall2.glb", 1.208f, 1.387f, 1.387f, 0.863f, new Vector3(0.000f, 0.063f, 0.000f),
                     PlaceRule.Floor),
                 TavernItem(CatalogPage.Decorative, "Tavern Barrel", 40, "An upright wooden barrel.", 0, 0.74608f, 0.33855f, 0.33934f, 0.41034f, PlaceRule.Floor),
                 TavernItem(CatalogPage.Decorative, "Tavern Bar Shelf", 180, "A wooden back bar with shelves.", 0, 2.74059f, 2.73038f, 0.38577f, 1.50733f, PlaceRule.Floor),
@@ -794,6 +816,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CaveItem("Tomb Stone Slab G", 50, "A heavy slab of cut stone.", 1.1262f, 4.6813f, 1.3359f, 1.1262f, PlaceRule.Floor, true),
                 CaveItem("Tomb Stone Slab H", 50, "A heavy slab of cut stone.", 0.3722f, 1.6500f, 4.5585f, 0.3722f, PlaceRule.Floor, true),
             };
+            foreach (CatalogItem NamedItem in Items)
+            {
+                DicItemByName.TryAdd(NamedItem.Name, NamedItem);
+            }
+
             SetFogModels = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
             SetGlazedFurnitureModels = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
             foreach (CatalogItem CatalogEntry in Items)
@@ -896,6 +923,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     SetPendingCollisionModels.Add(CaveCard.Model);
                 }
             }
+
+            // People walk into these: only their posts and their walls stop them.
+            SetPendingCollisionModels.Add(Find("Pirate Shack").Model);
+            SetPendingCollisionModels.Add(Find("Pirate Lean-To").Model);
+            SetPendingCollisionModels.Add(Find("Pirate Awning").Model);
+            SetPendingCollisionModels.Add(Find("Pirate Tower").Model);
+            Find("Shore Shells").Kind = BoxKind.Passable;
 
             DicCounterEndJoinSide = new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
             foreach (CatalogItem CatalogEntry in Items)
@@ -1084,17 +1118,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static float FitOf(CatalogItem Card)
         {
-            if (Card == null || string.IsNullOrEmpty(Card.Model) || !Card.Model.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase))
+            if (Card == null || string.IsNullOrEmpty(Card.Model))
             {
                 return 1f;
             }
 
-            // These files were exported smaller than the rest of the FBX set, so they are enlarged to keep real sizes:
+            // These files were exported smaller than the rest of the pack, so they are enlarged to keep real sizes:
             // a chair stands about 0.84 m tall, a single bed is about 0.94 by 1.88 m and a tub about 0.86 by 2.09 m.
             switch (Card.Name)
             {
                 case "Bathroom Tub":
-                    return FbxFit / (2f / 3f);
+                    return FurniturePackFit / (2f / 3f);
 
                 case "Chair 1":
                 case "Chair 2":
@@ -1103,10 +1137,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case "Single Bed":
                 case "King Bed":
                 case "Bunk Bed":
-                    return FbxFit / .75f;
+                    return FurniturePackFit / .75f;
 
                 default:
-                    return FbxFit;
+                    return Card.ModelFit;
             }
         }
 
@@ -1336,6 +1370,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return "Miscellaneous";
         }
 
+        // The items whose model holds a point light, such as lamps and fires.
+        public static List<CatalogItem> GetPointLights()
+        {
+            List<CatalogItem> ListPointLight = new List<CatalogItem>();
+            foreach (CatalogItem Lamp in Items)
+            {
+                if (Lamp.HasPointLight && !string.IsNullOrEmpty(Lamp.Model))
+                {
+                    ListPointLight.Add(Lamp);
+                }
+            }
+
+            return ListPointLight;
+        }
+
         public static List<CatalogItem> In(CatalogPage Page)
         {
             List<CatalogItem> ListFound = new List<CatalogItem>();
@@ -1495,15 +1544,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            for (int I = 0; I < Items.Length; I++)
-            {
-                if (Items[I].Name == Name)
-                {
-                    return Items[I];
-                }
-            }
-
-            return null;
+            CatalogItem Found;
+            DicItemByName.TryGetValue(Name, out Found);
+            return Found;
         }
 
         public static void Draw(CustomSpriteBatch g, CatalogPage Page, int Index, bool OnGrab, int Funds, bool OuterFocused)
@@ -2021,6 +2064,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Card;
         }
 
+        static CatalogItem PackItem(CatalogPage Page, string Name, int Price, string Description, int Comfort, int Food, int Fun, int Hygiene, int Room, Vector3 Swatch, string Model,
+            float ModelMeters, float Span, float Depth, float Rise, Vector3 ModelShift, PlaceRule Rule)
+        {
+            CatalogItem Card = Item(Page, Name, Price, Description, Comfort, Food, Fun, Hygiene, Room, Swatch, Model, ModelMeters, Span, Depth, Rise, ModelShift, Rule);
+            Card.ModelFit = FurniturePackFit;
+            return Card;
+        }
+
         static CatalogItem Item(CatalogPage Page, string Name, int Price, string Description, int Comfort, int Food, int Fun, int Hygiene, int Room, Vector3 Swatch, string Model = null,
             float ModelMeters = 0f, float Span = 0f, float Depth = 0f, float Rise = 0f, Vector3 ModelShift = default, PlaceRule Rule = PlaceRule.Floor)
         {
@@ -2041,6 +2092,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Card.Depth = Depth;
             Card.Rise = Rise;
             Card.ModelShift = ModelShift;
+            Card.ModelFit = 1f;
             Card.Rule = Rule;
             Card.Mount = -1f;
             return Card;

@@ -196,7 +196,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Entry.Key.Open = false;
                     Entry.Key.Moved();
-                    BuildingZones.Refresh(Entry.Value);
                 }
             }
             PlaceAtStart(Test, Home, Person, Batch);

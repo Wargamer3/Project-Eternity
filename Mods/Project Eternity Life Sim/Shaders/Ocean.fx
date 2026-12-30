@@ -47,6 +47,8 @@ float MeshStep = 8;
 float HorizonStep = 40;
 float DepthBias;
 float CoastalMesh;
+// Whether the sea of the horizon is already drawn behind the chunks' own.
+float HorizonBehind;
 float MaximumWaveDepthFraction = 0.25;
 // How tall the wind's waves stand before the depth limits them.
 float WaveSpread;
@@ -61,6 +63,17 @@ texture FarHeight;
 sampler FarHeightSampler = sampler_state
 {
     Texture = (FarHeight);
+    MinFilter = Linear;
+    MagFilter = Linear;
+    MipFilter = Point;
+    AddressU = Clamp;
+    AddressV = Clamp;
+};
+// The level of the water over the far ground, which a river holds over the sea's where it still runs.
+texture FarWater;
+sampler FarWaterSampler = sampler_state
+{
+    Texture = (FarWater);
     MinFilter = Linear;
     MagFilter = Linear;
     MipFilter = Point;
@@ -185,6 +198,9 @@ float FoamLace(float2 Flat, float NetLevel, float Time)
 #include "Wave Cascades.fxh"
 #include "Water Wakes.fxh"
 
+// How far over the sea a river still runs on its own water, as in Ocean Reach.cs.
+static const float MouthRise = 0.3;
+
 // The far ground's depth under the sea at a drawn point, or OpenDepth past the world's edge and before the far ground is ready.
 float FarBedDepth(float2 Drawn, float OpenDepth)
 {
@@ -194,7 +210,16 @@ float FarBedDepth(float2 Drawn, float OpenDepth)
         return OpenDepth;
     }
 
-    return Origin.y - tex2Dlod(FarHeightSampler, float4((Ground - FarSheet.xy) * FarSheet.zw, 0, 0)).r;
+    float4 Place = float4((Ground - FarSheet.xy) * FarSheet.zw, 0, 0);
+    float Bed = tex2Dlod(FarHeightSampler, Place).r;
+    float Inland = tex2Dlod(FarWaterSampler, Place).r;
+    // The bed of a river can lie lower than the sea a long way inland. The water over it is the river's, as in Ocean Reach.cs.
+    if (Inland > Origin.y + MouthRise && Inland > Bed)
+    {
+        return -1.0;
+    }
+
+    return Origin.y - Bed;
 }
 
 // The share of a wave that stands over the given depth, as OceanField.GetWaveShare: tall waves round off as they near the limit.
@@ -261,6 +286,7 @@ VSOut VSCoast(CoastIn input)
 
 #include "Sun Shadows.fxh"
 #include "Sky Occlusion.fxh"
+#include "Screen Light.fxh"
 
 // The share of the sun the water column scatters back up: a shadow on clear water shows only in what the water itself gives back.
 static const float WaterScatter = 0.75;
@@ -375,7 +401,7 @@ float4 PS(VSOut input) : SV_Target0
     // The surface is level to the cascades, which do not see the waves.
     float Sunlit = SunShadow(input.World, float3(0, 1, 0), 1.0, 0.0);
     float Open = SkyOpen(input.World);
-    float3 Lit = SkyLight * Open + SunLight * lerp(saturate(Sun.y), saturate(dot(Normal, Sun)), 0.5) * Sunlit * WaterScatter;
+    float3 Lit = LightToScreen(SkyLight * Open + SunLight * lerp(saturate(Sun.y), saturate(dot(Normal, Sun)), 0.5) * Sunlit * WaterScatter);
     // The body darkens with depth: turquoise over the sand near the shore, then blue, then the deep navy of open water. The scales
     // follow the generated sea, a few metres at the beach and about 36 units in the open sea.
     float Murk = 1.0 - exp(-BedDepth / (12.0 * SeaClarity));
@@ -458,11 +484,18 @@ float4 PS(VSOut input) : SV_Target0
     Surf *= smoothstep(0.45, 0.72, Lace);
     float WaterEdge = smoothstep(0.0, 0.25, BedDepth);
     Foam = max(Foam, saturate(Froth + Surf * 0.8) * WaterEdge * (1.0 - smoothstep(600.0, 1400.0, Away)));
-    float3 FoamLight = SkyLight * Open + SunLight * saturate(Sun.y) * Sunlit;
+    float3 FoamLight = LightToScreen(SkyLight * Open + SunLight * saturate(Sun.y) * Sunlit);
     Color = lerp(Color, float3(0.84, 0.89, 0.92) * FoamLight, Foam);
     float Haze = saturate((Away - FogStart) / max(FogSpan, 1.0));
     Color = lerp(Color, FogColor, Haze * Haze);
     float Clear = 1.0 - exp(-BedDepth / 10.0);
+    // Along the edge of the loaded chunks, the look goes under the water past the chunk's own bed, to where the horizon already drew this same
+    // water over its bed. A second layer of it would show as a darker ribbon: only the froth is added.
+    if (HorizonBehind > 0.5 && CoastalMesh > 0.5 && tex2Dlod(SceneDepthSampler, float4(input.Clip.xy / ScreenSize, 0, 0)).r >= 0.99999)
+    {
+        Clear = 0.0;
+    }
+
     return float4(Color, saturate(max(Clear, Foam * 0.9)));
 }
 

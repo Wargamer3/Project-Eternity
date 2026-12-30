@@ -8,13 +8,17 @@ using ProjectEternity.Core.Graphics;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // Checks every building of the map and the loose props of the loaded chunks a few at a time each frame: blocked doors and
-    // stairs, seats no one reaches, cut-off rooms, stairs and ladders that join nothing, props with nothing under them, missing
-    // model, effect and sound files, catalog names the build catalog does not know, and world logic nodes that name a missing area, lack
-    // a door or a point, or are not linked. After an edit or an undo, only the buildings whose content changed are checked again.
+    // stairs, seats no one reaches, cut-off rooms, stairs and ladders that join nothing, gaps in the walls and roofs, missing floors,
+    // buildings that touch each other, props with nothing under them, missing model, effect and sound files, catalog names the build catalog
+    // does not know, and world logic nodes that name a missing area, lack a door or a point, or are not linked. After an edit or an undo, only the buildings whose content changed are checked again.
     // Buildings with issues stay loaded while the panel is open so their pieces can be selected.
     sealed class MapValidation
     {
         const long FrameBudget = 8;
+        // Buildings surveyed ahead of the one being looked at from inside.
+        const int MostWaitingInspections = 4;
+        // Two buildings built side by side may share a face.
+        const float TouchTolerance = 2f;
 
         public readonly List<MapIssue> ListIssues;
         readonly Queue<Structure> QueueHouses;
@@ -25,6 +29,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Whether each effect animation and sound file exists, by the path the piece names.
         readonly Dictionary<string, bool> DicFoundByDependency;
         readonly HashSet<int> SetReportedRooms;
+        // The buildings to look at from inside, one at a time beside the game. The first one is being looked at when IsInspecting.
+        readonly Queue<HouseInspection> QueueInspections;
+        bool IsInspecting;
+        ModelSurfaceShelf Shelf;
         // The playtests whose structures changed since they last ran, gathered by the editor each frame while the panel is open.
         public readonly List<SavedNpcPlaytest> ListStaleTests;
         // Which issues the list and the view show.
@@ -50,6 +58,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicFoundByModel = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             DicFoundByDependency = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             SetReportedRooms = new HashSet<int>();
+            QueueInspections = new Queue<HouseInspection>();
+            Shelf = new ModelSurfaceShelf();
             ListStaleTests = new List<SavedNpcPlaytest>();
             Filter = new MapIssueFilter();
         }
@@ -61,7 +71,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool IsScanning()
         {
-            return QueueHouses.Count > 0 || QueueChunks.Count > 0;
+            return QueueHouses.Count > 0 || QueueChunks.Count > 0 || QueueInspections.Count > 0;
         }
 
         public void Open(int Revision)
@@ -107,6 +117,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListIssues.Clear();
             QueueHouses.Clear();
             QueueChunks.Clear();
+            QueueInspections.Clear();
+            IsInspecting = false;
+            // The last inspection may still read the old one.
+            Shelf = new ModelSurfaceShelf();
             DicSignatureByHouse.Clear();
             // A rescan sees model, effect and sound files added since, such as by a package import.
             DicFoundByModel.Clear();
@@ -142,16 +156,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 QueueChangedHouses();
             }
             Stopwatch Clock = Stopwatch.StartNew();
-            while (IsScanning() && Clock.ElapsedMilliseconds < FrameBudget)
+            while (QueueHouses.Count > 0 && QueueInspections.Count < MostWaitingInspections && Clock.ElapsedMilliseconds < FrameBudget)
             {
-                if (QueueHouses.Count > 0)
-                {
-                    ScanHouse(QueueHouses.Dequeue());
-                }
-                else
-                {
-                    ScanChunk(QueueChunks.Dequeue());
-                }
+                ScanHouse(QueueHouses.Dequeue());
+            }
+            while (QueueHouses.Count == 0 && QueueChunks.Count > 0 && Clock.ElapsedMilliseconds < FrameBudget)
+            {
+                ScanChunk(QueueChunks.Dequeue());
+            }
+            AdvanceInspections();
+        }
+
+        void AdvanceInspections()
+        {
+            if (IsInspecting && QueueInspections.Peek().IsFinished())
+            {
+                HouseInspection Finished = QueueInspections.Dequeue();
+                IsInspecting = false;
+                Finished.Finish();
+                AddInspectionIssues(Finished);
+            }
+            if (!IsInspecting && QueueInspections.Count > 0)
+            {
+                QueueInspections.Peek().Start();
+                IsInspecting = true;
+            }
+        }
+
+        // A building changed since then is already waiting to be checked again.
+        void AddInspectionIssues(HouseInspection Finished)
+        {
+            long Signature;
+            if (!DicSignatureByHouse.TryGetValue(Finished.House, out Signature) || Signature != Finished.Signature)
+            {
+                return;
+            }
+            BuildingInspection Inspection = Finished.Inspection;
+            if (!Inspection.HasHole() && !Inspection.LacksFloor())
+            {
+                return;
+            }
+            StructureFile.LoadPieces(WorldStream.Slot, WorldStream.Structures, Finished.House);
+            HoldHouse(Finished.House);
+            if (Inspection.HasHole())
+            {
+                AddPlaceIssue(MapIssue.Kinds.HoleInWalls, Finished.House, Inspection.GetHoleStorey(), "daylight comes through a gap", null, Inspection.HolePlace);
+            }
+            if (Inspection.LacksFloor())
+            {
+                AddPlaceIssue(MapIssue.Kinds.MissingFloor, Finished.House, 0, "the ground shows through the floor", null, Inspection.BarePlace);
             }
         }
 
@@ -201,7 +254,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             for (int I = ListIssues.Count - 1; I >= 0; I--)
             {
-                if (ListIssues[I].House == House)
+                if (ListIssues[I].House == House || ListIssues[I].Neighbor == House)
                 {
                     ListIssues.RemoveAt(I);
                 }
@@ -221,9 +274,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             StructureFile.LoadPieces(WorldStream.Slot, WorldStream.Structures, House);
             int Before = ListIssues.Count;
+            DicSignatureByHouse[House] = StructureSignature.Of(House);
             if (House.Lot != null)
             {
                 SurveyHouse(House);
+                CheckNeighbors(House);
             }
             CheckProps(House, null, House.Furniture, House.Buildings);
             foreach (BuildingItem Part in House.Buildings)
@@ -231,8 +286,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CheckModel(House, null, Part, null);
                 CheckEffect(House, null, Part, null, ChimneySmoke.GetSmokeAnimation(Part.Model));
             }
-            DicSignatureByHouse[House] = StructureSignature.Of(House);
-            if (ListIssues.Count > Before && !ListHeldHouses.Contains(House))
+            if (ListIssues.Count > Before)
+            {
+                HoldHouse(House);
+            }
+        }
+
+        void HoldHouse(Structure House)
+        {
+            if (!ListHeldHouses.Contains(House))
             {
                 ListHeldHouses.Add(House);
                 House.EditorViewCount++;
@@ -252,6 +314,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         void SurveyHouse(Structure House)
         {
             InteriorSurvey Survey = new InteriorSurvey(House, House.Lot);
+            BuildingInspection Inspection = new BuildingInspection(House, Survey, Shelf);
+            if (Inspection.HasRooms())
+            {
+                QueueInspections.Enqueue(new HouseInspection(House, DicSignatureByHouse[House], Inspection));
+            }
             foreach (InteriorLink ActiveLink in Survey.ListLinks)
             {
                 if (!ActiveLink.IsBlocked())
@@ -303,7 +370,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             foreach (FurnitureItem Furnishing in House.Furniture)
             {
-                if (Furnishing.Kind == BoxKind.DoorLeaf || string.IsNullOrEmpty(Furnishing.Interaction))
+                // No one needs to go to what hangs out of the way.
+                if (Furnishing.Kind == BoxKind.DoorLeaf || Furnishing.Kind == BoxKind.Passable || string.IsNullOrEmpty(Furnishing.Interaction))
                 {
                     continue;
                 }
@@ -315,6 +383,73 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 AddHouseIssue(MapIssue.Kinds.CutOffRoom, House, Storey, Survey.ListRooms[Room].Name + " has no way in", Furnishing);
             }
+        }
+
+        // The other buildings whose walls or roof run into this one. Each pair is listed once.
+        void CheckNeighbors(Structure House)
+        {
+            foreach (Structure Neighbor in WorldStream.Structures.Structures)
+            {
+                if (Neighbor == House || Neighbor.Lot == null || !Neighbor.Alive || !House.Bounds.Intersects(Neighbor.Bounds) || HasTouchingIssue(House, Neighbor))
+                {
+                    continue;
+                }
+                StructureFile.LoadPieces(WorldStream.Slot, WorldStream.Structures, Neighbor);
+                BuildingItem Part = GetTouchingPart(House, Neighbor);
+                if (Part != null)
+                {
+                    AddHouseIssue(MapIssue.Kinds.TouchingBuildings, House, Part.Floor, "touches " + Neighbor.DisplayName, Part);
+                    ListIssues[ListIssues.Count - 1].Neighbor = Neighbor;
+                }
+            }
+        }
+
+        bool HasTouchingIssue(Structure House, Structure Neighbor)
+        {
+            foreach (MapIssue FoundIssue in ListIssues)
+            {
+                if (FoundIssue.Neighbor == House && FoundIssue.House == Neighbor)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // The first wall or roof of the house that runs into one of its neighbor, or null.
+        public static BuildingItem GetTouchingPart(Structure House, Structure Neighbor)
+        {
+            Vector3 Shift = new Vector3(Convert.ToSingle(Neighbor.OriginX - House.OriginX), Convert.ToSingle(Neighbor.OriginY - House.OriginY), 0f);
+            foreach (BuildingItem Part in House.Buildings)
+            {
+                if (!IsShell(Part.Kind))
+                {
+                    continue;
+                }
+                BoxVolume PartBox = Part.Body;
+                PartBox.Width = Math.Max(1f, PartBox.Width - TouchTolerance);
+                PartBox.Length = Math.Max(1f, PartBox.Length - TouchTolerance);
+                foreach (BuildingItem OtherPart in Neighbor.Buildings)
+                {
+                    if (!IsShell(OtherPart.Kind))
+                    {
+                        continue;
+                    }
+                    BoxVolume OtherBox = OtherPart.Body;
+                    OtherBox.Position += Shift;
+                    bool IsLevel = OtherBox.Position.Z < PartBox.Position.Z + PartBox.Height - TouchTolerance && OtherBox.Position.Z + OtherBox.Height > PartBox.Position.Z + TouchTolerance;
+                    if (IsLevel && PartBox.FootprintOverlaps(OtherBox))
+                    {
+                        return Part;
+                    }
+                }
+            }
+            return null;
+        }
+
+        static bool IsShell(BuildingKind Kind)
+        {
+            return Kind == BuildingKind.Wall || Kind == BuildingKind.FlimsyWall || Kind == BuildingKind.Window || Kind == BuildingKind.Door || Kind == BuildingKind.Roof;
         }
 
         // Props with nothing under them, wall, beam and hanging props left without their support, missing model files and names the build
@@ -337,11 +472,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CatalogItem Card = BuildCatalog.Find(Prop.Interaction);
                 if (Card == null)
                 {
+                    // Generated buildings give light and work without a card.
+                    if (Prop.Interaction == FurnitureItem.LampName || Prop.Interaction == WorkJob.CookingCounter)
+                    {
+                        continue;
+                    }
                     AddPieceIssue(MapIssue.Kinds.UnknownCatalog, House, Chunk, Prop, Prop, Prop.Interaction + " is not in the build catalog");
                 }
                 else if (Card.Rule == PlaceRule.Surface)
                 {
-                    if (BuildPlan.SupportingFurniture(Prop, Furniture) == null)
+                    if (BuildPlan.SupportingFurniture(Prop, Furniture) == null && !IsOnTopOfAny(Prop, Furniture, Buildings))
                     {
                         AddPieceIssue(MapIssue.Kinds.UnsupportedProp, House, Chunk, Prop, Prop, Prop.Interaction + " has no surface under it");
                     }
@@ -363,6 +503,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     AddPieceIssue(MapIssue.Kinds.UnsupportedProp, House, Chunk, Prop, Prop, Prop.Interaction + " hangs from nothing");
                 }
             }
+        }
+
+        // Whether the prop stands on something that is not made to hold it, such as a lantern on a crate or on a low wall. Loose props come without buildings.
+        public static bool IsOnTopOfAny(FurnitureItem Prop, IList<FurnitureItem> Furniture, IList<BuildingItem> Buildings)
+        {
+            foreach (FurnitureItem Support in Furniture)
+            {
+                if (Support != Prop && Support.Kind != BoxKind.DoorLeaf && IsOnTop(Prop, Support))
+                {
+                    return true;
+                }
+            }
+            if (Buildings != null)
+            {
+                foreach (BuildingItem Support in Buildings)
+                {
+                    if (IsOnTop(Prop, Support))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        static bool IsOnTop(FurnitureItem Prop, PlacedPiece Support)
+        {
+            const float Tolerance = 2f;
+            return Math.Abs(Support.Position.Z + Support.Height - Prop.Position.Z) <= Tolerance && Support.FootprintContains(Prop.Position.X, Prop.Position.Y);
         }
 
         // Whether a wall or window holds the prop, by the test the scene editor uses to carry it with its wall.
@@ -465,15 +634,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         void AddHouseIssue(MapIssue.Kinds Kind, Structure House, int Storey, string Text, PlacedPiece Piece)
         {
             Vector3 Local = Vector3.Zero;
-            int Floor = Storey;
             if (Piece != null)
             {
                 Local = Piece.Position + Vector3.UnitZ * Piece.Height * .5f;
-                Floor = Piece.Floor;
             }
             else if (House.Lot != null)
             {
                 Local = new Vector3(Convert.ToSingle(House.Lot.OriginX + House.Lot.Door.X - House.OriginX), Convert.ToSingle(House.Lot.OriginY + House.Lot.Door.Y - House.OriginY), House.Lot.Door.Z);
+            }
+            AddPlaceIssue(Kind, House, Storey, Text, Piece, Local);
+        }
+
+        // Local is the place to look at, in the frame of the building.
+        void AddPlaceIssue(MapIssue.Kinds Kind, Structure House, int Storey, string Text, PlacedPiece Piece, Vector3 Local)
+        {
+            int Floor = Storey;
+            if (Piece != null)
+            {
+                Floor = Piece.Floor;
             }
             Vector3 World = new Vector3(Convert.ToSingle(House.OriginX + Local.X), Convert.ToSingle(House.OriginY + Local.Y), Local.Z);
             string Label = House.DisplayName + ", " + InteriorSurvey.GetFloorName(Storey) + ": " + Text;

@@ -86,6 +86,75 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Report.ToString();
         }
 
+        // name=<combatant>; without it, those of everyone.
+        public string GetDecisionReport(NameValueCollection Query)
+        {
+            if (WatchedEncounter == null)
+            {
+                return "No encounter.";
+            }
+
+            StringBuilder Report = new StringBuilder();
+            foreach (FightAIDecisionRecord ActiveDecision in WatchedEncounter.Fight.Record.ListAIDecision)
+            {
+                if (string.IsNullOrEmpty(Query["name"]) || ActiveDecision.Decider.Name == Query["name"])
+                {
+                    WriteDecision(Report, ActiveDecision);
+                }
+            }
+
+            if (Report.Length == 0)
+            {
+                Report.AppendLine("The computer decided nothing for them.");
+            }
+
+            return Report.ToString();
+        }
+
+        static void WriteDecision(StringBuilder Report, FightAIDecisionRecord ReportedDecision)
+        {
+            Report.Append("Round " + ReportedDecision.Round + ", " + ReportedDecision.Decider.Name + ", " + ReportedDecision.ActionsLeft + " actions left: ");
+            AIDecisionTrace Decision = ReportedDecision.Decision;
+            if (Decision == null || Decision.ChosenBehaviorName.Length == 0)
+            {
+                Report.AppendLine("nothing, the turn ends");
+            }
+            else
+            {
+                Report.AppendLine(Decision.ChosenBehaviorName);
+            }
+
+            if (Decision != null)
+            {
+                if (Decision.Outcome.Length > 0)
+                {
+                    Report.AppendLine("  " + Decision.Outcome);
+                }
+
+                foreach (AIBehaviorEvaluation ConsideredBehavior in Decision.ListBehaviorEvaluation)
+                {
+                    Report.AppendLine("  " + ConsideredBehavior.BehaviorName + ": weight " + ConsideredBehavior.FinalWeight + ", urgency " + ConsideredBehavior.Urgency + ", " + ConsideredBehavior.SuppressionReason);
+                }
+            }
+
+            Report.AppendLine("  plan: " + string.Join(", ", ReportedDecision.ListPlannedStep));
+        }
+
+        // The controlled character leaves the rest of their turn.
+        public string EndTurn(NavMapGameManager Manager, out int StatusCode)
+        {
+            PlayerCharacter ControlledCharacter = RemoteQuery.GetControlledCharacter(Manager);
+            if (ControlledCharacter == null || ControlledCharacter.Combat.CombatEncounter == null || ControlledCharacter.Combat.CombatEncounter.Fight.Acting != ControlledCharacter)
+            {
+                StatusCode = 409;
+                return "It is not the turn of the controlled character.";
+            }
+
+            StatusCode = 200;
+            ControlledCharacter.Combat.CombatEncounter.EndTurn(ControlledCharacter);
+            return ControlledCharacter.Name + " ends their turn.";
+        }
+
         static string GetCombatantLine(PlayerCharacter Combatant)
         {
             StringBuilder Line = new StringBuilder();

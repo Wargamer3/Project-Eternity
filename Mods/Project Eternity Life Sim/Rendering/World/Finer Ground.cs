@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -11,13 +13,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public class FinerGround
     {
-        // How far its levels reach, in their own patch sides: twice the usual, as its cliffs and banks show from afar when they lose their shape.
-        private const float RangeSides = 8f;
+        // How far its levels reach, in their own patch sides: three times the usual, as its cliffs and banks show from afar when they lose their shape.
+        private const float RangeSides = 12f;
 
         // The chunks it covers.
         public readonly Rectangle Chunks;
         public readonly float Spacing;
         public readonly FarGround Ground;
+        private readonly FarStrips Strips;
         private readonly float ChunkSize;
         // How many samples lie along a chunk, without the one it shares with the next chunk.
         private readonly int ChunkCells;
@@ -34,6 +37,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Spacing = Spacing;
             this.ChunkSize = ChunkSize;
             Ground = new FarGround(RangeSides);
+            Strips = new FarStrips(ChunkSize);
             ChunkCells = Convert.ToInt32(ChunkSize / Spacing);
             CountX = Chunks.Width * ChunkCells + 1;
             CountZ = Chunks.Height * ChunkCells + 1;
@@ -43,7 +47,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ArrayWaterLook = new byte[CountX * CountZ];
         }
 
-        public FinerGround(BinaryReader BR, float ChunkSize)
+        public FinerGround(BinaryReader BR, float ChunkSize, bool HasStrips)
             : this(new Rectangle(BR.ReadInt32(), BR.ReadInt32(), BR.ReadInt32(), BR.ReadInt32()), BR.ReadSingle(), ChunkSize)
         {
             for (int H = 0; H < ArrayHeight.Length; H++)
@@ -62,6 +66,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             BR.ReadBytes(ArrayWaterLook.Length).CopyTo(ArrayWaterLook, 0);
+            if (HasStrips)
+            {
+                Strips.Read(BR);
+            }
+
             HoldSamples();
         }
 
@@ -88,6 +97,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             BW.Write(ArrayWaterLook);
+            Strips.Write(BW);
         }
 
         /// <summary>
@@ -98,7 +108,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Rectangle Region = new Rectangle((Chunk.ChunkX - Chunks.X) * ChunkCells, (Chunk.ChunkZ - Chunks.Y) * ChunkCells, ChunkCells + 1, ChunkCells + 1);
             float OffsetX = -Region.X * Spacing;
             float OffsetZ = -Region.Y * Spacing;
-            return HorizonSheet.SampleGround(Chunk, Region, OffsetX, OffsetZ, Spacing, Spacing, CountX, ArrayHeight, ArrayPaint, ArrayWaterLevel, ArrayWaterLook);
+            bool GroundChanged = HorizonSheet.SampleGround(Chunk, Region, OffsetX, OffsetZ, Spacing, Spacing, CountX, ArrayHeight, ArrayPaint, ArrayWaterLevel, ArrayWaterLook);
+            bool StripsChanged = Strips.SampleChunk(Chunk);
+            return GroundChanged || StripsChanged;
         }
 
         /// <summary>
@@ -111,6 +123,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Ground.Hold(CountX, CountZ, Corner.X, Corner.Y, Spacing, Spacing, ArrayHeight, ArrayPaint, ArrayWaterLevel);
         }
 
+        public void Draw(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Origin, float FogStart, float FogSpan, Vector3 FogTint)
+        {
+            Ground.Draw(Device, View, Projection, Origin, FogStart, FogSpan, FogTint);
+            Strips.Draw(Device, View, Projection, Origin, FogStart, FogSpan, FogTint);
+        }
+
+        // Puts the ground of some of its chunks in the depth, with the strips on it.
+        public void DrawDepth(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Origin, List<Point> ListChunk)
+        {
+            Ground.ClearDepthParts();
+            foreach (Point Chunk in ListChunk)
+            {
+                Vector2 Corner = new Vector2(Chunk.X * ChunkSize, Chunk.Y * ChunkSize);
+                Ground.AddDepthPart(Corner, Corner + new Vector2(ChunkSize));
+            }
+
+            Ground.DrawDepth(Device, View, Projection, Origin);
+            Strips.DrawDepth(Device, View, Projection, Origin, ListChunk);
+        }
+
+        public void Release()
+        {
+            Ground.Release();
+            Strips.Release();
+        }
+
         public Vector2 GetCorner()
         {
             return new Vector2(Chunks.X * ChunkSize, Chunks.Y * ChunkSize);
@@ -119,6 +157,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Vector2 GetOppositeCorner()
         {
             return new Vector2(Chunks.Right * ChunkSize, Chunks.Bottom * ChunkSize);
+        }
+
+        /// <summary>
+        /// Whether it covers a place of the world, and the height of its ground there.
+        /// </summary>
+        public bool HeightAt(float WorldX, float WorldZ, out float Height)
+        {
+            Height = 0f;
+            Vector2 Corner = GetCorner();
+            float SampleX = (WorldX - Corner.X) / Spacing;
+            float SampleZ = (WorldZ - Corner.Y) / Spacing;
+            if (SampleX < 0f || SampleZ < 0f || SampleX > CountX - 1 || SampleZ > CountZ - 1)
+            {
+                return false;
+            }
+
+            int Column = Math.Min(Convert.ToInt32(MathF.Floor(SampleX)), CountX - 2);
+            int Row = Math.Min(Convert.ToInt32(MathF.Floor(SampleZ)), CountZ - 2);
+            int Sample = Row * CountX + Column;
+            float North = MathHelper.Lerp(ArrayHeight[Sample], ArrayHeight[Sample + 1], SampleX - Column);
+            float South = MathHelper.Lerp(ArrayHeight[Sample + CountX], ArrayHeight[Sample + CountX + 1], SampleX - Column);
+            Height = MathHelper.Lerp(North, South, SampleZ - Row);
+            return true;
         }
 
         /// <summary>

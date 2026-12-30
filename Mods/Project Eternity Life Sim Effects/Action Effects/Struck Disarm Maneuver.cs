@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly bool FollowsStrikeDegree;
 
         public StruckDisarmManeuver(StrikeContext FollowedStrike, bool FollowsStrikeDegree)
-            : base(true, false, false, false, ManeuverMotion.Disarm)
+            : base(true, false, false, false, ManeuverNames.Disarm)
         {
             this.FollowedStrike = FollowedStrike;
             this.FollowsStrikeDegree = FollowsStrikeDegree;

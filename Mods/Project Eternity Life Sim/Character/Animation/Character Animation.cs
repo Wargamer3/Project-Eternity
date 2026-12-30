@@ -31,16 +31,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const string CombatIdleClipName = "Combat Idle";
         private const float CreatureStartingSpeed = 10f;
         private const float CreatureClipDelaySeconds = .1f;
-        private const string WhirlClipName = "Sling Shot";
         // How close to its back a foe is caught from behind: 50 degrees on each side.
         private const float BehindCosine = .64f;
         private const string ShieldBlockClipPrefix = "Shield Block ";
         // Each ends with the hands of the body.
         private static readonly List<string> ListTurnClipName = new List<string>
-            { "Turn Over ", "Crawl ", "Turn Back ", "Cover High Enter ", "Cover Low Enter ", "Lunge ", "Ambush ", "Caught From Behind " };
+            { "Turn Over ", "Crawl ", "Turn Back ", "Cover High Enter ", "Cover Low Enter ", "Caught From Behind " };
 
         private readonly PlayerCharacter Character;
         private string CombatMotionClip;
+        // The gesture of the last maneuver, whose hand can go on holding its target. Null before the first one.
+        private Gesture HeldGesture;
         // The clip of the last recoil from a blow: a flinch, a stagger or a blow taken on the shield.
         private string RecoilClip;
         // When the playing combat motion gives the body back, which is before the end of a clip with a long recovery.
@@ -53,6 +54,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The weapon whose strike clip plays, shown in hand until the clip ends, such as a bow drawn for a shot.
         private Weapon StrikeClipWeapon;
         private string StrikeClip;
+        // When the blow lands in that clip.
+        private float StrikeClipBlowSeconds;
         private bool CombatMotionPaused;
         // Where the combat clip stands while an action fight times it (ActionFighter), in seconds. Negative when it plays on its own.
         private double ActionClipSeconds = -1d;
@@ -75,8 +78,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly CharacterSpellEffects SpellEffects;
         private readonly CharacterLastingEffects LastingEffects;
         public readonly HangingWeaponMotion HangingWeapon;
+        public readonly WeaponChainMotion WeaponChain;
         public readonly BowDrawMotion BowDraw;
         public readonly SecondWeaponMotion SecondWeapon;
+        public readonly WeaponGripMotion WeaponGrip;
         private readonly ActionGuardPose GuardPose;
         private readonly ActionFootwork Footwork;
         // Set while the body lies downed: the collapse, then the downed idle, pose every bone, so the walking layers leave it alone.
@@ -85,6 +90,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly GrappleHoldMotion GrappleHold;
         public readonly LeapMotion Leap;
         public readonly CrawlMotion Crawl;
+        public readonly RestMotion Rest;
         public readonly SlideMotion Slide;
         public readonly RollMotion Roll;
         public readonly BellyRollMotion BellyRoll;
@@ -94,6 +100,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly BeamMotion Beam;
         public readonly FlyingPoseMotion FlyingPose;
         public readonly ConditionIdleMotion ConditionIdle;
+        public readonly SpellPreparation HeldSpell;
+        public readonly BlowOverSteps StepBlow;
+        public readonly HandGlow SpellGlow;
         // The way a push still has to move the drawn body, null when it stands at its place.
         private ForcedSlide PushedSlide;
         // How fast the feet actually crossed the ground, measured between two poses, so the pace clip follows what the body did
@@ -127,6 +136,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public BodySprings BodySprings;
         // The face of the worn body; null when its model has no shapes for one.
         private CharacterFace Face;
+        // How hard the air pushes the hair and the clothes, for each unit of speed: at a run they trail behind, without lying flat.
+        private const float HairAirDrag = 1f;
         public float BodyScale = 1f;
         // The other bodies of an army that moves as one. Null for anybody else.
         public BodyTroop Troop;
@@ -148,9 +159,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             get
             {
-                bool IsOnGround = Downed || ProneBody.OwnsPose() || Crawl.OwnsPose();
+                bool IsOnGround = Downed || ProneBody.OwnsPose() || Crawl.OwnsPose() || Rest.OwnsPose();
                 return CombatClipOwnsPose || IsOnGround || GrappleHold.OwnsPose() || ConditionIdle.OwnsPose() || Cover.OwnsPose() || WallHold.OwnsPose() || Climb.OwnsPose()
-                    || Beam.OwnsPose();
+                    || Beam.OwnsPose() || HeldSpell.OwnsPose();
             }
         }
 
@@ -161,6 +172,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             GrappleHold = new GrappleHoldMotion(Character);
             Leap = new LeapMotion(Character);
             Crawl = new CrawlMotion(Character);
+            Rest = new RestMotion(Character);
             Slide = new SlideMotion(Character);
             Roll = new RollMotion(Character);
             BellyRoll = new BellyRollMotion(Character);
@@ -171,12 +183,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Balance = new CreatureBalance();
             FlyingPose = new FlyingPoseMotion(Character);
             ConditionIdle = new ConditionIdleMotion(Character);
+            HeldSpell = new SpellPreparation(Character);
+            StepBlow = new BlowOverSteps(Character);
+            SpellGlow = new HandGlow(Character);
             Projectiles = new CharacterProjectiles(Character);
             SpellEffects = new CharacterSpellEffects(Character);
             LastingEffects = new CharacterLastingEffects(Character);
             HangingWeapon = new HangingWeaponMotion(Character, false);
+            WeaponChain = new WeaponChainMotion(Character);
             BowDraw = new BowDrawMotion(Character);
             SecondWeapon = new SecondWeaponMotion(Character);
+            WeaponGrip = new WeaponGripMotion(Character);
             GuardPose = new ActionGuardPose(Character);
             Footwork = new ActionFootwork(Character);
             ListPreparedStep = new List<AutomatedAction>();
@@ -191,13 +208,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Starts reading the selected body in the background. The character wears it a few frames later, once it is read.
         public void LoadSelectedBodyModel(GraphicsDevice Device)
         {
-            PendingBody = new CharacterBodyLoad(Device, GetSelectedBodyPath());
+            PendingBody = new CharacterBodyLoad(Device, GetSelectedBodyPath(), this);
         }
 
         // Starts reading this body in the background. The character wears it a few frames later, once it is read.
         public void LoadBody(GraphicsDevice Device, string ModelPath)
         {
-            PendingBody = new CharacterBodyLoad(Device, ModelPath);
+            PendingBody = new CharacterBodyLoad(Device, ModelPath, this);
         }
 
         // Each frame: wears the body read in the background once it is ready.
@@ -277,8 +294,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 BodyScale = PhysicsManager.CharacterLength / RosterReferenceHeight;
                 // It is drawn at the height of its own size, and grows from there with the spells that make it bigger.
-                CharacterAncestry.CharacterSizes OwnSize = Character.CreatureSize.GetOwnSize();
-                BodyScale *= GetSizeHeight(Character.ActiveSpells.GetGrownSize(OwnSize)) / GetSizeHeight(OwnSize);
+                BodyScale *= GetGrowthShare();
             }
         }
 
@@ -317,8 +333,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return GetSizeHeight(Character.CreatureSize.GetSize());
             }
 
+            return PhysicsManager.CharacterLength * GetGrowthShare();
+        }
+
+        // How many times taller or shorter than itself what affects it makes a person. A Small or a Tiny one is drawn as tall as a Medium one, so it grows as one.
+        private float GetGrowthShare()
+        {
             CharacterAncestry.CharacterSizes OwnSize = Character.CreatureSize.GetOwnSize();
-            return PhysicsManager.CharacterLength * GetSizeHeight(Character.ActiveSpells.GetGrownSize(OwnSize)) / GetSizeHeight(OwnSize);
+            CharacterAncestry.CharacterSizes GrownSize = Character.ActiveSpells.GetGrownSize(OwnSize);
+            if (GrownSize <= OwnSize)
+            {
+                return GetSizeHeight(GrownSize) / GetSizeHeight(OwnSize);
+            }
+
+            return GetPersonHeight(GrownSize) / GetPersonHeight(OwnSize);
+        }
+
+        private static float GetPersonHeight(CharacterAncestry.CharacterSizes Size)
+        {
+            if (Size < CharacterAncestry.CharacterSizes.Medium)
+            {
+                return GetSizeHeight(CharacterAncestry.CharacterSizes.Medium);
+            }
+
+            return GetSizeHeight(Size);
         }
 
         // The standing height of a creature of this size in world units: a Medium creature is as tall as the physics body,
@@ -368,17 +406,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BodyModel.CharacterDraw = true;
             BodyModel.Light = LifeSimModelLighting.Character;
             GroundFootprints.Register(BodyModel, ModelPath);
-            // Every body stands, walks, turns and jumps, crouches, vaults and mantles as far as its traversal allows, and holds what it carries:
-            // read those clips in the background now, not at their first pose.
-            Character.Movement.Locomotion.PrepareClips(BodyModel);
-            Character.Movement.Turning.PrepareClips(BodyModel);
-            Character.Movement.Jumping.PrepareClips(BodyModel);
-            if (Character.Movement.Body.CanCrouch)
-            {
-                Character.Movement.Sneak.PrepareClips(BodyModel);
-            }
-            ParkourMotion.PrepareClips(BodyModel, Character.Movement.Body);
-            PrepareWeaponClips();
+            PrepareFirstClips(BodyModel);
             ListPreparedStep.Clear();
             PlayClip("Idle");
             LadderHips = SeatMotion.Find(BodyModel.Armature.LogicalNodes, "Hips");
@@ -401,6 +429,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Every body stands, walks, turns and jumps, crouches, vaults and mantles as far as its traversal allows, and holds what it carries: starts
+        // reading those clips in the background. The first pose needs most of them.
+        public void PrepareFirstClips(GltfModel Body)
+        {
+            Character.Movement.Locomotion.PrepareClips(Body);
+            Character.Movement.Turning.PrepareClips(Body);
+            Character.Movement.Jumping.PrepareClips(Body);
+            if (Character.Movement.Body.CanCrouch)
+            {
+                Character.Movement.Sneak.PrepareClips(Body);
+            }
+
+            ParkourMotion.PrepareClips(Body, Character.Movement.Body);
+            PrepareWeaponClips(Body);
+        }
+
         public void PoseBody(GameTime gameTime)
         {
             if (gameTime == null || Character.SceneHold != null)
@@ -415,6 +459,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     BodySprings.World = Character.Rendering.GetBodyWorld(Shift);
                     BodySprings.Seconds = (float)gameTime.ElapsedGameTime.TotalSeconds;
+                    BodySprings.AirDrag = HairAirDrag;
+                    Vector3 Wind = Climate.GetWindOn(Character, BodySprings.Seconds);
+                    BodySprings.Wind = new System.Numerics.Vector3(Wind.X, Wind.Y, Wind.Z);
                 }
 
                 if (CombatMotionPaused && CombatMotionPlaying)
@@ -436,6 +483,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (ActionClipSeconds >= 0d && CombatMotionPlaying)
                 {
                     BodyModel.SetAnimationSeconds(Math.Min(ActionClipSeconds, CombatMotionEndSeconds));
+                }
+                else if (!FightOwnsPose && HasHumanSkeleton() && Character.Movement.Locomotion.ReplacesPose(Character, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds)))
+                {
+                    BodyModel.AdvanceClock(gameTime);
                 }
                 else
                 {
@@ -479,6 +530,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 if (FightOwnsPose)
                 {
+                    StepBlow.Cut();
                     Character.Movement.ShieldMovement.PoseBody(Character, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     SecondWeapon.PoseBody(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     GrappleHold.PoseGrip(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
@@ -486,8 +538,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     EaseCombatTransition(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     Climb.PoseLimbs(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     PoseFootwork(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                    WeaponGrip.PoseBody(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     PoseSprings();
                     PoseFace(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                    if (Rest.OwnsPose())
+                    {
+                        // The sand keeps the print of who rests on it.
+                        GroundBodyContacts.Update(Character, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                    }
+
                     return;
                 }
 
@@ -518,15 +577,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Character.Movement.WallRun.PoseBody(Character);
                 Character.Movement.OneHandedMovement.PoseBody(Character, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 Character.Movement.TwoHandedMovement.PoseBody(Character, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                StepBlow.PoseBody(BodyModel, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 Character.Movement.ShieldMovement.PoseBody(Character, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 SecondWeapon.PoseBody(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 GuardPose.PoseBody(BodyModel, GetHandsName(), Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 Footwork.LeaveGround();
                 Character.Movement.TraversalEquipment.PoseBody(Character, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 FootPlant.Apply(Character, Shift);
+                Character.Movement.WallClearance.PoseBody(Character, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 Character.Movement.WallBrace.PoseBody(Character);
                 ParkourLedgeFeet.BlendStanding(Character, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 EaseCombatTransition(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                WeaponGrip.PoseBody(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 if (DoorMotion != null)
                 {
                     DoorMotion.PoseGrip();
@@ -604,8 +666,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void StartCombatTransition(float Seconds)
         {
+            float TurnBackRadians = PosedYaw - ThirdPersonRig.YawOf(Character.RotationMatrix);
+            if (CombatTransition != null && !CombatTransition.HasStarted)
+            {
+                CombatTransition.Redirect(TurnBackRadians, Seconds);
+                return;
+            }
+
             Balance.StandStraight(BodyModel.Armature);
-            CombatTransition = new MotionTransition(BodyModel.Armature, PosedYaw - ThirdPersonRig.YawOf(Character.RotationMatrix), Seconds);
+            CombatTransition = new MotionTransition(BodyModel.Armature, TurnBackRadians, Seconds);
         }
 
         // The character goes on from the pose a scene left it in.
@@ -672,22 +741,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            string Loose = null;
-            for (int A = 0; A < Model.AnimationNames.Count; A++)
+            string Exact = Model.FindAnimationName(ClipName);
+            if (Exact != null)
             {
-                string Name = Model.AnimationNames[A];
-                if (string.Equals(Name, ClipName, StringComparison.OrdinalIgnoreCase))
+                return Exact;
+            }
+
+            foreach (string Name in Model.AnimationNames)
+            {
+                if (IsSameMotion(ClipName, Name))
                 {
                     return Name;
                 }
-
-                if (Loose == null && IsSameMotion(ClipName, Name))
-                {
-                    Loose = Name;
-                }
             }
 
-            return Loose;
+            return null;
         }
 
         static bool IsSameMotion(string Wanted, string Name)
@@ -760,13 +828,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // An attack of an action fight, posed by SetActionClipSeconds until LetActionClipPlay. A body without the clip makes the usual one of the weapon.
-        public void PlayActionAttack(Weapon AttackWeapon, string ClipName)
+        // What the body does for this blow: one that has no clip for it, as many creatures, makes the usual blow of the weapon.
+        public GestureMotion GetKnownMotion(Weapon AttackWeapon, GestureMotion WantedMotion)
         {
-            string Clip = FindClip(BodyModel, ClipName);
-            if (Clip == null)
+            if (BodyModel == null || FindClip(BodyModel, WantedMotion.ClipName) != null)
             {
-                Clip = GetWeaponStrikeClip(AttackWeapon, null);
+                return WantedMotion;
+            }
+
+            return GetBlowMotion(AttackWeapon, null);
+        }
+
+        // A blow against the clock, posed by SetActionClipSeconds until LetActionClipPlay. A body without the clip does nothing.
+        public void PlayActionAttack(Weapon AttackWeapon, GestureMotion Motion)
+        {
+            string Clip = null;
+            if (BodyModel != null)
+            {
+                Clip = FindClip(BodyModel, Motion.ClipName);
             }
 
             if (Clip == null)
@@ -777,14 +856,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayCombatMotion(Clip);
             StrikeClipWeapon = AttackWeapon;
             StrikeClip = Clip;
+            StrikeClipBlowSeconds = Motion.ContactSeconds;
             SecondWeapon.BeginMotion(AttackWeapon);
+        }
+
+        // True for a body whose legs have steps of their own, or that is in the air. A creature strikes with its whole body.
+        public bool IsTakingSteps()
+        {
+            return BodyModel != null && HasHumanSkeleton() && (MovingOnGround || Character.Movement.CurrentPose == Pose.MidAir);
+        }
+
+        // A blow against the clock made without stopping: StepBlow poses it over the steps. A body without the clip does nothing.
+        public void PlayBlowOverSteps(Weapon AttackWeapon, GestureMotion Motion)
+        {
+            string Clip = FindClip(BodyModel, Motion.ClipName);
+            if (Clip == null)
+            {
+                return;
+            }
+
+            bool WasOnTheSpot = CombatClipOwnsPose && CombatMotionClip == Clip;
+            if (CombatMotionClip != null)
+            {
+                EndCombatMotion(CombatMotionClip);
+            }
+
+            StepBlow.Begin(Clip, BodyModel.AnimationDuration(Clip), WasOnTheSpot);
+            StrikeClipWeapon = AttackWeapon;
+            StrikeClip = Clip;
+            StrikeClipBlowSeconds = Motion.ContactSeconds;
         }
 
         // The blow of an action fight carries the body forward: its feet stay on the ground.
         private void PoseFootwork(float Seconds)
         {
-            OverworldEncounter Encounter = Character.Combat.CombatEncounter;
-            if (Encounter == null || !Encounter.RealTime || !CombatClipOwnsPose || CombatMotionClip != StrikeClip)
+            bool StrikesInRealTime = IsInRealTimeFight() || Character.RealTimeAction.BlowOwnsBody();
+            if (!StrikesInRealTime || !CombatClipOwnsPose || CombatMotionClip != StrikeClip)
             {
                 Footwork.LeaveGround();
                 return;
@@ -887,7 +994,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // In real time the blows of several creatures cross: one that lands doesn't stop the motion the body it hits is making.
         private bool KeepsOwnMotion()
         {
-            return IsInRealTimeFight() && IsMakingCombatMotion();
+            return Character.RealTimeAction.IsMakingBlow() || (IsInRealTimeFight() && IsMakingCombatMotion());
         }
 
         private void PlayRecoil(string Clip)
@@ -899,7 +1006,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The body recoils from damage, as that of a spell, or from what takes it by surprise.
         public void Flinch()
         {
-            if (KeepsOwnMotion())
+            if (KeepsOwnMotion() || Character.Movement.GroundMoves.WakeUp())
             {
                 return;
             }
@@ -942,7 +1049,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             string Clip = FindClip(BodyModel, "Heavy Stagger " + GetHandsName());
-            if (Clip == null || ProneBody.IsOnGround() || Character.Combat.Prone)
+            if (Clip == null || ProneBody.IsOnGround() || Character.Combat.Prone || Rest.IsDown())
             {
                 Flinch();
                 return;
@@ -1111,7 +1218,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BodyModel.PrepareAnimation(FindClip(BodyModel, CombatIdleClipName));
             BodyModel.PrepareAnimation(FindClip(BodyModel, "Fall Prone " + GetHandsName()));
             BodyModel.PrepareAnimation(FindClip(BodyModel, "Prone " + GetHandsName()));
-            BodyModel.PrepareAnimation(FindClip(BodyModel, "Strike Down " + GetHandsName()));
             BodyModel.PrepareAnimation(FindClip(BodyModel, "Heavy Stagger " + GetHandsName()));
             if (IsInRealTimeFight())
             {
@@ -1130,10 +1236,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             if (Character.Combat.HasAnySpellcastingSource())
             {
-                foreach (SpellCastMotion CastMotion in SpellCastMotion.ArrayMotion)
+                foreach (string CastGestureName in GestureChoice.ListPreparedCastGestureName)
                 {
-                    BodyModel.PrepareAnimation(FindClip(BodyModel, CastMotion.ClipName));
+                    PrepareGesture(CastGestureName);
                 }
+
+                HeldSpell.PrepareClips(GetHandsName());
             }
         }
 
@@ -1144,14 +1252,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 BodyModel.PrepareAnimation(FindClip(BodyModel, ClipName + GetHandsName()));
             }
+
+            PrepareTurnBlows(Character.Combat.UnarmedAttack);
+            foreach (Weapon HeldWeapon in FightRoll.WeaponsOf(Character))
+            {
+                PrepareTurnBlows(HeldWeapon);
+            }
+        }
+
+        private void PrepareTurnBlows(Weapon StrikeWeapon)
+        {
+            if (StrikeWeapon != null && StrikeWeapon.WeaponType == Weapon.WeaponTypes.Melee)
+            {
+                TechniqueBlow Blow = StrikeWeapon.GetTechnique().Blow;
+                PrepareBlow(StrikeWeapon, Blow.GetOutOfReach(StrikeWeapon.DamageType));
+                PrepareBlow(StrikeWeapon, Blow.GetOnUnawareTarget(StrikeWeapon.DamageType));
+            }
+        }
+
+        private void PrepareBlow(Weapon StrikeWeapon, string GestureName)
+        {
+            string HandsName = StrikeWeapon.GetTechnique().GetHandsName(StrikeWeapon.HandType);
+            BodyModel.PrepareAnimation(FindClip(BodyModel, Gesture.Get(GestureName).GetMotion(HandsName).ClipName));
+        }
+
+        private void PrepareGesture(string GestureName)
+        {
+            BodyModel.PrepareAnimation(FindClip(BodyModel, Gesture.Get(GestureName).GetMotion(GetHandsName()).ClipName));
         }
 
         // What the body does in an action fight only: the attacks it chains, its dodges, its guard and its parry.
         private void PrepareActionClips()
         {
-            foreach (ActionAttack ChainedAttack in ActionMoveset.GetChain(ActionMoveset.GetWeapon(Character), Character.Combat.HasShield))
+            Weapon AttackWeapon = ActionMoveset.GetWeapon(Character);
+            if (AttackWeapon != null)
             {
-                BodyModel.PrepareAnimation(FindClip(BodyModel, ChainedAttack.ClipName));
+                foreach (ChainedBlow PreparedBlow in ActionMoveset.GetChain(AttackWeapon, Character.Combat.HasShield))
+                {
+                    BodyModel.PrepareAnimation(FindClip(BodyModel, GetKnownMotion(AttackWeapon, PreparedBlow.GetMotion(AttackWeapon)).ClipName));
+                }
             }
 
             foreach (string DodgeClipName in ActionDodge.GetClipNames(GetHandsName()))
@@ -1167,9 +1306,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void PrepareStrikeClips(Weapon StrikeWeapon)
         {
             BodyModel.PrepareAnimation(GetWeaponStrikeClip(StrikeWeapon, null));
+            if (StrikeWeapon != null && StrikeWeapon.WeaponType == Weapon.WeaponTypes.Melee)
+            {
+                PrepareBlow(StrikeWeapon, StrikeWeapon.GetTechnique().Blow.GetOnTargetOnGround(StrikeWeapon.DamageType));
+            }
+
             if (StrikeWeapon != null && StrikeWeapon.WeaponType == Weapon.WeaponTypes.Range)
             {
-                BodyModel.PrepareAnimation(RangedStrikeMotion.GetMotion(StrikeWeapon).ReloadClipName);
+                if (StrikeWeapon.GetShotTechnique().Shot.NeedsReload())
+                {
+                    BodyModel.PrepareAnimation(FindClip(BodyModel, GetReloadMotion(StrikeWeapon).ClipName));
+                }
             }
         }
 
@@ -1177,18 +1324,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // starts.
         internal void PrepareWeaponClips()
         {
-            if (BodyModel == null)
+            if (BodyModel != null)
             {
-                return;
+                PrepareWeaponClips(BodyModel);
             }
+        }
 
-            Character.Movement.OneHandedMovement.PrepareClips(Character);
-            Character.Movement.ShieldMovement.PrepareClips(Character);
-            Character.Movement.TwoHandedMovement.PrepareClips(Character);
-            Character.Movement.TraversalEquipment.PrepareClips(Character);
+        private void PrepareWeaponClips(GltfModel Body)
+        {
+            Character.Movement.OneHandedMovement.PrepareClips(Character, Body);
+            Character.Movement.ShieldMovement.PrepareClips(Character, Body);
+            Character.Movement.TwoHandedMovement.PrepareClips(Character, Body);
+            Character.Movement.TraversalEquipment.PrepareClips(Character, Body);
+            Character.RealTimeAction.PrepareClips(Body);
             if (Character.Combat.HasClassActions)
             {
-                BodyModel.PrepareAnimation(FindClip(BodyModel, SpellCastMotion.GetBattleCry(GetHandsName()).ClipName));
+                Body.PrepareAnimation(FindClip(Body, Gesture.Get(GestureNames.BattleCry).GetMotion(GetHandsName()).ClipName));
             }
         }
 
@@ -1200,12 +1351,109 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             HitSparksPending = false;
         }
 
-        // Makes the motion of a spell and returns the seconds until the spell leaves the hands. A body without the clip does not move and returns 0.
-        public float PlaySpellCast(SpellCastMotion Motion)
+        // Plays a gesture from where it starts to where it gives the body back.
+        private void PlayGestureMotion(GestureMotion Motion, string Clip)
+        {
+            double EndSeconds = Motion.EndSeconds;
+            if (EndSeconds <= 0d)
+            {
+                EndSeconds = BodyModel.AnimationDuration(Clip);
+            }
+
+            PlayCombatMotion(Clip, EndSeconds);
+            if (Motion.StartSeconds > 0f)
+            {
+                BodyModel.SetAnimationSeconds(Motion.StartSeconds);
+            }
+        }
+
+        // Makes the gesture of a spell and returns the seconds until the spell leaves the hands. A creature on the ground casts from there. A body without the clip does not
+        // move and returns 0.
+        public float PlaySpellCast(Gesture CastGesture)
         {
             if (ProneBody.IsOnGround())
             {
-                Motion = SpellCastMotion.GetProneMotion(GetHandsName());
+                CastGesture = Gesture.Get(GestureNames.ProneCast);
+            }
+
+            GestureMotion Motion = CastGesture.GetMotion(GetHandsName());
+            string Clip = FindClip(BodyModel, Motion.ClipName);
+            if (Clip == null && CastGesture.UsualGestureName.Length > 0)
+            {
+                Motion = Gesture.Get(CastGesture.UsualGestureName).GetMotion(GetHandsName());
+                Clip = FindClip(BodyModel, Motion.ClipName);
+            }
+
+            if (Clip == null)
+            {
+                return 0f;
+            }
+
+            PlayGestureMotion(Motion, Clip);
+            return Motion.GetSecondsToContact();
+        }
+
+        // Makes a gesture over a spell that already acts, its own or that of a foe, whose magic shows in the hands. Look: null for a spell that isn't seen.
+        public void PlaySpellGesture(string GestureName, Spell ShownSpell, SpellLook Look)
+        {
+            if (StandsForSpell())
+            {
+                Gesture SpellGesture = Gesture.Get(GestureName);
+                float ReleaseSeconds = PlaySpellCast(SpellGesture);
+                SpellGlow.Start(SpellGesture.GetMotion(GetHandsName()).GetOriginBoneNames(), ShownSpell, Look);
+                SpellGlow.FlashIn(ReleaseSeconds);
+            }
+        }
+
+        // The body gathers a spell and holds it until the spell is let go (HeldSpell.End) or lost.
+        public void HoldSpell(Spell GatheredSpell, SpellLook Look)
+        {
+            if (StandsForSpell())
+            {
+                HeldSpell.Begin(GetHandsName(), GatheredSpell, Look);
+            }
+        }
+
+        // The spell bursts between the hands that were about to cast it.
+        public void LoseHeldSpell()
+        {
+            if (StandsForSpell() && Character.CurrentHP > 0)
+            {
+                HeldSpell.Burst(GetHandsName());
+            }
+            else
+            {
+                HeldSpell.End();
+            }
+        }
+
+        // False for a body that walks, falls, swims, sits or lies down: it keeps its motion.
+        private bool StandsForSpell()
+        {
+            return BodyModel != null && JumpMotion.UsesGroundBody(Character) && Character.Movement.CurrentPose != Pose.MidAir && !ProneBody.IsOnGround() && !MovingOnGround;
+        }
+
+        // Makes the motion of a maneuver and returns the seconds until it reaches its target. A body without the clip does not move and returns 0.
+        // Target: the creature it is made on, null for none.
+        public float PlayManeuver(string ManeuverName, PlayerCharacter Target)
+        {
+            if (ManeuverName == ManeuverNames.StandUp)
+            {
+                return StandUp();
+            }
+
+            Gesture ManeuverGesture = GestureChoice.GetManeuverGesture(Character, ManeuverName, Target);
+            if (ManeuverGesture == null)
+            {
+                return 0f;
+            }
+
+            HeldGesture = ManeuverGesture;
+            GestureMotion Motion = ManeuverGesture.GetMotion(GetHandsName());
+            // What a prone creature does with its hands to reach someone, whatever it does there.
+            if (ProneBody.IsOnGround())
+            {
+                Motion = Gesture.Get(GestureNames.ProneStrike).GetMotion(GetHandsName());
             }
 
             string Clip = FindClip(BodyModel, Motion.ClipName);
@@ -1214,61 +1462,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0f;
             }
 
-            PlayCombatMotion(Clip, Motion.EndSeconds);
-            return Motion.ReleaseSeconds;
+            PlayGestureMotion(Motion, Clip);
+            return Motion.GetSecondsToContact();
         }
 
-        // Makes the motion of a maneuver and returns the seconds until it reaches its target. A body without the clip does not move and returns 0.
-        public float PlayManeuver(ManeuverMotion Motion)
+        // The body gets back on its feet, and returns the seconds until it stands on them. 0 for one without the clip.
+        public float StandUp()
         {
-            string HandsName = GetHandsName();
-            if (Motion == ManeuverMotion.StandUp)
-            {
-                if (!ProneBody.Rise(HandsName))
-                {
-                    return 0f;
-                }
-
-                return Motion.GetContactSeconds(HandsName);
-            }
-
-            if (ProneBody.IsOnGround())
-            {
-                MeleeStrikeMotion ProneReach = MeleeStrikeMotion.GetProneReach(HandsName);
-                PlayCombatMotion(FindClip(BodyModel, ProneReach.ClipName));
-                return ProneReach.ContactSeconds;
-            }
-
-            string Clip = FindClip(BodyModel, Motion.GetClipName(HandsName));
-            if (Clip == null)
+            if (!ProneBody.Rise(GetHandsName()))
             {
                 return 0f;
             }
 
-            PlayCombatMotion(Clip);
-            return Motion.GetContactSeconds(HandsName);
+            return Gesture.Get(GestureNames.StandUp).GetMotion(GetHandsName()).GetSecondsToContact();
         }
 
         // The hand took hold of its target: the maneuver ends there, and the hold goes on.
-        public void KeepManeuverGrip(ManeuverMotion Motion)
+        public void KeepManeuverGrip()
         {
-            if (Motion.GripSeconds > 0f && CombatMotionPlaying && CombatMotionClip == Motion.GetClipName(GetHandsName()))
+            if (HeldGesture != null && HeldGesture.HoldSeconds > 0f && CombatMotionPlaying && CombatMotionClip == HeldGesture.GetMotion(GetHandsName()).ClipName)
             {
-                CombatMotionEndSeconds = Motion.GripSeconds;
+                CombatMotionEndSeconds = HeldGesture.HoldSeconds;
             }
         }
 
         // The hand lets go: the body steps back as at the end of the maneuver that took hold. False when it walks away instead.
         private bool ReleaseGrip()
         {
-            string Clip = FindClip(BodyModel, ManeuverMotion.Grapple.GetClipName(GetHandsName()));
+            if (HeldGesture == null || HeldGesture.HoldSeconds <= 0f)
+            {
+                return false;
+            }
+
+            string Clip = FindClip(BodyModel, HeldGesture.GetMotion(GetHandsName()).ClipName);
             if (Clip == null || Character.Movement.Locomotion.Speed > 0f)
             {
                 return false;
             }
 
             PlayCombatMotion(Clip);
-            BodyModel.SetAnimationSeconds(ManeuverMotion.Grapple.GripSeconds);
+            BodyModel.SetAnimationSeconds(HeldGesture.HoldSeconds);
             return true;
         }
 
@@ -1298,16 +1531,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (StrikeWeapon.WeaponType == Weapon.WeaponTypes.Range)
             {
-                RangedStrikeMotion Motion = RangedStrikeMotion.GetMotion(StrikeWeapon);
-                StrikeProjectile Projectile = Motion.GetProjectile(StrikeWeapon);
+                StrikeProjectile Projectile = StrikeProjectile.GetSent(StrikeWeapon);
                 if (Projectile != null)
                 {
-                    Projectiles.Launch(StrikeWeapon, Projectile, Target, HitsTarget, GetReleaseSeconds(Motion));
+                    Projectiles.Launch(StrikeWeapon, Projectile, Target, HitsTarget, GetShotMotion(StrikeWeapon).GetSecondsToContact());
                 }
             }
             else if (Target != null)
             {
-                Target.Animation.IsCaughtFromBehind = HitsTarget && GetMeleeMotion(StrikeWeapon, Target).CatchesFromBehind();
+                Target.Animation.IsCaughtFromBehind = HitsTarget && GetBlowGesture(StrikeWeapon, Target).CatchesFromBehind;
             }
 
             return ContactSeconds;
@@ -1330,42 +1562,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (StrikeWeapon.WeaponType == Weapon.WeaponTypes.Range)
             {
-                RangedStrikeMotion Motion = RangedStrikeMotion.GetMotion(StrikeWeapon);
-                PlayRangedClip(Motion, Clip);
-                BlowEffects.ShowSwing(Character, StrikeWeapon, GetReleaseSeconds(Motion));
-                Projectiles.Fire(StrikeWeapon, GetReleaseSeconds(Motion));
+                GestureMotion Motion = GetShotMotion(StrikeWeapon);
+                PlayGestureMotion(Motion, Clip);
+                BlowEffects.ShowSwing(Character, StrikeWeapon, Motion.GetSecondsToContact());
+                Projectiles.Fire(StrikeWeapon, Motion.GetSecondsToContact());
             }
             else
             {
-                PlayMeleeClip(GetMeleeMotion(StrikeWeapon, Target), Clip);
+                bool BringsDownWeapon = Leap.IsLeaping() && Leap.RaisesWeapon && StrikeWeapon.GetTechnique().Blow.RaisesWeaponInLeap;
+                PlayGestureMotion(GetBlowMotion(StrikeWeapon, Target), Clip);
+                if (BringsDownWeapon)
+                {
+                    Leap.BringDownWeapon();
+                }
+
                 BlowEffects.ShowSwing(Character, StrikeWeapon, GetWeaponStrikeContactSeconds(StrikeWeapon, Target));
             }
 
             StrikeClipWeapon = StrikeWeapon;
             StrikeClip = Clip;
+            StrikeClipBlowSeconds = GetBlowSeconds(StrikeWeapon, Target);
             SecondWeapon.BeginMotion(StrikeWeapon);
             return true;
-        }
-
-        private void PlayMeleeClip(MeleeStrikeMotion Motion, string Clip)
-        {
-            PlayCombatMotion(Clip);
-            if (Motion.StartSeconds > 0f)
-            {
-                Leap.BringDownWeapon();
-                BodyModel.SetAnimationSeconds(Motion.StartSeconds);
-            }
-        }
-
-        private void PlayRangedClip(RangedStrikeMotion Motion, string Clip)
-        {
-            if (ProneBody.IsOnGround())
-            {
-                PlayCombatMotion(Clip);
-                return;
-            }
-
-            PlayCombatMotion(Clip, Motion.EndSeconds);
         }
 
         // Throws a weapon that comes back later, or sends it on from where its last Strike left it, and returns the seconds until it reaches the target.
@@ -1400,18 +1618,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0f;
             }
 
-            RangedStrikeMotion Motion = RangedStrikeMotion.GetThrow(ThrownWeapon);
-            string Clip = GetRangedClip(Motion);
+            GestureMotion Motion = GetShotMotion(ThrownWeapon.GetThrowTechnique(), ThrownWeapon);
+            string Clip = FindClip(BodyModel, Motion.ClipName);
             if (Clip == null)
             {
                 return 0f;
             }
 
-            PlayRangedClip(Motion, Clip);
+            PlayGestureMotion(Motion, Clip);
             StrikeClipWeapon = ThrownWeapon;
             StrikeClip = Clip;
             SecondWeapon.BeginMotion(ThrownWeapon);
-            return GetReleaseSeconds(Motion);
+            return Motion.GetSecondsToContact();
         }
 
         // The hand reaches out for a thrown weapon that comes back. A body that is busy catches it as it is.
@@ -1431,21 +1649,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Loads a crossbow, a gun or a sling again.
         public void PlayReload(Weapon ReloadedWeapon)
         {
-            string ClipName = RangedStrikeMotion.GetMotion(ReloadedWeapon).ReloadClipName;
-            if (ClipName.Length == 0)
+            if (!ReloadedWeapon.GetShotTechnique().Shot.NeedsReload())
             {
                 return;
             }
 
-            if (ProneBody.IsOnGround())
-            {
-                ClipName = RangedStrikeMotion.GetMotion(ReloadedWeapon).ProneReloadClipName;
-            }
-
-            string Clip = FindClip(BodyModel, ClipName);
+            GestureMotion Motion = GetReloadMotion(ReloadedWeapon);
+            string Clip = FindClip(BodyModel, Motion.ClipName);
             if (Clip != null)
             {
-                PlayCombatMotion(Clip);
+                PlayGestureMotion(Motion, Clip);
                 SecondWeapon.BeginMotion(ReloadedWeapon);
             }
         }
@@ -1491,11 +1704,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return HangingWeapon;
         }
 
+        // What swings the chain of a weapon after the hand that holds it.
+        public WeaponChainMotion GetWeaponChain(Weapon ShownWeapon)
+        {
+            if (SecondWeapon.IsHolding(ShownWeapon))
+            {
+                return SecondWeapon.WeaponChain;
+            }
+
+            return WeaponChain;
+        }
+
         // Where a shown weapon is drawn: in the hand or on the back, and a sling or a bola where it hangs from the hand.
         public Matrix GetWeaponWorld(Weapon ShownWeapon)
         {
             Matrix Held = Character.Movement.TraversalEquipment.AttachmentWorld(Character, GetHeldVisual(ShownWeapon), Character.WorldMatrix);
-            if (Character.Movement.TraversalEquipment.Phase != TraversalEquipmentPhases.Idle || !RangedStrikeMotion.IsHanging(ShownWeapon))
+            if (Character.Movement.TraversalEquipment.Phase != TraversalEquipmentPhases.Idle || !ShownWeapon.HangsFromHand())
             {
                 return Held;
             }
@@ -1506,7 +1730,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The seconds in the clip that whirls a sling with that hand, 0 when the body does something else.
         public float GetWhirlSeconds(bool WithLeftHand)
         {
-            if (!IsPlayingCombatClip(WhirlClipName) || SecondWeapon.PosesMirroredClip() != WithLeftHand)
+            bool Whirls = StrikeClipWeapon != null && StrikeClipWeapon.HangsFromHand() && IsPlayingCombatClip(StrikeClip) && !ProneBody.IsOnGround();
+            if (!Whirls || SecondWeapon.PosesMirroredClip() != WithLeftHand)
             {
                 return 0f;
             }
@@ -1514,10 +1739,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Convert.ToSingle(BodyModel.AnimationSeconds);
         }
 
+        // The seconds until the blow of the Strike this weapon is making, less than 0 after it. A Strike that isn't made is always far ahead.
+        public float GetSecondsToBlow(Weapon StrikeWeapon)
+        {
+            if (!IsStrikingWith(StrikeWeapon))
+            {
+                return float.MaxValue;
+            }
+
+            if (StepBlow.IsPlaying())
+            {
+                return StrikeClipBlowSeconds - Convert.ToSingle(StepBlow.GetSeconds());
+            }
+
+            return StrikeClipBlowSeconds - Convert.ToSingle(BodyModel.AnimationSeconds);
+        }
+
+        private float GetBlowSeconds(Weapon StrikeWeapon, PlayerCharacter Target)
+        {
+            return GetStrikeMotion(StrikeWeapon, Target).ContactSeconds;
+        }
+
         // True while the clip of a Strike with this weapon plays.
         public bool IsStrikingWith(Weapon StrikeWeapon)
         {
-            return StrikeClipWeapon == StrikeWeapon && IsPlayingCombatClip(StrikeClip);
+            return StrikeClipWeapon == StrikeWeapon && (IsPlayingCombatClip(StrikeClip) || StepBlow.IsPlaying());
         }
 
         public bool HasBone(string BoneName)
@@ -1543,6 +1789,51 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Vector3 GetAbsoluteBonePosition(string BoneName)
         {
             return WorldAnchor.Absolute(GetBonePosition(BoneName, GetCurrentBodyWorld()));
+        }
+
+        // Where the magic of a gesture of those hands shows, and what they throw leaves from. A creature has palms, a single one, or none: its mouth then does everything.
+        public List<string> GetHandNames(List<string> ListHandBoneName)
+        {
+            if (BodyModel == null || HasHumanSkeleton() || ListHandBoneName.Contains("Head"))
+            {
+                return ListHandBoneName;
+            }
+
+            List<string> ListPalmName = new List<string>();
+            foreach (string HandBoneName in ListHandBoneName)
+            {
+                AddPlace(HandBoneName + " Palm", ListPalmName);
+            }
+
+            if (ListPalmName.Count == 0)
+            {
+                AddPlace("RightHand Palm", ListPalmName);
+                AddPlace("LeftHand Palm", ListPalmName);
+            }
+
+            if (ListPalmName.Count == 0)
+            {
+                AddPlace("Mouth", ListPalmName);
+            }
+
+            if (ListPalmName.Count == 0)
+            {
+                ListPalmName.Add("Head");
+            }
+
+            return ListPalmName;
+        }
+
+        // The bodies of the creatures say where these places are, when they have them.
+        private void AddPlace(string PlaceName, List<string> ListPlaceName)
+        {
+            foreach (NodeInstance ActiveNode in BodyModel.Armature.LogicalNodes)
+            {
+                if (ActiveNode.Name == PlaceName)
+                {
+                    ListPlaceName.Add(PlaceName);
+                }
+            }
         }
 
         // Where its feet are now, in absolute space.
@@ -1589,7 +1880,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             foreach (Weapon ShownWeapon in ListShownWeapon)
             {
-                if (GetHeldVisual(ShownWeapon).BoneName == GetHeldVisual(HeldWeapon).BoneName || RangedStrikeMotion.IsBow(ShownWeapon) || RangedStrikeMotion.IsBow(HeldWeapon))
+                if (GetHeldVisual(ShownWeapon).BoneName == GetHeldVisual(HeldWeapon).BoneName || ShownWeapon.IsBow() || HeldWeapon.IsBow())
                 {
                     return;
                 }
@@ -1608,77 +1899,91 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (StrikeWeapon.WeaponType == Weapon.WeaponTypes.Range)
             {
-                RangedStrikeMotion Motion = RangedStrikeMotion.GetMotion(StrikeWeapon);
-                StrikeProjectile Projectile = Motion.GetProjectile(StrikeWeapon);
+                float ReleaseSeconds = GetShotMotion(StrikeWeapon).GetSecondsToContact();
+                StrikeProjectile Projectile = StrikeProjectile.GetSent(StrikeWeapon);
                 if (Projectile == null)
                 {
-                    return GetReleaseSeconds(Motion);
+                    return ReleaseSeconds;
                 }
 
-                return GetReleaseSeconds(Motion) + Projectile.GetFlightSeconds(CombatFrame.Distance(Character, Target));
+                return ReleaseSeconds + Projectile.GetFlightSeconds(CombatFrame.Distance(Character, Target));
             }
 
-            return GetMeleeMotion(StrikeWeapon, Target).ContactSeconds;
+            return GetBlowMotion(StrikeWeapon, Target).GetSecondsToContact();
         }
 
-        // When the shot or the thrown weapon leaves the hand, standing or on the ground.
-        private float GetReleaseSeconds(RangedStrikeMotion Motion)
+        // What the body does to shoot or to throw the weapon, standing or on the ground.
+        private GestureMotion GetShotMotion(Weapon ShotWeapon)
         {
-            if (ProneBody.IsOnGround())
-            {
-                return Motion.ProneReleaseSeconds;
-            }
-
-            return Motion.ReleaseSeconds;
+            return GetShotMotion(ShotWeapon.GetShotTechnique(), ShotWeapon);
         }
 
-        private string GetRangedClip(RangedStrikeMotion Motion)
+        private GestureMotion GetShotMotion(WeaponTechnique Technique, Weapon ShotWeapon)
         {
-            if (ProneBody.IsOnGround())
+            return Gesture.Get(Technique.Shot.GetGestureName(ProneBody.IsOnGround())).GetMotion(Technique.GetShotHandsName(ShotWeapon));
+        }
+
+        private GestureMotion GetReloadMotion(Weapon ShotWeapon)
+        {
+            WeaponTechnique Technique = ShotWeapon.GetShotTechnique();
+            return Gesture.Get(Technique.Shot.GetReloadGestureName(ProneBody.IsOnGround())).GetMotion(Technique.GetShotHandsName(ShotWeapon));
+        }
+
+        private GestureMotion GetBlowMotion(Weapon StrikeWeapon, PlayerCharacter Target)
+        {
+            return GetBlowGesture(StrikeWeapon, Target).GetMotion(StrikeWeapon.GetTechnique().GetHandsName(StrikeWeapon.HandType));
+        }
+
+        private GestureMotion GetStrikeMotion(Weapon StrikeWeapon, PlayerCharacter Target)
+        {
+            if (StrikeWeapon.WeaponType == Weapon.WeaponTypes.Range)
             {
-                return FindClip(BodyModel, Motion.ProneClipName);
+                return GetShotMotion(StrikeWeapon);
             }
 
-            return FindClip(BodyModel, Motion.ClipName);
+            return GetBlowMotion(StrikeWeapon, Target);
         }
 
         // Target: the creature struck, null when there is none in the space struck.
-        private MeleeStrikeMotion GetMeleeMotion(Weapon StrikeWeapon, PlayerCharacter Target)
+        private Gesture GetBlowGesture(Weapon StrikeWeapon, PlayerCharacter Target)
         {
+            return Gesture.Get(GetBlowGestureName(StrikeWeapon, Target));
+        }
+
+        private string GetBlowGestureName(Weapon StrikeWeapon, PlayerCharacter Target)
+        {
+            // The traits give the weapon its damage type.
+            StrikeWeapon.EnsureTraits();
+            TechniqueBlow Blow = StrikeWeapon.GetTechnique().Blow;
             if (ProneBody.IsOnGround())
             {
-                return MeleeStrikeMotion.GetProneMotion(StrikeWeapon);
-            }
-
-            if (Leap.IsLeaping() && Leap.RaisesWeapon)
-            {
-                return MeleeStrikeMotion.GetRaisedMotion(StrikeWeapon);
+                return Blow.GetFromGround(StrikeWeapon.DamageType);
             }
 
             if (Leap.IsLeaping())
             {
-                return MeleeStrikeMotion.GetLeapingMotion(StrikeWeapon);
+                return Blow.GetAtEndOfLeap(StrikeWeapon.DamageType, Leap.RaisesWeapon);
             }
 
             if (Target != null && Target.Animation.LiesOnGround())
             {
-                return MeleeStrikeMotion.GetDownwardMotion(StrikeWeapon);
+                return Blow.GetOnTargetOnGround(StrikeWeapon.DamageType);
             }
 
             if (Target != null && HasHumanSkeleton() && Character.Combat.CombatEncounter != null && !IsInRealTimeFight())
             {
                 if (IsPastArm(StrikeWeapon, Target))
                 {
-                    return MeleeStrikeMotion.GetLungingMotion(StrikeWeapon);
+                    return Blow.GetOutOfReach(StrikeWeapon.DamageType);
                 }
 
                 if (CatchesUnaware(Target))
                 {
-                    return MeleeStrikeMotion.GetAmbushMotion(StrikeWeapon);
+                    return Blow.GetOnUnawareTarget(StrikeWeapon.DamageType);
                 }
             }
 
-            return MeleeStrikeMotion.GetMotion(StrikeWeapon);
+            return Blow.GetUsual(StrikeWeapon.DamageType);
         }
 
         // The foe is farther than the length of the weapon reaches: something else, as a feat, lets the attacker Strike it from here.
@@ -1707,6 +2012,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return EncounterAwareness.GetDetectionState(Character.Combat.CombatEncounter.Fight, Target, Character) != EncounterAwareness.DetectionStates.Observed;
         }
 
+        public bool IsMovingOnGround()
+        {
+            return MovingOnGround;
+        }
+
         // True for a body knocked prone or fallen in combat.
         public bool LiesOnGround()
         {
@@ -1720,12 +2030,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            if (StrikeWeapon.WeaponType == Weapon.WeaponTypes.Melee)
-            {
-                return FindClip(BodyModel, GetMeleeMotion(StrikeWeapon, Target).ClipName);
-            }
-
-            return GetRangedClip(RangedStrikeMotion.GetMotion(StrikeWeapon));
+            return FindClip(BodyModel, GetStrikeMotion(StrikeWeapon, Target).ClipName);
         }
 
         // One Handed, Two Handed or Unarmed, after the weapon the body holds, to pick the clip variant that matches its hands.
@@ -1744,45 +2049,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return "One Handed";
-        }
-
-        internal double BeginRealTimeStrikeAnimation()
-        {
-            string Clip;
-
-            string SelectedString = FindClip(BodyModel, "Standing Melee Attack Horizontal");
-
-            if (SelectedString != null)
-            {
-                Clip = SelectedString;
-            }
-            else
-            {
-                Clip = FindClip(BodyModel, "Strike");
-            }
-            if (Clip == null)
-            {
-                PlayClip("Strike");
-                return 0d;
-            }
-
-            double Duration = BodyModel.AnimationDuration(Clip);
-            if (!double.IsFinite(Duration) || Duration <= 0d)
-            {
-                throw new InvalidDataException("The melee animation must have a positive duration: " + Clip);
-            }
-
-            BodyModel.IsLooping = false;
-            BodyModel.PlayAnimation(Clip);
-            return Duration;
-        }
-
-        internal void EndRealTimeActionAnimation()
-        {
-            if (BodyModel != null)
-            {
-                BodyModel.IsLooping = true;
-            }
         }
 
         internal void BeginParkourAnimation(ParkourMotion Motion)
@@ -1876,12 +2142,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PrepareStepClips();
             Projectiles.Advance(Seconds);
             SpellEffects.Advance(Seconds);
+            SpellGlow.Advance(Seconds);
             LastingEffects.Advance(Seconds);
             HangingWeapon.Advance(Seconds);
             BowDraw.Advance(Seconds);
             SecondWeapon.HangingWeapon.Advance(Seconds);
+            WeaponChain.Advance(Seconds);
+            SecondWeapon.WeaponChain.Advance(Seconds);
             AdvancePushedSlide(Seconds);
             Cover.Advance(Seconds);
+            Rest.Advance(Seconds);
             if (BodyModel != null)
             {
                 Slide.PlayClip(GetHandsName());
@@ -1921,7 +2191,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (CombatMotionPlaying || Character.RealTimeAction.StrikeAnimationPlaying)
+            if (CombatMotionPlaying)
             {
                 return;
             }
@@ -1993,7 +2263,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            if (BodyModel != null && (Crawl.PlayClip(GetHandsName(), MovingOnGround) || Cover.PlayClip(GetHandsName(), MovingOnGround)))
+            if (BodyModel != null && (Rest.PlayClip(GetHandsName()) || Crawl.PlayClip(GetHandsName(), MovingOnGround) || Cover.PlayClip(GetHandsName(), MovingOnGround)))
+            {
+                return;
+            }
+
+            if (BodyModel != null && HeldSpell.PlayClip())
             {
                 return;
             }
@@ -2090,7 +2365,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True while the body falls, lies prone or stands up again. One that swims, sits or climbs keeps its motion, and a hit it still waits for comes first.
         private bool PlayProneClip()
         {
-            if (BodyModel == null || Character.RealTimeAction.StrikeAnimationPlaying)
+            if (BodyModel == null || Character.RealTimeAction.IsMakingBlow())
             {
                 return false;
             }
@@ -2135,6 +2410,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            if (HasPreparedSteps(TopObjective.ListRemainingStep))
+            {
+                return;
+            }
+
             foreach (AutomatedAction PlannedStep in TopObjective.ListRemainingStep)
             {
                 if (ListPreparedStep.Contains(PlannedStep))
@@ -2152,6 +2432,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ListPreparedStep.Clear();
             ListPreparedStep.AddRange(TopObjective.ListRemainingStep);
+        }
+
+        // The plan is the one whose clips were asked for last.
+        bool HasPreparedSteps(List<AutomatedAction> ListPlannedStep)
+        {
+            if (ListPlannedStep.Count != ListPreparedStep.Count)
+            {
+                return false;
+            }
+
+            for (int S = 0; S < ListPlannedStep.Count; S++)
+            {
+                if (ListPlannedStep[S] != ListPreparedStep[S])
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         // GroundSpeed is what two frames in a row have in common.
@@ -2343,7 +2642,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // In the game only PlayClipForBodyState, loading and the melee fallback call it; everything else sets state. Tests pose a clip with it.
         internal void PlayClip(string ClipName)
         {
-            if (CombatMotionPlaying || Character.RealTimeAction.StrikeAnimationPlaying)
+            if (CombatMotionPlaying)
             {
                 return;
             }

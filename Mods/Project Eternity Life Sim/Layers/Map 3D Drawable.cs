@@ -428,18 +428,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            ModelLight ShownLight = LifeSimModelLighting.ShownWorld;
             Effect.Parameters["DirLight0Direction"].SetValue(-SkyDraw.KeyDirection);
-            Effect.Parameters["DirLight0DiffuseColor"].SetValue(SkyDraw.KeyColor);
-            Effect.Parameters["DirLight0SpecularColor"].SetValue(SkyDraw.KeyColor);
+            Effect.Parameters["DirLight0DiffuseColor"].SetValue(ShownLight.Color);
+            Effect.Parameters["DirLight0SpecularColor"].SetValue(ShownLight.Color);
             Effect.Parameters["DirLight1Direction"].SetValue(-SkyDraw.FillDirection);
-            Effect.Parameters["DirLight1DiffuseColor"].SetValue(SkyDraw.FillColor);
+            Effect.Parameters["DirLight1DiffuseColor"].SetValue(ShownLight.FillColor);
             Effect.Parameters["DirLight2Direction"].SetValue(SkyDraw.FillDirection);
-            Effect.Parameters["DirLight2DiffuseColor"].SetValue(SkyDraw.FillColor * 0.35f);
-            Effect.Parameters["DirLight2SpecularColor"].SetValue(SkyDraw.FillColor * 0.2f);
+            Effect.Parameters["DirLight2DiffuseColor"].SetValue(ShownLight.FillColor * 0.35f);
+            Effect.Parameters["DirLight2SpecularColor"].SetValue(ShownLight.FillColor * 0.2f);
             EffectParameter Emissive = Effect.Parameters["EmissiveColor"];
             if (Emissive != null)
             {
-                Emissive.SetValue(SkyDraw.SkyAmbient);
+                Emissive.SetValue(ShownLight.Ambient);
             }
         }
 

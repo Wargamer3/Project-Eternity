@@ -23,6 +23,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<BuildingItem> Buildings;
         // What its rooms are for, set in the editor's interior check. Saved with lot buildings only.
         public readonly List<RoomRoleMark> ListRoomRoles;
+        // The ground it covers, and the revision this was found at. The index of the structures keeps it, so it is known before the pieces are read.
+        private List<CoveredGround> ListCoveredGround;
+        private int CoveredGroundRevision;
 
         internal System.Threading.Tasks.Task<byte[]> PieceRead;
         internal BoundingBox Box;
@@ -38,6 +41,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal int EditorViewCount;
         internal int SavedRevision = -1;
         public bool PiecesLoaded { get; internal set; } = true;
+        // Set for a building on a lot: past the distance where its pieces are drawn. They can be loaded all the same, for the residents around it.
+        internal bool IsFarFromPlayers;
 
         public int Revision { get; internal set; }
         public string Name { get; internal set; } = string.Empty;
@@ -100,6 +105,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PrivateFurnitureUsers = new List<LifeSimStep>();
             Buildings = new List<BuildingItem>();
             ListRoomRoles = new List<RoomRoleMark>();
+            ListCoveredGround = new List<CoveredGround>();
+            CoveredGroundRevision = -1;
             this.World = World;
             this.Id = Id;
             this.Lot = Lot;
@@ -113,6 +120,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsSaved()
         {
             return Lot != null || StorageChunkX.HasValue;
+        }
+
+        public List<CoveredGround> GetCoveredGround()
+        {
+            if (PiecesLoaded && CoveredGroundRevision != Revision)
+            {
+                ListCoveredGround = CoveredGround.GetCoveredBy(Buildings, Furniture);
+                CoveredGroundRevision = Revision;
+            }
+
+            return ListCoveredGround;
+        }
+
+        internal void RestoreCoveredGround(List<CoveredGround> ListSavedGround)
+        {
+            ListCoveredGround = ListSavedGround;
+            CoveredGroundRevision = Revision;
+        }
+
+        // Whether the building is drawn piece by piece. Otherwise its simpler model stands in for it.
+        public bool ShowsPieces()
+        {
+            return PiecesLoaded && !IsFarFromPlayers;
+        }
+
+        // Whether a plant at this place of the world, that spreads this far from its foot, would grow into it.
+        public bool CoversGround(float WorldX, float WorldY, float PlantReach)
+        {
+            if (WorldX < Box.Min.X - PlantReach || WorldX > Box.Max.X + PlantReach || WorldY < Box.Min.Y - PlantReach || WorldY > Box.Max.Y + PlantReach)
+            {
+                return false;
+            }
+
+            float LocalX = Convert.ToSingle(WorldX - OriginX);
+            float LocalY = Convert.ToSingle(WorldY - OriginY);
+            foreach (CoveredGround PieceGround in GetCoveredGround())
+            {
+                if (PieceGround.IsReached(LocalX, LocalY, PlantReach))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         internal void Stale()

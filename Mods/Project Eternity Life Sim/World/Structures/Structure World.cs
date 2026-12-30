@@ -205,6 +205,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            // Still known once the pieces are gone.
+            Target.GetCoveredGround();
             foreach (FurnitureItem ActiveFurniture in Target.Furniture)
             {
                 FurnitureUse.ReleaseAll(ActiveFurniture);
@@ -432,7 +434,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int S = FirstLot; S < ListVisible.Count; S++)
             {
                 Structure NearbyLot = ListVisible[S];
-                if (NearbyLot.Lot != null && NearbyLot.PiecesLoaded)
+                if (NearbyLot.Lot != null && NearbyLot.ShowsPieces())
                 {
                     ListVisible[Kept++] = NearbyLot;
                 }
@@ -754,6 +756,53 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Vector2 Shift = Between(Chunk, ActiveStructure);
                 Into.Add(new PieceGroup(ActiveStructure.Furniture, ActiveStructure.Buildings, new Vector3(Shift, 0f)));
             }
+        }
+
+        // Whether a plant at this place of the chunk, that spreads this far from its foot, would grow into something built. The pieces of the buildings don't need to be read.
+        public static bool CoversGround(MapInfo Chunk, float LocalX, float LocalY, float PlantReach)
+        {
+            foreach (BuildingItem LoosePiece in Chunk.LooseBuildings)
+            {
+                if (new CoveredGround(LoosePiece).IsReached(LocalX, LocalY, PlantReach))
+                {
+                    return true;
+                }
+            }
+
+            if (Chunk.Structures == null)
+            {
+                return false;
+            }
+
+            Vector2 Origin = OriginOf(Chunk);
+            return Chunk.Structures.CoversGround(Origin.X + LocalX, Origin.Y + LocalY, PlantReach);
+        }
+
+        public bool CoversGround(float WorldX, float WorldY, float PlantReach)
+        {
+            Settle();
+            int LastX = Cell(WorldX + PlantReach);
+            int LastY = Cell(WorldY + PlantReach);
+            for (int Y = Cell(WorldY - PlantReach); Y <= LastY; Y++)
+            {
+                for (int X = Cell(WorldX - PlantReach); X <= LastX; X++)
+                {
+                    if (!DicCell.TryGetValue(Key(X, Y), out List<Structure> ListBucket))
+                    {
+                        continue;
+                    }
+
+                    foreach (Structure NearbyStructure in ListBucket)
+                    {
+                        if (NearbyStructure.CoversGround(WorldX, WorldY, PlantReach))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
         }
 
         void Gather(float MinX, float MinY, float MaxX, float MaxY, List<Structure> Found)

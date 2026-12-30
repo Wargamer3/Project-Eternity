@@ -30,6 +30,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter Body = Encounter.BringIncarnate(CallingSpell, Rules.CreateEntry(CallingSpell.SpellUser.Level), Point);
             Vector3 FreeSpace;
             // Past a border, it stands in the next chunk already: its own position is in the frame of that one.
+            Body.Combat.SpaceSharing.SharesAnySpaceByNature = Rules.SharesSpaces;
             if (LandingSpace.GetNearestArrival(Encounter.Fight, Body, Body.Position, out FreeSpace))
             {
                 Body.Movement.PlaceAt(FreeSpace);

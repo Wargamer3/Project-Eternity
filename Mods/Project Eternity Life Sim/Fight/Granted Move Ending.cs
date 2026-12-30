@@ -13,6 +13,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The end is in the frame of the mover's chunk.
         public static bool IsAllowed(OverworldEncounter Encounter, GrantedMove Move, Vector3 End)
         {
+            if (Move.Rules.FoeWithinFeet > 0 && !IsNearFoeOfSpell(Encounter.Fight, Move, End))
+            {
+                return false;
+            }
+
+            if (Move.Rules.EndsInGrantingZone && !IsInGrantingZone(Move, End))
+            {
+                return false;
+            }
+
             switch (Move.Rules.Ending)
             {
                 case GrantedMoveRules.Endings.NextToEnemy:
@@ -23,6 +33,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case GrantedMoveRules.Endings.NextToTarget:
                     return Move.Target != null && IsWithinReach(Move.Mover, End, Move.Target, 5f, 0f);
+
+                case GrantedMoveRules.Endings.NearerToTarget:
+                    return Move.Target != null && IsNearer(Move.Mover, End, Move.Target);
 
                 case GrantedMoveRules.Endings.OnGround:
                     return LandingSpace.IsOnGround(Move.Mover, End);
@@ -81,6 +94,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The place a move must end at, as "next to an enemy". Empty for one that ends anywhere.
         public static string GetPlaceName(GrantedMove Move)
         {
+            if (Move.Rules.FoeWithinFeet > 0)
+            {
+                return "within " + Move.Rules.FoeWithinFeet + " feet of its foe";
+            }
+
+            if (Move.Rules.EndsInGrantingZone)
+            {
+                return "in the area of the spell";
+            }
+
             switch (Move.Rules.Ending)
             {
                 case GrantedMoveRules.Endings.NextToEnemy:
@@ -91,6 +114,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case GrantedMoveRules.Endings.NextToTarget:
                     return "next to the target";
+
+                case GrantedMoveRules.Endings.NearerToTarget:
+                    return "nearer to the target than you are";
 
                 case GrantedMoveRules.Endings.OnGround:
                     return "on the ground";
@@ -116,6 +142,57 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 default:
                     return string.Empty;
             }
+        }
+
+        private static bool IsInGrantingZone(GrantedMove Move, Vector3 End)
+        {
+            ActiveSpell GrantingSpell = Move.SourceSpell.SourceCastableSpell.GrantingSpell;
+            if (GrantingSpell == null)
+            {
+                return false;
+            }
+
+            if (IsInZoneOf(GrantingSpell, Move.Mover, End))
+            {
+                return true;
+            }
+
+            // The zone can be that of the spell the granting one lasts as long as.
+            foreach (ActiveSpell OtherSpell in GrantingSpell.SpellUser.ActiveSpells.GetCastSpells())
+            {
+                if (OtherSpell.CastSpell.RelativePath == GrantingSpell.EndsWithSpellPath && IsInZoneOf(OtherSpell, Move.Mover, End))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsInZoneOf(ActiveSpell PlacingSpell, PlayerCharacter Mover, Vector3 End)
+        {
+            foreach (SpellZone PlacedZone in PlacingSpell.ListZone)
+            {
+                if (PlacedZone.ContainsPoint(End, CombatFrame.FrameOf(Mover)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsNearFoeOfSpell(Skirmish Fight, GrantedMove Move, Vector3 End)
+        {
+            foreach (PlayerCharacter AffectedCreature in Move.SourceSpell.ListAffected)
+            {
+                if (Fight.Relations.IsHostile(Move.Mover, AffectedCreature) && IsWithinReach(Move.Mover, End, AffectedCreature, Move.Rules.FoeWithinFeet, 0f))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool IsNearEnemy(Skirmish Fight, GrantedMove Move, Vector3 Point, float ReachFeet, float AddedUnits)
@@ -165,6 +242,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector2 FromCreature = new Vector2(Mover.Position.X - CreaturePosition.X, Mover.Position.Y - CreaturePosition.Y);
             Vector2 ToEnd = new Vector2(End.X - CreaturePosition.X, End.Y - CreaturePosition.Y);
             return IsWithinReach(Mover, End, Creature, 5f, 0f) && Vector2.Dot(FromCreature, ToEnd) <= MostAcrossCosine * FromCreature.Length() * ToEnd.Length();
+        }
+
+        private static bool IsNearer(PlayerCharacter Mover, Vector3 End, PlayerCharacter Creature)
+        {
+            Vector3 CreaturePosition = CombatFrame.PositionSeenBy(Mover, Creature);
+            return Vector3.Distance(End, CreaturePosition) < Vector3.Distance(Mover.Position, CreaturePosition);
         }
 
         // A creature diagonal to another is next to it too.

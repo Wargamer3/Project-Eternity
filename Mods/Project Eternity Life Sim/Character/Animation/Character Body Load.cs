@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Graphics;
@@ -9,8 +10,8 @@ using ProjectEternity.Core.Graphics.Importing;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // A character body read off the game thread. A worker parses the model and decodes its images; each frame the game thread uploads part
-    // of the images, then builds the body and waits for its standing clip to be read, so wearing it costs no frame. Characters waiting on
-    // the same model share one reading.
+    // of the images, then builds the body and waits for the clips of its first poses to be read, so wearing it costs no frame. Characters
+    // waiting on the same model share one reading.
     public sealed class CharacterBodyLoad
     {
         // As much image data as a frame uploads, as buildings do.
@@ -21,7 +22,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly GltfModelImportOptions Import;
         private readonly HashSet<string> SetResidentImages;
         private readonly Task<GltfPreparedModel> Preparation;
-        private string IdleClip;
+        private readonly CharacterAnimation Owner;
         public LifeSimModel Body;
 
         static CharacterBodyLoad()
@@ -29,10 +30,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicPendingPreparationByPath = new Dictionary<string, Task<GltfPreparedModel>>(StringComparer.OrdinalIgnoreCase);
         }
 
-        public CharacterBodyLoad(GraphicsDevice Device, string ModelPath)
+        public CharacterBodyLoad(GraphicsDevice Device, string ModelPath, CharacterAnimation Owner)
         {
             this.Device = Device;
             this.ModelPath = ModelPath;
+            this.Owner = Owner;
             Import = CreateImportOptions(Device);
             SetResidentImages = Import.SharedImages.GetResidentKeys();
             string FullPath = Path.GetFullPath(ModelPath);
@@ -61,22 +63,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Import.DeferredMixamoClips = ArrayClips;
             Import.SkinnedEffectAsset = LifeSimModelLighting.ShaderAsset;
             Import.SharedImages = LifeSimRenderResources.Get(Device).CharacterImages;
+            Import.LoadNormalMaps = true;
+            Import.LoadMaterialMaps = true;
             return Import;
         }
 
         GltfPreparedModel PrepareModel()
         {
+            // The people of a town all arrive at once: the picture on screen goes before their bodies. The pool gives the thread its usual priority back.
+            Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
             GltfPreparedModel Prepared = new GltfPreparedModel(ModelPath, Import, SetResidentImages);
             FootprintSoles.Load(ModelPath);
+            BodyColliderText.Load(ModelPath);
             return Prepared;
         }
 
-        // Moves the reading on by a frame. True once the body is built and its standing clip poses without waiting.
+        // Moves the reading on by a frame. True once the body is built and its first poses wait for no clip.
         public bool AdvanceReading()
         {
             if (Body != null)
             {
-                return Body.HasReadAnimation(IdleClip);
+                return Body.HasReadPreparedAnimations();
             }
 
             if (!Preparation.IsCompleted)
@@ -99,8 +106,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Import.PreparedModel = Prepared;
             Body = new LifeSimModel(Device, LifeSimRenderResources.Get(Device).Content, ModelPath, Import);
-            IdleClip = CharacterAnimation.FindClip(Body, "Idle");
-            Body.PrepareAnimation(IdleClip);
+            Owner.PrepareFirstClips(Body);
             return false;
         }
     }

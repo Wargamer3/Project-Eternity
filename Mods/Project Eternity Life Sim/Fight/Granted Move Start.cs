@@ -100,6 +100,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static EncounterSequence Begin(OverworldEncounter Encounter, GrantedMove Move, GrantedMoveRules.Moves Kind, Vector3 Destination)
         {
             PlayerCharacter Mover = Move.Mover;
+            if (IsHeldBack(Encounter, Move, Kind, Destination))
+            {
+                return null;
+            }
+
             switch (Kind)
             {
                 case GrantedMoveRules.Moves.Step:
@@ -124,6 +129,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 default:
                     return BeginGroundMove(Encounter, Move, Kind, Destination);
             }
+        }
+
+        // True for a move that isn't measured along the ground and that a leash would stop.
+        private static bool IsHeldBack(OverworldEncounter Encounter, GrantedMove Move, GrantedMoveRules.Moves Kind, Vector3 Destination)
+        {
+            bool IsMeasured = Kind == GrantedMoveRules.Moves.Step || Kind == GrantedMoveRules.Moves.Stride || Kind == GrantedMoveRules.Moves.Travel;
+            if (IsMeasured || !CreatureLeashes.Stops(Move.Mover, Destination))
+            {
+                return false;
+            }
+
+            Encounter.Fight.ShowPrompt("Something holds you back.");
+            return true;
         }
 
         private static EncounterSequence BeginStep(OverworldEncounter Encounter, GrantedMove Move, Vector3 Destination)

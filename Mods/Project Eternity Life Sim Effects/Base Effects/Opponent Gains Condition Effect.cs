@@ -62,7 +62,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             BattleCondition.Ensure(GivenCondition);
+            // Gaining a condition can start reactions, which write their own context.
+            StrikeRoll MomentRoll = Params.BattleContext.Roll;
             Opponent.Combat.TakeCondition(GivenCondition, Self);
+            Params.BattleContext.Self = Self;
+            Params.BattleContext.Opponent = Opponent;
+            Params.BattleContext.Roll = MomentRoll;
             string ConditionText = _ConditionName.ToLowerInvariant();
             // One that only has a flag, as being off-guard, has no degrees.
             if (string.IsNullOrEmpty(GivenCondition.Flag))

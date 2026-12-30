@@ -106,6 +106,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly Dictionary<MapInfo, int> ChunkSolidStamp;
         private readonly Dictionary<Structure, List<StaticHandle>> DicSolidHandleByStructure;
         private readonly Dictionary<Structure, int> StructureSolidStamp;
+        // What each building was when its solids were last compared. Every change of a piece raises the revision of its building.
+        private readonly Dictionary<Structure, int> DicCheckedStateByStructure;
+        // The cells that hold trees next to someone in the chunk being compared.
+        private readonly HashSet<Microsoft.Xna.Framework.Point> SetChunkCell;
         private readonly Dictionary<MapInfo, SimOrigin.Frame> ChunkFrames;
         private readonly Dictionary<Structure, SimOrigin.Frame> StructureFrames;
         private readonly Dictionary<PlayerCharacter, SimOrigin.Frame> BodyFrames;
@@ -146,6 +150,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ChunkSolidStamp = new Dictionary<MapInfo, int>();
             DicSolidHandleByStructure = new Dictionary<Structure, List<StaticHandle>>();
             StructureSolidStamp = new Dictionary<Structure, int>();
+            DicCheckedStateByStructure = new Dictionary<Structure, int>();
+            SetChunkCell = new HashSet<Microsoft.Xna.Framework.Point>();
             ChunkFrames = new Dictionary<MapInfo, SimOrigin.Frame>();
             StructureFrames = new Dictionary<Structure, SimOrigin.Frame>();
             BodyFrames = new Dictionary<PlayerCharacter, SimOrigin.Frame>();
@@ -196,6 +202,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ChunkSolidStamp.Clear();
             DicSolidHandleByStructure.Clear();
             StructureSolidStamp.Clear();
+            DicCheckedStateByStructure.Clear();
             DicSolidsByBarrier.Clear();
             ChunkFrames.Clear();
             StructureFrames.Clear();
@@ -443,23 +450,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Start();
             }
 
-            int SourceCount = Indices.Length / 3;
-            Pool.Take(SourceCount * 2, out Buffer<Triangle> Triangles);
-            for (int I = 0; I < SourceCount; I++)
+            Mesh Shape = PreparedGroundMesh.CreateMesh(Vertices, Indices, Shift, Pool);
+            HoldChunkMesh(Chunk, Shape, new Vector3(0f, 0f, 0f));
+        }
+
+        // The ground of a chunk, already built away from the simulation. Shift places it, as it does the vertices of AddChunkMesh.
+        public void AddPreparedGround(MapInfo Chunk, PreparedGroundMesh Ground, Microsoft.Xna.Framework.Vector3 Shift)
+        {
+            if (!IsActive)
             {
-                int First = I * 3;
-                Microsoft.Xna.Framework.Vector3 PointA = Vertices[Indices[First]];
-                Microsoft.Xna.Framework.Vector3 PointB = Vertices[Indices[First + 1]];
-                Microsoft.Xna.Framework.Vector3 PointC = Vertices[Indices[First + 2]];
-                Vector3 A = new Vector3(PointA.X + Shift.X, PointA.Y + Shift.Y, PointA.Z + Shift.Z);
-                Vector3 B = new Vector3(PointB.X + Shift.X, PointB.Y + Shift.Y, PointB.Z + Shift.Z);
-                Vector3 C = new Vector3(PointC.X + Shift.X, PointC.Y + Shift.Y, PointC.Z + Shift.Z);
-                Triangles[I * 2] = new Triangle(A, B, C);
-                Triangles[I * 2 + 1] = new Triangle(A, C, B);
+                Start();
             }
 
-            Mesh Shape = new Mesh(Triangles, new Vector3(1f, 1f, 1f), Pool);
-            StaticHandle Handle = PhysicSimulation.Statics.Add(new StaticDescription(new Vector3(0f, 0f, 0f), PhysicSimulation.Shapes.Add(Shape)));
+            Mesh Shape = new Mesh(new Span<byte>(Ground.GetMesh()), Pool);
+            HoldChunkMesh(Chunk, Shape, new Vector3(Shift.X, Shift.Y, Shift.Z));
+        }
+
+        void HoldChunkMesh(MapInfo Chunk, Mesh Shape, Vector3 Position)
+        {
+            StaticHandle Handle = PhysicSimulation.Statics.Add(new StaticDescription(Position, PhysicSimulation.Shapes.Add(Shape)));
             if (!DicTerrainMeshHandleByChunk.TryGetValue(Chunk, out List<StaticHandle> ListHandles))
             {
                 ListHandles = new List<StaticHandle>();
@@ -1624,11 +1633,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SyncChunkSolids(Chunk, null);
         }
 
+        // The trees of a cell and of those that touch it stand next to the people in it (ChunkSolidQuery.CollectNearby).
+        private void FindCellsAround(MapInfo Chunk, HashSet<Microsoft.Xna.Framework.Point> SetCells)
+        {
+            SetChunkCell.Clear();
+            Microsoft.Xna.Framework.Vector3 Lowest = ChunkOrigin.Shift(Chunk);
+            float HighestX = Lowest.X + Chunk.MapMapContainer.SpanX;
+            float HighestZ = Lowest.Z + Chunk.MapMapContainer.SpanY;
+            foreach (Microsoft.Xna.Framework.Point Cell in SetCells)
+            {
+                bool IsBesideX = (Cell.X + 2) * ForestCellSize >= Lowest.X && (Cell.X - 1) * ForestCellSize <= HighestX;
+                bool IsBesideZ = (Cell.Y + 2) * ForestCellSize >= Lowest.Z && (Cell.Y - 1) * ForestCellSize <= HighestZ;
+                if (IsBesideX && IsBesideZ)
+                {
+                    SetChunkCell.Add(Cell);
+                }
+            }
+        }
+
         internal void SyncChunkSolids(MapInfo Chunk, HashSet<Microsoft.Xna.Framework.Point> SetCells)
         {
             if (Chunk == null)
             {
                 return;
+            }
+
+            // Someone who crosses a cell far from the chunk changes nothing in it.
+            if (SetCells != null)
+            {
+                FindCellsAround(Chunk, SetCells);
+                SetCells = SetChunkCell;
             }
 
             int Stamp = Fingerprint(Chunk.LooseFurniture, Chunk.LooseBuildings);
@@ -1801,14 +1835,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void SyncStructure(Structure Owner)
         {
+            int State = Owner.Revision * 31 + Owner.Count;
+            int CheckedState;
+            if (DicCheckedStateByStructure.TryGetValue(Owner, out CheckedState) && CheckedState == State)
+            {
+                return;
+            }
+
             int Stamp = Fingerprint(Owner.Furniture, Owner.Buildings);
             if (StructureSolidStamp.TryGetValue(Owner, out int Known) && Known == Stamp)
             {
+                DicCheckedStateByStructure[Owner] = State;
                 return;
             }
 
             ClearStructureSolids(Owner);
             StructureSolidStamp[Owner] = Stamp;
+            DicCheckedStateByStructure[Owner] = State;
             List<BoxVolume> ListSolids = new List<BoxVolume>();
             StructureWorld.Solids(Owner.Furniture, Owner.Buildings, Microsoft.Xna.Framework.Vector2.Zero, ListSolids);
             AddWalkSurfaces(Owner.Buildings, ListSolids);
@@ -1829,6 +1872,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             StructureSolidStamp.Remove(Owner);
+            DicCheckedStateByStructure.Remove(Owner);
             StructureFrames.Remove(Owner);
         }
 
@@ -1943,22 +1987,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The roofs whose models have been read get solid. Only one new shape is made at a time: each takes a few milliseconds.
         private void PlaceRoofs()
         {
-            bool HasMadeShape = false;
             for (int W = ListWaitingRoofs.Count - 1; W >= 0; W--)
             {
                 WaitingRoofs OwnerRoofs = ListWaitingRoofs[W];
                 for (int R = OwnerRoofs.ListRoof.Count - 1; R >= 0; R--)
                 {
                     BuildingItem Roof = OwnerRoofs.ListRoof[R];
-                    bool CanWait = !IsAnyoneOver(Roof, OwnerRoofs.GetShift());
-                    if (!Roofs.HasShape(Roof))
+                    if (!Roofs.IsReady(Roof) && !IsAnyoneOver(Roof, OwnerRoofs.GetShift()))
                     {
-                        if (CanWait && (HasMadeShape || !ModelFaces.HasRead(Roof.Model)))
-                        {
-                            continue;
-                        }
-
-                        HasMadeShape = true;
+                        continue;
                     }
 
                     OwnerRoofs.ListHandle.Add(Roofs.Place(Roof, OwnerRoofs.GetShift()));
@@ -2447,6 +2484,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
                 Who.Movement.WallBrace.ObservePhysics(this, Who, MovingBody.Velocity.Linear, BraceRight * Base.X + BraceForward * Base.Y, AirCharacter.Supported, TimeStep);
+                Who.Movement.WallClearance.ObservePhysics(this, Who, MovingBody.Velocity.Linear);
                 Base *= Who.Movement.WallBrace.MovementScale;
                 Who.Movement.Locomotion.DesiredSpeed = Base.Length();
                 Vector2 Nudge = Vector2.Zero;
@@ -2551,6 +2589,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Moved.Position.Y = Feet.Y;
                 }
         
+                if (Moved.InWater && OceanWater && Map.Landscape != null)
+                {
+                    // The sea of an open dungeon floor brings back whoever swims away from it, in a fight or not.
+                    Microsoft.Xna.Framework.Vector2 Current = Map.Landscape.GetCurrent(new Microsoft.Xna.Framework.Vector2(Moved.Position.X + Shift.X, Moved.Position.Y + Shift.Z));
+                    Moved.Position.X += Current.X * TimeStep;
+                    Moved.Position.Y += Current.Y * TimeStep;
+                }
+
                 if (Moved.InWater && !OceanWater)
                 {
                     Moved.Position.Z = Microsoft.Xna.Framework.MathHelper.Lerp(Height, Moved.Position.Z, 1f - MathF.Exp(-6f * TimeStep));
@@ -2610,16 +2656,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
                 Who.Movement.WasInWater = Moved.InWater;
-                float Above;
                 if (Moved.InWater)
                 {
-                    Above = Moved.Surface - Moved.Position.Z;
+                    Who.Movement.Wetness.Dip(Moved.Surface - Moved.Position.Z);
                 }
-                else
-                {
-                    Above = 0f;
-                }
-                WaterPlace.Soak(ref Who.Movement.WetLine, ref Who.Movement.WetAmount, Moved.InWater, Above, TimeStep);
+
                 Microsoft.Xna.Framework.Vector3 NotedShift = ChunkOrigin.Shift(Landed);
                 Microsoft.Xna.Framework.Vector2 After = new Microsoft.Xna.Framework.Vector2(MovedX - NotedShift.X, MovedZ - NotedShift.Z);
                 if (Landed.Tracks != null)

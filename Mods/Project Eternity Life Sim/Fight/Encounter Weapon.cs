@@ -185,23 +185,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Targets Target;
         // How far on the ground the weapon can lie, 0 for within reach of a hand.
         public readonly float GroundReachFeet;
-        // What the body does when it takes the action, null for one without a motion.
-        public readonly ManeuverMotion Motion;
+        // What the gesture of the action is chosen by (ManeuverNames). Null for an action without a gesture.
+        public readonly string ManeuverName;
 
         protected EncounterWeaponAction(Targets Target)
             : this(Target, null)
         {
         }
 
-        protected EncounterWeaponAction(Targets Target, ManeuverMotion Motion)
-            : this(Target, Motion, 0f)
+        protected EncounterWeaponAction(Targets Target, string ManeuverName)
+            : this(Target, ManeuverName, 0f)
         {
         }
 
-        protected EncounterWeaponAction(Targets Target, ManeuverMotion Motion, float GroundReachFeet)
+        protected EncounterWeaponAction(Targets Target, string ManeuverName, float GroundReachFeet)
         {
             this.Target = Target;
-            this.Motion = Motion;
+            this.ManeuverName = ManeuverName;
             this.GroundReachFeet = GroundReachFeet;
         }
 

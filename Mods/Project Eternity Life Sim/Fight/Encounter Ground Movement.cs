@@ -171,6 +171,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else
             {
                 Crossing.Close(Fight);
+                Owner.Combat.LeftMoveUnits = System.Math.Max(0f, SpeedDistance - SpentUnits);
             }
 
             return IsGoingOn;

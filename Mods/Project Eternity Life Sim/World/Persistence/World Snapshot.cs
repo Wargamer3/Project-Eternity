@@ -7,6 +7,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // marking anything saved. Playtest sessions and map checkpoints both start from it.
     static class WorldSnapshot
     {
+        // Copies all the files of a world. The copy of a saved game holds the files it shares with the world it was started from too.
+        public static void CopyWorld(WorldSlot Slot, string Destination)
+        {
+            if (Slot.OriginalFolder.Length > 0)
+            {
+                CopyFiles(Slot.OriginalFolder, Destination);
+            }
+
+            CopyFiles(Slot.Folder, Destination);
+        }
+
         // Copies every file of the map folder except the copies an interrupted save keeps and files still being written.
         public static void CopyFiles(string SourceFolder, string Destination)
         {
@@ -21,7 +32,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 string Target = Path.Combine(Destination, Path.GetRelativePath(SourceFolder, FilePath));
                 Directory.CreateDirectory(Path.GetDirectoryName(Target));
-                File.Copy(FilePath, Target);
+                File.Copy(FilePath, Target, true);
             }
         }
 
@@ -31,7 +42,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             WorldSlot Original = WorldStream.Slot;
             Original.WriteTo(Folder);
-            WorldSlot Copy = WorldSlot.ReadFolder(Folder, false);
+            WorldSlot Copy = WorldSlot.ReadFolder(Folder);
             foreach (MapInfo Edited in Original.SetEditedChunk)
             {
                 WorldStream.BeforeWrite(Original, Edited);

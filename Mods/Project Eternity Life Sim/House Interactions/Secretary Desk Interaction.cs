@@ -125,7 +125,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Desk.Open = Open;
             Desk.Moved();
-            BuildingZones.Refresh(Map);
             LifeKnowledge.ShareFurnitureState(Owner, Map, Desk);
         }
 

@@ -216,7 +216,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
             float NormalY = 1f / MathF.Sqrt(1f + SlopeX * SlopeX + SlopeY * SlopeY);
-            Vector4 Soil = TerrainMaterials.SoilMix(Height, NormalY, Climate.Now.WetGround);
+            Vector4 Soil = TerrainMaterials.SoilMix(Height, NormalY, Climate.Now.WetGround, TerrainMaterials.GetShoreScale(GroundMap.Heights));
             Sand = GroundMap.Heights.ReadBlend(X, Y).Y * (Soil.Y + Soil.Z + Soil.W);
             Vector3 OriginAt = ChunkOrigin.Shift(GroundMap);
             float Snow = SnowCover.Height(X + OriginAt.X, Y + OriginAt.Z, Height, NormalY);

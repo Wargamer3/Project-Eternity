@@ -41,6 +41,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float MotionEndMargin = 0.01f;
         private const float FrameRoundUp = 0.999f;
 
+        /// <summary>
+        /// foot_sound_wait, and the distances a step is heard from (SndPlayFootSound).
+        /// </summary>
+        private const int FootStepWaitTicks = 5;
+        private const float FootStepNear = 50f;
+        private const float FootStepFar = 300f;
+
         public readonly DungeonEventModel Definition;
         public readonly CharacterModel Model;
 
@@ -154,6 +161,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private CharacterModel ClothModel;
 
+        /// <summary>
+        /// foot_sound_id: the step sounds of the ground it stands on.
+        /// </summary>
+        public int FootSound;
+
+        /// <summary>
+        /// The frames its motion went through since its sounds were last played, none after a jump, and the pose an edited scene gave it then.
+        /// </summary>
+        private float SoundStart;
+        private float SoundEnd;
+        private int SoundWait;
+        private int SceneSet;
+        private int SceneMotion;
+        private float SceneFrame;
+
         private int Motion;
         private float Frame;
         private bool PlaysOnce;
@@ -202,6 +224,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ActiveSet = 0;
             HasClothFloor = true;
             ClothModel = null;
+            FootSound = 0;
+            SoundStart = 0f;
+            SoundEnd = 0f;
+            SoundWait = 0;
+            SceneSet = 0;
+            SceneMotion = -1;
+            SceneFrame = 0f;
             MotionSpeed = NoMotionSpeed;
             BlendStep = DefaultBlendStep;
             AmbientOffset = Vector3.Zero;
@@ -449,6 +478,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void Step()
         {
             StepTextures();
+            SoundStart = Frame;
+            SoundEnd = Frame;
             if (IsStopped || Motion < 0 || Motion >= ActiveDefinition.ListMotion.Count)
             {
                 return;
@@ -504,6 +535,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Frame += Speed;
+            SoundEnd = Frame;
             if (Frame < ActiveMotion.End)
             {
                 return;
@@ -512,12 +544,84 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (PlaysOnce)
             {
                 Frame = ActiveMotion.End;
+                SoundEnd = Frame;
                 _IsMotionDone = true;
             }
             else
             {
                 Frame -= ActiveMotion.End - ActiveMotion.Start;
+                SoundEnd = SoundStart;
             }
+        }
+
+        /// <summary>
+        /// The end of CCharacter::Step: what its motion went through this tick is heard, its feet only on ground whose steps sound (foot_sound_enable), a
+        /// foot line's after its wait. A motion that went a whole frame or more in a tick, or came round, sounds nothing.
+        /// </summary>
+        public void PlayMotionSounds(DungeonSounds Sounds, bool AreStepsHeard, int Ticks)
+        {
+            bool HasWaited = SoundWait == 0;
+            if (SoundEnd > SoundStart && SoundEnd - SoundStart < Ticks)
+            {
+                foreach (DungeonMotionSound ActiveSound in ActiveDefinition.ListMotionSound)
+                {
+                    if (ActiveSound.Frame < SoundStart || ActiveSound.Frame >= SoundEnd)
+                    {
+                        continue;
+                    }
+
+                    if (ActiveSound.Kind == DungeonMotionSound.SoundKinds.SoundEffect)
+                    {
+                        Sounds.Play(ActiveSound.Number);
+                        continue;
+                    }
+
+                    if (!AreStepsHeard || (ActiveSound.Kind == DungeonMotionSound.SoundKinds.FootLine && (!HasWaited || FootSound < 0)))
+                    {
+                        continue;
+                    }
+
+                    if (ActiveSound.Kind == DungeonMotionSound.SoundKinds.FootLine)
+                    {
+                        SoundWait = FootStepWaitTicks;
+                    }
+
+                    Sounds.PlayAt(DungeonPlayer.GetFootStepSound(FootSound, ActiveSound.Number), World.Translation, FootStepNear, FootStepFar);
+                }
+            }
+
+            SoundStart = SoundEnd;
+            SoundWait = Math.Max(0, SoundWait - Ticks);
+        }
+
+        /// <summary>
+        /// What the pose of an edited scene went through since the last one, for PlayMotionSounds: the motion of its last step, blended in whole.
+        /// </summary>
+        public void ReadSceneFrames()
+        {
+            SoundStart = 0f;
+            SoundEnd = 0f;
+            int NewMotion = -1;
+            float NewFrame = 0f;
+            if (ListScenePose.Count > 0)
+            {
+                EditedScenePose LastPose = ListScenePose[ListScenePose.Count - 1];
+                if (LastPose.Weight >= 1f && LastPose.Motion < ActiveDefinition.ListMotion.Count)
+                {
+                    NewMotion = LastPose.Motion;
+                    NewFrame = ActiveDefinition.ListMotion[NewMotion].GetFrame(LastPose.Seconds);
+                }
+            }
+
+            if (NewMotion >= 0 && NewMotion == SceneMotion && ActiveSet == SceneSet)
+            {
+                SoundStart = SceneFrame;
+                SoundEnd = NewFrame;
+            }
+
+            SceneSet = ActiveSet;
+            SceneMotion = NewMotion;
+            SceneFrame = NewFrame;
         }
 
         /// <summary>

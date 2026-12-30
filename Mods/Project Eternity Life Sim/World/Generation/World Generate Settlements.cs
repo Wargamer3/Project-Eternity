@@ -10,13 +10,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public partial class WorldGenerator : ICrossingTerrain
     {
         // The lot width along streets and the lot setback, from the generation settings.
+        // From the middle of a lot of the street to the front of its home. The street keeps room for the well and the stalls.
+        const float HomeFrontYard = 1.4f * PracticeMath.UnitsPerMeter;
+        // From the middle of a lot of the street to the front of its shop, which stands nearer the street than the middle of the lot.
+        const float ShopFrontYard = -1.6f * PracticeMath.UnitsPerMeter;
+        // Half the ground a work needs in the region of its village.
+        static readonly Vector2 WorkHalf = new Vector2(3.4f) * PracticeMath.UnitsPerMeter;
+        // From the middle of a lot of the street to the back of the deepest home.
+        const float HomeReach = 12.4f * PracticeMath.UnitsPerMeter;
         float HouseSpacing;
         float StreetGap;
         const float TavernRoadHalfLength = 160f;
         int[,] ArrayWetSampleCounts;
         readonly List<Structure> ListRoadsideStructures;
+        readonly List<VillageHouseSite> ListVillageHouseSite;
+        // Looks at each kind of building before the first one is placed.
+        readonly VillageHouseCheck HouseCheck;
         readonly Dictionary<Vector2, List<RoadCrossing>> DicCrossingsFromBank;
         readonly List<RoadCrossing> ListBuiltCrossings;
+        // The paved streets of the villages, and the ground leveled for the houses, which no road digs into.
+        readonly List<List<Vector2>> ListStreet;
+        readonly List<LotRect> ListLeveledLot;
         bool BridgeDeckAvailable;
 
         struct RoadBedSample
@@ -117,6 +131,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ArrayReach[S] = StampCity(Book, S, TownSite, Houses, Works, Heading, ArrayMouths[S], Regions, ArrayEntrances[S], out ArrayWells[S]);
             }
 
+            // A street can go over what is left of a hill between two villages, or beside a house that leveled its own ground.
+            foreach (List<Vector2> Street in ListStreet)
+            {
+                GradeRoad(Street, RoadTile.PavedWidth * 0.5f, false);
+            }
+
             // Town grading can raise shorelines. Survey the finished banks before pricing any road.
             IndexRoadWater(true);
             List<Vector2>[,] ArrayTownRoads = PlanTownRoads(ListSites, ArrayEntrances);
@@ -166,6 +186,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BuildBrewhouse(RoadRibbon.GeneratedRoutes, Regions);
             BuildWashhouses(ListSites, ArrayWells, RoadRibbon.GeneratedRoutes, Regions);
             PopulateTownHomes(Book, Regions, ArrayPlannedResidents, ArrayStreetDirections, ArrayWells);
+            PlaceGardens();
             PlaceFrontPaths(Book, Regions);
             ArrayWetSampleCounts = null;
             DicCrossingsFromBank.Clear();
@@ -177,55 +198,102 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // Picks the village sites on dry, gentle ground, as far apart as the settings ask.
+        // Picks the village sites on dry, even ground, with open country between them. The most even ground goes first. The villages left when no such ground remains
+        // are not built.
         void PlanTownSites(List<Vector2> ListSites, List<float> ListTownRadii)
         {
-            float Keep = TownKeep(10, 4) + Settings.WaterClearance;
-            int Margin = Math.Max(4, (int)Math.Ceiling(Keep / Slot.Spacing));
-            int Span = Global - Margin * 2;
-            if (Span < 1)
+            // How much the ground of a village can rise or fall between its middle and its edge, for each unit of its radius.
+            const float RoughestGround = 0.1f;
+            List<Vector2> ListDryGround = FindDryGround();
+            while (ListSites.Count < Settings.TownCount)
             {
-                Span = 1;
-            }
-
-            for (int S = 0; S < Settings.TownCount * 200 && Margin < Global && ListSites.Count < Settings.TownCount; S++)
-            {
-                int X = Margin + (Hash(S, 3) % Span);
-                int Z = Margin + (Hash(S, 9) % Span);
-                float Slope = SlopeAt(X, Z);
-                if (!ClearOfWater(X, Z, Keep))
-                {
-                    continue;
-                }
-
-                float Elevation = Ocean.Level + (Heights[X, Z] - Ocean.Level) / Slot.ElevationScale;
-                if (Elevation < Ocean.Level + 3f || Elevation > 36f || Slope > 0.42f || Moisture[X, Z] > 0.82f)
-                {
-                    continue;
-                }
-
-                Vector2 Site = new Vector2(ToWorld(X), ToWorld(Z));
                 int Houses;
                 int Works;
                 TownSize(GetTownTier(ListSites.Count), out Houses, out Works);
                 float Radius = TownKeep(Houses, Works);
-                bool Far = true;
-                for (int I = 0; I < ListSites.Count; I++)
+                int BestGround = -1;
+                float LeastRoughness = Radius * RoughestGround;
+                for (int G = 0; G < ListDryGround.Count; G++)
                 {
-                    float Separation = Math.Max(Slot.ChunkSize * Settings.TownGapChunks, ListTownRadii[I] + Radius);
-                    if (Vector2.DistanceSquared(ListSites[I], Site) < Separation * Separation)
+                    if (!HasOpenCountryAround(ListDryGround[G], Radius, ListSites, ListTownRadii))
                     {
-                        Far = false;
-                        break;
+                        continue;
+                    }
+
+                    float Roughness = GetRoughness(ListDryGround[G], Radius);
+                    if (Roughness < LeastRoughness)
+                    {
+                        LeastRoughness = Roughness;
+                        BestGround = G;
                     }
                 }
 
-                if (Far)
+                if (BestGround < 0)
                 {
-                    ListSites.Add(Site);
-                    ListTownRadii.Add(Radius);
+                    return;
+                }
+
+                ListSites.Add(ListDryGround[BestGround]);
+                ListTownRadii.Add(Radius);
+            }
+        }
+
+        // Places picked over the whole map, away from the water, neither on the shore nor on a height.
+        List<Vector2> FindDryGround()
+        {
+            const int PlacesPerTown = 200;
+            float Keep = TownKeep(10, 4) + Settings.WaterClearance;
+            int Margin = Math.Max(4, (int)Math.Ceiling(Keep / Slot.Spacing));
+            int Span = Math.Max(1, Global - Margin * 2);
+            List<Vector2> ListDryGround = new List<Vector2>();
+            for (int P = 0; P < Settings.TownCount * PlacesPerTown && Margin < Global; P++)
+            {
+                int X = Margin + (Hash(P, 3) % Span);
+                int Z = Margin + (Hash(P, 9) % Span);
+                float Elevation = Ocean.Level + (Heights[X, Z] - Ocean.Level) / Slot.ElevationScale;
+                if (Elevation < Ocean.Level + 3f || Elevation > 36f || SlopeAt(X, Z) > 0.42f || Moisture[X, Z] > 0.82f || !ClearOfWater(X, Z, Keep))
+                {
+                    continue;
+                }
+
+                ListDryGround.Add(new Vector2(ToWorld(X), ToWorld(Z)));
+            }
+
+            return ListDryGround;
+        }
+
+        // The gap of the settings is what separates the edges of two villages.
+        bool HasOpenCountryAround(Vector2 Site, float Radius, List<Vector2> ListSites, List<float> ListTownRadii)
+        {
+            for (int S = 0; S < ListSites.Count; S++)
+            {
+                if (Vector2.Distance(ListSites[S], Site) < ListTownRadii[S] + Radius + Slot.ChunkSize * Settings.TownGapChunks)
+                {
+                    return false;
                 }
             }
+
+            return true;
+        }
+
+        // The most the ground rises or falls between the middle of a village and the rest of it.
+        float GetRoughness(Vector2 Site, float Radius)
+        {
+            const int DirectionCount = 16;
+            const int RingCount = 4;
+            float Middle = SampleWorld(Site.X, Site.Y);
+            float Roughness = 0f;
+            for (int R = 1; R <= RingCount; R++)
+            {
+                for (int D = 0; D < DirectionCount; D++)
+                {
+                    float Angle = MathHelper.TwoPi * D / DirectionCount;
+                    Vector2 Place = Site + new Vector2(MathF.Cos(Angle), MathF.Sin(Angle)) * (Radius * R / RingCount);
+                    Roughness = Math.Max(Roughness, Math.Abs(SampleWorld(Place.X, Place.Y) - Middle));
+                }
+            }
+
+            return Roughness;
         }
 
         // The size tier of the village at this index. The order is turned by the seed so the largest village moves between maps.
@@ -320,7 +388,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     StoneGatehouseLayout Gatehouse = new StoneGatehouseLayout();
-                    if (!Gatehouse.Build())
+                    if (!Gatehouse.Build() || !HouseCheck.IsWellMade(StoneGatehouseLayout.Name, Gatehouse.ListBuildings, Gatehouse.ListFurniture))
                     {
                         return;
                     }
@@ -368,7 +436,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (Structure TownBuilding in Structures.Structures)
             {
                 BuildingZone Lot = TownBuilding.Lot;
-                if (Lot != null && Lot.Town >= 0 && TownBuilding.Buildings.Count > 0 && (Lot.Name == "Mill" || Lot.Name == FarmsteadLayout.Name))
+                if (Lot != null && Lot.Town >= 0 && TownBuilding.Buildings.Count > 0 && (Lot.Name == VillageHouses.MillWork || Lot.Name == VillageHouses.StableWork))
                 {
                     ListNeighbors.Add(Lot);
                 }
@@ -448,7 +516,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             GranaryLayout Layout = new GranaryLayout();
-            if (!Layout.Build())
+            if (!Layout.Build() || !HouseCheck.IsWellMade(GranaryLayout.Name, Layout.ListBuildings, Layout.ListFurniture))
             {
                 return false;
             }
@@ -472,7 +540,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         void BuildRoadsideTavern(IReadOnlyList<Vector2[]> Roads, VillageRegions Regions)
         {
             TavernLayout Layout = new TavernLayout();
-            if (!Layout.Build())
+            if (!Layout.Complete || !HouseCheck.IsWellMade(TavernLife.LotName, Layout.Buildings, Layout.Furniture))
             {
                 return;
             }
@@ -591,7 +659,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
 
-            Vector2 Entry = Center - Inward * (TavernLayout.HalfDepth + 22f);
+            Vector2 Entry = Center - Inward * TavernLayout.PorchDistance;
             Structure Owner = StakeRoadsideLandmark(TavernLife.LotName, Center, LotOffset, HalfLot, Angle, Entry);
             float Ground = Owner.Lot.Level;
             foreach (BuildingItem TavernBuilding in Layout.Buildings)
@@ -692,7 +760,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         void BuildRoadsideChurch(IReadOnlyList<Vector2[]> Roads, VillageRegions Regions)
         {
             ChurchLayout Layout = new ChurchLayout();
-            if (!Layout.Build())
+            if (!Layout.Build() || !HouseCheck.IsWellMade(ChurchLayout.LotName, Layout.Buildings, Layout.Furniture))
             {
                 return;
             }
@@ -774,7 +842,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             DemonicChapelLayout Chapel = new DemonicChapelLayout();
-            if (!Chapel.Build())
+            if (!Chapel.Build() || !HouseCheck.IsWellMade(DemonicChapelLayout.Name, Chapel.ListBuildings, Chapel.ListFurniture))
             {
                 return;
             }
@@ -871,7 +939,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                if (Landmark.Lot.Name == InnLayout.WorkName)
+                if (Landmark.Lot.Name == VillageHouses.InnWork)
                 {
                     ListInns.Add(Landmark);
                 }
@@ -891,7 +959,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             BrewhouseLayout Brewhouse = new BrewhouseLayout();
-            if (!Brewhouse.Build())
+            if (!Brewhouse.Build() || !HouseCheck.IsWellMade(BrewhouseLayout.Name, Brewhouse.Room.Buildings, Brewhouse.Room.Furniture))
             {
                 return;
             }
@@ -1011,7 +1079,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 WashhouseLayout Washhouse = new WashhouseLayout();
-                if (!Washhouse.Build())
+                if (!Washhouse.Build() || !HouseCheck.IsWellMade(WashhouseLayout.Name, Washhouse.Buildings, Washhouse.Furniture))
                 {
                     return;
                 }
@@ -1324,85 +1392,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 KeepMarketInRegion(Regions, Site, Side, Street, Houses, ListSpots, ListFaces, ListWorks);
             }
 
-            ApothecaryLayout Apothecary = null;
-            int ApothecarySlot = ListWorks.IndexOf(ApothecaryLayout.WorkName);
-            if (ApothecarySlot >= 0)
-            {
-                ApothecaryLayout Layout = new ApothecaryLayout();
-                Vector2 SiteHalf = ApothecaryLayout.PadHalf * PracticeMath.UnitsPerMeter;
-                if (LotInRegion(Regions, Theme, ListSpots[ApothecarySlot], SiteHalf, ListFaces[ApothecarySlot]) && Layout.Build())
-                {
-                    Apothecary = Layout;
-                }
-                else
-                {
-                    ListSpots.RemoveAt(ApothecarySlot);
-                    ListFaces.RemoveAt(ApothecarySlot);
-                    ListWorks.RemoveAt(ApothecarySlot);
-                }
-            }
+            KeepWorkInRegion(VillageHouses.ApothecaryWork, Regions, Theme, ListSpots, ListFaces, ListWorks);
+            KeepWorkInRegion(VillageHouses.PotterWork, Regions, Theme, ListSpots, ListFaces, ListWorks);
 
-            PotterShopLayout Potter = null;
-            int PotterSlot = ListWorks.IndexOf(PotterShopLayout.WorkName);
-            if (PotterSlot >= 0)
-            {
-                const float ShopMeter = PracticeMath.UnitsPerMeter;
-                Vector2 ShopSite = ListSpots[PotterSlot];
-                float ShopFace = ListFaces[PotterSlot];
-                Vector2 ShopInward = new Vector2(-MathF.Sin(ShopFace), MathF.Cos(ShopFace));
-                Vector2 ShopHalf = PotterShopLayout.PadHalf * ShopMeter;
-                PotterShopLayout Layout = new PotterShopLayout();
-                if (Regions.At(ShopSite - ShopInward * StreetGap) == Theme && LotInRegion(Regions, Theme, ShopSite, ShopHalf, ShopFace) && Layout.Build())
-                {
-                    Potter = Layout;
-                }
-                else
-                {
-                    ListSpots.RemoveAt(PotterSlot);
-                    ListFaces.RemoveAt(PotterSlot);
-                    ListWorks.RemoveAt(PotterSlot);
-                }
-            }
-
-            VillageHallLayout Hall = null;
             int HallSlot = -1;
-            if (Theme == VillageTheme.Demonic && Houses >= VillageHallLayout.MinimumHomes)
+            if (Theme == VillageTheme.Demonic && Houses >= VillageHouses.HallMinimumHomes)
             {
-                VillageHallLayout Layout = new VillageHallLayout();
-                if (Layout.Build())
+                HallSlot = ReserveVillageHall(Site, Side, Heading, Houses, Mouths, Regions, ListSpots, ListFaces);
+                if (HallSlot >= 0)
                 {
-                    HallSlot = ReserveVillageHall(Site, Side, Heading, Houses, Mouths, Regions, ListSpots, ListFaces);
-                    if (HallSlot >= 0)
-                    {
-                        Hall = Layout;
-                    }
+                    ListWorks[HallSlot] = VillageHouses.VillageHallWork;
                 }
             }
 
-            FarmsteadLayout Farmstead = null;
-            int FarmsteadIndex = -1;
-            Vector2 FarmsteadLocation = Vector2.Zero;
-            for (int W = Houses; W < ListSpots.Count; W++)
-            {
-                if (ListWorks[W] != FarmsteadLayout.WorkName)
-                {
-                    continue;
-                }
-
-                Vector2 FarmSite = FarmsteadSite(Site, ListSpots[W], ListFaces[W], Street);
-                if (FarmsteadFits(FarmSite, ListFaces, ListSpots, W, Houses))
-                {
-                    FarmsteadLayout Layout = new FarmsteadLayout();
-                    if (Layout.Build())
-                    {
-                        Farmstead = Layout;
-                        FarmsteadIndex = W;
-                        FarmsteadLocation = FarmSite;
-                    }
-                }
-
-                break;
-            }
+            List<VillageHouseLayout> ListHouses = GetVillageHouses(Theme, Hash(Seed, Index), ListWorks);
+            SetHomesBack(ListHouses, ListSpots, ListFaces, ListWorks);
 
             float Furthest = 80f;
             for (int S = 0; S < ListSpots.Count; S++)
@@ -1415,87 +1419,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FlattenPad(Site.X, Site.Y, Furthest * 0.82f, Furthest + 36f);
             int Town = Book.AddTown(TownBook.TownName(Book.Towns.Count), Site.X, Site.Y, SampleWorld(Site.X, Site.Y), ChunkOf(Site.X), ChunkOf(Site.Y));
             Book.Towns[Town].Radius = Furthest + 36f;
-            if (Farmstead != null)
-            {
-                float FarmsteadReach = Vector2.Distance(Site, FarmsteadLocation) + FarmsteadLayout.SiteRadius;
-                Book.Towns[Town].Radius = Math.Max(Book.Towns[Town].Radius, FarmsteadReach);
-            }
             for (int S = 0; S < ListSpots.Count; S++)
             {
-                if (S == HallSlot)
+                if (ListHouses[S] == null)
                 {
                     continue;
                 }
 
-                if (S == FarmsteadIndex)
+                Structure Owner = StakeLot(Town, ListSpots[S], ListFaces[S], ListWorks[S], ListHouses[S]);
+                if (Owner != null)
                 {
-                    PlaceFarmstead(Farmstead, Town, FarmsteadLocation, ListFaces[S]);
-                    continue;
+                    PlaceVillageHouse(new VillageHouseSite(Owner, ListHouses[S], ListWorks[S], Theme, ListFaces[S], Hash(Seed, Index * 13 + S)));
                 }
-
-                string Work = ListWorks[S];
-                Structure Owner = StakeLot(Town, ListSpots[S], ListFaces[S], Work);
-                if (Owner == null)
-                {
-                    continue;
-                }
-                switch (Work)
-                {
-                    case ApothecaryLayout.WorkName:
-                        PlaceSmallPublicBuilding(Owner, ListFaces[S], ApothecaryLayout.PadHalf, ApothecaryLayout.Front, Apothecary.Shop.Buildings, Apothecary.Shop.Furniture);
-                        break;
-
-                    case BakeryLayout.WorkName:
-                        PlaceBakery(Owner, ListFaces[S]);
-                        break;
-
-                    case CoveredMarketLayout.WorkName:
-                        PlaceCoveredMarket(Owner, ListFaces[S]);
-                        break;
-
-                    case InnLayout.WorkName:
-                        PlaceInn(Owner, ListFaces[S]);
-                        break;
-
-                    case PotterShopLayout.WorkName:
-                        PlacePotterShop(Owner, ListFaces[S], Potter);
-                        break;
-
-                    case SmithyLayout.WorkName:
-                        PlaceSmithy(Owner, ListFaces[S]);
-                        break;
-
-                    case "Mill":
-                        PlaceWindmill(Owner, ListFaces[S]);
-                        break;
-
-                    case FarmsteadLayout.WorkName:
-                        PlaceStable(Owner, ListFaces[S]);
-                        break;
-
-                    case SawmillLayout.WorkName:
-                        PlaceSawmill(Owner, ListFaces[S]);
-                        break;
-
-                    case BellTowerLayout.WorkName:
-                        PlaceBellTower(Owner, ListFaces[S]);
-                        break;
-
-                    default:
-                        // Wide roofs need a narrower neighbor along a row. Small rings take one wide home.
-                        bool RoomForWideHouse = (Street && (S + Index) % 2 == 0) || (!Street && S == Index % Houses);
-                        if (Theme == VillageTheme.Abandoned && RoomForWideHouse)
-                        {
-                            RoomForWideHouse = BroadFrontFits(Owner.Lot.Rects[0], ListSpots, S);
-                        }
-                        PlaceHouse(ListSpots[S], ListFaces[S], Owner, Hash(Seed, Index * 13 + S), RoomForWideHouse, Theme);
-                        break;
-                }
-            }
-
-            if (Hall != null)
-            {
-                PlaceVillageHall(Hall, Town, ListSpots[HallSlot], ListFaces[HallSlot]);
             }
 
             Vector2 SquareSide = Side;
@@ -1565,7 +1500,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
                 Vector2 Entrance = Site + Way * Furthest;
-                LayTownStreet(Site + Way * Inner, Entrance, Theme, ListEntrances);
+                // A road whose way is built over comes in by the main street.
+                if (RoadClearsBuildings(Site + Way * Inner, Entrance, RoadTile.PavedWidth, 1f))
+                {
+                    LayTownStreet(Site + Way * Inner, Entrance, Theme, ListEntrances);
+                }
             }
 
             if (Houses >= 8)
@@ -1580,30 +1519,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// One lot per town building, turned to face the street. Works are public and named after their trade, houses are private.
         /// The town pad is already flat so the lot is graded at the ground under the building.
         /// </summary>
-        Structure StakeLot(int Town, Vector2 Spot, float Face, string Work)
+        Structure StakeLot(int Town, Vector2 Spot, float Face, string Work, VillageHouseLayout House)
         {
-            Vector2 Half = new Vector2(80f);
+            Vector2 Half;
             float DoorReach = 48f;
             if (Work == null)
             {
-                Half = new Vector2(176f);
+                Half = new Vector2(HouseSpacing * 0.5f, 176f);
                 DoorReach = 24f;
             }
-            else if (Work == ApothecaryLayout.WorkName)
+            else
             {
-                Half = ApothecaryLayout.PadHalf * PracticeMath.UnitsPerMeter;
-            }
-            else if (Work == CoveredMarketLayout.WorkName)
-            {
-                Half = CoveredMarketLayout.PadHalf * PracticeMath.UnitsPerMeter;
-            }
-            else if (Work == PotterShopLayout.WorkName)
-            {
-                Half = PotterShopLayout.PadHalf * PracticeMath.UnitsPerMeter;
-            }
-            else if (Work == InnLayout.WorkName || Work == BakeryLayout.WorkName)
-            {
-                Half = new Vector2(InnLayout.HalfWidth + 0.25f, 2.9f) * PracticeMath.UnitsPerMeter;
+                Half = House.GetHalf();
             }
 
             float Level = SampleWorld(Spot.X, Spot.Y);
@@ -1640,79 +1567,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Structures.Create(Lot, Home);
         }
 
-        static Vector2 FarmsteadSite(Vector2 Town, Vector2 Stable, float Face, bool Street)
-        {
-            Vector2 Side = new Vector2(MathF.Cos(Face), MathF.Sin(Face));
-            Vector2 Back = new Vector2(-Side.Y, Side.X);
-            if (!Street)
-            {
-                return Stable + Back * (4f * FarmsteadLayout.Meter);
-            }
-
-            float Away = Math.Sign(Vector2.Dot(Stable - Town, Side));
-            return Stable + (Side * (5f * Away) + Back * 4.5f) * FarmsteadLayout.Meter;
-        }
-
-        bool FarmsteadFits(Vector2 Site, List<float> Faces, List<Vector2> Spots, int Stable, int Houses)
-        {
-            float Face = Faces[Stable];
-            Vector2 Side = new Vector2(MathF.Cos(Face), MathF.Sin(Face));
-            Vector2 Back = new Vector2(-Side.Y, Side.X);
-            Vector2 Center = Site + Side * FarmsteadLayout.LotCenter.X + Back * FarmsteadLayout.LotCenter.Y;
-            LotRect Plot = new LotRect(Center, FarmsteadLayout.LotHalf, Face);
-            if (!LotGroundIsClear(Plot, null))
-            {
-                return false;
-            }
-
-            for (int S = 0; S < Spots.Count; S++)
-            {
-                if (S == Stable)
-                {
-                    continue;
-                }
-
-                float Half = 80f;
-                if (S < Houses)
-                {
-                    Half = 176f;
-                }
-
-                float Turn = Faces[S] - Face;
-                float Reach = Half * (Math.Abs(MathF.Cos(Turn)) + Math.Abs(MathF.Sin(Turn)));
-                Vector2 FromCenter = Spots[S] - Center;
-                if (Math.Abs(Vector2.Dot(FromCenter, Side)) < Plot.Half.X + Reach && Math.Abs(Vector2.Dot(FromCenter, Back)) < Plot.Half.Y + Reach)
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        void PlaceFarmstead(FarmsteadLayout Layout, int Town, Vector2 Site, float Face)
-        {
-            Vector2 Side = new Vector2(MathF.Cos(Face), MathF.Sin(Face));
-            Vector2 Back = new Vector2(-Side.Y, Side.X);
-            Vector2 Offset = Side * FarmsteadLayout.LotCenter.X + Back * FarmsteadLayout.LotCenter.Y;
-            Vector2 Center = Site + Offset;
-            Vector2 Entry = Site + (Side * FarmsteadLayout.EntranceX + Back * (FarmsteadLayout.EntranceZ - 1.2f)) * FarmsteadLayout.Meter;
-            LotRect Plot = new LotRect(Center, FarmsteadLayout.LotHalf, Face);
-            FlattenLot(Plot, SampleWorld(Entry.X, Entry.Y));
-            Structure Owner = StakeRoadsideLandmark(FarmsteadLayout.Name, Site, Offset, FarmsteadLayout.LotHalf, Face, Entry);
-            Owner.Lot.Town = Town;
-
-            foreach (BuildingItem FarmBuilding in Layout.Buildings)
-            {
-                PlaceLandmarkPiece(FarmBuilding, Owner, Side, Back, Face, Owner.Lot.Level);
-            }
-
-            foreach (FurnitureItem FarmProp in Layout.Furniture)
-            {
-                PlaceLandmarkPiece(FarmProp, Owner, Side, Back, Face, Owner.Lot.Level);
-            }
-        }
-
         static string StarterAt(int Index)
         {
             string[] ArrayNames = new string[]
@@ -1725,7 +1579,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static void KeepMarketInRegion(VillageRegions Regions, Vector2 Town, Vector2 StreetSide, bool Street, int Houses,
             List<Vector2> ListSpots, List<float> ListFaces, List<string> ListWorks)
         {
-            int Market = ListWorks.IndexOf(CoveredMarketLayout.WorkName);
+            int Market = ListWorks.IndexOf(VillageHouses.MarketWork);
             if (Market < 0 || MarketFitsRegion(Regions, ListSpots[Market], ListFaces[Market]))
             {
                 return;
@@ -1748,19 +1602,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (MarketFitsRegion(Regions, ListSpots[W], Face))
                 {
                     ListWorks[Market] = ListWorks[W];
-                    ListWorks[W] = CoveredMarketLayout.WorkName;
+                    ListWorks[W] = VillageHouses.MarketWork;
                     ListFaces[W] = Face;
                     return;
                 }
             }
 
-            if (!ListWorks.Contains("Mill"))
+            if (!ListWorks.Contains(VillageHouses.MillWork))
             {
-                ListWorks[Market] = "Mill";
+                ListWorks[Market] = VillageHouses.MillWork;
             }
-            else if (!ListWorks.Contains(FarmsteadLayout.WorkName))
+            else if (!ListWorks.Contains(VillageHouses.StableWork))
             {
-                ListWorks[Market] = FarmsteadLayout.WorkName;
+                ListWorks[Market] = VillageHouses.StableWork;
             }
             else
             {
@@ -1772,7 +1626,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static bool MarketFitsRegion(VillageRegions Regions, Vector2 Center, float Face)
         {
-            return LotInRegion(Regions, VillageTheme.Abandoned, Center, CoveredMarketLayout.PadHalf * PracticeMath.UnitsPerMeter, Face);
+            return LotInRegion(Regions, VillageTheme.Abandoned, Center, WorkHalf, Face);
+        }
+
+        // A work whose ground reaches into the region of another village is left out.
+        static void KeepWorkInRegion(string Work, VillageRegions Regions, VillageTheme Theme, List<Vector2> ListSpots, List<float> ListFaces, List<string> ListWorks)
+        {
+            int Slot = ListWorks.IndexOf(Work);
+            if (Slot >= 0 && !LotInRegion(Regions, Theme, ListSpots[Slot], WorkHalf, ListFaces[Slot]))
+            {
+                ListSpots.RemoveAt(Slot);
+                ListFaces.RemoveAt(Slot);
+                ListWorks.RemoveAt(Slot);
+            }
         }
 
         static bool LotInRegion(VillageRegions Regions, VillageTheme Theme, Vector2 Center, Vector2 Half, float Face)
@@ -1797,9 +1663,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<Vector2> ListSpots, List<float> ListFaces)
         {
             const float Meter = PracticeMath.UnitsPerMeter;
-            const float Setback = 7f * Meter;
             Vector2 StreetDirection = new Vector2(-StreetSide.Y, StreetSide.X);
-            Vector2 LotHalf = VillageHallLayout.LotHalf * Meter;
+            Vector2 LotHalf = VillageHouses.CreateBuilding(VillageTheme.Demonic, VillageHouses.VillageHallWork, 0).GetHalf();
             for (int D = -1; D <= 1; D += 2)
             {
                 Vector2 Inward = StreetSide * D;
@@ -1819,7 +1684,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    Vector2 Site = ListSpots[Slot] + Inward * (Setback - StreetGap);
+                    Vector2 Site = ListSpots[Slot] + Inward * (ShopFrontYard + LotHalf.Y);
                     LotRect Footprint = new LotRect(Site, LotHalf, Face);
                     LotRect RoadClearance = new LotRect(Site, LotHalf + new Vector2(Meter), Face);
                     if (!LotInRegion(Regions, VillageTheme.Demonic, Site, LotHalf, Face) || !LotGroundIsClear(Footprint, null)
@@ -1828,7 +1693,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    ListSpots[Slot] = Site;
                     ListFaces[Slot] = Face;
                     return Slot;
                 }
@@ -1859,6 +1723,183 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return true;
+        }
+
+        // Starts to look at every building the villages may use, beside the land that forms meanwhile.
+        void CheckHousesAhead()
+        {
+            foreach (VillageTheme HomeTheme in new VillageTheme[] { VillageTheme.Tavern, VillageTheme.Demonic, VillageTheme.Abandoned })
+            {
+                for (int H = 0; H < VillageHouses.HomeKindCount; H++)
+                {
+                    CheckHouseAhead(VillageHouses.CreateBuilding(HomeTheme, null, H));
+                }
+            }
+
+            foreach (string Work in VillageHouses.ListWork)
+            {
+                CheckHouseAhead(VillageHouses.CreateBuilding(VillageTheme.Tavern, Work, 0));
+            }
+
+            CheckLandmarksAhead();
+            HouseCheck.StartLookingAhead();
+        }
+
+        void CheckHouseAhead(VillageHouseLayout House)
+        {
+            if (House.Complete)
+            {
+                HouseCheck.AddAhead(House.FolderName, House.Buildings, House.Furniture);
+            }
+        }
+
+        void CheckLandmarksAhead()
+        {
+            TavernLayout Tavern = new TavernLayout();
+            if (Tavern.Complete)
+            {
+                HouseCheck.AddAhead(TavernLife.LotName, Tavern.Buildings, Tavern.Furniture);
+            }
+
+            BrewhouseLayout Brewhouse = new BrewhouseLayout();
+            if (Brewhouse.Build())
+            {
+                HouseCheck.AddAhead(BrewhouseLayout.Name, Brewhouse.Room.Buildings, Brewhouse.Room.Furniture);
+            }
+
+            ChurchLayout Church = new ChurchLayout();
+            if (Church.Build())
+            {
+                HouseCheck.AddAhead(ChurchLayout.LotName, Church.Buildings, Church.Furniture);
+            }
+
+            DemonicChapelLayout Chapel = new DemonicChapelLayout();
+            if (Chapel.Build())
+            {
+                HouseCheck.AddAhead(DemonicChapelLayout.Name, Chapel.ListBuildings, Chapel.ListFurniture);
+            }
+
+            StoneGatehouseLayout Gatehouse = new StoneGatehouseLayout();
+            if (Gatehouse.Build())
+            {
+                HouseCheck.AddAhead(StoneGatehouseLayout.Name, Gatehouse.ListBuildings, Gatehouse.ListFurniture);
+            }
+
+            GranaryLayout Granary = new GranaryLayout();
+            if (Granary.Build())
+            {
+                HouseCheck.AddAhead(GranaryLayout.Name, Granary.ListBuildings, Granary.ListFurniture);
+            }
+
+            DocksideWarehouseLayout Warehouse = new DocksideWarehouseLayout();
+            if (Warehouse.Build())
+            {
+                HouseCheck.AddAhead(DocksideWarehouseLayout.Name, Warehouse.ListBuildings, Warehouse.ListFurniture);
+            }
+
+            WashhouseLayout Washhouse = new WashhouseLayout();
+            if (Washhouse.Build())
+            {
+                HouseCheck.AddAhead(WashhouseLayout.Name, Washhouse.Buildings, Washhouse.Furniture);
+            }
+        }
+
+        // The village house of each lot, or null where none is well made. The homes of a street take turns, so neighbors differ.
+        List<VillageHouseLayout> GetVillageHouses(VillageTheme Theme, int FirstHome, List<string> ListWorks)
+        {
+            List<VillageHouseLayout> ListHouses = new List<VillageHouseLayout>();
+            foreach (string Work in ListWorks)
+            {
+                ListHouses.Add(GetWellMadeHouse(Theme, Work, FirstHome + ListHouses.Count));
+            }
+
+            return ListHouses;
+        }
+
+        // The building for this work, or the first well made home from this turn on. Null when none is.
+        VillageHouseLayout GetWellMadeHouse(VillageTheme Theme, string Work, int Turn)
+        {
+            int KindCount = 1;
+            if (Work == null)
+            {
+                KindCount = VillageHouses.HomeKindCount;
+            }
+
+            for (int K = 0; K < KindCount; K++)
+            {
+                VillageHouseLayout House = VillageHouses.CreateBuilding(Theme, Work, Turn + K);
+                if (House.Complete && HouseCheck.IsWellMade(House.FolderName, House.Buildings, House.Furniture))
+                {
+                    return House;
+                }
+            }
+
+            return null;
+        }
+
+        // Homes stand back from the street, and farther back where they would touch another building. One that would still touch it is left out.
+        // The shops stay close to the street.
+        static void SetHomesBack(List<VillageHouseLayout> ListHouses, List<Vector2> ListSpots, List<float> ListFaces, List<string> ListWorks)
+        {
+            const float Step = 0.5f * PracticeMath.UnitsPerMeter;
+            const float FarthestYard = 14f * PracticeMath.UnitsPerMeter;
+            List<BoxVolume> ListBuiltGround = new List<BoxVolume>();
+            for (int S = 0; S < ListSpots.Count; S++)
+            {
+                if (ListWorks[S] != null && ListHouses[S] != null)
+                {
+                    Vector2 GroundHalf = ListHouses[S].GetHalf();
+                    ListSpots[S] += GetInward(ListFaces[S]) * (ShopFrontYard + GroundHalf.Y);
+                    ListBuiltGround.Add(FootprintVolume(new LotRect(ListSpots[S], GroundHalf, ListFaces[S])));
+                }
+            }
+
+            for (int S = 0; S < ListSpots.Count; S++)
+            {
+                if (ListWorks[S] != null || ListHouses[S] == null)
+                {
+                    continue;
+                }
+
+                Vector2 Inward = GetInward(ListFaces[S]);
+                Vector2 HomeHalf = ListHouses[S].GetHalf();
+                float Yard = HomeFrontYard;
+                Vector2 Spot = ListSpots[S] + Inward * (Yard + HomeHalf.Y);
+                BoxVolume Ground = FootprintVolume(new LotRect(Spot, HomeHalf, ListFaces[S]));
+                while (Yard < FarthestYard && OverlapsGround(Ground, ListBuiltGround))
+                {
+                    Yard += Step;
+                    Spot += Inward * Step;
+                    Ground = FootprintVolume(new LotRect(Spot, HomeHalf, ListFaces[S]));
+                }
+
+                if (OverlapsGround(Ground, ListBuiltGround))
+                {
+                    ListHouses[S] = null;
+                    continue;
+                }
+
+                ListSpots[S] = Spot;
+                ListBuiltGround.Add(Ground);
+            }
+        }
+
+        static Vector2 GetInward(float Face)
+        {
+            return new Vector2(-MathF.Sin(Face), MathF.Cos(Face));
+        }
+
+        static bool OverlapsGround(BoxVolume Ground, List<BoxVolume> ListBuiltGround)
+        {
+            foreach (BoxVolume BuiltGround in ListBuiltGround)
+            {
+                if (Ground.FootprintOverlaps(BuiltGround))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         void LayRing(Vector2 Site, int Index, int Houses, int Works, int WorkShift, string[] WorkNames, List<float> Mouths, List<Vector2> Spots, List<float> Faces, List<string> LotWorks)
@@ -1946,7 +1987,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LotWorks.Add(null);
             }
 
-            float End = Mid * Lot + HouseSpacing * 0.5f + 64f;
+            // The works take the next lot at each end of the street.
+            float End = (Mid + 1f) * Lot;
             for (int W = 0; W < Works; W++)
             {
                 float AlongAtAdjustment;
@@ -1971,24 +2013,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     SideSign = 1f;
                 }
                 Spots.Add(Site + Along * AlongAt + Side * (Gap * SideSign));
-                float FaceDirAdjustment;
-
-                if (AlongAt >= 0f)
-                {
-                    FaceDirAdjustment = -1f;
-                }
-                else
-                {
-                    FaceDirAdjustment = 1f;
-                }
-
                 string Work = WorkNames[(WorkShift + W) % WorkNames.Length];
-                Vector2 FaceDir = Along * FaceDirAdjustment;
-                if (Work == BakeryLayout.WorkName || Work == InnLayout.WorkName || Work == SmithyLayout.WorkName || Work == SawmillLayout.WorkName
-                    || Work == CoveredMarketLayout.WorkName || Work == ApothecaryLayout.WorkName || Work == PotterShopLayout.WorkName)
-                {
-                    FaceDir = Side * -SideSign;
-                }
+                Vector2 FaceDir = Side * -SideSign;
                 Faces.Add((float)Math.Atan2(FaceDir.X, -FaceDir.Y));
                 LotWorks.Add(Work);
             }
@@ -2051,6 +2077,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Previous = At;
             }
 
+            ListStreet.Add(ListRun);
             RoadRibbon.Add(ListRun);
             if (ListEntrances != null)
             {
@@ -2194,7 +2221,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 RoadCrossing Crossing = CrossingBetween(Start, End);
                 if (Crossing != null)
                 {
-                    FinishDirtRoad(ListRun);
+                    GradeRoad(ListRun, RoadTile.DirtWidth * 0.5f, true);
                     ListRun.Clear();
                     ListRun.Add(End);
                     continue;
@@ -2208,7 +2235,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ListRun.Add(Next);
                 }
             }
-            FinishDirtRoad(ListRun);
+            GradeRoad(ListRun, RoadTile.DirtWidth * 0.5f, true);
             RoadRibbon.AddTownRoad(ListRoute);
         }
 
@@ -2523,8 +2550,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        void FinishDirtRoad(List<Vector2> Route)
+        // Gives the road one gentle bed, with banks on its sides. KeepsEnds when it goes on past its ends, onto a street or a bridge.
+        void GradeRoad(List<Vector2> Route, float HalfWidth, bool KeepsEnds)
         {
+            // How far the banks reach, and how much they climb for each unit away from the bed.
+            const float BankWidth = 3f * PracticeMath.UnitsPerMeter;
+            const float BankSlope = 0.6f;
             if (Route.Count < 2)
             {
                 return;
@@ -2536,9 +2567,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ArrayHeights[P] = SampleWorld(Route[P].X, Route[P].Y);
             }
 
+            RoadGrade.Soften(Route, ArrayHeights, KeepsEnds);
+
             // Grade one continuous bed. Set each height sample from its nearest point along the route.
-            float RoadbedHalf = RoadTile.DirtWidth * 0.5f + Math.Min(Slot.Spacing, 16f);
-            float Verge = RoadbedHalf + Math.Min(Slot.Spacing * 1.5f, 48f);
+            float RoadbedHalf = HalfWidth + Math.Min(Slot.Spacing, 16f);
+            float Verge = RoadbedHalf + BankWidth;
             Dictionary<int, RoadBedSample> DicRoadbed = new Dictionary<int, RoadBedSample>();
             for (int P = 1; P < Route.Count; P++)
             {
@@ -2550,11 +2583,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int MaxX = Math.Min(Global - 1, FromWorld(Math.Max(Start.X, End.X) + Verge) + 1);
                 int MinZ = Math.Max(0, FromWorld(Math.Min(Start.Y, End.Y) - Verge) - 1);
                 int MaxZ = Math.Min(Global - 1, FromWorld(Math.Max(Start.Y, End.Y) + Verge) + 1);
+                List<LotRect> ListNearLot = GetLeveledLots((Start + End) * 0.5f, Vector2.Distance(Start, End) * 0.5f + Verge);
                 for (int Z = MinZ; Z <= MaxZ; Z++)
                 {
                     for (int X = MinX; X <= MaxX; X++)
                     {
                         Vector2 At = new Vector2(ToWorld(X), ToWorld(Z));
+                        if (IsOnLot(At, ListNearLot))
+                        {
+                            continue;
+                        }
+
                         float Along = MathHelper.Clamp(Vector2.Dot(At - Start, Delta) / LengthSquared, 0f, 1f);
                         float Distance = Vector2.Distance(At, Start + Delta * Along);
                         int Index = Z * Global + X;
@@ -2572,10 +2611,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 int X = Sample.Key % Global;
                 int Z = Sample.Key / Global;
-                float Weight = 1f - Fade(Sample.Value.Distance, RoadbedHalf, Verge);
-                Heights[X, Z] = MathHelper.Lerp(Heights[X, Z], Sample.Value.Height, Weight);
+                float Bank = Math.Max(0f, Sample.Value.Distance - RoadbedHalf) * BankSlope;
+                float GradedHeight = MathHelper.Clamp(Heights[X, Z], Sample.Value.Height - Bank, Sample.Value.Height + Bank);
+                // The bed of a dry road stays above the ocean.
+                if (GradedHeight > Ocean.Level || Heights[X, Z] <= Ocean.Level)
+                {
+                    Heights[X, Z] = GradedHeight;
+                }
+            }
+        }
+
+        // The leveled ground of the houses within this distance.
+        List<LotRect> GetLeveledLots(Vector2 Middle, float Distance)
+        {
+            List<LotRect> ListNearLot = new List<LotRect>();
+            foreach (LotRect LeveledLot in ListLeveledLot)
+            {
+                if (Vector2.Distance(LeveledLot.Center, Middle) <= LeveledLot.Half.Length() + Slot.Spacing + Distance)
+                {
+                    ListNearLot.Add(LeveledLot);
+                }
             }
 
+            return ListNearLot;
+        }
+
+        // Counts the sample next to the lot too: the edge of its ground hangs from it.
+        bool IsOnLot(Vector2 Position, List<LotRect> ListLot)
+        {
+            foreach (LotRect LeveledLot in ListLot)
+            {
+                if (LeveledLot.SignedDistance(Position.X, Position.Y) <= Slot.Spacing)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         void PlaceRoadTile(Vector2 From, Vector2 To, bool Paved, VillageTheme Theme)
@@ -2661,7 +2733,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Angle = Heading + Prop.Angle;
             Vector2 Half = new Vector2(Extent.X, Extent.Z) * (Meter * 0.5f);
             List<Structure> ListNearby = new List<Structure>();
-            float[] ArrayBays = new float[] { -8.75f, 8.75f, -10.25f, 10.25f };
+            float[] ArrayBays = new float[] { -8.75f, 8.75f, -10.25f, 10.25f, -3.7f, 3.7f };
             foreach (float SideOffset in ArrayBays)
             {
                 for (int A = -2; A <= 2; A++)
@@ -2732,7 +2804,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             DocksideWarehouseLayout Warehouse = new DocksideWarehouseLayout();
-            bool HasWarehouse = HasDock && Warehouse.Build();
+            bool HasWarehouse = HasDock && Warehouse.Build() && HouseCheck.IsWellMade(DocksideWarehouseLayout.Name, Warehouse.ListBuildings, Warehouse.ListFurniture);
             Vector2? OldPier = null;
             Vector2 OldDirection = Vector2.Zero;
             for (int P = 0; P < 2; P++)
@@ -2988,190 +3060,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        void PlaceVillageHall(VillageHallLayout Hall, int Town, Vector2 Site, float Face)
-        {
-            const float Meter = PracticeMath.UnitsPerMeter;
-            Vector2 Along = new Vector2(MathF.Cos(Face), MathF.Sin(Face));
-            Vector2 Inward = new Vector2(-Along.Y, Along.X);
-            Vector2 FloorCenter = Site + (Along * VillageHallLayout.FloorPadCenter.X + Inward * VillageHallLayout.FloorPadCenter.Y) * Meter;
-            float Level = SampleWorld(Site.X, Site.Y) + 0.24f * Meter;
-            FlattenLot(new LotRect(FloorCenter, VillageHallLayout.FloorPadHalf * Meter, Face), Level);
-            Vector2 Entry = Site + (Along * VillageHallLayout.EntranceX + Inward * VillageHallLayout.EntranceZ) * Meter;
-            Structure Owner = StakeRoadsideLandmark(VillageHallLayout.Name, Site, Vector2.Zero, VillageHallLayout.LotHalf * Meter, Face, Entry);
-            Owner.Lot.Town = Town;
-            Owner.Lot.Level = Level;
-            Owner.Lot.SetDoor(Entry.X, Entry.Y, Level);
-
-            foreach (BuildingItem Building in Hall.ListBuildings)
-            {
-                PlaceLandmarkPiece(Building, Owner, Along, Inward, Face, Level);
-            }
-            foreach (FurnitureItem Fixture in Hall.ListFurniture)
-            {
-                PlaceLandmarkPiece(Fixture, Owner, Along, Inward, Face, Level);
-            }
-        }
-
-        void PlaceBakery(Structure Owner, float Face)
-        {
-            BakeryLayout Bakery = new BakeryLayout();
-            if (Bakery.Build())
-            {
-                PlaceSmallPublicBuilding(Owner, Face, new Vector2(BakeryLayout.HalfWidth + 0.25f, 2.9f), BakeryLayout.Front, Bakery.Buildings, Bakery.Furniture);
-            }
-        }
-
-        void PlaceCoveredMarket(Structure Owner, float Face)
-        {
-            CoveredMarketLayout Market = new CoveredMarketLayout();
-            if (Market.Build())
-            {
-                PlaceSmallPublicBuilding(Owner, Face, CoveredMarketLayout.PadHalf, CoveredMarketLayout.Front, Market.ListBuildings, Market.ListFurniture);
-            }
-        }
-
-        void PlaceInn(Structure Owner, float Face)
-        {
-            InnLayout Inn = new InnLayout();
-            if (Inn.Build())
-            {
-                PlaceSmallPublicBuilding(Owner, Face, new Vector2(InnLayout.HalfWidth + 0.25f, 2.9f), InnLayout.Front, Inn.Buildings, Inn.Furniture);
-            }
-        }
-
-        void PlaceStable(Structure Owner, float Face)
-        {
-            StableLayout Stable = new StableLayout();
-            if (Stable.Build())
-            {
-                PlaceSmallPublicBuilding(Owner, Face, StableLayout.PadHalf, StableLayout.Front, Stable.Buildings, Stable.Furniture);
-            }
-        }
-
-        void PlaceSmallPublicBuilding(Structure Owner, float Face, Vector2 HalfMeters, float FrontMeters, List<BuildingItem> Buildings, List<FurnitureItem> Furniture)
-        {
-            const float Meter = PracticeMath.UnitsPerMeter;
-            Vector2 Site = new Vector2((float)Owner.OriginX, (float)Owner.OriginY);
-            Vector2 Along = new Vector2(MathF.Cos(Face), MathF.Sin(Face));
-            Vector2 Inward = new Vector2(-Along.Y, Along.X);
-            GradePublicEntrance(Site, Inward, Face, HalfMeters, Owner.Lot.Level);
-            Vector2 Entry = Site + Inward * ((FrontMeters - 0.35f) * Meter);
-            Owner.Lot.SetDoor(Entry.X, Entry.Y, Owner.Lot.Level);
-
-            foreach (BuildingItem Building in Buildings)
-            {
-                PlaceLandmarkPiece(Building, Owner, Along, Inward, Face, Owner.Lot.Level);
-            }
-            foreach (FurnitureItem Fixture in Furniture)
-            {
-                PlaceLandmarkPiece(Fixture, Owner, Along, Inward, Face, Owner.Lot.Level);
-            }
-        }
-
-        void PlacePotterShop(Structure Owner, float Face, PotterShopLayout Potter)
-        {
-            const float Meter = PracticeMath.UnitsPerMeter;
-            PlaceSmallPublicBuilding(Owner, Face, PotterShopLayout.PadHalf, PotterShopLayout.Front, Potter.Buildings, Potter.Furniture);
-            Vector2 Inward = new Vector2(-MathF.Sin(Face), MathF.Cos(Face));
-            Vector2 PathStart = Owner.Origin - Inward * (StreetGap - 1.02f * Meter);
-            Vector2 PathEnd = Owner.Origin + Inward * ((PotterShopLayout.Front - 0.12f) * Meter);
-            PlaceRoadTile(PathStart, PathEnd, true, VillageTheme.Demonic);
-        }
-
-        void PlaceSmithy(Structure Owner, float Face)
-        {
-            SmithyLayout Smithy = new SmithyLayout();
-            if (!Smithy.Build())
-            {
-                return;
-            }
-
-            const float Meter = SmithyLayout.Meter;
-            Vector2 Site = new Vector2((float)Owner.OriginX, (float)Owner.OriginY);
-            Vector2 Along = new Vector2(MathF.Cos(Face), MathF.Sin(Face));
-            Vector2 Inward = new Vector2(-Along.Y, Along.X);
-            GradePublicEntrance(Site, Inward, Face, new Vector2(2.8f, 3f), Owner.Lot.Level);
-            Vector2 Entry = Site + Inward * ((SmithyLayout.Front + 0.35f) * Meter);
-            Owner.Lot.SetDoor(Entry.X, Entry.Y, Owner.Lot.Level);
-
-            foreach (BuildingItem SmithyBuilding in Smithy.Buildings)
-            {
-                PlaceLandmarkPiece(SmithyBuilding, Owner, Along, Inward, Face, Owner.Lot.Level);
-            }
-            foreach (FurnitureItem SmithyFixture in Smithy.Furniture)
-            {
-                PlaceLandmarkPiece(SmithyFixture, Owner, Along, Inward, Face, Owner.Lot.Level);
-            }
-        }
-
-        void PlaceSawmill(Structure Owner, float Face)
-        {
-            SawmillLayout Sawmill = new SawmillLayout();
-            if (!Sawmill.Build())
-            {
-                return;
-            }
-
-            const float Meter = PracticeMath.UnitsPerMeter;
-            Vector2 Site = new Vector2((float)Owner.OriginX, (float)Owner.OriginY);
-            Vector2 Along = new Vector2(MathF.Cos(Face), MathF.Sin(Face));
-            Vector2 Inward = new Vector2(-Along.Y, Along.X);
-            GradePublicEntrance(Site, Inward, Face, new Vector2(2.55f, 2.9f), Owner.Lot.Level);
-            Vector2 Entry = Site + Inward * ((SawmillLayout.Front + 0.35f) * Meter);
-            Owner.Lot.SetDoor(Entry.X, Entry.Y, Owner.Lot.Level);
-
-            foreach (BuildingItem Building in Sawmill.Buildings)
-            {
-                PlaceLandmarkPiece(Building, Owner, Along, Inward, Face, Owner.Lot.Level);
-            }
-            foreach (FurnitureItem Fixture in Sawmill.Furniture)
-            {
-                PlaceLandmarkPiece(Fixture, Owner, Along, Inward, Face, Owner.Lot.Level);
-            }
-        }
-
-        void PlaceBellTower(Structure Owner, float Face)
-        {
-            BellTowerLayout BellTower = new BellTowerLayout();
-            if (!BellTower.Build())
-            {
-                return;
-            }
-
-            const float Meter = PracticeMath.UnitsPerMeter;
-            Vector2 Site = new Vector2((float)Owner.OriginX, (float)Owner.OriginY);
-            Vector2 Along = new Vector2(MathF.Cos(Face), MathF.Sin(Face));
-            Vector2 Inward = new Vector2(-Along.Y, Along.X);
-            LotRect Pad = new LotRect(Site, new Vector2(1.6f, 2.1f) * Meter, Face);
-            FlattenLot(Pad, Owner.Lot.Level);
-            Vector2 Entry = Site + Inward * ((BellTowerLayout.Front - 0.3f) * Meter);
-            Owner.Lot.SetDoor(Entry.X, Entry.Y, Owner.Lot.Level);
-
-            foreach (BuildingItem Building in BellTower.Buildings)
-            {
-                PlaceLandmarkPiece(Building, Owner, Along, Inward, Face, Owner.Lot.Level);
-            }
-        }
-
-        void PlaceWindmill(Structure Owner, float Face)
-        {
-            if (!File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, WallCatalog.WindmillModel)))
-            {
-                return;
-            }
-
-            Vector2 Site = new Vector2((float)Owner.OriginX, (float)Owner.OriginY);
-            LotRect Platform = new LotRect(Site, new Vector2(2.35f * PracticeMath.UnitsPerMeter), Face);
-            FlattenLot(Platform, Owner.Lot.Level);
-            BuildingItem Mill = new BuildingItem();
-            Mill.Kind = BuildingKind.Floor;
-            BoundingBox Bounds = WallCatalog.WindmillBounds;
-            Mill.FitModel(WallCatalog.WindmillModel, Vector3.Zero, Bounds.Min, Bounds.Max, -MathHelper.PiOver2, new Vector3(0.6f, 0.52f, 0.39f));
-            Vector2 Along = new Vector2(MathF.Cos(Face), MathF.Sin(Face));
-            Vector2 Inward = new Vector2(-Along.Y, Along.X);
-            PlaceLandmarkPiece(Mill, Owner, Along, Inward, Face, Owner.Lot.Level);
-        }
-
         private void PlaceFrontPaths(TownBook Book, VillageRegions Regions)
         {
             foreach (BuildingZone Lot in Lots.Lots)
@@ -3263,7 +3151,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Start = Center + Outward * (Fixture.Length * .5f + 1f);
                 }
             }
-            Start += Home.Origin;
+            Start += Home.Origin + Outward * GetGateDistance(Home, Vector2.Dot(Start, Outward));
             Vector2 Finish = GetPathDestination(Home, EntranceDoor, Town, Start, Outward, out bool OnStreet);
             if (Finish == Start && !OnStreet && EntranceDoor != null)
             {
@@ -3400,23 +3288,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Angle = MathF.Atan2(-Direction.X, Direction.Y);
             LotRect Path = new LotRect((Start + End) * .5f, new Vector2(HalfWidth, Length * .5f), Angle);
             BoxVolume Strip = FootprintVolume(Path);
-            foreach (BuildingZone Neighbor in Lots.Lots)
-            {
-                if (Neighbor == Home.Lot)
-                {
-                    continue;
-                }
-                foreach (LotRect LocalPlot in Neighbor.Rects)
-                {
-                    LotRect Plot = LocalPlot;
-                    Plot.Center += new Vector2(Convert.ToSingle(Neighbor.OriginX), Convert.ToSingle(Neighbor.OriginY));
-                    if (Strip.FootprintOverlaps(FootprintVolume(Plot)))
-                    {
-                        return;
-                    }
-                }
-            }
-            if (!LotGroundIsClear(Path, null) || !FrontPathGradeIsClear(Start, End, Direction, HalfWidth)
+            if (TouchesOtherLot(Home.Lot, Strip) || !LotGroundIsClear(Path, null) || !FrontPathGradeIsClear(Start, End, Direction, HalfWidth)
                 || !SiteClearsExistingPieces(Path, Path, Home.Lot.Level, EntranceDoor))
             {
                 return;
@@ -3450,6 +3322,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void PopulateTownHomes(TownBook Book, VillageRegions Regions, int[] ArrayPlannedResidents, Vector2[] ArrayStreetDirections, Vector2[] ArrayWells)
         {
+            List<string> ListTemplate = VillagerTemplates.GetTemplates();
             for (int T = 0; T < Book.Towns.Count; T++)
             {
                 TownRecord Town = Book.Towns[T];
@@ -3480,9 +3353,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             Distance = -Distance;
                         }
                         Spawn = new Vector2(Town.X, Town.Z) + Along * Distance;
-                        Name = TownBook.NeighborName(Hash(Seed, T * 19 + Neighbor + 3));
+                        Name = Book.GetUnusedNeighborName(T, Hash(Seed, T * 19 + Neighbor + 3));
                     }
                     TownPerson Resident = Book.Admit(Name, T, Spawn.X, Spawn.Y, R == 0);
+                    if (ListTemplate.Count > 0)
+                    {
+                        // Each village starts somewhere else in the list and goes on from there, so two residents only look the same once everyone was used.
+                        int FirstTemplate = Hash(Seed, T * 19 + 1) % ListTemplate.Count;
+                        Resident.Template = ListTemplate[(FirstTemplate + R) % ListTemplate.Count];
+                    }
                     FurnitureItem Bed = ListBeds[R];
                     Resident.HomeLotId = Bed.Structure.Lot.Id;
                     Resident.HomeBedPosition = Bed.Position;
@@ -3506,7 +3385,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             const float Meter = PracticeMath.UnitsPerMeter;
             Vector2 Square = new Vector2(Town.X, Town.Z);
             VillageTheme Theme = Regions.At(Square);
-            Vector2 Half = new Vector2(3.75f, 4f) * Meter;
+            VillageHouseLayout SmallHouse = GetWellMadeHouse(Theme, null, VillageHouses.SmallestHome);
+            if (SmallHouse == null)
+            {
+                return;
+            }
+
+            Vector2 Half = SmallHouse.GetHalf();
             float StartAngle = (Hash(Seed, TownIndex) % 360) * MathHelper.Pi / 180f;
             float Limit = Town.Radius + HouseSpacing;
             for (float Radius = 7f * Meter; Radius <= Limit; Radius += 2f * Meter)
@@ -3526,7 +3411,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Structure Home = StakeRoadsideLandmark("House", Site, Vector2.Zero, Half, Face, Site - Inward * Half.Y);
                     Home.Lot.Town = TownIndex;
                     Home.Lot.Public = false;
-                    PlaceHouse(Site, Face, Home, Hash(Seed, Home.Lot.Id), false, Theme, Residents - ListBeds.Count);
+                    PlaceVillageHouse(new VillageHouseSite(Home, GetWellMadeHouse(Theme, null, VillageHouses.SmallestHome), null, Theme, Face, Hash(Seed, Home.Lot.Id)));
                     CollectHomeBeds(Home, ListBeds);
                     Town.Radius = Math.Max(Town.Radius, Radius);
                     if (ListBeds.Count >= Residents)
@@ -3537,185 +3422,189 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        private static bool BroadFrontFits(LotRect Lot, List<Vector2> ListSites, int HomeIndex)
+        void PlaceVillageHouse(VillageHouseSite Site)
         {
             const float Meter = PracticeMath.UnitsPerMeter;
-            float HalfWidth = CottageLayout.BroadPadHalfWidth * Meter;
-            float FrontReach = (0.8f - CottageLayout.BroadFront) * Meter;
-            float RearReach = (CottageLayout.BroadCenterZ + CottageLayout.BroadPadHalfDepth) * Meter;
-            if (Lot.Half.X < HalfWidth || Lot.Half.Y < MathF.Max(FrontReach, RearReach))
+            Structure Owner = Site.Owner;
+            VillageHouseLayout House = Site.House;
+            Vector2 Along = new Vector2(MathF.Cos(Site.Face), MathF.Sin(Site.Face));
+            Vector2 Inward = GetInward(Site.Face);
+            Vector2 Entry = Owner.Origin + (Along * House.Entrance.X + Inward * House.Entrance.Y) * Meter;
+            Vector2 Center = Owner.Origin + (Along * House.PadCenter.X + Inward * House.PadCenter.Y) * Meter;
+            FlattenLot(new LotRect(Center, House.PadHalf * Meter, Site.Face), Owner.Lot.Level);
+            Owner.Lot.SetDoor(Entry.X, Entry.Y, Owner.Lot.Level);
+
+            foreach (BuildingItem Building in House.Buildings)
+            {
+                PlaceLandmarkPiece(Building, Owner, Along, Inward, Site.Face, Owner.Lot.Level);
+            }
+
+            foreach (FurnitureItem Fixture in House.Furniture)
+            {
+                PlaceLandmarkPiece(Fixture, Owner, Along, Inward, Site.Face, Owner.Lot.Level);
+            }
+
+            ListVillageHouseSite.Add(Site);
+        }
+
+        // Gardens and yards take only the ground nothing else uses. The streets, the wells and the stalls are already there.
+        void PlaceGardens()
+        {
+            const int BareFrontTurn = 6;
+            foreach (VillageHouseSite Site in ListVillageHouseSite)
+            {
+                if (Site.House.FrontGarden != null && Site.Salt % BareFrontTurn != 0)
+                {
+                    Site.HasFrontGarden = PlaceGarden(Site, Site.House.FrontGarden);
+                }
+
+                VillageGarden Yard = VillageHouses.CreateYard(Site.Theme, Site.Work, Site.Salt / BareFrontTurn, Site.House);
+                if (Yard != null && !PlaceGarden(Site, Yard))
+                {
+                    PlaceYardProp(Site);
+                }
+            }
+        }
+
+        bool PlaceGarden(VillageHouseSite Site, VillageGarden Garden)
+        {
+            const float Meter = PracticeMath.UnitsPerMeter;
+            // A garden cut deeper into a slope would end on a cliff. Once its ground is leveled, a fence stands straight on it.
+            const float SteepestStep = 0.7f * Meter;
+            const float LeveledStep = 0.1f * Meter;
+            Vector2 Along = new Vector2(MathF.Cos(Site.Face), MathF.Sin(Site.Face));
+            Vector2 Inward = GetInward(Site.Face);
+            float Level = Site.Owner.Lot.Level;
+            Vector2 Middle = Site.Owner.Origin + (Along * Garden.Center.X + Inward * Garden.Center.Y) * Meter;
+            LotRect Ground = new LotRect(Middle, Garden.Half * Meter, Site.Face);
+            BuildingItem Piece = Garden.CreatePiece();
+            if (Piece == null || !LotGroundIsClear(Ground, Level) || !IsLevelGround(Ground, Level, SteepestStep) || TouchesOtherLot(Site.Owner.Lot, FootprintVolume(Ground))
+                || TouchesRoad(Ground) || !SiteClearsExistingPieces(Ground, Ground, Level))
             {
                 return false;
             }
 
-            // Keep the entire roof, pad and street approach on this site's side of each midpoint.
-            Vector2 Along = new Vector2(MathF.Cos(Lot.Angle), MathF.Sin(Lot.Angle));
-            Vector2 Inward = new Vector2(-Along.Y, Along.X);
-            for (int S = 0; S < ListSites.Count; S++)
+            FlattenLot(new LotRect(Middle, Ground.Half + new Vector2(0.5f * Meter), Site.Face), Level);
+            Vector2 At = Site.Owner.Origin + Along * Piece.Position.X + Inward * Piece.Position.Y;
+            int ChunkX = ChunkOf(At.X);
+            int ChunkZ = ChunkOf(At.Y);
+            if (!IsLevelGround(Ground, Level, LeveledStep) || !Holds(ChunkX, ChunkZ))
             {
-                if (S == HomeIndex)
-                {
-                    continue;
-                }
-                Vector2 Offset = ListSites[S] - ListSites[HomeIndex];
-                float Depth = Vector2.Dot(Offset, Inward);
-                float Reach = HalfWidth * MathF.Abs(Vector2.Dot(Offset, Along)) + MathF.Max(Depth * RearReach, -Depth * FrontReach);
-                if (2f * Reach >= Offset.LengthSquared())
-                {
-                    return false;
-                }
+                return false;
             }
+
+            Piece.Position = new Vector3(At.X - ChunkX * Slot.ChunkSize, At.Y - ChunkZ * Slot.ChunkSize, Piece.Position.Z + Level);
+            Piece.Angle += Site.Face;
+            ChunkBuildings[Pack(ChunkX, ChunkZ)].Add(Piece);
             return true;
         }
 
-        void PlaceHouse(Vector2 Spot, float Face, Structure Owner, int Salt, bool RoomForWideHouse, VillageTheme Theme, int Beds = 1)
+        bool TouchesOtherLot(BuildingZone OwnLot, BoxVolume Ground)
         {
-            if (Theme == VillageTheme.Demonic)
+            foreach (BuildingZone Neighbor in Lots.Lots)
             {
-                if (RoomForWideHouse && Salt % 3 != 0)
+                if (Neighbor == OwnLot)
                 {
-                    SlateHouseLayout Slate = new SlateHouseLayout();
-                    if (Slate.Build())
+                    continue;
+                }
+
+                foreach (LotRect LocalPlot in Neighbor.Rects)
+                {
+                    LotRect Plot = LocalPlot;
+                    Plot.Center += new Vector2(Convert.ToSingle(Neighbor.OriginX), Convert.ToSingle(Neighbor.OriginY));
+                    if (Ground.FootprintOverlaps(FootprintVolume(Plot)))
                     {
-                        Vector2 Entry = new Vector2(SlateHouseLayout.EntranceX, SlateHouseLayout.EntranceZ);
-                        PlaceHome(Owner, Face, Salt, SlateHouseLayout.PadCenter, SlateHouseLayout.PadHalf, Entry, Slate.Buildings, Slate.Furniture, Theme);
-                        return;
+                        return true;
                     }
                 }
-
-                DemonicCottageLayout Cottage = new DemonicCottageLayout();
-                if (Cottage.Build())
-                {
-                    Vector2 Entry = new Vector2(DemonicCottageLayout.EntranceX, DemonicCottageLayout.EntranceZ);
-                    PlaceHome(Owner, Face, Salt, DemonicCottageLayout.PadCenter, DemonicCottageLayout.PadHalf, Entry, Cottage.Buildings, Cottage.Furniture, Theme);
-                    return;
-                }
-            }
-            else if (Theme == VillageTheme.Tavern)
-            {
-                InnLayout Home = new InnLayout(true);
-                if (Home.Build(Beds))
-                {
-                    PlaceHome(Owner, Face, Salt, Vector2.Zero, new Vector2(InnLayout.HalfWidth + 0.25f, 2.95f), new Vector2(0f, InnLayout.Front - 0.6f),
-                        Home.Buildings, Home.Furniture, Theme);
-                    return;
-                }
-            }
-            else
-            {
-                if (RoomForWideHouse)
-                {
-                    CottageLayout Broad = new CottageLayout();
-                    if (Broad.BuildBroadFront())
-                    {
-                        Vector2 Pad = new Vector2(CottageLayout.BroadPadHalfWidth, CottageLayout.BroadPadHalfDepth);
-                        PlaceHome(Owner, Face, Salt, new Vector2(0f, CottageLayout.BroadCenterZ), Pad, new Vector2(0f, CottageLayout.BroadFront - .8f), Broad.Buildings, Broad.Furniture, Theme);
-                        return;
-                    }
-                }
-                if ((Salt & 1) == 0)
-                {
-                    AbandonedHouseLayout Plaster = new AbandonedHouseLayout();
-                    if (Plaster.Build())
-                    {
-                        Vector2 Entry = new Vector2(AbandonedHouseLayout.EntranceX, AbandonedHouseLayout.EntranceZ);
-                        PlaceHome(Owner, Face, Salt, AbandonedHouseLayout.PadCenter, AbandonedHouseLayout.PadHalf, Entry, Plaster.Buildings, Plaster.Furniture, Theme);
-                        return;
-                    }
-                }
-
-                CottageLayout Timber = new CottageLayout((Salt & 2) == 0);
-                if (Timber.Build())
-                {
-                    Vector2 Entry = new Vector2(Timber.EntranceX, CottageLayout.Front - 0.8f);
-                    PlaceHome(Owner, Face, Salt, new Vector2(0f, 0.6f), new Vector2(2.95f, 3.2f), Entry, Timber.Buildings, Timber.Furniture, Theme);
-                    return;
-                }
             }
 
-            string Root = Path.Combine(WorldSlot.ModelsRoot(), "House Parts");
-            bool DoorLeft = (Salt & 1) == 0;
-            float DoorX = -3.2f;
-            float WindowX = 0f;
-            if (!DoorLeft)
-            {
-                DoorX = 0f;
-                WindowX = -3.2f;
-            }
-
-            float ChimneyX = 1.6f;
-            if ((Salt & 2) == 0)
-            {
-                ChimneyX = -1.6f;
-            }
-
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Floor.glb"), Vector3.Zero, new Vector3(-3.04f, -0.34f, -4f), new Vector3(3.04f, 0f, 0f), 0f, BuildingKind.Floor);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Ceiling.glb"), Vector3.Zero, new Vector3(-3.1f, 2.85f, -3.59f), new Vector3(3.1f, 3.05f, -0.41f), 0f, BuildingKind.Floor);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Wall Door.glb"), new Vector3(DoorX, 0f, 0f), new Vector3(0f, 0f, -0.45f), new Vector3(3.2f, 3.22f, 0.05f), 0f, BuildingKind.Door);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Wall Window.glb"), new Vector3(WindowX, 0f, 0f), new Vector3(0f, 0.38f, -0.45f), new Vector3(3.2f, 3.22f, 0.05f), 0f, BuildingKind.Wall);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Wall 3.2.glb"), new Vector3(3.2f, 0f, -4f), new Vector3(0f, 0.38f, -0.45f), new Vector3(3.2f, 3.22f, 0.05f), MathHelper.Pi, BuildingKind.Wall);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Wall 3.2.glb"), new Vector3(0f, 0f, -4f), new Vector3(0f, 0.38f, -0.45f), new Vector3(3.2f, 3.22f, 0.05f), MathHelper.Pi, BuildingKind.Wall);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Wall 4.glb"), new Vector3(-3.2f, 0f, -4f), new Vector3(0f, 0.38f, -0.45f), new Vector3(4f, 3.22f, 0.05f), MathHelper.PiOver2, BuildingKind.Wall);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Wall 4.glb"), new Vector3(3.2f, 0f, 0f), new Vector3(0f, 0.38f, -0.45f), new Vector3(4f, 3.22f, 0.05f), -MathHelper.PiOver2, BuildingKind.Wall);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Foundation Door.glb"), new Vector3(DoorX, 0f, 0f), new Vector3(0f, -0.8f, -0.34f), new Vector3(3.2f, 0.37f, 0.34f), 0f, BuildingKind.Floor);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Foundation 3.2.glb"), new Vector3(WindowX, 0f, 0f), new Vector3(0f, -0.8f, -0.34f), new Vector3(3.2f, 0.37f, 0.02f), 0f, BuildingKind.Floor);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Foundation 3.2.glb"), new Vector3(3.2f, 0f, -4f), new Vector3(0f, -0.8f, -0.34f), new Vector3(3.2f, 0.37f, 0.02f), MathHelper.Pi, BuildingKind.Floor);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Foundation 3.2.glb"), new Vector3(0f, 0f, -4f), new Vector3(0f, -0.8f, -0.34f), new Vector3(3.2f, 0.37f, 0.02f), MathHelper.Pi, BuildingKind.Floor);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Foundation 4.glb"), new Vector3(-3.2f, 0f, -4f), new Vector3(0f, -0.8f, -0.34f), new Vector3(4f, 0.37f, 0.02f), MathHelper.PiOver2, BuildingKind.Floor);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Foundation 4.glb"), new Vector3(3.2f, 0f, 0f), new Vector3(0f, -0.8f, -0.34f), new Vector3(4f, 0.37f, 0.02f), -MathHelper.PiOver2, BuildingKind.Floor);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Post.glb"), new Vector3(-3.2f, 0f, 0f), new Vector3(-0.27f, -0.8f, -0.27f), new Vector3(0.27f, 3.18f, 0.27f), 0f, BuildingKind.Wall);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Post.glb"), new Vector3(3.2f, 0f, 0f), new Vector3(-0.27f, -0.8f, -0.27f), new Vector3(0.27f, 3.18f, 0.27f), 0f, BuildingKind.Wall);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Post.glb"), new Vector3(-3.2f, 0f, -4f), new Vector3(-0.27f, -0.8f, -0.27f), new Vector3(0.27f, 3.18f, 0.27f), 0f, BuildingKind.Wall);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Post.glb"), new Vector3(3.2f, 0f, -4f), new Vector3(-0.27f, -0.8f, -0.27f), new Vector3(0.27f, 3.18f, 0.27f), 0f, BuildingKind.Wall);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Gable.glb"), Vector3.Zero, new Vector3(-3.2f, 2.88f, -0.38f), new Vector3(3.2f, 5.68f, 0.04f), 0f, BuildingKind.Wall);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Gable.glb"), new Vector3(0f, 0f, -4f), new Vector3(-3.2f, 2.88f, -0.38f), new Vector3(3.2f, 5.68f, 0.04f), MathHelper.Pi, BuildingKind.Wall);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Roof.glb"), Vector3.Zero, new Vector3(-3.77f, 2.68f, -4f), new Vector3(3.77f, 6.02f, 0f), 0f, BuildingKind.Floor);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Roof End.glb"), Vector3.Zero, new Vector3(-3.83f, 2.68f, -0.59f), new Vector3(3.83f, 6.02f, 0.05f), 0f, BuildingKind.Floor);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Roof End.glb"), new Vector3(0f, 0f, -4f), new Vector3(-3.83f, 2.68f, -0.59f), new Vector3(3.83f, 6.02f, 0.05f), MathHelper.Pi, BuildingKind.Floor);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Door.glb"), new Vector3(DoorX + 1.6f, 0f, 0.05f), new Vector3(-0.77f, 0f, -0.1f), new Vector3(0.77f, 2.55f, 0.21f), MathHelper.Pi, BuildingKind.Door);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Window.glb"), new Vector3(WindowX + 1.6f, 1f, 0f), new Vector3(-0.73f, 0.03f, -0.3f), new Vector3(0.73f, 1.65f, 0.13f), MathHelper.Pi, BuildingKind.Window);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Awning.glb"), new Vector3(0f, 2.55f, 0.05f), new Vector3(-2.05f, 0f, -1.76f), new Vector3(2.05f, 1.41f, 0.16f), MathHelper.Pi, BuildingKind.Floor);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Sign.glb"), new Vector3(DoorX + 2.7f, 1.8f, 0.2f), new Vector3(-0.08f, 0f, -1.04f), new Vector3(0.08f, 0.8f, 0.14f), MathHelper.Pi, BuildingKind.Floor);
-            PlacePart(Spot, Face, Owner, Path.Combine(Root, "Chimney.glb"), new Vector3(ChimneyX, 4.3f, -2f), new Vector3(-0.46f, 0f, -0.46f), new Vector3(0.46f, 1.75f, 0.46f), 0f, BuildingKind.Floor);
+            return false;
         }
 
-        void PlaceHome(Structure Owner, float Face, int Salt, Vector2 PadCenter, Vector2 PadHalf, Vector2 Entrance, List<BuildingItem> Buildings, List<FurnitureItem> Furniture, VillageTheme Theme)
+        bool TouchesRoad(LotRect Ground)
+        {
+            const float LongestTile = 3.5f * PracticeMath.UnitsPerMeter;
+            BoxVolume Space = FootprintVolume(Ground);
+            Ground.Bounds(out float Left, out float Top, out float Right, out float Bottom);
+            for (int Z = ChunkOf(Top - LongestTile); Z <= ChunkOf(Bottom + LongestTile); Z++)
+            {
+                for (int X = ChunkOf(Left - LongestTile); X <= ChunkOf(Right + LongestTile); X++)
+                {
+                    if (!Holds(X, Z))
+                    {
+                        continue;
+                    }
+
+                    foreach (BuildingItem Prop in ChunkBuildings[Pack(X, Z)])
+                    {
+                        BoxVolume Tile = Prop.Body;
+                        Tile.Position += new Vector3(X * Slot.ChunkSize, Z * Slot.ChunkSize, 0f);
+                        if (RoadTile.IsTile(Prop) && Space.FootprintOverlaps(Tile))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        bool IsLevelGround(LotRect Ground, float Level, float LargestStep)
+        {
+            Vector2 Along = new Vector2(MathF.Cos(Ground.Angle), MathF.Sin(Ground.Angle)) * Ground.Half.X;
+            Vector2 Across = new Vector2(-MathF.Sin(Ground.Angle), MathF.Cos(Ground.Angle)) * Ground.Half.Y;
+            for (int X = -1; X <= 1; X++)
+            {
+                for (int Z = -1; Z <= 1; Z++)
+                {
+                    Vector2 Point = Ground.Center + Along * X + Across * Z;
+                    if (Math.Abs(SampleWorld(Point.X, Point.Y) - Level) > LargestStep)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        // Behind a house without room for a yard, one thing left against its wall.
+        void PlaceYardProp(VillageHouseSite Site)
         {
             const float Meter = PracticeMath.UnitsPerMeter;
-            Vector2 Spot = Owner.Origin;
-            Vector2 Along = new Vector2(MathF.Cos(Face), MathF.Sin(Face));
-            Vector2 Inward = new Vector2(-Along.Y, Along.X);
-            Vector2 Entry = Spot + (Along * Entrance.X + Inward * Entrance.Y) * Meter;
-            Vector2 Center = Spot + (Along * PadCenter.X + Inward * PadCenter.Y) * Meter;
-            FlattenLot(new LotRect(Center, PadHalf * Meter, Face), Owner.Lot.Level);
-            Owner.Lot.SetDoor(Entry.X, Entry.Y, Owner.Lot.Level);
-
-            foreach (BuildingItem Building in Buildings)
+            const float Gap = 0.16f;
+            const float FarthestBack = 5.5f;
+            VillageProp Prop = VillageProps.Yard(Site.Theme, Site.Salt / 7);
+            Vector3 Dimensions = Prop.Bounds.Max - Prop.Bounds.Min;
+            float LocalZ = Site.House.PadCenter.Y + Site.House.PadHalf.Y + Gap + Dimensions.Z * 0.5f;
+            float LocalX = 1.7f;
+            if ((Site.Salt & 1) == 0)
             {
-                PlaceLandmarkPiece(Building, Owner, Along, Inward, Face, Owner.Lot.Level);
+                LocalX = -LocalX;
             }
 
-            foreach (FurnitureItem Fixture in Furniture)
+            if (LocalZ + Dimensions.Z * 0.5f < FarthestBack)
             {
-                PlaceLandmarkPiece(Fixture, Owner, Along, Inward, Face, Owner.Lot.Level);
+                Vector2 Along = new Vector2(MathF.Cos(Site.Face), MathF.Sin(Site.Face));
+                PlaceVillageYardProp(Site.Owner, Prop, Site.Face, Site.Owner.Origin + (Along * LocalX + GetInward(Site.Face) * LocalZ) * Meter);
             }
+        }
 
-            if (Salt % 4 != 0)
+        // How much farther out than its door the path of this home starts: at the gate of its front garden, when it has one.
+        float GetGateDistance(Structure Home, float DoorDistance)
+        {
+            foreach (VillageHouseSite Site in ListVillageHouseSite)
             {
-                VillageProp Prop = VillageProps.Yard(Theme, Salt / 7);
-                Vector3 Dimensions = Prop.Bounds.Max - Prop.Bounds.Min;
-                float LocalZ = PadCenter.Y + PadHalf.Y + 0.16f + Dimensions.Z * 0.5f;
-                float LocalX = 1.7f;
-                if ((Salt & 1) == 0)
+                if (Site.Owner == Home && Site.HasFrontGarden)
                 {
-                    LocalX = -LocalX;
-                }
-                Vector2 Yard = Spot + (Along * LocalX + Inward * LocalZ) * Meter;
-                if (LocalZ + Dimensions.Z * 0.5f < 5.5f)
-                {
-                    PlaceVillageYardProp(Owner, Prop, Face, Yard);
+                    VillageGarden Garden = Site.House.FrontGarden;
+                    return (Garden.Half.Y - Garden.Center.Y) * PracticeMath.UnitsPerMeter + 1f - DoorDistance;
                 }
             }
+
+            return 0f;
         }
 
         void PlaceVillageYardProp(Structure Owner, VillageProp Prop, float Angle, Vector2 At)
@@ -3753,31 +3642,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Structures.Add(Owner, Fixture);
         }
 
-        void PlacePart(Vector2 Spot, float Face, Structure Owner, string Model, Vector3 Origin, Vector3 Min, Vector3 Max, float Turn, BuildingKind Kind)
-        {
-            Vector3 Center = (Min + Max) * 0.5f;
-            Vector3 Size = Max - Min;
-            if (Size.Y < 0.01f)
-            {
-                return;
-            }
-
-            float Cos = (float)Math.Cos(Turn);
-            float Sin = (float)Math.Sin(Turn);
-            float HouseX = Origin.X + Center.X * Cos - Center.Z * Sin;
-            float HouseZ = Origin.Z + Center.X * Sin + Center.Z * Cos;
-            Vector2 Step = HousePoint(HouseX, HouseZ, Face);
-            float Scale = PracticeMath.UnitsPerMeter;
-            PlaceModel(Spot + Step * Scale, Model, Size.Y, Size.Y * Scale, Face + MathHelper.Pi + Turn, Owner, new Vector3(-Center.X, -Min.Y, -Center.Z), Kind, Size.X * Scale, Size.Z * Scale, (Origin.Y + Min.Y) * Scale);
-        }
-
-        static Vector2 HousePoint(float X, float Z, float Face)
-        {
-            float Sin = (float)Math.Sin(Face);
-            float Cos = (float)Math.Cos(Face);
-            return new Vector2(Z * Sin - X * Cos, -X * Sin - Z * Cos);
-        }
-
         void PaintRoad(Vector2 From, Vector2 To, float Width, Color Ink)
         {
             Vector2 Run = To - From;
@@ -3813,28 +3677,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             const float Verge = 106f;
             if (Houses < 5)
             {
-                return HouseSpacing / (2f * MathF.Sin(MathHelper.Pi / (Houses + Works))) + RoadTile.PavedWidth + Verge;
+                return HouseSpacing / (2f * MathF.Sin(MathHelper.Pi / (Houses + Works))) + RoadTile.PavedWidth + HomeReach;
             }
 
-            float End = ((Houses + 1) / 2 - 1) * 0.5f * HouseSpacing;
+            float LastHome = ((Houses + 1) / 2 - 1) * 0.5f * HouseSpacing;
+            float End = LastHome;
             if (Works > 0)
             {
-                End += HouseSpacing * 0.5f + 64f;
+                End += HouseSpacing;
             }
-            return new Vector2(End, StreetGap).Length() + Verge;
-        }
 
-        void GradePublicEntrance(Vector2 Site, Vector2 Inward, float Face, Vector2 HalfMeters, float Level)
-        {
-            const float Meter = PracticeMath.UnitsPerMeter;
-            const float HalfExtension = 0.6f * Meter;
-            LotRect Foundation = new LotRect(Site - Inward * HalfExtension, HalfMeters * Meter + new Vector2(0f, HalfExtension), Face);
-            float Blend = Math.Max(Slot.Spacing, Meter * 1.5f);
-            GradePad(Foundation.Center.X, Foundation.Center.Y, 0f, Blend, Foundation.Half.Length() + Blend, Foundation, Level);
+            float FarCorner = new Vector2(LastHome + HouseSpacing * 0.5f, StreetGap + HomeReach).Length();
+            return Math.Max(new Vector2(End, StreetGap).Length() + Verge, FarCorner);
         }
 
         void FlattenLot(LotRect Footprint, float Height)
         {
+            ListLeveledLot.Add(Footprint);
             float Blend = Math.Min(Slot.Spacing, PracticeMath.UnitsPerMeter);
             GradePad(Footprint.Center.X, Footprint.Center.Y, 0f, Blend, Footprint.Half.Length() + Blend, Footprint, Height);
         }

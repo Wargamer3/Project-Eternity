@@ -39,7 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // nearer to an enemy (SafeMove). InFollowedDirection: in the direction the creature the move follows went. Downhill: on ground that goes down all the way. AcrossTarget:
         // beside the target, on its other side. AwayFromEnemies: beside no enemy. BehindCover: where something gives cover from
         // an enemy the mover sees.
-        public enum Endings { Anywhere, NextToEnemy, NextToTarget, EnemyInReach, OnGround, Safe, InFollowedDirection, Downhill, AcrossTarget, AwayFromEnemies, BehindCover }
+        public enum Endings { Anywhere, NextToEnemy, NextToTarget, EnemyInReach, OnGround, Safe, InFollowedDirection, Downhill, AcrossTarget, AwayFromEnemies, BehindCover, NearerToTarget }
 
         // Who makes a move that is part of a spell: its user, each creature it affects, or the images it keeps in the fight.
         public enum Movers { SpellUser, AffectedCreatures, Images }
@@ -64,7 +64,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // Another creature the spell this action goes on with was cast at.
             TowardOtherTarget,
             // The image the spell keeps in the fight, or the middle of its zone, as a treasure or a tree that draws the creature.
-            TowardSpellPlace
+            TowardSpellPlace,
+            TowardNearestEnemy
         }
 
         // The creatures whose space the mover can pass through, without ending its move there (SpaceCrossing). EnemiesByAthletics: the enemies on the way whose Fortitude
@@ -106,6 +107,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How far down a glide goes.
         public int GlideDescentFeet;
         public Endings Ending;
+        // How near an enemy the spell affects the move must end, in feet. Those enemies don't make the move themselves. 0 for a move that ends wherever it wants.
+        public int FoeWithinFeet;
+        // The move must end in the zone of the spell that grants it.
+        public bool EndsInGrantingZone;
         // The enemy the mover springs away from, near which it doesn't count as ending near an enemy, or the ally it makes room for. Null for none.
         public PlayerCharacter LeftCreature;
         public Destinations Destination;

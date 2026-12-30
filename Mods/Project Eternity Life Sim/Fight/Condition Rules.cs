@@ -93,6 +93,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string CannotStrikeFlag = "CannotStrike";
         // The creature can't Stand, as one that is held down.
         public const string CannotStandFlag = "CannotStand";
+        // The creature uses no action but those the condition leaves allowed, and doesn't move, as one turned into a cannon. A Strike has its own flag (CannotStrike).
+        public const string OnlyAllowedActionsFlag = "OnlyAllowedActions";
         // The source of the condition sees the creature through its invisibility, as one whose mark only it can see.
         public const string SeenBySourceFlag = "SeenBySource";
         // The creature sees the source of the condition through its invisibility, as the one a hunter lets see it.
@@ -109,6 +111,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string DistrustsSharersFlag = "DistrustsSharers";
         // The creature that gave the condition makes the decisions of this one (ControlledCreature).
         public const string ControlledBySourceFlag = "ControlledBySource";
+        // It only reaches the creatures with a condition of this flag from the same spell, and only they reach it (FightIsolation).
+        public const string IsolatedFlag = "Isolated";
 
         private static readonly PlayerCharacter.CharacterStats[] ArrayAttribute = { PlayerCharacter.CharacterStats.STR, PlayerCharacter.CharacterStats.DEX, PlayerCharacter.CharacterStats.CON,
             PlayerCharacter.CharacterStats.INT, PlayerCharacter.CharacterStats.WIS, PlayerCharacter.CharacterStats.CHA };
@@ -943,7 +947,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int P = Creature.Combat.Persistent.Count - 1; P >= 0; P--)
             {
                 string AnchorName = Creature.Combat.Persistent[P].LastsWithCondition;
-                if (AnchorName.Length > 0 && Creature.Combat.FindCondition(AnchorName) == null)
+                if (AnchorName.Length > 0 && !Creature.Combat.HasConditionOrHold(AnchorName))
                 {
                     Creature.Combat.RemovePersistentDamageAt(P);
                 }
@@ -953,7 +957,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int C = Creature.Combat.Conditions.Count - 1; C >= 0; C--)
             {
                 ActiveCondition LinkedCondition = Creature.Combat.Conditions[C];
-                if (LinkedCondition.LastsWithCondition.Length > 0 && Creature.Combat.FindCondition(LinkedCondition.LastsWithCondition) == null)
+                if (LinkedCondition.LastsWithCondition.Length > 0 && !Creature.Combat.HasConditionOrHold(LinkedCondition.LastsWithCondition))
                 {
                     SpeedChanged |= LinkedCondition.Speed > 0;
                     Creature.Combat.Conditions.RemoveAt(C);

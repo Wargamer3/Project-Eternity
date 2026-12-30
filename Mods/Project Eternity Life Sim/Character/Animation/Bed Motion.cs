@@ -297,11 +297,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 NodeInstance Node = ListNodes[ListSupportBones[S]];
                 Matrix4x4 Rest = ListSupportRotations[S];
                 Rest.Translation = Node.LocalMatrix.Translation;
-                Armature.SetLocalMatrix(Node.Name, Rest);
+                Node.LocalMatrix = Rest;
             }
             foreach (NodeInstance PoseNode in ListNodes)
             {
-                Armature.SetLocalMatrix(PoseNode.Name, PoseNode.LocalMatrix);
+                PoseNode.LocalMatrix = PoseNode.LocalMatrix;
             }
             int Hips = SeatMotion.Find(ListNodes, "Hips");
             Vector3 ClipHip = ListNodes[Hips].ModelMatrix.Translation;
@@ -329,7 +329,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int N = 0; N < ListNodes.Count; N++)
             {
                 Matrix4x4 Posed = SeatMotion.Blend(ListStanding[N], ListSitting[N], Sit);
-                Armature.SetLocalMatrix(ListNodes[N].Name, SeatMotion.Blend(Posed, ListNodes[N].LocalMatrix, Lie));
+                ListNodes[N].LocalMatrix = SeatMotion.Blend(Posed, ListNodes[N].LocalMatrix, Lie);
             }
             float FirstStep = SeatMotion.Smooth(Progress / .08f);
             float SecondStep = SeatMotion.Smooth((Progress - .09f) / .09f);
@@ -543,7 +543,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             for (int N = 0; N < ListNodes.Count; N++)
             {
-                Armature.SetLocalMatrix(ListNodes[N].Name, ListStanding[N]);
+                ListNodes[N].LocalMatrix = ListStanding[N];
             }
             Prepared = true;
         }

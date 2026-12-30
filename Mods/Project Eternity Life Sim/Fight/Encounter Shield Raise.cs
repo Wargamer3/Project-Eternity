@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // The arm brings up a shield it holds by itself. A shield of magic answers a raised hand.
             if (ShieldUser.Combat.RaisedShieldSpell != null)
             {
-                ShieldUser.Animation.PlaySpellCast(SpellCastMotion.GetRaisedHand());
+                ShieldUser.Animation.PlaySpellCast(Gesture.Get(GestureNames.RaiseHand));
             }
 
             IsComplete = true;

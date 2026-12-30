@@ -59,7 +59,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             for (int B = 0; B < ListBone.Count; B++)
             {
-                Armature.SetLocalMatrix(ListBone[B].Name, ListPose[B]);
+                ListBone[B].LocalMatrix = ListPose[B];
                 if (!HasSameParentOnBothSides(B))
                 {
                     ListOtherSideBone[B] = NoBone;
@@ -100,7 +100,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ParentMirror = ListInverseBoneMirror[ListParentBone[Bone]];
             }
 
-            Armature.SetLocalMatrix(Armature.LogicalNodes[Bone].Name, ListBoneMirror[Bone] * ListPose[OtherSideBone] * ParentMirror);
+            Armature.LogicalNodes[Bone].LocalMatrix = ListBoneMirror[Bone] * ListPose[OtherSideBone] * ParentMirror;
         }
 
         private void SavePose()

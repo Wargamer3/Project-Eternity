@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly string GrappleTraitPath;
 
         public StruckGrabManeuver(StrikeContext FollowedStrike, string GrappleTraitPath)
-            : base(true, false, false, false, ManeuverMotion.Grapple)
+            : base(true, false, false, false, ManeuverNames.Grapple)
         {
             this.FollowedStrike = FollowedStrike;
             this.GrappleTraitPath = GrappleTraitPath;

@@ -42,7 +42,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         WeaponVisual MainVisual;
         // The weapon in the left hand, which goes to the back at the same time as the main one. Null for none.
         WeaponVisual SecondVisual;
-        GltfModel Body;
+        LifeSimModel Body;
         NodeInstance Spine;
         bool[] ArrayArms;
         int StowTrack;
@@ -69,7 +69,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
 
         // Starts reading the stow and draw clips of the held weapon in the background.
-        internal void PrepareClips(PlayerCharacter Owner)
+        internal void PrepareClips(PlayerCharacter Owner, GltfModel Body)
         {
             Weapon Equipped = Owner.Combat.CurrentWeapon();
             if (!IsStowable(Equipped))
@@ -78,8 +78,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             string Prefix = GetClipPrefix(Equipped, Owner.Combat.CarriedShieldVisual());
-            Owner.Animation.BodyModel.PrepareAnimation(Prefix + "Traversal Stow");
-            Owner.Animation.BodyModel.PrepareAnimation(Prefix + "Traversal Draw");
+            Body.PrepareAnimation(Prefix + "Traversal Stow");
+            Body.PrepareAnimation(Prefix + "Traversal Draw");
         }
 
         // A one- or two-handed weapon shown in the right hand, which the body stows to climb and draws again after.
@@ -330,7 +330,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Pose = SeatMotion.Blend(ListBase[N], Pose, Weight);
                 }
         
-                Body.Armature.SetLocalMatrix(ListNodes[N].Name, Pose);
+                ListNodes[N].LocalMatrix = Pose;
             }
         
             if (Phase == TraversalEquipmentPhases.Drawing && Progress >= 1f)
@@ -351,7 +351,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int N = 0; N < ListNodes.Count; N++)
             {
                 Matrix4x4 Ready = SeatMotion.Blend(ListEntry[N], ListReadyBody[N], SeatMotion.Smooth(Progress / .25f));
-                Body.Armature.SetLocalMatrix(ListNodes[N].Name, SeatMotion.Blend(Ready, ListNodes[N].LocalMatrix, Weight));
+                ListNodes[N].LocalMatrix = SeatMotion.Blend(Ready, ListNodes[N].LocalMatrix, Weight);
             }
         }
 
@@ -406,7 +406,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 Radial = ListNodes[SeatMotion.Find(ListNodes, Side + "HandIndex1")].ModelMatrix.Translation - ListNodes[SeatMotion.Find(ListNodes, Side + "HandPinky1")].ModelMatrix.Translation;
             Radial = Vector3.Normalize(Radial - Forward * Vector3.Dot(Radial, Forward));
             Vector3 Across = Vector3.Cross(-Forward, Radial);
-            float PalmOffset = .026f;
             Vector3 Target = Center + (Right * .14f + Back * .23f + Up * .10f) * Metres;
             Vector3 Direction = -Up;
             XnaVector Axis = XnaVector.UnitY;
@@ -418,23 +417,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             if (StowedKind == EquipmentKinds.SecondWeapon)
             {
-                PalmOffset = -.026f;
                 Target = Center + (-Right * .14f + Back * .23f + Up * .10f) * Metres;
             }
             else if (StowedKind == EquipmentKinds.Shield)
             {
-                PalmOffset = -.026f;
                 Target = Center + (-Right * .10f + Back * .30f - Up * .15f) * Metres;
                 Direction = Back;
                 Axis = XnaVector.UnitZ;
             }
         
-            Vector3 Contact = Hand + (Forward * .120f + Across * PalmOffset) * Metres;
             XnaMatrix Source = Visual.AttachmentWorld(Body, XnaMatrix.Identity);
             XnaVector CurrentDirection = XnaVector.Normalize(XnaVector.TransformNormal(Axis, Source));
             Quaternion Swing = FootPlant.FromTo(new Vector3(CurrentDirection.X, CurrentDirection.Y, CurrentDirection.Z), Direction);
             XnaMatrix Rotation = XnaMatrix.CreateFromQuaternion(new XnaQuaternion(Swing.X, Swing.Y, Swing.Z, Swing.W));
-            XnaVector Grip = new XnaVector(Contact.X, Contact.Y, Contact.Z);
+            // A weapon turns around the place where the hand has it, and a shield around the palm.
+            XnaVector Grip = Source.Translation;
+            if (StowedKind == EquipmentKinds.Shield)
+            {
+                Vector3 Contact = Hand + (Forward * .120f - Across * .026f) * Metres;
+                Grip = new XnaVector(Contact.X, Contact.Y, Contact.Z);
+            }
+
             XnaVector Position = XnaVector.TransformNormal(Source.Translation - Grip, Rotation) + new XnaVector(Target.X, Target.Y, Target.Z);
             Source *= Rotation;
             Source.Translation = Position;
@@ -469,7 +472,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
         
-            if (Phase == TraversalEquipmentPhases.Drawing && (!JumpMotion.UsesGroundBody(Owner) || Owner.RealTimeAction.StrikeAnimationPlaying))
+            if (Phase == TraversalEquipmentPhases.Drawing && (!JumpMotion.UsesGroundBody(Owner) || Owner.RealTimeAction.IsMakingBlow()))
             {
                 Reset();
             }
@@ -511,7 +514,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             IReadOnlyList<NodeInstance> ListNodes = Body.Armature.LogicalNodes;
             for (int N = 0; N < ListNodes.Count; N++)
             {
-                Body.Armature.SetLocalMatrix(ListNodes[N].Name, ListBase[N]);
+                ListNodes[N].LocalMatrix = ListBase[N];
             }
         }
 
@@ -528,7 +531,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (!ArrayArms[N])
                 {
-                    Body.Armature.SetLocalMatrix(ListNodes[N].Name, ListBase[N]);
+                    ListNodes[N].LocalMatrix = ListBase[N];
                 }
             }
         }

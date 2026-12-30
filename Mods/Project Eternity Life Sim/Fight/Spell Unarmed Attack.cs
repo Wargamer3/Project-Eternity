@@ -8,14 +8,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // its other unarmed attacks.
     public sealed class SpellUnarmedAttack
     {
-        private const int MaximumRangeIncrements = 6;
-
         public readonly string Name;
         public readonly string DamageDice;
         public string DamageType;
         public readonly Weapon.WeaponGroups WeaponGroup;
         public readonly List<string> ListTraitPath;
         public readonly int ReachFeet;
+        // The file of the technique its creature strikes with.
+        public string TechniqueName;
         // A ranged attack: how far it reaches, whether that is a range increment, and the bonus of its damage in a battle form. A range of 0 for a melee one.
         public int RangeFeet;
         public bool HasRangeIncrements;
@@ -44,6 +44,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.WeaponGroup = WeaponGroup;
             this.ListTraitPath = ListTraitPath;
             this.ReachFeet = ReachFeet;
+            TechniqueName = WeaponTechnique.BareHandsName;
             ListExtraDamage = new List<DamagePacket>();
         }
 
@@ -54,6 +55,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AttackWeapon.Name = Name;
             AttackWeapon.Damage = DamageDice;
             AttackWeapon.DamageType = DamageType;
+            AttackWeapon.TechniqueName = TechniqueName;
             AttackWeapon.WeaponGroup = WeaponGroup;
             AttackWeapon.HandType = Weapon.HandTypes.OneHand;
             AttackWeapon.WeaponCategory = Weapon.WeaponCategories.Unarmed;
@@ -65,9 +67,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AttackWeapon.WeaponType = Weapon.WeaponTypes.Range;
                 AttackWeapon.FarRange = RangeFeet * PracticeMath.FeetToMeters;
                 AttackWeapon.NearRange = AttackWeapon.FarRange;
-                if (HasRangeIncrements)
+                if (!HasRangeIncrements)
                 {
-                    AttackWeapon.FarRange *= MaximumRangeIncrements;
+                    AttackWeapon.MaximumStrikeRangeFeet = RangeFeet;
                 }
             }
 

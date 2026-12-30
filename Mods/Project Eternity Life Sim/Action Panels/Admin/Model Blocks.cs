@@ -194,7 +194,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WorldStream.QueueWildStructureSave(Piece.Structure);
             }
             WorldStream.QueueChunkSave(Chunk);
-            BuildingZones.Refresh(Chunk);
             return true;
         }
     }

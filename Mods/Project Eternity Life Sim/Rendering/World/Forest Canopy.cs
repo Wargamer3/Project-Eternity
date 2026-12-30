@@ -302,7 +302,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return Clearance.Occupied(Site);
             }
-            return ForestScatter.HitsBuilding(Chunk, LocalX, LocalZ);
+
+            return StructureWorld.CoversGround(Chunk, LocalX, LocalZ, ForestClearance.TreeMargin);
+        }
+
+        // Whether a road tile, a bridge or another piece built outside the lots stands here, read or not. The forest of the open world keeps them all.
+        internal static bool IsWildPieceAt(MapInfo Chunk, float LocalX, float LocalZ)
+        {
+            if (Chunk.TerrainSlot == null || Chunk.TerrainSlot != Landscape)
+            {
+                return false;
+            }
+
+            return Clearance.Occupied(StructureWorld.OriginOf(Chunk) + new Vector2(LocalX, LocalZ));
         }
 
         internal static void RefreshEditedTrees(MapInfo Chunk)
@@ -404,7 +416,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Slot == Landscape && (Clearance.Update(Chunk) || (Chunk.Forest != null && Chunk.Forest.CanopyChanged)))
             {
-                File.Delete(Slot.CanopyPath);
+                Slot.DropCanopy();
                 if (Chunk.Forest != null)
                 {
                     Chunk.Forest.CanopyChanged = false;
@@ -426,9 +438,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return;
             }
-            if (File.Exists(Slot.CanopyPath))
+            string SavedPath = Slot.GetReadPath(Slot.CanopyPath);
+            if (File.Exists(SavedPath))
             {
-                using (BinaryReader Reader = new BinaryReader(File.OpenRead(Slot.CanopyPath)))
+                using (BinaryReader Reader = new BinaryReader(File.OpenRead(SavedPath)))
                 {
                     long Length = Reader.BaseStream.Length;
                     if (Length >= 16 && Reader.ReadInt32() == Magic && Reader.ReadInt32() == Format)
@@ -468,7 +481,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static void Gather(WorldSlot Slot)
         {
-            if (Slot.ChunkSize < 1f || !Directory.Exists(Slot.ChunkFolder))
+            if (Slot.ChunkSize < 1f || !Slot.HasChunkFiles())
             {
                 return;
             }
@@ -480,7 +493,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<Tree> ListTrees = new List<Tree>();
             List<Tree> ListHandPlanted = new List<Tree>();
             LotWorld Lots = new LotWorld();
-            if (File.Exists(Slot.LotsPath))
+            if (File.Exists(Slot.GetReadPath(Slot.LotsPath)))
             {
                 LotFile.Load(Slot, Lots);
             }
@@ -1102,6 +1115,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 RoofEffect.Parameters["SunColor"].SetValue(SkyDraw.KeyColor);
                 RoofEffect.Parameters["Ambient"].SetValue(SkyDraw.SkyAmbient);
                 RoofEffect.Parameters["FillColor"].SetValue(SkyDraw.FillColor);
+                RoofEffect.Parameters["GroundShare"].SetValue(SkyDraw.GroundShare);
                 RoofEffect.Parameters["FogTint"].SetValue(FogTint);
                 RoofEffect.Parameters["FogRange"].SetValue(new Vector2(FogStart, Math.Max(1f, FogSpan)));
                 RoofEffect.CurrentTechnique.Passes[0].Apply();

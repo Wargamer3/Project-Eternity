@@ -75,7 +75,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Matrix4x4 Pose = SeatMotion.Blend(ListSteppingPose[B], Armature.LogicalNodes[B].LocalMatrix, Share);
-                Armature.SetLocalMatrix(Armature.LogicalNodes[B].Name, Pose);
+                Armature.LogicalNodes[B].LocalMatrix = Pose;
             }
         }
 

@@ -504,5 +504,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// _DRAW_WATER_SURFACE: the map's water surface of that number (0 to 3, the cfg's order) drawn or not.
         /// </summary>
         void SetWaterSurfaceDrawn(int Surface, bool IsDrawn);
+
+        /// <summary>
+        /// _SET_DOF_LEVEL: how much of the town is blurred, none below 0, the game's own setting for 0.
+        /// </summary>
+        void SetDepthBlurLevel(int Level);
+
+        /// <summary>
+        /// _CHECK_MARDAN: the Garayan caught since the game began (mardan_garayan_caught).
+        /// </summary>
+        int GetGarayanCount();
+
+        /// <summary>
+        /// VillagerCollision: the height of the ground under a character of a town and its step sounds, 0 and none (NoFootSound) where there is no
+        /// polygon. False on a map without any ground of its own to stand on, as a floor of the dungeon.
+        /// </summary>
+        bool GetGroundUnder(Vector3 Position, out float Height, out int FootSound);
     }
 }

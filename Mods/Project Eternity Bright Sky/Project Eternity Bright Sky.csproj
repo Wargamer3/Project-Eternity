@@ -249,6 +249,9 @@
     <Compile Include="Dungeon\Dungeon Floor State.cs" />
     <Compile Include="Dungeon\Dungeon Map Textures.cs" />
     <Compile Include="Dungeon\Dungeon Motion Part.cs" />
+    <Compile Include="Dungeon\Dungeon Depth Of Field.cs" />
+    <Compile Include="Dungeon\Town Depth Blur.cs" />
+    <Compile Include="Dungeon\Dungeon Motion Sound.cs" />
     <Compile Include="Dungeon\Dungeon Move Info.cs" />
     <Compile Include="Dungeon\Dungeon Point Light.cs" />
     <Compile Include="Dungeon\Dungeon Object Animation.cs" />

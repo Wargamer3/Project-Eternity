@@ -283,7 +283,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ArrayPosed = new bool[ListNodes.Count];
             }
             Save(ListBase, ListNodes);
-            if (!Active || Owner.RealTimeAction.StrikeAnimationPlaying)
+            if (!Active || Owner.RealTimeAction.BlowOwnsBody())
             {
                 ShownPhase = JumpPhases.Grounded;
                 AirLean = 0f;
@@ -380,7 +380,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
 
-                Armature.SetLocalMatrix(Name, SeatMotion.Blend(ListBase[N], ListNodes[N].LocalMatrix, UsedWeight));
+                ListNodes[N].LocalMatrix = SeatMotion.Blend(ListBase[N], ListNodes[N].LocalMatrix, UsedWeight);
             }
             float LeanWeight = 1f;
             if (Phase == JumpPhases.Landing)
@@ -395,7 +395,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Pelvis.Translation = Vector3.Zero;
                 Pelvis *= Matrix4x4.CreateRotationX(AirLean * LeanWeight);
                 Pelvis.Translation = Pivot;
-                Armature.SetModelMatrix(ListNodes[Hips].Name, Pelvis);
+                ListNodes[Hips].ModelMatrix = Pelvis;
                 Array.Clear(ArrayPosed, 0, ArrayPosed.Length);
                 ArrayPosed[Hips] = true;
                 FootPlant.SettleChildren(Armature, ListNodes, ArrayPosed);
@@ -478,7 +478,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             for (int N = 0; N < ListNodes.Count; N++)
             {
-                Armature.SetLocalMatrix(ListNodes[N].Name, SeatMotion.Blend(ListPose[N], ListNodes[N].LocalMatrix, Weight));
+                ListNodes[N].LocalMatrix = SeatMotion.Blend(ListPose[N], ListNodes[N].LocalMatrix, Weight);
             }
         }
 

@@ -20,6 +20,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const double WitnessSeconds = .5d;
         // One that gave up a fight takes it up again with a foe this close.
         private const float TruceMeters = 6f;
+        // A creature that sees a fight doesn't keep out of it with a foe this close.
+        private const float ThreatMeters = 9f;
 
         // The encounters that start from now on play in real time instead of in turns.
         public bool RealTimeEncounters;
@@ -149,6 +151,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 List<PlayerCharacter> ListLocalCombatant = GetLocalCombatants(ActiveEncounter, MapManager);
                 EncounterSpellZoneOutlines.Add(ActiveEncounter.Fight, ListLocalCombatant, MapManager);
+                EncounterLeashDrawing.Add(ActiveEncounter.Fight, MapManager);
                 EncounterSpellBarrierDrawing.Add(ActiveEncounter.Fight, MapManager);
                 ActiveEncounter.FieldEffects.Play(ActiveEncounter.Fight, ListLocalCombatant);
                 if (ActiveEncounter.RealTime)
@@ -376,7 +379,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     if (ActiveSeenCharacter != null && ActiveSeenCharacter.SharedMapContex != null && ListSimulatedChunk.Contains(ActiveSeenCharacter.SharedMapContex.CurrentMapInfo)
                         && ActiveSeenCharacter.Combat.CombatEncounter == null && !ActiveSeenCharacter.Combat.HiddenFromBattle && !ActiveSeenCharacter.Combat.InPractice && ActiveSeenCharacter.SceneHold == null
-                        && Relations.IsHostile(ActiveCharacter, ActiveSeenCharacter) && !IsAtTruce(ActiveCharacter, ActiveSeenCharacter))
+                        && Relations.IsHostile(ActiveCharacter, ActiveSeenCharacter) && !IsAtTruce(ActiveCharacter, ActiveSeenCharacter) && !ThingDisguise.Fools(ActiveSeenCharacter, ActiveCharacter))
                     {
                         Observer = ActiveCharacter;
                         Target = ActiveSeenCharacter;
@@ -417,31 +420,62 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
-        // Those in sight of a foe that fights join it, with the others who guard the same room. One that only sees friends run by stays where it is.
+        // Those in sight of a foe that fights join it, with the others who guard the same room or go the same round. One that only sees friends run by stays where it is, and those
+        // the group of the player can't face yet keep out of it until some of its foes are down.
         private void TakeInWitnesses(OverworldEncounter Encounter, List<MapInfo> ListSimulatedChunk)
         {
             List<PlayerCharacter> ListOutsider = GetOutsiders(ListSimulatedChunk);
             List<PlayerCharacter> ListWitness = new List<PlayerCharacter>();
             foreach (PlayerCharacter Outsider in ListOutsider)
             {
-                if (IsInSightOfFoe(Encounter, Outsider))
+                bool HasReason = IsInSightOfFoe(Encounter, Outsider) || Bystanders.ComesToHelpAnyone(Outsider, Encounter.Fight.Bodies);
+                if (ListWitness.Contains(Outsider) || !HasReason || Bystanders.StaysOut(Outsider, Encounter.Fight.Bodies))
                 {
-                    ListWitness.Add(Outsider);
+                    continue;
                 }
-            }
 
-            foreach (PlayerCharacter Witness in new List<PlayerCharacter>(ListWitness))
-            {
-                foreach (PlayerCharacter Outsider in ListOutsider)
+                List<PlayerCharacter> ListArrival = new List<PlayerCharacter>(ListWitness);
+                ListArrival.Add(Outsider);
+                foreach (PlayerCharacter Companion in ListOutsider)
                 {
-                    if (!ListWitness.Contains(Outsider) && WorldStream.DungeonPlaces.GuardTogether(Witness, Outsider))
+                    if (!ListArrival.Contains(Companion) && WorldStream.DungeonPlaces.GuardTogether(Outsider, Companion))
                     {
-                        ListWitness.Add(Outsider);
+                        ListArrival.Add(Companion);
                     }
+                }
+
+                if (HasToFight(Encounter, Outsider) || Encounter.Action.Reinforcements.CanBeFaced(ListArrival))
+                {
+                    ListWitness = ListArrival;
                 }
             }
 
             Encounter.TakeIn(ListWitness);
+        }
+
+        // Only the creatures of a dungeon keep out of a fight they see, unless those they guard with are in it or a foe comes right up to them.
+        private bool HasToFight(OverworldEncounter Encounter, PlayerCharacter Witness)
+        {
+            if (!WorldStream.DungeonPlaces.GuardTogether(Witness, Witness))
+            {
+                return true;
+            }
+
+            foreach (PlayerCharacter Combatant in Encounter.Fight.Bodies)
+            {
+                if (Combatant.CurrentHP <= 0)
+                {
+                    continue;
+                }
+
+                bool IsClose = CombatFrame.Distance(Combatant, Witness) <= ThreatMeters * PracticeMath.UnitsPerMeter;
+                if (WorldStream.DungeonPlaces.GuardTogether(Witness, Combatant) || (IsClose && Relations.IsHostile(Combatant, Witness)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // Everyone in the simulated chunks who could join a fight and isn't in one.
@@ -478,7 +512,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (PlayerCharacter Combatant in Encounter.Fight.Bodies)
             {
                 if (Combatant.CurrentHP > 0 && Combatant.AI.Belief != null && Combatant.AI.Belief.ListVisibleCharacter.Contains(Outsider) && Relations.IsHostile(Combatant, Outsider)
-                    && !IsAtTruce(Combatant, Outsider))
+                    && !IsAtTruce(Combatant, Outsider) && !ThingDisguise.Fools(Outsider, Combatant))
                 {
                     return true;
                 }
@@ -523,13 +557,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             continue;
                         }
 
+                        // Someone who sides with both stays out of it, as the neighbors of a villager attacked by one of the household.
+                        if (Relations.IsAllied(NearbyCharacter, Observer) && Relations.IsAllied(NearbyCharacter, Target))
+                        {
+                            continue;
+                        }
+
+                        if (Bystanders.StaysOut(NearbyCharacter, ListParticipants))
+                        {
+                            continue;
+                        }
+
                         foreach (PlayerCharacter ActiveParticipant in ListParticipants)
                         {
                             bool Visible = ActiveParticipant.AI.Belief != null && ActiveParticipant.AI.Belief.ListVisibleCharacter.Contains(NearbyCharacter);
                             bool Together = WorldStream.DungeonPlaces.AreTogether(ActiveParticipant, NearbyCharacter)
                                 || (RealTimeEncounters && WorldStream.DungeonPlaces.GuardTogether(ActiveParticipant, NearbyCharacter));
                             bool Related = Relations.IsHostile(ActiveParticipant, NearbyCharacter) || Relations.IsAllied(ActiveParticipant, NearbyCharacter);
-                            if ((Visible || Together) && Related)
+                            if ((Visible || Together || Bystanders.ComesToHelp(NearbyCharacter, ActiveParticipant)) && Related)
                             {
                                 ListParticipants.Add(NearbyCharacter);
                                 Added = true;
@@ -904,6 +949,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void End(NavMapGameManager MapManager, OverworldEncounter Encounter)
         {
+            if (MapManager.HasCrimes)
+            {
+                TownFavors.NoteFight(Encounter);
+            }
+
             foreach (PlayerCharacter Combatant in Encounter.Fight.Bodies)
             {
                 Combatant.Combat.HiddenFromBattle = false;

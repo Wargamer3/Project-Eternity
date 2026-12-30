@@ -15,20 +15,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Vector3 ListenerPoint;
         // What the room around the listener is like. It stays what it was while the listener stands at an edge of the rock. Null outside.
         private DungeonTheme _Theme;
+        // The dungeon floor under the open sky that the listener stands on. Null anywhere else.
+        private DungeonPlace _OpenPlace;
 
         public DungeonTheme Theme { get { return _Theme; } }
+        public DungeonPlace OpenPlace { get { return _OpenPlace; } }
 
         // ListenerPosition: in absolute space, X and Z on the ground.
         public void Look(Vector3 ListenerPosition)
         {
-            Place = WorldStream.DungeonPlaces.GetHallsAt(new Vector2(ListenerPosition.X, ListenerPosition.Z));
+            Vector2 ListenerGround = new Vector2(ListenerPosition.X, ListenerPosition.Z);
+            Place = WorldStream.DungeonPlaces.GetHallsAt(ListenerGround);
+            _OpenPlace = null;
+            ListenerPoint = GetPoint(ListenerPosition);
             if (Place == null)
             {
                 _Theme = null;
+                _OpenPlace = WorldStream.DungeonPlaces.GetPlaceAt(ListenerGround);
                 return;
             }
 
-            ListenerPoint = GetPoint(ListenerPosition);
             DungeonTheme RoomTheme = Place.GetThemeAt(ListenerPoint);
             if (RoomTheme != null)
             {
@@ -41,6 +47,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Place = null;
             _Theme = null;
+            _OpenPlace = null;
         }
 
         public DungeonPlace GetDungeon()

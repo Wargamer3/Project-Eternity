@@ -16,8 +16,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly bool RaisesDead;
         // Its start doesn't tell the other creatures where its user is: each Strike and each move it makes does, but for those that keep it unseen, as a Step.
         public readonly bool IsRevealedByItsParts;
-        // What the body does when it makes the maneuver, null for one that has its own motion, as a Strike or a spell, or none.
-        public readonly ManeuverMotion Motion;
+        // What the gesture of the maneuver is chosen by (ManeuverNames). Null for one that shows by itself, as a Strike or a spell, or not at all.
+        public readonly string ManeuverName;
 
         protected EncounterManeuver(bool NeedsTarget)
             : this(NeedsTarget, false)
@@ -48,10 +48,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.IsRevealedByItsParts = IsRevealedByItsParts;
         }
 
-        protected EncounterManeuver(bool NeedsTarget, bool CanTargetNonHostile, bool ProvokesMovementReactions, bool CanTargetSelf, ManeuverMotion Motion)
+        protected EncounterManeuver(bool NeedsTarget, bool CanTargetNonHostile, bool ProvokesMovementReactions, bool CanTargetSelf, string ManeuverName)
             : this(NeedsTarget, CanTargetNonHostile, ProvokesMovementReactions, CanTargetSelf)
         {
-            this.Motion = Motion;
+            this.ManeuverName = ManeuverName;
         }
 
         // True when the maneuver leaves its user as hidden as it is.

@@ -56,6 +56,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public static class WorkJob
     {
+        // Where the cooking of a job is done. A generated bakery or inn calls its work table this way.
+        public const string CookingCounter = "Counter";
+
         public static List<AutomatedAction> StepsFor(PlayerCharacter Who, HouseholdState Home, LifeSkill Skill, double Now)
         {
             List<AutomatedAction> ListSteps = new List<AutomatedAction>();
@@ -101,7 +104,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             string Prop;
             if (Skill == LifeSkill.Cooking)
             {
-                Prop = "Counter";
+                Prop = CookingCounter;
             }
             else
             {

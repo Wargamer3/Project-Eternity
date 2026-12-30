@@ -269,7 +269,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Seen.Add(new Point(Map.ChunkX, Map.ChunkZ));
                 }
             }
-            foreach (string FileName in Directory.EnumerateFiles(WorldStream.Slot.ChunkFolder, "*.bin"))
+            foreach (string FileName in WorldStream.Slot.GetChunkFiles())
             {
                 string[] Coords = Path.GetFileNameWithoutExtension(FileName).Split('_');
                 if (Coords.Length == 2 && int.TryParse(Coords[0], out int X) && int.TryParse(Coords[1], out int Z))
@@ -515,7 +515,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (MapInfo Map in Chunks)
             {
                 WorldStream.QueueChunkSave(Map);
-                BuildingZones.Refresh(Map);
             }
             return true;
         }

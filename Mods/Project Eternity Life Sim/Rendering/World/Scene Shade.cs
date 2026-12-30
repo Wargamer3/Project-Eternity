@@ -13,8 +13,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float OcclusionReach = 130f;
         // How much of its light a closed corner loses.
         const float OcclusionStrength = 0.82f;
-        // How much more light an open place in the shade receives under a clear sun.
-        const float OpenShadeLight = 0.5f;
         static Effect Effect;
         static RenderTarget2D Scene;
         static RenderTarget2D Occlusion;
@@ -125,8 +123,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // Everything the scene drew is in this depth, people and trees included.
             Texture2D WorldDepth = CopySurfaceDepth(Device);
             Vector2 Fog = new Vector2(SkyDraw.FogStart, 1f / SkyDraw.FogSpan);
-            // The red of the sun is full under a clear sky and falls with the clouds.
-            float ShadeLight = OpenShadeLight * SkyDraw.Daylight * SkyDraw.SunTint.X;
 
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.None;
@@ -137,7 +133,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["Far"].SetValue(FarClip);
             Effect.Parameters["Radius"].SetValue(OcclusionReach);
             Effect.Parameters["Strength"].SetValue(OcclusionStrength);
-            Effect.Parameters["OpenShadeLight"].SetValue(ShadeLight);
             Effect.Parameters["Fog"].SetValue(Fog);
             Effect.Parameters["Aspect"].SetValue(Aspect);
             Effect.Parameters["EyePerUv"].SetValue(new Vector2(Aspect * Tan, Tan));
@@ -397,13 +392,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int HalfH = Math.Max(1, Height / 2);
             try
             {
-                Scene = RenderTarget2D.CreateReadableDepth(Device, Width, Height, SurfaceFormat.Color, DepthFormat.Depth24, Samples, RenderTargetUsage.PreserveContents);
+                Scene = RenderTarget2D.CreateReadableDepth(Device, Width, Height, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, Samples, RenderTargetUsage.PreserveContents);
             }
             catch (Exception Ex)
             {
                 Trace.TraceWarning("Life Sim renderer: MSAA scene target creation failed; using a non-MSAA target. " + Ex);
                 PictureOptions.RenderDiagnostic = "MSAA unavailable; using a non-MSAA scene target.";
-                Scene = RenderTarget2D.CreateReadableDepth(Device, Width, Height, SurfaceFormat.Color, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
+                Scene = RenderTarget2D.CreateReadableDepth(Device, Width, Height, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
             }
         
         

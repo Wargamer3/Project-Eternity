@@ -13,6 +13,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Just pressed.
         public bool Rolls;
         public bool LiesDown;
+        // It sits on the ground, or lies on its back once it does.
+        public bool Rests;
         public bool TakesCover;
         // The rules of the moment leave it only this one, as in a match of the arena.
         public bool OnlyCrouches;

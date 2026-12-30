@@ -744,7 +744,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GivesFlagAI(SpellCastContext, EncounterSight.InvisibleFlag) || SpellCastContext.LastingSpell.InvisibleUntilMoveAction;
         }
 
-        private static bool GivesFlagAI(LifeSimSpellCastContext SpellCastContext, string Flag)
+        public static bool GivesFlagAI(LifeSimSpellCastContext SpellCastContext, string Flag)
         {
             foreach (RollCondition GivenCondition in SpellCastContext.ListCondition)
             {
