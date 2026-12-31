@@ -25,6 +25,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Made by the first houses drawn, as it needs the model shader.
         private PlacedModelBatch PlacedBatch;
         public readonly GroundMaps GroundMaps;
+        public readonly GroundPictures Grounds;
+        // The pictures of the currents of the clear streams.
+        public readonly PictureArray Currents;
         internal readonly TavernEffects TavernEffects;
         public readonly ForestDraw Forest;
         public readonly LifeSimPassTimings PassTimings;
@@ -87,6 +90,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Shadows = new CharacterShadow(Content);
             HouseLight = new HouseLightAtlas();
             GroundMaps = new GroundMaps();
+            Grounds = new GroundPictures();
+            Currents = new PictureArray(WaterDraw.CurrentSide);
             TavernEffects = new TavernEffects(Content);
             Forest = new ForestDraw(Content);
             PassTimings = new LifeSimPassTimings(Device);
@@ -376,6 +381,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             GroundMaps.Dispose();
+            Grounds.Dispose();
+            Currents.Dispose();
             if (ForestEffect != null)
             {
                 ForestEffect.Dispose();

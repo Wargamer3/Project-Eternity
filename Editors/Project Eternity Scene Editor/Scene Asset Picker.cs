@@ -32,6 +32,9 @@ namespace ProjectEternity.Editors.SceneEditor
                 case nameof(SceneMouthTexture.OpenTexture):
                     return "Compiled textures (*.xnb)|*.xnb";
 
+                case nameof(SceneColorGrade.TablePath):
+                    return "Color tables (*.cube;*.png)|*.cube;*.png";
+
                 case nameof(SceneAudio.SoundPath):
                 case nameof(SceneDialoguePage.VoicePath):
                     return "Audio (*.wav;*.ogg;*.mp3)|*.wav;*.ogg;*.mp3";

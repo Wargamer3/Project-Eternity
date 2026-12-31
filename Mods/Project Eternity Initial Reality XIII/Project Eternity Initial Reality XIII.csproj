@@ -10,18 +10,18 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\External\MonoGame\MonoGame.Framework\MonoGame.Framework.WindowsDX.csproj" />
+    <ProjectReference Include="D:\CuldceptSaga\New Game\External\MonoGame\MonoGame.Framework\MonoGame.Framework.WindowsDX.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Core\Project Eternity Animation Screen\Project Eternity Animation Screen.csproj" />
-    <ProjectReference Include="..\..\Core\Project Eternity Base Item\Project Eternity Base Item.csproj" />
-    <ProjectReference Include="..\..\Core\Project Eternity Constants\Project Eternity Constants.csproj" />
-    <ProjectReference Include="..\..\Core\Project Eternity Control Helper\Project Eternity Control Helper.csproj" />
-    <ProjectReference Include="..\..\Core\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
-    <ProjectReference Include="..\..\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
-    <ProjectReference Include="..\..\Core\Project Eternity Rendering\Project Eternity Rendering.csproj" />
-    <ProjectReference Include="..\..\Core\Project Eternity Scene\Project Eternity Scene.csproj" />
+    <ProjectReference Include="D:\CuldceptSaga\New Game\Core\Project Eternity Animation Screen\Project Eternity Animation Screen.csproj" />
+    <ProjectReference Include="D:\CuldceptSaga\New Game\Core\Project Eternity Base Item\Project Eternity Base Item.csproj" />
+    <ProjectReference Include="D:\CuldceptSaga\New Game\Core\Project Eternity Constants\Project Eternity Constants.csproj" />
+    <ProjectReference Include="D:\CuldceptSaga\New Game\Core\Project Eternity Control Helper\Project Eternity Control Helper.csproj" />
+    <ProjectReference Include="D:\CuldceptSaga\New Game\Core\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
+    <ProjectReference Include="D:\CuldceptSaga\New Game\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
+    <ProjectReference Include="D:\CuldceptSaga\New Game\Core\Project Eternity Rendering\Project Eternity Rendering.csproj" />
+    <ProjectReference Include="D:\CuldceptSaga\New Game\Core\Project Eternity Scene\Project Eternity Scene.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -55,6 +55,7 @@
     <Compile Include="Rendering\Stage Joint Tree.cs" />
     <Compile Include="Rendering\Stage Lighting.cs" />
     <Compile Include="Rendering\Stage Material.cs" />
+    <Compile Include="Rendering\Stage Measured Light.cs" />
     <Compile Include="Rendering\Stage Model.cs" />
     <Compile Include="Rendering\Stage Neck.cs" />
     <Compile Include="Rendering\Stage Face.cs" />
@@ -89,6 +90,8 @@
     <Compile Include="Scenes\Outfit Menu Screen.cs" />
     <Compile Include="Scenes\Scene Menu Screen.cs" />
     <Compile Include="Scenes\Scene Player Screen.cs" />
+    <Compile Include="Scenes\Story Facts.cs" />
+    <Compile Include="Scenes\Story Menu Screen.cs" />
     <Compile Include="Scenes\Workbench Link.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>

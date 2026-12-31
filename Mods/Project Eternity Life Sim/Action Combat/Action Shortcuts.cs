@@ -4,20 +4,20 @@ using System.IO;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // What a character has under its number keys in an action fight, by the key of each capability. Saved with the character.
+    // What a character has under its number keys in an action fight, or on the wheel of its turn, by the key of each choice. Saved with the character.
     public sealed class ActionShortcuts
     {
         public const int SlotCount = 8;
 
         // Always as many as the slots, empty for an empty one.
-        private readonly List<string> ListCapabilityKey;
+        private readonly List<string> ListSlotKey;
 
         public ActionShortcuts()
         {
-            ListCapabilityKey = new List<string>();
+            ListSlotKey = new List<string>();
             for (int S = 0; S < SlotCount; S++)
             {
-                ListCapabilityKey.Add(string.Empty);
+                ListSlotKey.Add(string.Empty);
             }
         }
 
@@ -35,9 +35,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True until something is put in a slot.
         public bool IsEmpty()
         {
-            foreach (string CapabilityKey in ListCapabilityKey)
+            foreach (string SlotKey in ListSlotKey)
             {
-                if (CapabilityKey.Length > 0)
+                if (SlotKey.Length > 0)
                 {
                     return false;
                 }
@@ -46,12 +46,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        // Empty for an empty slot.
+        public string GetKeyAt(int Slot)
+        {
+            return ListSlotKey[Slot];
+        }
+
         // The slot of the capability, or -1.
         public int GetSlot(CharacterCapability ShownCapability)
         {
+            return GetSlot(GetKey(ShownCapability));
+        }
+
+        public int GetSlot(string Key)
+        {
             for (int S = 0; S < SlotCount; S++)
             {
-                if (string.Equals(ListCapabilityKey[S], GetKey(ShownCapability), StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(ListSlotKey[S], Key, StringComparison.OrdinalIgnoreCase))
                 {
                     return S;
                 }
@@ -60,21 +71,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return -1;
         }
 
-        // A capability has one slot: it leaves the one it had.
         public void Put(int Slot, CharacterCapability ShownCapability)
         {
-            int PreviousSlot = GetSlot(ShownCapability);
+            Put(Slot, GetKey(ShownCapability));
+        }
+
+        // Each choice has one slot: it leaves the one it had.
+        public void Put(int Slot, string Key)
+        {
+            int PreviousSlot = GetSlot(Key);
             if (PreviousSlot >= 0)
             {
-                ListCapabilityKey[PreviousSlot] = string.Empty;
+                ListSlotKey[PreviousSlot] = string.Empty;
             }
 
-            ListCapabilityKey[Slot] = GetKey(ShownCapability);
+            ListSlotKey[Slot] = Key;
         }
 
         public void Clear(int Slot)
         {
-            ListCapabilityKey[Slot] = string.Empty;
+            ListSlotKey[Slot] = string.Empty;
         }
 
         // Fills the slots in the order given, for a character whose player never chose.
@@ -82,15 +98,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             for (int C = 0; C < ListCapability.Count && C < SlotCount; C++)
             {
-                ListCapabilityKey[C] = GetKey(ListCapability[C]);
+                ListSlotKey[C] = GetKey(ListCapability[C]);
             }
         }
 
         public void Write(BinaryWriter BW)
         {
-            foreach (string CapabilityKey in ListCapabilityKey)
+            foreach (string SlotKey in ListSlotKey)
             {
-                BW.Write(CapabilityKey);
+                BW.Write(SlotKey);
             }
         }
 
@@ -98,7 +114,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             for (int S = 0; S < SlotCount; S++)
             {
-                ListCapabilityKey[S] = BR.ReadString();
+                ListSlotKey[S] = BR.ReadString();
             }
         }
     }

@@ -19,8 +19,13 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private const float ShadowLength = 12;
         // Clothes and hair go past the bones.
         private const float BoneMargin = 0.35f;
-        private const float DepthOffset = 0.012f;
-        private const float NormalOffset = 0.012f;
+        private const float LargestOffset = 0.012f;
+        // The smallest ones that keep a surface out of its own shadow, in dots of the map.
+        private const float DepthOffsetDots = 4;
+        private const float NormalOffsetDots = 2;
+        // The size of a map that follows the view changes by this part of itself.
+        private const int SizeStepCount = 8;
+        private const float SmallestSize = 0.1f;
         // The scenery keeps a part of its light in the shadow of the characters.
         private const float SceneryDarkness = 0.6f;
 
@@ -33,6 +38,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private Matrix ShadowViewProjection;
         private Vector3 LightDirection;
         private float DepthRange;
+        private float DepthOffset;
+        private float NormalOffset;
         private float Darkness;
 
         public bool HasShadows => ListShadowedModel.Count > 0;
@@ -52,8 +59,10 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// <summary>
         /// Chooses the models that cast a shadow at the frame and draws them from the light. The render target is another one after this.
         /// </summary>
-        public void Draw(CinematicScene Route, int Frame, Vector3 CameraPosition, List<StageModel> ListModel)
+        /// <param name="Reach">How far from the camera the shadows are seen, 0 when the scene doesn't say it.</param>
+        public void Draw(CinematicScene Route, int Frame, Matrix View, Matrix Projection, float Reach, List<StageModel> ListModel)
         {
+            Vector3 CameraPosition = Matrix.Invert(View).Translation;
             ListShadowedModel.Clear();
             Vector3 Lowest = new Vector3(float.MaxValue);
             Vector3 Highest = new Vector3(float.MinValue);
@@ -84,7 +93,15 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 return;
             }
 
-            PlaceLight((Lowest + Highest) / 2, Vector3.Distance(Lowest, Highest) / 2 + BoneMargin);
+            if (Reach > 0)
+            {
+                PlaceLightInView(new BoundingBox(Lowest - new Vector3(BoneMargin), Highest + new Vector3(BoneMargin)), View, Projection, Reach);
+            }
+            else
+            {
+                PlaceLight((Lowest + Highest) / 2, Vector3.Distance(Lowest, Highest) / 2 + BoneMargin);
+            }
+
             Device.SetRenderTarget(ShadowTarget);
             Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Color.White, 1, 0);
             Device.BlendState = BlendState.Opaque;
@@ -113,20 +130,63 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private void PlaceLight(Vector3 Center, float Radius)
         {
             Radius = MathF.Ceiling(Radius * 4) / 4;
+            Matrix LightTurn = GetLightTurn();
+            DepthOffset = LargestOffset;
+            NormalOffset = LargestOffset;
+            SetLight(LightTurn, Vector3.Transform(Center, LightTurn), Radius * 2, -Radius, Radius + ShadowLength);
+        }
+
+        // The map only covers what the camera sees of the models until some distance: in a close shot, each lock of hair casts its own shadow on a face.
+        private void PlaceLightInView(BoundingBox CastingBounds, Matrix View, Matrix Projection, float Reach)
+        {
+            Matrix LightTurn = GetLightTurn();
+            BoundingBox LitBounds = GetTurnedBounds(CastingBounds.GetCorners(), LightTurn);
+            Vector3[] ArrayViewCorner = new BoundingFrustum(View * Projection).GetCorners();
+            // The four corners near the camera come first, then the four far ones in the same order.
+            float NearDepth = -Vector3.Transform(ArrayViewCorner[0], View).Z;
+            float FarDepth = -Vector3.Transform(ArrayViewCorner[4], View).Z;
+            for (int C = 0; C < 4; C++)
+            {
+                ArrayViewCorner[C + 4] = Vector3.Lerp(ArrayViewCorner[C], ArrayViewCorner[C + 4], Math.Clamp((Reach - NearDepth) / (FarDepth - NearDepth), 0, 1));
+            }
+
+            BoundingBox SeenBounds = GetTurnedBounds(ArrayViewCorner, LightTurn);
+            Vector3 Lowest = Vector3.Max(LitBounds.Min, SeenBounds.Min);
+            Vector3 Highest = Vector3.Min(LitBounds.Max, SeenBounds.Max);
+            float Size = Math.Max(SmallestSize, Math.Max(Highest.X - Lowest.X, Highest.Y - Lowest.Y));
+            float SizeStep = MathF.Pow(2, MathF.Floor(MathF.Log2(Size))) / SizeStepCount;
+            Size = (MathF.Ceiling(Size / SizeStep) + 1) * SizeStep;
+            DepthOffset = Math.Min(LargestOffset, Size / MapSize * DepthOffsetDots);
+            NormalOffset = Math.Min(LargestOffset, Size / MapSize * NormalOffsetDots);
+            Vector3 LightCenter = new Vector3((Lowest.X + Highest.X) / 2, (Lowest.Y + Highest.Y) / 2, 0);
+            SetLight(LightTurn, LightCenter, Size, -LitBounds.Max.Z, ShadowLength - LitBounds.Min.Z);
+        }
+
+        private Matrix GetLightTurn()
+        {
             Vector3 LightUp = Vector3.Up;
             if (Math.Abs(Vector3.Dot(LightDirection, LightUp)) > 0.99f)
             {
                 LightUp = Vector3.Backward;
             }
 
-            Matrix LightTurn = Matrix.CreateLookAt(Vector3.Zero, -LightDirection, LightUp);
-            float TexelSize = Radius * 2 / MapSize;
-            Vector3 LightCenter = Vector3.Transform(Center, LightTurn);
+            return Matrix.CreateLookAt(Vector3.Zero, -LightDirection, LightUp);
+        }
+
+        private static BoundingBox GetTurnedBounds(Vector3[] ArrayCorner, Matrix LightTurn)
+        {
+            Vector3[] ArrayTurnedCorner = new Vector3[ArrayCorner.Length];
+            Vector3.Transform(ArrayCorner, ref LightTurn, ArrayTurnedCorner);
+            return BoundingBox.CreateFromPoints(ArrayTurnedCorner);
+        }
+
+        private void SetLight(Matrix LightTurn, Vector3 LightCenter, float Size, float NearDepth, float FarDepth)
+        {
+            float TexelSize = Size / MapSize;
             LightCenter.X = MathF.Round(LightCenter.X / TexelSize) * TexelSize;
             LightCenter.Y = MathF.Round(LightCenter.Y / TexelSize) * TexelSize;
-            DepthRange = Radius * 2 + ShadowLength;
-            ShadowViewProjection = LightTurn * Matrix.CreateTranslation(-LightCenter)
-                * Matrix.CreateOrthographic(Radius * 2, Radius * 2, -Radius, Radius + ShadowLength);
+            DepthRange = FarDepth - NearDepth;
+            ShadowViewProjection = LightTurn * Matrix.CreateTranslation(-LightCenter) * Matrix.CreateOrthographic(Size, Size, NearDepth, FarDepth);
         }
 
         public void ApplyTo(StageEffect DrawEffect)

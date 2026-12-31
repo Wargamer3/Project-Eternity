@@ -29,6 +29,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int StripLines = 4;
 
         /// <summary>
+        /// How many points of each pixel the edges of the models are smoothed over, which the game itself does not do.
+        /// </summary>
+        public const int EdgeSampleCount = 4;
+
+        /// <summary>
         /// The dungeon's MGSetRenderInfo(800, 1, 65535): the GS depth is DepthOffset + DepthScale / depth, from 16700000 at the near plane.
         /// </summary>
         public const float DepthScale = 65535f * 16699999f / 65534f;
@@ -172,7 +177,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     CopyTarget.Dispose();
                 }
 
-                SceneTarget = new RenderTarget2D(g, Width, Height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
+                SceneTarget = new RenderTarget2D(g, Width, Height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, EdgeSampleCount,
+                    RenderTargetUsage.PreserveContents);
                 CopyTarget = new RenderTarget2D(g, Width, Height, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
             }
 

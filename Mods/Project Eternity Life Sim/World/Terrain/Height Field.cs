@@ -7,6 +7,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public class HeightField
     {
+        // What a square between four samples is: ground, a place that bears people and that something else draws, as the deck of a bridge, or nothing at all.
+        public enum Covers { Soil, Covered, None }
+
         public int SamplesX;
         public int SamplesZ;
         public float Spacing;
@@ -24,6 +27,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Vector4[] ArrayShownBlend;
         public float[] Heights;
         public Vector4[] Blends;
+        // Square by square. Null where all of it is ground.
+        public Covers[] ArrayCover;
         public HeightVertex[] DrawVertices;
         public int[] DrawIndices;
         public Vector3[] PhysicsVertices;
@@ -75,6 +80,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Heights[Index(X, Z)];
         }
 
+        // What the square that starts at the sample is.
+        public Covers GetCover(int X, int Z)
+        {
+            if (ArrayCover == null)
+            {
+                return Covers.Soil;
+            }
+
+            return ArrayCover[Z * (SamplesX - 1) + X];
+        }
+
         public bool Sample(float LocalX, float LocalY, out float Height, out float SlopeX, out float SlopeY)
         {
             Height = 0f;
@@ -94,6 +110,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             int X0 = Math.Min((int)Math.Floor(GX), SamplesX - 2);
             int Y0 = Math.Min((int)Math.Floor(GY), SamplesZ - 2);
+            if (GetCover(X0, Y0) == Covers.None)
+            {
+                return false;
+            }
+
             int X1 = X0 + 1;
             int Y1 = Y0 + 1;
             float TX = GX - X0;
@@ -240,6 +261,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Copy.ShapeRevision = ShapeRevision;
             Copy.Heights = (float[])Heights.Clone();
             Copy.Blends = (Vector4[])Blends.Clone();
+            Copy.ArrayCover = ArrayCover;
             return Copy;
         }
 
@@ -366,6 +388,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             PhysicsIndices = DrawIndices;
+            if (ArrayCover != null)
+            {
+                OpenCoveredSquares();
+            }
+
             if (Excavation != null && Excavation.ListCuts.Count > 0)
             {
                 Excavation.Rebuild(this, KeepsUnstampedCuts);
@@ -380,6 +407,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 AddStrips();
             }
+        }
+
+        // The squares without ground bear nobody. Those and the covered ones keep their place among the triangles to draw, with no size.
+        void OpenCoveredSquares()
+        {
+            const int SquareCorners = 6;
+            List<int> ListSolidCorner = new List<int>(DrawIndices.Length);
+            for (int S = 0; S < ArrayCover.Length; S++)
+            {
+                for (int C = 0; C < SquareCorners; C++)
+                {
+                    int Corner = S * SquareCorners + C;
+                    if (ArrayCover[S] != Covers.None)
+                    {
+                        ListSolidCorner.Add(DrawIndices[Corner]);
+                    }
+                }
+
+                if (ArrayCover[S] != Covers.Soil)
+                {
+                    Array.Fill(DrawIndices, DrawIndices[S * SquareCorners], S * SquareCorners, SquareCorners);
+                }
+            }
+
+            PhysicsIndices = ListSolidCorner.ToArray();
         }
 
         Vector4[] GetDrawnBlends()
@@ -903,6 +955,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float WaterDepth;
         // How far inside the gravel along a river it lies, in units, under 0 past the gravel: its edge is where it crosses 0. NoGravel away from it.
         public float Gravel;
+        // The look of the water it lies under or beside, by its place in WorldWater.ListLook.
+        public float WaterLook;
 
         public const float DryGround = -1000f;
         public const float NoGravel = -1000f;
@@ -922,7 +976,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Declaration = new VertexDeclaration(new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.Position, 0), new VertexElement(12, VertexElementFormat.Vector3, VertexElementUsage.Normal, 0), new VertexElement(24, VertexElementFormat.Vector4,
                 VertexElementUsage.TextureCoordinate, 0), new VertexElement(40, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 1), new VertexElement(44, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 2), new VertexElement(48, VertexElementFormat.Single,
                 VertexElementUsage.TextureCoordinate, 3), new VertexElement(52, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 4),
-                new VertexElement(56, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 5), new VertexElement(60, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 6));
+                new VertexElement(56, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 5), new VertexElement(60, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 6),
+                new VertexElement(64, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 7));
         }
 
 
@@ -937,6 +992,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             UnderRock = 0f;
             WaterDepth = DryGround;
             Gravel = NoGravel;
+            WaterLook = 0f;
         }
     }
 }

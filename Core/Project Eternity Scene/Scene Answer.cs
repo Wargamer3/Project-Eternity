@@ -12,7 +12,7 @@ namespace ProjectEternity.Core.Scene
     {
         public enum Destinations { ContinueScene, AnotherScene, EndScene }
 
-        public enum Conditions { Always, AnswerGiven, AnswerNotGiven }
+        public enum Conditions { Always, AnswerGiven, AnswerNotGiven, GameSaysYes, GameSaysNo }
 
         public enum Moments { BeforeSceneGoesOn, WhileSceneGoesOn }
 
@@ -57,17 +57,30 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// Whether the answers given so far, and the names of those remembered from the scenes played before, let this one be given.
+        /// Whether the condition asks the game, and not for an answer.
         /// </summary>
-        public bool IsOffered(List<SceneGivenAnswer> ListGivenAnswer, List<string> ListRememberedAnswer)
+        public bool AsksGame()
+        {
+            return _Condition == Conditions.GameSaysYes || _Condition == Conditions.GameSaysNo;
+        }
+
+        /// <summary>
+        /// Whether the answers given so far, those remembered from the scenes played before, and what the game says let this one be given.
+        /// </summary>
+        public bool IsOffered(List<SceneGivenAnswer> ListGivenAnswer, SceneStory Story)
         {
             if (_Condition == Conditions.Always)
             {
                 return true;
             }
 
+            if (AsksGame())
+            {
+                return Story.IsTrue(_ConditionAnswer) == (_Condition == Conditions.GameSaysYes);
+            }
+
             // An answer remembered from an earlier time in this very scene doesn't count: its questions are asked again.
-            bool ConditionGiven = _ConditionScene.Length > 0 && ListRememberedAnswer.Contains(_ConditionAnswer);
+            bool ConditionGiven = _ConditionScene.Length > 0 && Story.HasAnswer(_ConditionAnswer);
             foreach (SceneGivenAnswer GivenAnswer in ListGivenAnswer)
             {
                 // An answer without a name is never asked for.
@@ -206,7 +219,7 @@ namespace ProjectEternity.Core.Scene
         }
 
         [Category("Condition")]
-        [Description("When the answer is offered: always, only if an earlier answer was given, or only if it wasn't.")]
+        [Description("When the answer is offered: always, only if an earlier answer was given or wasn't, or only if the game says yes or no.")]
         [DefaultValue(Conditions.Always)]
         public Conditions Condition
         {
@@ -221,7 +234,7 @@ namespace ProjectEternity.Core.Scene
         }
 
         [Category("Condition")]
-        [Description("Name of the earlier answer the condition asks for.")]
+        [Description("Name of the earlier answer the condition asks for, or of what the game is asked.")]
         [DefaultValue("")]
         public string ConditionAnswer
         {

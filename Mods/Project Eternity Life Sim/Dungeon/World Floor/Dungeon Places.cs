@@ -238,6 +238,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
+        // How high the land of an open floor lies under a point of the chunk, from the samples it is drawn with. 0 everywhere else.
+        public float GetLandHeight(MapInfo Chunk, Vector3 Point)
+        {
+            if (Chunk == null || Chunk.Landscape == null)
+            {
+                return 0f;
+            }
+
+            float Height;
+            if (Chunk.Heights != null && Chunk.Heights.Sample(Point.X, Point.Y, out Height, out _, out _))
+            {
+                return Height;
+            }
+
+            Vector3 WorldPoint = ArenaGround.GetWorldPosition(Chunk, Point);
+            DungeonPlace PointPlace = GetPlaceAt(new Vector2(WorldPoint.X, WorldPoint.Y));
+            if (PointPlace == null || PointPlace.Landscape == null)
+            {
+                return 0f;
+            }
+
+            return PointPlace.Landscape.GetChunkHeight(new Vector2(WorldPoint.X, WorldPoint.Y));
+        }
+
         // The dungeon at a point of the world when it is closed by rock, or null.
         public DungeonPlace GetHallsAt(Vector2 WorldPoint)
         {

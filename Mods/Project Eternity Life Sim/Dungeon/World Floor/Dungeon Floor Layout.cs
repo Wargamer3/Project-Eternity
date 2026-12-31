@@ -48,6 +48,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Ship.Lay(ListRoom[R]);
                 }
+
+                HighHall Hall = HighHall.FindIn(Plan.Floor, R);
+                if (Hall != null)
+                {
+                    Hall.Lay(ListRoom[R]);
+                }
             }
         }
 
@@ -327,6 +333,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int P = 0; P < Shore.ListPiece.Count; P++)
                 {
                     ListRoom[Shore.ListPieceRoomId[P]].ListFurniture.Add(Shore.ListPiece[P]);
+                }
+            }
+
+            if (Land != null && Land.HasIslands)
+            {
+                RimLayout Rims = new RimLayout(Plan, Clearance);
+                for (int P = 0; P < Rims.ListPiece.Count; P++)
+                {
+                    ListRoom[Rims.ListPieceRoomId[P]].ListFurniture.Add(Rims.ListPiece[P]);
                 }
             }
 

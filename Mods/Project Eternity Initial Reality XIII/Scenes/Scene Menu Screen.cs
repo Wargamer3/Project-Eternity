@@ -11,7 +11,7 @@ using ProjectEternity.Core.Scene;
 namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 {
     /// <summary>
-    /// The first screen of the game: the list of its scenes. Confirm plays the selected one, right opens the outfits, cancel leaves the game.
+    /// The first screen of the game: the list of its scenes. Confirm plays the selected one, right opens the outfits, left opens what the scenes ask the game for, cancel leaves the game.
     /// </summary>
     public sealed class SceneMenuScreen : GameScreen
     {
@@ -22,6 +22,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private const string TitleText = "INITIAL REALITY XIII";
         private const string NoSceneText = "No scene in " + ContentFolder + SceneFolder;
         private const string OutfitText = "Right: outfits";
+        private const string StoryText = "Left: story";
         private const string LinkTakenText = "Another open game already answers the scene editor.";
         private const string OtherSceneText = "This game only shows the scenes of " + ContentFolder + SceneFolder;
         private const string PlayingSceneText = "Another scene is playing. Go back to the list of scenes in the game.";
@@ -34,6 +35,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private const int LinkTop = 670;
         private const int OutfitTop = 80;
         private const int OutfitLeft = 900;
+        private const int StoryLeft = 680;
 
         private readonly List<string> ListSceneName;
         private readonly WorkbenchLink Link;
@@ -111,14 +113,29 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             else if (InputHelper.InputConfirmPressed())
             {
                 InputHelper.ResetState();
-                string ScenePath = Path.Combine(ContentPaths.GetReadPath(ContentFolder + SceneFolder), ListSceneName[SelectedSceneIndex] + SceneExtension);
-                PushScreen(new ScenePlayerScreen(ScenePath));
+                PushScreen(new ScenePlayerScreen(GetScenePath(ListSceneName[SelectedSceneIndex])));
+            }
+            else if (InputHelper.InputLeftPressed())
+            {
+                InputHelper.ResetState();
+                List<string> ListScenePath = new List<string>();
+                foreach (string SceneName in ListSceneName)
+                {
+                    ListScenePath.Add(GetScenePath(SceneName));
+                }
+
+                PushScreen(new StoryMenuScreen(ListScenePath));
             }
             else if (HasOutfits && InputHelper.InputRightPressed())
             {
                 InputHelper.ResetState();
                 PushScreen(new OutfitMenuScreen());
             }
+        }
+
+        private static string GetScenePath(string SceneName)
+        {
+            return Path.Combine(ContentPaths.GetReadPath(ContentFolder + SceneFolder), SceneName + SceneExtension);
         }
 
         // The screen of the edited scene answers by itself once it is open.
@@ -158,6 +175,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 DrawText(g, OutfitText, OutfitLeft, OutfitTop, Color.Gray);
             }
 
+            DrawText(g, StoryText, StoryLeft, OutfitTop, Color.Gray);
             if (!Link.IsOpen)
             {
                 DrawRow(g, LinkTakenText, LinkTop, Color.Gray);

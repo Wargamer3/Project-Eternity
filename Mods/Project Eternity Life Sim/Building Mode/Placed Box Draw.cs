@@ -215,7 +215,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Effects.Add(ActiveBuilding, Shift);
                 }
-                DrawPiece(ActiveBuilding.Body, ActiveBuilding.Swatch, Tint(ActiveBuilding), Shell, Opening, ActiveBuilding.DrawnPose, Sight.ShownFloor, Sight.HideAbove, Shift, Sight.Eye, Sight.Forward, Sight.Look, Sight.Focus, Sight.HasFocus && Sight.Visibility == null,
+
+                bool CanBlockView = Sight.HasFocus && Sight.Visibility == null;
+                if (CanBlockView && ActiveBuilding.HoldsPeople())
+                {
+                    if (ActiveBuilding.HitsMove(LocalOf(Sight.Eye, Shift), LocalOf(Sight.Focus, Shift)))
+                    {
+                        continue;
+                    }
+
+                    CanBlockView = false;
+                }
+
+                DrawPiece(ActiveBuilding.Body, ActiveBuilding.Swatch, Tint(ActiveBuilding), Shell, Opening, ActiveBuilding.DrawnPose, Sight.ShownFloor, Sight.HideAbove, Shift, Sight.Eye, Sight.Forward, Sight.Look, Sight.Focus, CanBlockView,
                     Sight.View, Sight.Projection, ActiveBuilding.Kind == BuildingKind.OverheadBeam);
             }
 

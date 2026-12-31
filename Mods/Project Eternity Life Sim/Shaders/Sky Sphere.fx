@@ -29,6 +29,53 @@ VSOutput VS(VSInput input)
 }
 
 #include "Cloud Layer.fxh"
+#include "Screen Light.fxh"
+
+// The two latest pictures Sky Clouds.fx has made of the clouds over a place, and how far the sky has turned from the old one to the new one, from 0 to 1.
+Texture2D OldClouds;
+sampler2D OldCloudsSampler = sampler_state
+{
+    Texture = <OldClouds>;
+    MinFilter = Linear;
+    MagFilter = Linear;
+    MipFilter = None;
+    AddressU = Clamp;
+    AddressV = Clamp;
+};
+
+Texture2D NewClouds;
+sampler2D NewCloudsSampler = sampler_state
+{
+    Texture = <NewClouds>;
+    MinFilter = Linear;
+    MagFilter = Linear;
+    MipFilter = None;
+    AddressU = Clamp;
+    AddressV = Clamp;
+};
+
+float NewShare = 1.0;
+// How high over the eye the clouds are, and from each picture's own eye to this one, as the clouds saw it pass: they have drifted since, and the eye moved.
+float CloudRoof = 38400.0;
+float3 OldShift;
+float3 NewShift;
+
+// Where a direction falls in a picture taken from another place.
+float2 PicturePlace(float3 Dir, float3 Shift)
+{
+    float3 Seen = Dir * (CloudRoof / Dir.y) + Shift;
+    float2 Flat = Seen.xz / (abs(Seen.x) + abs(Seen.y) + abs(Seen.z));
+    return float2(Flat.x + Flat.y, Flat.y - Flat.x) * 0.5 + 0.5;
+}
+
+// The sun's share, the sky's share and what is hidden, as Sky Clouds.fx gives them.
+float3 SkyCloudsAt(float3 Dir)
+{
+    float3 Old = tex2Dlod(OldCloudsSampler, float4(PicturePlace(Dir, OldShift), 0, 0)).rgb;
+    float3 New = tex2Dlod(NewCloudsSampler, float4(PicturePlace(Dir, NewShift), 0, 0)).rgb;
+    float3 Seen = lerp(Old, New, NewShare);
+    return Seen * Seen;
+}
 
 float Hash12(float2 p)
 {
@@ -60,7 +107,8 @@ float4 PS(VSOutput input) : SV_Target0
     float3 Sun = normalize(SunDir);
     float Facing = saturate(dot(Dir, Sun));
     float Disc = smoothstep(0.9986, 0.9994, Facing);
-    float Glow = pow(Facing, 6.0) * 0.45;
+    // Under the horizon the haze over the land hides the glow: from high above, the far ground then ends in the color of the sky.
+    float Glow = pow(Facing, 6.0) * 0.45 * saturate(1.0 + Dir.y * 8.0);
     float SunUp = saturate(Sun.y * 4.0 + 0.15);
     Color += SunColor * (Disc * 1.6 + Glow * (1.0 - Cloud * 0.6)) * SunUp;
 
@@ -95,36 +143,22 @@ float4 PS(VSOutput input) : SV_Target0
     if (Dir.y > 0.004)
     {
         float Reach = max(CloudBase - CloudEye.y, 1.0) / Dir.y;
-        float2 Place = CloudEye.xz + Dir.xz * Reach;
-        float Detail = saturate(1.0 - Reach / 180000.0);
-        float Density = CloudDensity(Place, 5, Detail);
-        // Far away the clouds crowd into a few pixels, so they merge into an even haze of the same overall cover.
-        float Far = smoothstep(90000.0, 420000.0, Reach);
-        Density = lerp(Density, saturate(Cloud * 1.1 - 0.05) * 0.7, Far);
-        if (Density > 0.0)
+        float3 Seen = SkyCloudsAt(Dir);
+        Cover = Seen.b;
+        if (Cover > 0.002)
         {
-            // Seen from below, a cloud's thick core is its shaded underside and its thin edges carry the sunlight.
-            float2 Toward = normalize(Sun.xz + float2(0.0001, 0.0)) * 1600.0;
-            float Ahead = CloudDensity(Place + Toward, 3, 0.0);
-            float Thick = smoothstep(0.15, 2.2, Density);
-            float3 Ambient = Zenith * 0.55 + Horizon * 0.45;
-            // The side facing the sun, where the cloud thins toward it, catches the light.
-            float SunSide = saturate((Density - Ahead) * 1.4 + 0.45);
+            float2 Shares = Seen.rg / max(Seen.b, 0.001);
+            float3 Above = LightFromScreen(Zenith * 0.55 + Horizon * 0.45);
             // A low sun reaches the clouds through a long stretch of air, which warms their lit side.
             float3 Warmth = lerp(float3(1.0, 1.0, 1.0), float3(1.2, 0.78, 0.55), saturate(1.0 - Sun.y * 5.0) * SunUp);
-            float3 Edge = lerp(Ambient * 0.95, SunColor * Warmth * 1.1 * SunUp + Ambient * 0.55, SunSide);
-            float3 CloudColor = lerp(Edge, Ambient * 0.72, Thick * 0.85);
-            // Thin parts in front of the sun glow with the light scattered forward through them.
-            float Forward = pow(Facing, 5.0) * 1.2 + pow(Facing, 40.0) * 2.0;
-            CloudColor += SunColor * Forward * SunUp * (1.0 - Thick);
-            CloudColor *= lerp(1.0, 0.68, saturate((Cloud - 0.6) * 2.8));
-            // Without the sun the clouds keep only the faint light of the night sky.
-            CloudColor *= lerp(0.55, 1.0, saturate(Sun.y * 5.0 + 0.4));
-            // At night the thin parts of the clouds near the moon glow with its light.
-            CloudColor += float3(0.62, 0.68, 0.80) * (pow(saturate(MoonFacing), 30.0) * 0.35 + 0.04) * MoonFullness * MoonUp * Night * (1.0 - Thick * 0.7);
-            float Haze = 1.0 - exp(-Reach / 170000.0);
-            CloudColor = lerp(CloudColor, Horizon, Haze * 0.85);
-            Cover = smoothstep(0.0, 0.45, Density) * saturate(Dir.y * 14.0);
+            // Drops send most of the light on past them: thin parts in front of the sun glow.
+            float Forward = 0.82 + pow(Facing, 5.0) * 0.5 + pow(Facing, 40.0) * 1.6;
+            float3 Light = Above * Shares.g * 0.95 + LightFromScreen(lerp(SunColor, dot(SunColor, float3(0.3, 0.5, 0.2)), saturate(Sun.y * 2.0) * 0.6) * Warmth) * SunUp * Shares.r * Forward * 1.6;
+            // At night they glow around the moon.
+            Light += float3(0.32, 0.4, 0.55) * (pow(saturate(MoonFacing), 30.0) * 0.16 + 0.012) * MoonFullness * MoonUp * Night * Shares.r;
+            float3 CloudColor = LightToScreen(Light) * lerp(1.0, 0.8, saturate((Cloud - 0.6) * 2.8));
+            float Haze = 1.0 - exp(-pow(Reach / 330000.0, 1.4));
+            CloudColor = lerp(CloudColor, Color, Haze);
             Color = lerp(Color, CloudColor, Cover);
         }
     }

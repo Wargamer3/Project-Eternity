@@ -67,7 +67,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (SceneTarget == null || SceneTarget.Width != Width || SceneTarget.Height != Height)
             {
                 Release();
-                SceneTarget = new RenderTarget2D(g, Width, Height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
+                SceneTarget = new RenderTarget2D(g, Width, Height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, DungeonHeatShimmer.EdgeSampleCount,
+                    RenderTargetUsage.PreserveContents);
                 PreviousTarget = CreateCopy(g, Width, Height);
                 HalfTarget = CreateCopy(g, Width / HalfDivisor, Height / HalfDivisor);
                 QuarterTarget = CreateCopy(g, Width / QuarterDivisor, Height / QuarterDivisor);

@@ -35,14 +35,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             public readonly float Radius;
             public readonly float Lift;
-            public readonly float Cobbled;
+            // Its place among the kinds of WorldRoads.
+            public readonly float Kind;
             public readonly List<Vector2[]> ListSpan;
 
-            public StripKind(float Radius, float Lift, float Cobbled)
+            public StripKind(float Radius, float Lift, WorldRoads.Kinds Kind)
             {
                 this.Radius = Radius;
                 this.Lift = Lift;
-                this.Cobbled = Cobbled;
+                this.Kind = Convert.ToSingle(Kind);
                 ListSpan = new List<Vector2[]>();
             }
         }
@@ -426,14 +427,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static void BuildStrips(GraphicsDevice Device, List<Structure> ListStructures, List<MapInfo> ListTerrain)
         {
             List<StripKind> ListKind = new List<StripKind>();
-            StripKind Paths = new StripKind(RoadTile.FrontPathWidth * 0.5f, 0.38f, 0f);
-            StripKind DirtRoads = new StripKind(RoadTile.DirtWidth * 0.5f, 0.45f, 0f);
-            StripKind DirtStreets = new StripKind(RoadTile.PavedWidth * 0.5f, 0.52f, 0f);
-            StripKind CobbledStreets = new StripKind(RoadTile.PavedWidth * 0.5f, 0.59f, 1f);
-            ListKind.Add(Paths);
-            ListKind.Add(DirtRoads);
-            ListKind.Add(DirtStreets);
-            ListKind.Add(CobbledStreets);
+            // In the order of WorldRoads.Kinds.
+            ListKind.Add(new StripKind(RoadTile.FrontPathWidth * 0.5f, 0.38f, WorldRoads.Kinds.FrontPath));
+            ListKind.Add(new StripKind(RoadTile.DirtWidth * 0.5f, 0.42f, WorldRoads.Kinds.CartTrack));
+            ListKind.Add(new StripKind(RoadTile.DirtWidth * 0.5f, 0.45f, WorldRoads.Kinds.DirtRoad));
+            ListKind.Add(new StripKind(RoadTile.PavedWidth * 0.5f, 0.52f, WorldRoads.Kinds.DirtStreet));
+            ListKind.Add(new StripKind(RoadTile.PavedWidth * 0.5f, 0.59f, WorldRoads.Kinds.StoneStreet));
             int SpanCount = 0;
             foreach (Structure VisibleStructure in ListStructures)
             {
@@ -452,21 +451,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Vector2 Center = VisibleStructure.Origin + new Vector2(Tile.Position.X, Tile.Position.Y);
                     Vector2 Direction = new Vector2(-MathF.Sin(Tile.Angle), MathF.Cos(Tile.Angle));
                     Vector2 Reach = Direction * (Tile.Length * 0.5f - RoadTile.GetOverhang(Tile));
-                    StripKind TileKind = DirtRoads;
-                    if (RoadTile.IsCobbled(Tile))
-                    {
-                        TileKind = CobbledStreets;
-                    }
-                    else if (Tile.Interaction == "Paved Road")
-                    {
-                        TileKind = DirtStreets;
-                    }
-                    else if (Tile.Interaction == RoadTile.FrontPathName)
-                    {
-                        TileKind = Paths;
-                    }
-
-                    TileKind.ListSpan.Add(new Vector2[] { Center - Reach, Center + Reach });
+                    ListKind[Convert.ToInt32(RoadTile.GetKind(Tile))].ListSpan.Add(new Vector2[] { Center - Reach, Center + Reach });
                     SpanCount++;
                 }
             }
@@ -549,7 +534,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 ArrayGround[C] = Ground;
                 ArrayPoints[C].Position = new Vector3(At.X, Height + ListCornerKind[C].Lift, At.Y);
-                ArrayPoints[C].Cobbled = ListCornerKind[C].Cobbled;
+                ArrayPoints[C].Kind = ListCornerKind[C].Kind;
                 ArrayPoints[C].Normal = Vector3.Normalize(new Vector3(-SlopeX, 1f, -SlopeZ));
                 ArrayPoints[C].Lateral = ListLaterals[C];
                 ArrayPoints[C].Shade = 1f;

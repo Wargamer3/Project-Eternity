@@ -513,11 +513,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<ChunkHop> ListLink;
         public List<BelievedObject> ListObject;
         public readonly List<PlayerCharacter> ListVisibleCharacter;
+        // Those of them who are farther than what the character notices in every case, as of the last look at them.
+        private readonly List<PlayerCharacter> ListFarCharacter;
         readonly List<Structure> VisibleStructures;
 
         public CharacterBelief()
         {
             ListVisibleCharacter = new List<PlayerCharacter>();
+            ListFarCharacter = new List<PlayerCharacter>();
             VisibleStructures = new List<Structure>();
             ListKnownArea = new List<MapInfo>();
             ListLink = new List<ChunkHop>();
@@ -852,6 +855,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void Perceive(MapInfo Chunk, Vector3 ViewerPosition, float Radius, PlayerCharacter Viewer = null)
         {
+            Perceive(Chunk, ViewerPosition, Radius, Viewer, true);
+        }
+
+        // LooksFar: false when those who are far, outside the dungeons, are only the ones seen at the last look at them.
+        public void Perceive(MapInfo Chunk, Vector3 ViewerPosition, float Radius, PlayerCharacter Viewer, bool LooksFar)
+        {
             if (Chunk == null)
             {
                 return;
@@ -869,10 +878,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     PeopleRadius = DungeonSight.GetRange();
                 }
+                else
+                {
+                    PeopleRadius = OutdoorSight.GetRange(Viewer, Radius);
+                }
             }
 
             // A chunk border does not hide anyone: the viewer sees the people of the chunks its sight reaches, each where it stands in the viewer's frame.
             ListVisibleCharacter.Clear();
+            if (LooksFar)
+            {
+                ListFarCharacter.Clear();
+            }
+
             foreach (MapInfo NearChunk in ChunkCross.ChunksNear(Chunk, ViewerPosition, PeopleRadius))
             {
                 if (NearChunk.People == null)
@@ -882,10 +900,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 foreach (PlayerCharacter ActiveCharacter in NearChunk.People)
                 {
-                    if (ActiveCharacter == null || ActiveCharacter == Viewer || ActiveCharacter.CurrentHP <= 0
-                        || Vector3.Distance(ViewerPosition, ChunkOrigin.Rebase(ActiveCharacter.Position, NearChunk, Chunk)) > PeopleRadius)
+                    if (ActiveCharacter == null || ActiveCharacter == Viewer || ActiveCharacter.CurrentHP <= 0)
                     {
                         continue;
+                    }
+
+                    float Distance = Vector3.Distance(ViewerPosition, ChunkOrigin.Rebase(ActiveCharacter.Position, NearChunk, Chunk));
+                    if (Distance > PeopleRadius)
+                    {
+                        continue;
+                    }
+
+                    if (ViewerPlace == null && Distance > Radius)
+                    {
+                        // The houses and the hills hide those who aren't right beside the viewer.
+                        if (LooksFar && ConditionRules.SeesCreature(Viewer, ActiveCharacter))
+                        {
+                            ListFarCharacter.Add(ActiveCharacter);
+                        }
+
+                        if (!ListFarCharacter.Contains(ActiveCharacter))
+                        {
+                            continue;
+                        }
                     }
 
                     if (ViewerPlace != null && !ViewerPlace.IsInSight(ArenaGround.GetWorldPosition(Chunk, ViewerPosition), ArenaGround.GetWorldPosition(NearChunk, ActiveCharacter.Position)))

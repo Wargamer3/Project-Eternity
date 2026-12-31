@@ -110,7 +110,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListComparedCreature.Clear();
             if (RollsOnce)
             {
-                SharedCheck = new CheckAgainstEachDC(SpellUser, GetKind(), RolledSkill, Natural);
+                SharedCheck = new CheckAgainstEachDC(SpellUser, GetKind(), RolledSkill, Natural, ActionName);
             }
         }
 

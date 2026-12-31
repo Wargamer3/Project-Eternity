@@ -145,6 +145,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The creatures with one of these traits get a result one degree worse than they rolled on their save, as water and plant creatures against a drying spell.
         // Empty for none.
         public string WorseSaveTraitPaths;
+        // The creatures its Strikes hit critically save one degree worse against what it does.
+        public bool WorsensSaveAfterCriticalStrike;
+        // The creature that saves now was hit critically.
+        public bool FollowsCriticalStrike;
         // The degree of the save at which the creature makes a Strike against itself, such as a cry that drives the creatures it confuses to lash out. Empty for none.
         public string SelfStrikeWhen;
         // The type of the damage the spell stored that it discharges now at a creature beside the one it affects. Empty when it discharges none.
@@ -356,6 +360,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AttackMisfortuneWhen = string.Empty;
             ShelteringCompanionClassPath = string.Empty;
             WorseSaveTraitPaths = string.Empty;
+            WorsensSaveAfterCriticalStrike = false;
+            FollowsCriticalStrike = false;
             SelfStrikeWhen = string.Empty;
             DischargedDamageType = string.Empty;
             KillsWhen = string.Empty;
@@ -498,6 +504,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FlightIgnoresReactionsWhen = string.Empty;
             BlocksObservationWhen = string.Empty;
             WorseSaveTraitPaths = string.Empty;
+            WorsensSaveAfterCriticalStrike = false;
+            FollowsCriticalStrike = false;
             SelfStrikeWhen = string.Empty;
             DischargedDamageType = string.Empty;
             KillsWhen = string.Empty;
@@ -1171,7 +1179,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            if (HasWorseSaveTrait(Creature))
+            if (HasWorseSaveTrait(Creature) || (WorsensSaveAfterCriticalStrike && FollowsCriticalStrike))
             {
                 Degree = PracticeMath.Worsen(Degree);
             }
@@ -2180,6 +2188,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.FlightIgnoresReactionsWhen = FlightIgnoresReactionsWhen;
             CopyRules.BlocksObservationWhen = BlocksObservationWhen;
             CopyRules.WorseSaveTraitPaths = WorseSaveTraitPaths;
+            CopyRules.WorsensSaveAfterCriticalStrike = WorsensSaveAfterCriticalStrike;
+            CopyRules.FollowsCriticalStrike = FollowsCriticalStrike;
             CopyRules.SelfStrikeWhen = SelfStrikeWhen;
             CopyRules.DischargedDamageType = DischargedDamageType;
             CopyRules.KillsWhen = KillsWhen;

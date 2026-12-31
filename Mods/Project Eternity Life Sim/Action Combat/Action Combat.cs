@@ -43,6 +43,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<ActionAreaWarning> ListAreaWarning;
         // A decision takes a moment to think out: one creature decides in a frame.
         private bool IsDecisionTurnTaken;
+        // The one that began to think in an earlier frame and comes before the others. Null for none.
+        private PlayerCharacter UnfinishedThinker;
+        // How long one creature thinks in a frame, in milliseconds. 0 for as long as its decision takes, as in a fight no game shows.
+        public double LongestThoughtMilliseconds;
 
         public ActionCombat(OverworldEncounter Encounter)
         {
@@ -117,12 +121,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return DicBrainByCombatant[Combatant];
         }
 
-        // True for the first creature that asks in a frame: the others decide in the next ones.
-        public bool TakeDecisionTurn()
+        // True for the first creature that asks in a frame, or the one that isn't done thinking: the others decide in the next ones.
+        public bool TakeDecisionTurn(PlayerCharacter Thinker)
         {
-            bool IsTurnFree = !IsDecisionTurnTaken;
+            if (IsDecisionTurnTaken || (UnfinishedThinker != null && UnfinishedThinker != Thinker))
+            {
+                return false;
+            }
+
             IsDecisionTurnTaken = true;
-            return IsTurnFree;
+            return true;
+        }
+
+        // The creature that had the turn to decide keeps it until its thought is over.
+        public void KeepDecisionTurn(PlayerCharacter Thinker, bool IsUnfinished)
+        {
+            UnfinishedThinker = null;
+            if (IsUnfinished)
+            {
+                UnfinishedThinker = Thinker;
+            }
         }
 
         // It is the turn of another fight: nobody decides here in this frame.
@@ -237,6 +255,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void Update(double Seconds)
         {
+            // Something keeps the thinker from thinking, as a blow it took.
+            if (!IsDecisionTurnTaken)
+            {
+                UnfinishedThinker = null;
+            }
+
             IsDecisionTurnTaken = false;
             for (int H = ListHitText.Count - 1; H >= 0; H--)
             {
@@ -356,7 +380,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private static void Push(PlayerCharacter PushedCreature, PlayerCharacter OtherCreature, float Overlap)
         {
             float Yaw = ActionArc.GetYawTo(OtherCreature, PushedCreature);
-            PushedCreature.Movement.StepBody(new Vector3(MathF.Sin(Yaw), MathF.Cos(Yaw), 0f) * Math.Min(Overlap, LongestPush));
+            PushedCreature.Movement.StepOverLand(new Vector3(MathF.Sin(Yaw), MathF.Cos(Yaw), 0f) * Math.Min(Overlap, LongestPush));
             PhysicsManager Physics = PushedCreature.Movement.Physics;
             if (Physics != null && Physics.Drives(PushedCreature))
             {

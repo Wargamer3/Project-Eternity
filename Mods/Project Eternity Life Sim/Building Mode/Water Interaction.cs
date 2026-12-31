@@ -236,7 +236,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return LightDensity;
         }
 
-        public static WaterVolume MakePool(Vector3 Ground, WaterLook Look)
+        public static WaterVolume MakePool(Vector3 Ground, int Look)
         {
             WaterVolume Pool = new WaterVolume();
             Pool.Kind = WaterKind.Pool;
@@ -250,7 +250,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Pool;
         }
 
-        public static WaterVolume MakeRiver(Vector3 Start, Vector3 End, WaterLook Look, bool AllowShort)
+        public static WaterVolume MakeRiver(Vector3 Start, Vector3 End, int Look, bool AllowShort)
         {
             float DX = End.X - Start.X;
             float DY = End.Y - Start.Y;
@@ -271,7 +271,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return River;
         }
 
-        public static WaterVolume MakeWaterfall(Vector3 Start, Vector3 End, WaterLook Look)
+        public static WaterVolume MakeWaterfall(Vector3 Start, Vector3 End, int Look)
         {
             Vector2 Width = new Vector2(End.X - Start.X, End.Y - Start.Y);
             if (Width.LengthSquared() < 16f || Math.Abs(Start.Z - End.Z) < 4f)
@@ -392,7 +392,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Count = 0;
             if (Volumes == null)
             {
-                return WaterLookStyle.Of(WaterLook.Tropical);
+                return WorldWater.GetStyle(WorldWater.Tropical);
             }
 
             for (int V = 0; V < Volumes.Count; V++)
@@ -405,7 +405,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                WaterLookStyle Style = WaterLookStyle.Of(Volume.Look);
+                WaterLookStyle Style = WorldWater.GetStyle(Volume.Look);
                 Count++;
                 if (Count == 1)
                 {
@@ -419,7 +419,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Count == 0)
             {
-                return WaterLookStyle.Of(WaterLook.Tropical);
+                return WorldWater.GetStyle(WorldWater.Tropical);
             }
 
             return Mixed;
@@ -681,7 +681,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public class WaterTool
     {
-        public WaterLook Look;
+        public int Look;
         public bool HasStart;
         public Vector3 Start;
 

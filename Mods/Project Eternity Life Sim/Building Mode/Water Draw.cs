@@ -25,6 +25,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static BlendState NoColor;
         static BasicEffect SideEffect;
         static RasterizerState CoverRaster;
+        // Where the pictures of the currents of the clear streams are, and how large.
+        public const string CurrentFolder = "Life Sim/Assets/Textures/Water/Currents";
+        public const int CurrentSide = 1024;
         static readonly Vector4[] RingUpload;
         static readonly ConditionalWeakTable<object, WaterCache> MeshCache;
 
@@ -334,7 +337,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             unchecked
             {
-                int Hash = Volumes.Count * 397;
+                int Hash = Volumes.Count * 397 + WorldWater.GetCurrent().Revision * 7919;
                 for (int V = 0; V < Volumes.Count; V++)
                 {
                     WaterVolume Volume = Volumes[V];
@@ -412,13 +415,49 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CausticMap.SetValue(Resources.GetSurfaceTexture("Caustics/caustics_atlas_noalpha", Color.Black));
             }
 
-            EffectParameter StreamMap = Shader.Parameters["StreamCurrent"];
-            if (StreamMap != null)
+            if (Shader.Parameters["StreamCurrents"] != null)
             {
-                StreamMap.SetValue(Resources.GetSurfaceTexture("Water/Stream Current", Color.Black));
+                ApplyCurrents(Shader, Resources);
             }
 
             Shader.Parameters["WashMap"].SetValue(Resources.GetSurfaceTexture("Water/Wake Froth", Color.White));
+        }
+
+        // The pictures of the currents that can be chosen in the editor, by name.
+        public static List<string> GetCurrentNames()
+        {
+            List<string> ListName = new List<string>();
+            foreach (string PicturePath in Directory.GetFiles(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Content", CurrentFolder), "*.xnb"))
+            {
+                ListName.Add(Path.GetFileNameWithoutExtension(PicturePath));
+            }
+
+            ListName.Sort(StringComparer.OrdinalIgnoreCase);
+            return ListName;
+        }
+
+        // The color, the picture and the speed of the current of each look of the open world.
+        private static void ApplyCurrents(Effect Shader, LifeSimRenderResources Resources)
+        {
+            Vector4[] ArrayTint = new Vector4[WorldWater.MostLooks];
+            float[] ArraySpeed = new float[WorldWater.MostLooks];
+            List<WaterLook> ListLook = WorldWater.GetCurrent().ListLook;
+            for (int L = 0; L < ListLook.Count; L++)
+            {
+                string Asset = CurrentFolder + "/" + ListLook[L].CurrentPicture;
+                int Layer = Resources.Currents.GetLayer(Asset);
+                if (Layer < 0)
+                {
+                    Layer = Resources.Currents.AddPicture(new PicturePixels(Asset));
+                }
+
+                ArrayTint[L] = new Vector4(ListLook[L].CurrentTint, Layer);
+                ArraySpeed[L] = ListLook[L].CurrentSpeed;
+            }
+
+            Shader.Parameters["CurrentTint"].SetValue(ArrayTint);
+            Shader.Parameters["CurrentSpeed"].SetValue(ArraySpeed);
+            Shader.Parameters["StreamCurrents"].SetValue(Resources.Currents.GetTexture(Shader.GraphicsDevice));
         }
 
         static void SetMap(string Name, Texture2D Map)

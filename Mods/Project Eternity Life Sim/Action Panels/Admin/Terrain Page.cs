@@ -22,6 +22,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         bool AltHeld;
         // The held stroke, until the button is released.
         WorldTerrainStroke Stroke;
+        // The held stroke of the ground brush, which paints cells of its own instead of the samples of the terrain.
+        private GroundPaintStroke PaintStroke;
         // The stroke changed the ground at least once, so releasing it adds an undo step.
         bool Painted;
         // Time since the stroke last stamped, so it stamps at a steady rate.
@@ -31,6 +33,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal float DetailSpacing;
         // The closest samples it gives: a chunk then holds 16 times as many as with the usual 8 metres.
         const float FinestDetail = 64f;
+        private const float WidestPaint = 20f * PracticeMath.UnitsPerMeter;
+        // How much of the ground a held brush paints in a second.
+        private const float PaintRate = 8f;
 
         internal TerrainPage()
         {
@@ -59,6 +64,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Tool == TerrainStroke.Detail)
             {
                 return "Ground detail";
+            }
+            if (Tool == TerrainStroke.Paint)
+            {
+                return "Paint ground";
             }
             return Tool.ToString();
         }
@@ -98,6 +107,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else if (Row == GetName(TerrainStroke.Detail))
             {
                 Brush = TerrainStroke.Detail;
+            }
+            else if (Row == GetName(TerrainStroke.Paint))
+            {
+                Brush = TerrainStroke.Paint;
             }
             else
             {
@@ -159,6 +172,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return "Click a chunk to give its ground a point every " + GetDetailMeters() + " m. Shift+click takes the 9 around.  [ ] distance";
             }
+            if (Brush == TerrainStroke.Paint)
+            {
+                return "Hold left mouse to paint " + BrushSettings.Ground.GetPaintLabel().ToLowerInvariant() + ". The regions of the Environment tab show under what is erased.  [ ] radius";
+            }
             return "Hold left mouse to brush the terrain. Alt+click samples the level.  [ ] radius";
         }
 
@@ -178,6 +195,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             float Minimum = 4f;
             float Maximum = 124f;
+            if (Brush == TerrainStroke.Paint)
+            {
+                Maximum = WidestPaint;
+            }
             if (Brush == TerrainStroke.Cavern)
             {
                 Minimum = ExcavationBrush.MinCavernRadius;
@@ -265,7 +286,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A stroke, a dig waiting for its direction, or a road or water draft is in progress.
         internal bool HasDraft()
         {
-            return Stroke != null || DigBrush.EntranceChunk != null || Water.HasDraft || Roads.HasDraft;
+            return Stroke != null || PaintStroke != null || DigBrush.EntranceChunk != null || Water.HasDraft || Roads.HasDraft;
         }
 
         internal void CancelDrafts()
@@ -367,7 +388,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return Water.AdjustRightGravel(Button.Value);
 
                 case EditorControls.RoadMaterial:
-                    Roads.SetSurface(Button.Value == 1);
+                    Roads.SetSurface(Button.Value == 1, Button.Value == 2);
                     return "";
 
                 case EditorControls.RoadSnap:
@@ -461,6 +482,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                     BrushSettings.ChangeMixWeight(Button.Value / 2, Step);
                     return "";
+
+                case EditorControls.PaintGround:
+                    BrushSettings.Ground.Choose(Button.Value);
+                    return GetHint();
+
+                case EditorControls.PaintSetting:
+                    int Direction = -1;
+                    if (Button.Value % 2 == 1)
+                    {
+                        Direction = 1;
+                    }
+
+                    BrushSettings.Ground.ChangeSetting((GroundBrushSettings.Settings)(Button.Value / 2), Direction);
+                    return "";
             }
 
             return "";
@@ -498,9 +533,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return SampleLevel(Hit);
             }
 
-            Stroke = new WorldTerrainStroke(Brush, new TerrainBrushStamp(BrushSettings));
             BrushTime = 0f;
             Painted = false;
+            if (Brush == TerrainStroke.Paint)
+            {
+                PaintStroke = new GroundPaintStroke(BrushSettings.Ground, new TerrainBrushStamp(BrushSettings));
+                return "";
+            }
+
+            Stroke = new WorldTerrainStroke(Brush, new TerrainBrushStamp(BrushSettings));
             return "";
         }
 
@@ -571,6 +612,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Stroke != null)
             {
                 Stroke.AddTouchedCells(ListCells);
+                ListLines.Add("Stroke changed " + ListCells.Count + " chunk(s)");
+                return;
+            }
+            if (PaintStroke != null)
+            {
+                PaintStroke.AddTouchedCells(ListCells);
                 ListLines.Add("Stroke changed " + ListCells.Count + " chunk(s)");
                 return;
             }
@@ -671,6 +718,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     BrushTime = 0f;
                 }
             }
+            if (PaintStroke != null)
+            {
+                BrushTime += Seconds;
+                if (BrushTime >= 1f / 24f || !Painted)
+                {
+                    Vector3 Ground = CursorGround.From(Hit.LocalPosition);
+                    Vector2 Center = StructureWorld.OriginOf(Hit.Chunk) + new Vector2(Ground.X, Ground.Y);
+                    if (PaintStroke.Stamp(Center, Ground.Z, Radius, Math.Clamp(BrushTime, 1f / 60f, .12f) * PaintRate))
+                    {
+                        Painted = true;
+                    }
+                    BrushTime = 0f;
+                }
+            }
         }
 
         internal void Release()
@@ -689,7 +750,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AddStroke(History);
                 Result = Brush + " stroke applied.";
             }
+            if (PaintStroke != null && Painted)
+            {
+                PaintStroke.Settle();
+                History.Add(PaintStroke);
+                Result = BrushSettings.Ground.GetPaintLabel() + " painted.";
+            }
             Stroke = null;
+            PaintStroke = null;
             Painted = false;
             return Result;
         }
@@ -751,6 +819,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (Stroke != null)
                 {
                     Stroke.AddTouchedCells(ListCells);
+                    DrawChunkBorders(Batch, Ring, ListCells, new Color(255, 196, 92));
+                }
+                else if (PaintStroke != null)
+                {
+                    PaintStroke.AddTouchedCells(ListCells);
                     DrawChunkBorders(Batch, Ring, ListCells, new Color(255, 196, 92));
                 }
                 else

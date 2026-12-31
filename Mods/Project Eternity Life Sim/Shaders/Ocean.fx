@@ -37,6 +37,14 @@ float3 SeaMiddle = float3(0.03, 0.21, 0.29);
 float3 SeaDeep = float3(0.02, 0.09, 0.20);
 // How far down the look's water stays clear: 1 for the Northern sea, more for clear tropical water.
 float SeaClarity = 1;
+// The regions with a sea of their own, each over those before it: the middle and half the size of its outline, then how wide its edge is and 1 in y for a
+// round one. Their colors are those of the world's sea, with the clarity beside the shallow one.
+int SeaRegionCount = 0;
+float4 SeaRegionOutline[8];
+float4 SeaRegionEdge[8];
+float4 SeaRegionShallow[8];
+float4 SeaRegionMiddle[8];
+float4 SeaRegionDeep[8];
 // The light the sky and the sun give the ground, from SkyDraw, so the sea is lit like the beach.
 float3 SkyLight = 0.38;
 float3 SunLight = float3(0.62, 0.58, 0.50);
@@ -404,16 +412,33 @@ float4 PS(VSOut input) : SV_Target0
     float3 Lit = LightToScreen(SkyLight * Open + SunLight * lerp(saturate(Sun.y), saturate(dot(Normal, Sun)), 0.5) * Sunlit * WaterScatter);
     // The body darkens with depth: turquoise over the sand near the shore, then blue, then the deep navy of open water. The scales
     // follow the generated sea, a few metres at the beach and about 36 units in the open sea.
-    float Murk = 1.0 - exp(-BedDepth / (12.0 * SeaClarity));
-    float Abyss = 1.0 - exp(-BedDepth / (32.0 * SeaClarity));
-    float3 Body = lerp(lerp(SeaShallow, SeaMiddle, Murk), SeaDeep, Abyss);
+    float3 Shallow = SeaShallow;
+    float3 Middle = SeaMiddle;
+    float3 Deep = SeaDeep;
+    float Clarity = SeaClarity;
+    [loop]
+    for (int r = 0; r < SeaRegionCount; r++)
+    {
+        float2 FromMiddle = abs(input.World.xz - SeaRegionOutline[r].xy);
+        float2 Within = SeaRegionOutline[r].zw - FromMiddle;
+        float Inside = lerp(min(Within.x, Within.y), SeaRegionOutline[r].z - length(FromMiddle), SeaRegionEdge[r].y);
+        float RegionShare = smoothstep(0.0, max(SeaRegionEdge[r].x, 0.01), Inside);
+        Shallow = lerp(Shallow, SeaRegionShallow[r].rgb, RegionShare);
+        Middle = lerp(Middle, SeaRegionMiddle[r].rgb, RegionShare);
+        Deep = lerp(Deep, SeaRegionDeep[r].rgb, RegionShare);
+        Clarity = lerp(Clarity, SeaRegionShallow[r].w, RegionShare);
+    }
+
+    float Murk = 1.0 - exp(-BedDepth / (12.0 * Clarity));
+    float Abyss = 1.0 - exp(-BedDepth / (32.0 * Clarity));
+    float3 Body = lerp(lerp(Shallow, Middle, Murk), Deep, Abyss);
     // More light comes back through the raised water of a wave than through its trough, and most through water full of bubbles.
     float Breaking = smoothstep(CrestFoam.x, CrestFoam.y, Height) * Shore;
     float2 WakeChurn = ReadWakeFroth(input.Flat, WakeMip);
     float Churn = WakeChurn.x;
     float Wash = WakeChurn.y;
-    Body = lerp(Body, SeaMiddle, smoothstep(-0.7, 0.9, Rise) * 0.55);
-    Body = lerp(Body, SeaShallow, max(max(Breaking * 0.6, Churn * Churn), saturate(Wash * 1.4) * 0.8)) * Lit;
+    Body = lerp(Body, Middle, smoothstep(-0.7, 0.9, Rise) * 0.55);
+    Body = lerp(Body, Shallow, max(max(Breaking * 0.6, Churn * Churn), saturate(Wash * 1.4) * 0.8)) * Lit;
     // A rough sea mirrors less than a flat one seen as low. Far away the waves are finer than a pixel, and their slopes count as roughness.
     float Rough = lerp(0.04, 0.12, smoothstep(200.0, 2000.0, Away));
     float Fresnel = 0.0204 + 0.9796 * pow(1.0 - saturate(dot(Normal, View)), 5.0 * exp(-2.69 * Rough)) / (1.0 + 22.7 * pow(Rough, 1.5));

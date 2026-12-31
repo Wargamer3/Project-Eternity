@@ -442,7 +442,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             MapInfo PreviousChunk = Character.SharedMapContex.CurrentMapInfo;
-            StepBody(Displacement);
+            StepOverLand(Displacement);
             MapInfo CurrentChunk = Character.SharedMapContex.CurrentMapInfo;
             if (CurrentChunk != PreviousChunk)
             {
@@ -508,6 +508,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // The same step for one who stands on the ground. Only the body of a player is held to it by the physics: the others go up and down with the rolling land of an open floor here.
+        // Buildings have floors over their ground, so the rest of the world keeps the height of the step.
+        public void StepOverLand(Vector3 Displacement)
+        {
+            MapInfo Here = Character.SharedMapContex.CurrentMapInfo;
+            if (Here != null && Here.Landscape != null && !Jumping.Airborne && !Swimming.Active)
+            {
+                Displacement.Z += WorldStream.DungeonPlaces.GetLandHeight(Here, Character.Position + Displacement) - WorldStream.DungeonPlaces.GetLandHeight(Here, Character.Position);
+            }
+
+            StepBody(Displacement);
         }
 
         public void StepBody(Vector3 Displacement)

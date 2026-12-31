@@ -286,8 +286,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int B = Field.Index(CellX + 1, CellZ);
                 int C = Field.Index(CellX, CellZ + 1);
                 int D = Field.Index(CellX + 1, CellZ + 1);
-                TestRayTriangle(Chunk, Local, ArrayVertices[A], ArrayVertices[C], ArrayVertices[B], ref Best, ref Found, ref Hit);
-                TestRayTriangle(Chunk, Local, ArrayVertices[B], ArrayVertices[C], ArrayVertices[D], ref Best, ref Found, ref Hit);
+                if (Field.GetCover(CellX, CellZ) != HeightField.Covers.None)
+                {
+                    TestRayTriangle(Chunk, Local, ArrayVertices[A], ArrayVertices[C], ArrayVertices[B], ref Best, ref Found, ref Hit);
+                    TestRayTriangle(Chunk, Local, ArrayVertices[B], ArrayVertices[C], ArrayVertices[D], ref Best, ref Found, ref Hit);
+                }
+
                 float Next = Math.Min(NextX, NextZ);
                 if (Next > Leave || Next > Best)
                 {

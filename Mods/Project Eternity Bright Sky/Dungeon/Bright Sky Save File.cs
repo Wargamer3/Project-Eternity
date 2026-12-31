@@ -18,6 +18,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int FileCount = 12;
 
         /// <summary>
+        /// The place of the file the game writes by itself, on each floor and in each town: after the player's own, which it never touches. Only
+        /// Continue shows it.
+        /// </summary>
+        public const int AutoSlot = FileCount;
+        private const string AutoFileName = "Auto.bin";
+
+        /// <summary>
         /// The play time the board shows at most, 99:59:59 in frames, from 100 hours on.
         /// </summary>
         public const int PlayTimeLimit = 21600000;
@@ -70,6 +77,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public static string GetFilePath(int Slot)
         {
+            if (Slot == AutoSlot)
+            {
+                return Path.Combine(GetFolder(), AutoFileName);
+            }
+
             return Path.Combine(GetFolder(), FileNameStart + (Slot + 1) + FileExtension);
         }
 
@@ -119,6 +131,40 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return ArrayFile;
         }
 
+        /// <summary>
+        /// The files Continue shows: the twelve, then the game's own once there is one.
+        /// </summary>
+        public static BrightSkySaveFile[] ReadAllToLoad()
+        {
+            BrightSkySaveFile[] ArrayFile = ReadAll();
+            BrightSkySaveFile AutoFile = ReadInfo(AutoSlot);
+            if (!AutoFile.IsPresent)
+            {
+                return ArrayFile;
+            }
+
+            BrightSkySaveFile[] ArrayFileToLoad = new BrightSkySaveFile[FileCount + 1];
+            Array.Copy(ArrayFile, ArrayFileToLoad, FileCount);
+            ArrayFileToLoad[AutoSlot] = AutoFile;
+            return ArrayFileToLoad;
+        }
+
+        /// <summary>
+        /// The file Continue starts on: the one written last between the player's last and the game's own.
+        /// </summary>
+        public static int ReadLastSlotToLoad()
+        {
+            int LastSlot = ReadLastSlot();
+            string AutoPath = GetFilePath(AutoSlot);
+            string LastPath = GetFilePath(LastSlot);
+            if (File.Exists(AutoPath) && (!File.Exists(LastPath) || File.GetLastWriteTimeUtc(AutoPath) > File.GetLastWriteTimeUtc(LastPath)))
+            {
+                return AutoSlot;
+            }
+
+            return LastSlot;
+        }
+
         public static BrightSkySaveFile ReadInfo(int Slot)
         {
             string FilePath = GetFilePath(Slot);
@@ -151,7 +197,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public static bool HasAnySave()
         {
-            foreach (BrightSkySaveFile ActiveFile in ReadAll())
+            foreach (BrightSkySaveFile ActiveFile in ReadAllToLoad())
             {
                 if (ActiveFile.IsPresent)
                 {

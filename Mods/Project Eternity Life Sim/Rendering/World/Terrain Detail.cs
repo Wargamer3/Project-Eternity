@@ -55,6 +55,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (int Cell in ListCells)
             {
                 int X = Cell % (Field.SamplesX - 1), Z = Cell / (Field.SamplesX - 1);
+                if (Field.GetCover(X, Z) != HeightField.Covers.Soil)
+                {
+                    continue;
+                }
+
                 int A = Field.Index(X, Z), B = Field.Index(X + 1, Z), C = Field.Index(X, Z + 1), D = Field.Index(X + 1, Z + 1);
                 if (Parts == 1 || Refined >= MaximumCells || CellDistance(Cell, Field, Eye) > Reach * Reach)
                 {
@@ -156,6 +161,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Result.Wet = P.Wet * W + Q.Wet * X + R.Wet * Y;
             Result.WaterDepth = P.WaterDepth * W + Q.WaterDepth * X + R.WaterDepth * Y;
             Result.Gravel = P.Gravel * W + Q.Gravel * X + R.Gravel * Y;
+            Result.WaterLook = P.WaterLook;
             Result.Shade = P.Shade * W + Q.Shade * X + R.Shade * Y;
             Result.Open = P.Open * W + Q.Open * X + R.Open * Y;
             return Result;

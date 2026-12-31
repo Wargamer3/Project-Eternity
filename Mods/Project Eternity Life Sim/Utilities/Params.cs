@@ -219,6 +219,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // The spell a character casts, as its skill chain builds the cast at the Spell Cast moment and checks it at the Spell Cast Check moment.
     public class LifeSimSpellCastContext
     {
+        // KeptSpellCasts still holds it: another cast isn't prepared in it.
+        public bool IsKept;
         public Spell CastSpell;
         public int CastRank;
         // The heightened entries the cast rank reaches: one for each heighten interval above the rank of the spell.
@@ -507,9 +509,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class LifeSimSpellCasts
     {
         private readonly List<LifeSimSpellCastContext> ListCastContext;
+        public readonly KeptSpellCasts KeptCasts;
 
         public LifeSimSpellCasts()
         {
+            KeptCasts = new KeptSpellCasts();
             ListCastContext = new List<LifeSimSpellCastContext>();
             ListCastContext.Add(new LifeSimSpellCastContext());
         }
@@ -517,6 +521,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public LifeSimSpellCastContext GetCurrentContext()
         {
             return ListCastContext[ListCastContext.Count - 1];
+        }
+
+        // The context to prepare the current cast in, whatever it held before.
+        public LifeSimSpellCastContext GetReusedContext()
+        {
+            if (GetCurrentContext().IsKept)
+            {
+                ShowContext(new LifeSimSpellCastContext());
+            }
+
+            return GetCurrentContext();
+        }
+
+        // The current cast is this one, already prepared.
+        public void ShowContext(LifeSimSpellCastContext CastContext)
+        {
+            ListCastContext[ListCastContext.Count - 1] = CastContext;
         }
 
         // A cast that starts while another one resolves, as a reaction spell or the moment of a lasting spell that acts on its user's cast, uses a context of its own.
@@ -782,6 +803,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // The life capabilities every character has, such as washing at a fixture, in the order a menu lists them.
         public static readonly List<CharacterCapability> ListLifeCapability;
+        // What everybody can do in an encounter.
+        public static readonly List<CharacterCapability> ListEncounterCapability;
         // The exploration activities every character has, such as Refocus or Learn a Spell. A menu shows the ones the character can activate.
         public static readonly List<CharacterCapability> ListExplorationCapability;
         // What someone can do for whoever asks, threatens or fools them, such as to come along.
@@ -823,6 +846,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicMutator = new Dictionary<string, Mutator>();
             DicActionEffect = new Dictionary<string, ActionEffect>();
             ListLifeCapability = new List<CharacterCapability>();
+            ListEncounterCapability = new List<CharacterCapability>();
             ListExplorationCapability = new List<CharacterCapability>();
             ListFavorCapability = new List<CharacterCapability>();
             ListTopicCapability = new List<CharacterCapability>();
@@ -931,6 +955,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LoadUnlockRequirementEvaluators();
                 LifeSimLoadScreen.Report("Loading life actions");
                 LoadLifeCapabilities();
+                LoadEncounterCapabilities();
                 LoadExplorationCapabilities();
                 LoadCapabilityFolder(FavorCapabilityPathPrefix, ListFavorCapability);
                 LoadCapabilityFolder(TopicCapabilityPathPrefix, ListTopicCapability);
@@ -1081,6 +1106,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (string ActivePath in ListCapabilityPath)
             {
                 ListLifeCapability.Add(new CharacterCapability(LifeCapabilityPathPrefix + Path.GetFileNameWithoutExtension(ActivePath), null));
+            }
+        }
+
+        protected static void LoadEncounterCapabilities()
+        {
+            const string EncounterCapabilityFolder = "Content/Life Sim/Capabilities/Encounter Actions";
+            if (!Directory.Exists(EncounterCapabilityFolder))
+            {
+                return;
+            }
+
+            foreach (string ActivePath in Directory.EnumerateFiles(EncounterCapabilityFolder, "*.pecap"))
+            {
+                ListEncounterCapability.Add(new CharacterCapability("Encounter Actions/" + Path.GetFileNameWithoutExtension(ActivePath), null));
             }
         }
 

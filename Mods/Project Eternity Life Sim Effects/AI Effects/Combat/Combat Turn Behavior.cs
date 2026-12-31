@@ -12,7 +12,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly int PlannedWeight;
         // The previews of the plan under way, which asks for the same ones several times while nothing changes in the fight. Empty between two plans.
         private readonly Dictionary<CharacterCapability, Dictionary<PlayerCharacter, AIActionPreview>> DicPlanPreviewByCapability;
+        // Whether the capabilities the same plan asked about can be used now.
+        private readonly Dictionary<CharacterCapability, bool> DicPlanUseByCapability;
         private bool KeepsPreviews;
+        // The thought the previews are for, in an action fight.
+        private int PreviewedThoughtNumber;
         // The plan that made it eligible.
         private List<AutomatedAction> ListPlannedStep;
 
@@ -21,19 +25,109 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             this.PlannedWeight = PlannedWeight;
             DicPlanPreviewByCapability = new Dictionary<CharacterCapability, Dictionary<PlayerCharacter, AIActionPreview>>();
+            DicPlanUseByCapability = new Dictionary<CharacterCapability, bool>();
             ListPlannedStep = new List<AutomatedAction>();
         }
 
         protected void StartKeepingPreviews()
         {
-            DicPlanPreviewByCapability.Clear();
+            ActionThought Thought = GetThought();
+            if (Thought == null || Thought.Number != PreviewedThoughtNumber)
+            {
+                ForgetPreviews();
+            }
+
+            if (Thought != null)
+            {
+                PreviewedThoughtNumber = Thought.Number;
+            }
+
             KeepsPreviews = true;
         }
 
         protected void StopKeepingPreviews()
         {
-            DicPlanPreviewByCapability.Clear();
+            ActionThought Thought = GetThought();
+            if (Thought == null || !Thought.IsUnfinished)
+            {
+                ForgetPreviews();
+            }
+
             KeepsPreviews = false;
+        }
+
+        private void ForgetPreviews()
+        {
+            DicPlanPreviewByCapability.Clear();
+            DicPlanUseByCapability.Clear();
+        }
+
+        // Null in a fight in turns, where the owner decides at once.
+        private ActionThought GetThought()
+        {
+            OverworldEncounter Encounter = Params.Owner.Combat.CombatEncounter;
+            if (!Encounter.RealTime)
+            {
+                return null;
+            }
+
+            return Encounter.Action.GetBrain(Params.Owner).Thought;
+        }
+
+        // True when the owner has weighed enough for this frame. The plan it leads to isn't used: it plans again in the next one, with what it weighed.
+        protected bool IsLeftForNextFrame()
+        {
+            ActionThought Thought = GetThought();
+            return KeepsPreviews && Thought != null && Thought.IsUnfinished;
+        }
+
+        private bool WeighsOneMore()
+        {
+            ActionThought Thought = GetThought();
+            return !KeepsPreviews || Thought == null || Thought.WeighsOneMore();
+        }
+
+        /// <summary>
+        /// True when the owner has the actions for the capability and all its effects can take place.
+        /// </summary>
+        protected bool CanUseNowAI(CharacterCapability EncounterCapability)
+        {
+            if (Params.Owner.Combat.ActionsLeft < Params.Owner.Combat.GetDiscountedActionCost(EncounterCapability))
+            {
+                return false;
+            }
+
+            bool IsUsable;
+            if (KeepsPreviews && DicPlanUseByCapability.TryGetValue(EncounterCapability, out IsUsable))
+            {
+                return IsUsable;
+            }
+
+            if (!WeighsOneMore())
+            {
+                return false;
+            }
+
+            IsUsable = CanActivateAllEffects(EncounterCapability);
+            if (KeepsPreviews)
+            {
+                DicPlanUseByCapability.Add(EncounterCapability, IsUsable);
+            }
+
+            return IsUsable;
+        }
+
+        private static bool CanActivateAllEffects(CharacterCapability EncounterCapability)
+        {
+            foreach (ActionEffect ActiveEffect in EncounterCapability.ListActionEffect)
+            {
+                if (!ActiveEffect.CanActivate(EncounterCapability))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
@@ -126,6 +220,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Dictionary<PlayerCharacter, AIActionPreview> DicPreviewByTarget = DicPlanPreviewByCapability[EncounterCapability];
             if (!DicPreviewByTarget.ContainsKey(AimTarget))
             {
+                if (!WeighsOneMore())
+                {
+                    SetAIActivationContext(EncounterCapability, AimTarget);
+                    return new AIActionPreview();
+                }
+
                 DicPreviewByTarget[AimTarget] = CreateAIPreview(EncounterCapability, AimTarget);
             }
 

@@ -341,6 +341,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListSegment;
         }
 
+        // Gives the point the height of the walkable ground it is over. False when it is over none. Both are in the frame of the chunk.
+        public bool PutOnGround(MapInfo Home, ref Vector3 Point)
+        {
+            Vector3 Shift = new Vector3(StructureWorld.OriginOf(Home), 0f);
+            Vector3 WorldPoint = Point + Shift;
+            if (!Mesh.PutOnGround(ref WorldPoint))
+            {
+                return false;
+            }
+
+            Point = WorldPoint - Shift;
+            return true;
+        }
+
         private void TakeBakedTiles()
         {
             if (Batch == null || !Batch.IsReady())

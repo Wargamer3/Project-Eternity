@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private const string DirectoryPath = "User data/Saves/Life Sim";
         private const string Signature = "Life Sim Character";
-        private const int Format = 22;
+        private const int Format = 23;
 
         public readonly Guid Id;
         public readonly string World;
@@ -247,6 +247,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Character.ActiveSpells.Write(BW, Character.SharedMapContex.RootMapContainer.Home.Party);
                     Character.Story.Write(BW);
                     Character.Shortcuts.Write(BW);
+                    Character.TurnShortcuts.Write(BW);
                     BW.Flush();
                     Stream.Flush(true);
                 }
@@ -326,6 +327,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Character.ActiveSpells.Read(BR);
                 Character.Story.Read(BR);
                 Character.Shortcuts.Read(BR);
+                Character.TurnShortcuts.Read(BR);
                 ConditionRules.RestoreDrainedHitPoints(Character);
                 // The prepared spells give their capabilities.
                 Character.UpdateStats();
@@ -734,17 +736,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 string Name = BR.ReadString();
                 string Description = BR.ReadString();
                 string Bulk = BR.ReadString();
+                int RaisedBonus = BR.ReadInt32();
+                int Hardness = BR.ReadInt32();
                 Shield Shield;
                 if (string.IsNullOrEmpty(Path))
                 {
-                    Shield = new Shield { Name = Name, Description = Description, Bulk = Bulk };
+                    Shield = new Shield { Name = Name, Description = Description, Bulk = Bulk, RaisedBonus = RaisedBonus, Hardness = Hardness };
                 }
                 else
                 {
+                    // A shield of the content is what its file says now.
                     Shield = new Shield(Path, Content);
                 }
-                Shield.RaisedBonus = BR.ReadInt32();
-                Shield.Hardness = BR.ReadInt32();
+
                 Combat.HeldShield = Shield;
             }
         }

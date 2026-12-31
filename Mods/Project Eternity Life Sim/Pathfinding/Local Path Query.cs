@@ -958,6 +958,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // As far as from the middle of a wide table to the ground beside it.
         private const float SnapOutOfPiece = 36f;
         private const float SnapVertical = 24f;
+        private const float EdgeTolerance = .5f;
         // In cells. A looser outline cuts the corners of the walls, which people keep one cell away from.
         private const float MaxOutlineError = 0.6f;
         // The most polygons a route goes through.
@@ -1085,6 +1086,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<PathSegment> Find(Vector3 Start, Vector3 Goal, TraversalCapabilities Body, RouteStyle Style, bool PreferOptionalLinks = false, float? RoadPreference = null)
         {
             return Find(Start, Goal, Body, Style, PreferOptionalLinks, RoadPreference, null);
+        }
+
+        // Gives the point the height of the walkable ground it is over. False when it is over none.
+        public bool PutOnGround(ref Vector3 Point)
+        {
+            DtQueryDefaultFilter Filter = new DtQueryDefaultFilter(IncludeFlags(new TraversalCapabilities()), 0, AreaCosts(false, null));
+            RcVec3f Extents = new RcVec3f(NavMeshLimits.CellSize, SnapVertical, NavMeshLimits.CellSize);
+            long GroundRef;
+            RcVec3f PointOnMesh;
+            Query.FindNearestPoly(ToRecast(Point), Extents, Filter, out GroundRef, out PointOnMesh, out _);
+            // A point where two tiles meet can lie a hair outside both of them.
+            if (GroundRef == 0 || Vector2.Distance(new Vector2(PointOnMesh.X, PointOnMesh.Z), new Vector2(Point.X, Point.Y)) > EdgeTolerance)
+            {
+                return false;
+            }
+
+            Point.Z = PointOnMesh.Y;
+            return true;
         }
 
         // The route stays in the area, when there is one.

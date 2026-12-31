@@ -401,7 +401,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int LetterCount = 0;
             foreach (string Line in GetLines(Text))
             {
-                LetterCount += HighlightedLine.GetLetters(Line).Length;
+                LetterCount += GaijiFont.CountColumns(Line);
             }
 
             if (LetterCount == 0)
@@ -495,7 +495,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Rows = Math.Max(Rows, ArrayLine.Length);
                 foreach (string Line in ArrayLine)
                 {
-                    Columns = Math.Max(Columns, HighlightedLine.GetLetters(Line).Length);
+                    Columns = Math.Max(Columns, GaijiFont.CountColumns(Line));
                 }
             }
 
@@ -670,10 +670,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int PlainLength = ArrayLine.Length - 1;
             foreach (string Line in ArrayLine)
             {
-                PlainLength += HighlightedLine.GetLetters(Line).Length;
+                PlainLength += GaijiFont.CountColumns(Line);
             }
 
-            // The tags of the highlighted lines are typed by the scene but not shown: the letters come at an even pace all the same.
+            // The marks of the red words are typed by the scene but not shown: the letters come at an even pace all the same.
             int LettersLeft = PlainLength;
             if (LetterCount < Text.Length)
             {
@@ -682,22 +682,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             for (int L = 0; L < ArrayLine.Length && LettersLeft > 0; ++L)
             {
-                string Letters = HighlightedLine.GetLetters(ArrayLine[L]);
-                int TextColor = Style.DefaultColor;
-                if (HighlightedLine.IsHighlighted(ArrayLine[L]))
-                {
-                    TextColor = GaijiFont.Gold;
-                }
-
-                Pictures.Font.DrawText(g, Pictures.LetterSheet, Letters.Substring(0, Math.Min(LettersLeft, Letters.Length)), GetTextX(),
-                    GetTextY() + L * Bubble.LetterHeight, Style, TextColor, BrightSkyInterface.FullIntensity);
-                LettersLeft -= Letters.Length + 1;
+                Pictures.Font.DrawText(g, Pictures.LetterSheet, GaijiFont.GetFirstColumns(ArrayLine[L], LettersLeft), GetTextX(),
+                    GetTextY() + L * Bubble.LetterHeight, Style, BrightSkyInterface.FullIntensity);
+                LettersLeft -= GaijiFont.CountColumns(ArrayLine[L]) + 1;
             }
         }
 
         private static string[] GetLines(string Text)
         {
-            return Text.Replace("\r", string.Empty).Split('\n');
+            return GaijiFont.SplitLines(RedWords.WriteMarks(Text));
         }
 
         #region Properties

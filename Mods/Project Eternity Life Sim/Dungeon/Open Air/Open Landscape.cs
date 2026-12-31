@@ -32,14 +32,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float PalmShare = 0.34f;
         const float PineStart = 24f;
         const float TreeLine = 56f;
+        // Nor this near to the rim of an island in the open sky, in meters.
+        const float RimGap = 1.8f;
+        // How far under the islands the clouds lie, in meters.
+        const float CloudTopDepth = 105f;
+        const float CloudBottomDepth = 165f;
+        // A hash of the islands' own.
+        const int SiteShift = 4801;
         // No tree stands this many cells from a trail or from the walls of a place, nor closer.
         const int TreeGap = 2;
         // Swimmers meet a current this far before the sides of the floor, in meters. It gets stronger the further they go, and brings them back.
         const float CurrentEdge = 3f;
         const float CurrentReach = 3f;
 
-        public readonly OpenLand Ground;
+        public readonly FloorLand Ground;
+        // The same ground for a floor made of islands. Null for the others.
+        public readonly SkyLand Sky;
+        // The land people see past the floor, or far under it.
         public readonly FarGround FarGround;
+        // Null for a floor that stands on the land.
+        public readonly IslandDraw Islands;
+        // Between the islands and the land under them. Null for a floor that stands on the land.
+        public readonly CloudSea Clouds;
         public readonly LandLook Look;
         // Its first corner in the world, and the first corner of the floor.
         readonly Vector2 Corner;
@@ -57,12 +71,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Corner = Corner;
             this.ChunkSize = ChunkSize;
             FloorOrigin = GetFloorOrigin(Floor, Corner);
-            Ground = new OpenLand(Floor, Shape, Corner - FloorOrigin, Corner + new Vector2(Size) - FloorOrigin);
-            FarGround = new FarGround();
-            Look = new LandLook(Floor, Ground, FloorOrigin);
             DicTreeByChunk = new Dictionary<Point, List<ScatterSpot>>();
-            float[] ArrayHeight = CreateFarGround();
-            PlantTrees(ArrayHeight);
+            FarGround = new FarGround();
+            if (Shape.HasIslands)
+            {
+                Sky = new SkyLand(Floor, Shape);
+                Ground = Sky;
+                Look = new LandLook(Floor, Ground, FloorOrigin);
+                CreateFarGround(new WorldBelow(Floor, Corner - FloorOrigin, Corner + new Vector2(Size) - FloorOrigin));
+                Islands = CreateIslands();
+                Clouds = new CloudSea((Shape.Level - CloudTopDepth) * PracticeMath.UnitsPerMeter, (Shape.Level - CloudBottomDepth) * PracticeMath.UnitsPerMeter);
+                PlantIslandTrees();
+            }
+            else
+            {
+                Ground = new OpenLand(Floor, Shape, Corner - FloorOrigin, Corner + new Vector2(Size) - FloorOrigin);
+                Look = new LandLook(Floor, Ground, FloorOrigin);
+                PlantTrees(CreateFarGround(Ground));
+            }
         }
 
         // The floor in the middle of the land.
@@ -76,10 +102,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return WorldMax.X >= Corner.X && WorldMax.Y >= Corner.Y && WorldMin.X <= Corner.X + Size && WorldMin.Y <= Corner.Y + Size;
         }
 
+        private float GetSpacing()
+        {
+            return MathF.Max(FinestSpacing, ChunkSize / (MostSamples - 1));
+        }
+
+        // The height of the ground at a point of the world as a chunk holds it: flat triangles between samples, the same ones as HeightField.Sample. For a point no loaded chunk holds.
+        public float GetChunkHeight(Vector2 WorldPoint)
+        {
+            float Spacing = GetSpacing();
+            Vector2 SquareCorner = new Vector2(MathF.Floor(WorldPoint.X / Spacing), MathF.Floor(WorldPoint.Y / Spacing)) * Spacing;
+            Vector2 Share = (WorldPoint - SquareCorner) / Spacing;
+            Vector2 FloorCorner = SquareCorner - FloorOrigin;
+            float RightHeight = Ground.GetHeight(FloorCorner.X + Spacing, FloorCorner.Y);
+            float LowerHeight = Ground.GetHeight(FloorCorner.X, FloorCorner.Y + Spacing);
+            if (Share.X + Share.Y <= 1f)
+            {
+                float CornerHeight = Ground.GetHeight(FloorCorner.X, FloorCorner.Y);
+                return CornerHeight + (RightHeight - CornerHeight) * Share.X + (LowerHeight - CornerHeight) * Share.Y;
+            }
+
+            float OppositeHeight = Ground.GetHeight(FloorCorner.X + Spacing, FloorCorner.Y + Spacing);
+            return OppositeHeight + (LowerHeight - OppositeHeight) * (1f - Share.X) + (RightHeight - OppositeHeight) * (1f - Share.Y);
+        }
+
         // The chunk's own share of the land.
         public void LayGround(MapInfo Info)
         {
-            float Spacing = MathF.Max(FinestSpacing, ChunkSize / (MostSamples - 1));
+            float Spacing = GetSpacing();
             HeightField Field = new HeightField();
             Field.SamplesX = Convert.ToInt32(ChunkSize / Spacing) + 1;
             Field.SamplesZ = Field.SamplesX;
@@ -110,6 +160,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             });
 
+            Field.ArrayCover = GetCovers(Field, ChunkCorner);
             Field.Rebuild();
             Info.Heights = Field;
             Info.Landscape = this;
@@ -117,6 +168,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Info.Forest.SetName = "CommonTree";
             Info.Forest.Density = 1f;
             Info.Forest.MaxSlope = SteepestTreeSlope;
+        }
+
+        // Null where there is ground on the whole chunk.
+        HeightField.Covers[] GetCovers(HeightField Field, Vector2 ChunkCorner)
+        {
+            if (!Shape.HasIslands)
+            {
+                return null;
+            }
+
+            int Columns = Field.SamplesX - 1;
+            HeightField.Covers[] ArrayCover = new HeightField.Covers[Columns * (Field.SamplesZ - 1)];
+            Parallel.For(0, ArrayCover.Length, delegate (int Square)
+            {
+                Vector2 Middle = ChunkCorner + new Vector2(Square % Columns + 0.5f, Square / Columns + 0.5f) * Field.Spacing;
+                ArrayCover[Square] = Ground.GetCover(Middle.X, Middle.Y, Field.Spacing);
+            });
+            foreach (HeightField.Covers Cover in ArrayCover)
+            {
+                if (Cover != HeightField.Covers.Soil)
+                {
+                    return ArrayCover;
+                }
+            }
+
+            return null;
         }
 
         // How far up its shores the sand goes, for what is drawn with the land in view.
@@ -157,11 +234,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void Release()
         {
             FarGround.Release();
+            if (Islands != null)
+            {
+                Islands.Release();
+                Clouds.Release();
+            }
+
             Look.Release();
             ForestCanopy.RemoveTiles(Corner, Corner + new Vector2(Size));
         }
 
-        float[] CreateFarGround()
+        float[] CreateFarGround(LandSurface Land)
         {
             float[] ArrayHeight = new float[FarSamples * FarSamples];
             Color[] ArrayPaint = new Color[ArrayHeight.Length];
@@ -172,7 +255,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int C = 0; C < FarSamples; C++)
                 {
                     int Sample = Row * FarSamples + C;
-                    ArrayHeight[Sample] = Ground.GetHeight(FirstPoint.X + C * FarSpacing, FirstPoint.Y + Row * FarSpacing);
+                    ArrayHeight[Sample] = Land.GetHeight(FirstPoint.X + C * FarSpacing, FirstPoint.Y + Row * FarSpacing);
                     ArrayWater[Sample] = ArrayHeight[Sample] - HorizonSheet.DryDepth;
                 }
             });
@@ -181,11 +264,63 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int C = 0; C < FarSamples; C++)
                 {
                     int Sample = Row * FarSamples + C;
-                    ArrayPaint[Sample] = new Color(Ground.GetPaint(FirstPoint.X + C * FarSpacing, FirstPoint.Y + Row * FarSpacing, ArrayHeight[Sample], GetFarSlope(ArrayHeight, C, Row)));
+                    ArrayPaint[Sample] = new Color(Land.GetPaint(FirstPoint.X + C * FarSpacing, FirstPoint.Y + Row * FarSpacing, ArrayHeight[Sample], GetFarSlope(ArrayHeight, C, Row)));
                 }
             });
             FarGround.Hold(FarSamples, FarSamples, Corner.X, Corner.Y, FarSpacing, FarSpacing, ArrayHeight, ArrayPaint, ArrayWater);
             return ArrayHeight;
+        }
+
+        // The rock of each island, and the ground of all of them past the loaded chunks, as fine as theirs.
+        IslandDraw CreateIslands()
+        {
+            int Samples = Convert.ToInt32(Floor.Width * DungeonKit.CellSize / FinestSpacing) + 1;
+            float[] ArrayHeight = new float[Samples * Samples];
+            Color[] ArrayPaint = new Color[ArrayHeight.Length];
+            float[] ArrayWater = new float[ArrayHeight.Length];
+            Parallel.For(0, Samples, delegate (int Row)
+            {
+                for (int C = 0; C < Samples; C++)
+                {
+                    int Sample = Row * Samples + C;
+                    Vector2 FloorPoint = new Vector2(C, Row) * FinestSpacing;
+                    ArrayHeight[Sample] = Sky.GetHeight(FloorPoint.X, FloorPoint.Y);
+                    ArrayWater[Sample] = ArrayHeight[Sample] - HorizonSheet.DryDepth;
+                    if (Sky.GetInside(FloorPoint.X, FloorPoint.Y) >= SkyLand.DrawnInside)
+                    {
+                        ArrayPaint[Sample] = new Color(Sky.GetPaint(FloorPoint.X, FloorPoint.Y, ArrayHeight[Sample], 0f));
+                    }
+                }
+            });
+            FarGround Tops = FarGround.CreateWithGaps();
+            Tops.Hold(Samples, Samples, FloorOrigin.X, FloorOrigin.Y, FinestSpacing, FinestSpacing, ArrayHeight, ArrayPaint, ArrayWater);
+            List<IslandRock> ListRock = new List<IslandRock>();
+            for (int I = 0; I < Sky.Chain.ListIsland.Count; I++)
+            {
+                ListRock.Add(new IslandRock(Sky, Sky.Chain.ListIsland[I], Floor.VisualHash(I, SiteShift)));
+            }
+
+            return new IslandDraw(ListRock, Tops, FloorOrigin);
+        }
+
+        // Here and there on the islands, away from their rims, from the trails and from the places.
+        void PlantIslandTrees()
+        {
+            const int Rolls = 1000;
+            int SiteCount = Convert.ToInt32(Floor.Width * DungeonKit.CellSize / TreeSpacing);
+            for (int R = 0; R < SiteCount; R++)
+            {
+                for (int S = 0; S < SiteCount; S++)
+                {
+                    int Hash = Floor.VisualHash(S + SiteShift, R);
+                    Vector2 FloorPoint = new Vector2(S + (R % 2) * 0.5f + 0.1f + Hash % 80 * 0.01f, R + 0.1f + Hash / 80 % 80 * 0.01f) * TreeSpacing;
+                    FloorPoint = new Vector2(MathF.Floor(FloorPoint.X), MathF.Floor(FloorPoint.Y));
+                    if (Sky.GetInside(FloorPoint.X, FloorPoint.Y) >= RimGap && Hash / 6400 % Rolls < GetTreeShare(FloorPoint) * Rolls)
+                    {
+                        PlantTree(FloorPoint + FloorOrigin, FloorPoint, Hash, ForestScatter.TreeStands.Mixed);
+                    }
+                }
+            }
         }
 
         static float GetFarSlope(float[] ArrayHeight, int Column, int Row)

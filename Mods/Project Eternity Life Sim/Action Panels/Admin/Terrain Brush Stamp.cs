@@ -60,6 +60,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // How much a stamp changes a place this far from its center, from 0 to 1.
+        public float GetWeight(float Distance, float Radius)
+        {
+            return GetFalloff(Falloff, Distance, Radius) * Strength;
+        }
+
         // Finds the lots and doors a stamp centered on this world point can reach. The first stamp also finds the lot the stroke starts in.
         public void GatherLots(double WorldX, double WorldY, float Radius)
         {
@@ -131,7 +137,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    float Weight = GetFalloff(Falloff, Distance, Radius) * Strength;
+                    float Weight = GetWeight(Distance, Radius);
                     switch (Brush)
                     {
                         case TerrainStroke.Raise:
@@ -159,7 +165,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // A sample is protected by the height mask, by a door with Keep doorways, or by a lot the lot mask protects.
-        bool IsMasked(float Height, double WorldX, double WorldY, float Level)
+        public bool IsMasked(float Height, double WorldX, double WorldY, float Level)
         {
             if (HeightMask == TerrainBrushSettings.HeightMasks.AboveLevel && Height <= Level)
             {

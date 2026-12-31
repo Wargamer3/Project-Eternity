@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.IO;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.Core.Scene
@@ -8,18 +10,62 @@ namespace ProjectEternity.Core.Scene
     /// </summary>
     public sealed class SceneColorFilter : IDisposable
     {
-        private const int SettingCount = 12;
+        private const int SettingCount = 16;
 
         private readonly GraphicsDevice Device;
+        private readonly string ContentFolder;
         private readonly float[] ArraySetting;
         private ComputeBuffer SettingBuffer;
         private SceneComputePass FilterPass;
         private RenderTarget2D OutputTarget;
+        // The color tables by their path in the content folder; null for a file that isn't one.
+        private readonly Dictionary<string, SceneColorTable> DicTable;
 
-        public SceneColorFilter(GraphicsDevice Device)
+        /// <param name="ContentFolder">Where the paths of the color tables start.</param>
+        public SceneColorFilter(GraphicsDevice Device, string ContentFolder)
         {
             this.Device = Device;
+            this.ContentFolder = ContentFolder;
             ArraySetting = new float[SettingCount];
+            DicTable = new Dictionary<string, SceneColorTable>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        private SceneColorTable GetTable(string TablePath)
+        {
+            SceneColorTable Table;
+            if (!DicTable.TryGetValue(TablePath, out Table))
+            {
+                Table = SceneColorTable.Read(Device, ContentPaths.GetReadPath(Path.Combine(ContentFolder, TablePath)));
+                DicTable.Add(TablePath, Table);
+            }
+
+            return Table;
+        }
+
+        /// <summary>
+        /// Reads a color table before it is needed.
+        /// </summary>
+        public void LoadTable(string TablePath)
+        {
+            GetTable(TablePath);
+        }
+
+        /// <param name="FirstSetting">Where its size and its share go.</param>
+        private void GiveTable(string TablePath, float Share, int Slot, int FirstSetting)
+        {
+            ArraySetting[FirstSetting] = 0;
+            ArraySetting[FirstSetting + 1] = Share;
+            if (Share <= 0)
+            {
+                return;
+            }
+
+            SceneColorTable Table = GetTable(TablePath);
+            if (Table != null)
+            {
+                ArraySetting[FirstSetting] = Table.Size;
+                Device.SetComputeTexture(Slot, Table.Texture);
+            }
         }
 
         /// <summary>
@@ -48,6 +94,8 @@ namespace ProjectEternity.Core.Scene
             ArraySetting[8] = Colors.LightTint.X;
             ArraySetting[9] = Colors.LightTint.Y;
             ArraySetting[10] = Colors.LightTint.Z;
+            GiveTable(Colors.FirstTable, Colors.FirstShare, 1, 12);
+            GiveTable(Colors.SecondTable, Colors.SecondShare, 2, 14);
             SettingBuffer.SetData(ArraySetting);
             Device.SetComputeTexture(0, Picture);
             FilterPass.Run(SettingBuffer, OutputTarget);
@@ -72,6 +120,16 @@ namespace ProjectEternity.Core.Scene
                 FilterPass.Dispose();
                 SettingBuffer = null;
             }
+
+            foreach (SceneColorTable Table in DicTable.Values)
+            {
+                if (Table != null)
+                {
+                    Table.Dispose();
+                }
+            }
+
+            DicTable.Clear();
         }
     }
 }

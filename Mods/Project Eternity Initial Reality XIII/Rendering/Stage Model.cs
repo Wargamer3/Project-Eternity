@@ -26,6 +26,10 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private const string ShaderKey = "Shader";
         private const string WetShaderKey = "WetShader";
         private const string WetPrefix = "Wet";
+        // The bone that the spark of both eyes follows, and where the light of the spark is beside it.
+        private const string SparkBoneName = "R_eye";
+        private static readonly Vector3 SparkDirection = new Vector3(0.957826f, -0.287348f, 0);
+        private const string RootNodeName = "sk";
 
         private readonly string ModelPath;
         private readonly DateTime WriteTime;
@@ -37,6 +41,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly List<int> ListBoneNodeIndex;
         private readonly List<Matrix> ListBoneOffset;
         private readonly Matrix[] ArrayBone;
+        // -1 for a model without eyes.
+        private int SparkBoneIndex;
+        private Vector3 PosedSparkDirection;
+        // The base of the skeleton, -1 for a model without it: the light that was measured in a place doesn't reach it.
+        private readonly int RootNodeIndex;
         // Null for a model without the shapes of a face.
         private readonly StageFace Face;
 
@@ -62,6 +71,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         // Somebody who appears or goes away. As in the game, they are drawn over the effects.
         public bool IsFaded => LentCharacter.Opacity < 1 && ListPart.Count > 0 && Place == null;
         public bool IsNearlyWhole => LentCharacter.Opacity >= SolidOpacity;
+        public bool HasRoot => RootNodeIndex >= 0;
 
         /// <param name="WornPath">The model of the outfit that the player chose, with the same joints; empty for the one of the scene.</param>
         public StageModel(GraphicsDevice Device, ContentManager Content, string ModelPath, ModelRoot ModelFile, string WornPath, StagePictures Pictures, StageEffect[] ArrayEffect)
@@ -93,6 +103,14 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 Face = new StageFace(ModelFile, PosedModel);
             }
 
+            RootNodeIndex = -1;
+            List<int> ListRootNode = PosedModel.GetAttachedNodes(new List<string>() { RootNodeName });
+            if (ListRootNode.Count > 0)
+            {
+                RootNodeIndex = ListRootNode[0];
+            }
+
+            SparkBoneIndex = -1;
             ListBoneNodeIndex = new List<int>();
             ListBoneOffset = new List<Matrix>();
             ListPart = new List<StageModelPart>();
@@ -282,6 +300,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
         private void AddBone(Node BoneNode, Matrix BoneOffset)
         {
+            if (BoneNode.Name == SparkBoneName)
+            {
+                SparkBoneIndex = ListBoneNodeIndex.Count;
+            }
+
             List<int> ListAttachedNode = PosedModel.GetAttachedNodes(new List<string>() { BoneNode.Name });
             ListBoneNodeIndex.Add(ListAttachedNode[0]);
             ListBoneOffset.Add(BoneOffset);
@@ -302,6 +325,14 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public Matrix GetWorldMatrix()
         {
             return LentCharacter.GetWorldMatrix();
+        }
+
+        /// <summary>
+        /// Where the base of the skeleton is, which is where a character stands for the light of a place.
+        /// </summary>
+        public Vector3 GetRootPosition()
+        {
+            return Vector3.Transform(PosedModel.GetNodeModelTransform(RootNodeIndex).Translation, GetWorldMatrix());
         }
 
         /// <summary>
@@ -331,6 +362,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 if (Face != null)
                 {
                     BonePose = Face.GetShownPose(LentCharacter.Face, ListBoneNodeIndex[B], BonePose, World);
+                }
+
+                if (B == SparkBoneIndex)
+                {
+                    PosedSparkDirection = Vector3.Normalize(Vector3.TransformNormal(SparkDirection, BonePose * World));
                 }
 
                 ArrayBone[B] = ListBoneOffset[B] * BonePose;
@@ -382,6 +418,10 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         {
             DrawEffect.SetValue("World", GetWorldMatrix());
             DrawEffect.SetValues("Bones", ArrayBone);
+            if (SparkBoneIndex >= 0)
+            {
+                DrawEffect.SetValue("CatchDirection", new Vector4(PosedSparkDirection, 0));
+            }
         }
 
         /// <summary>

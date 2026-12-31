@@ -51,7 +51,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
-        static void DigTrail(DungeonFloor Floor, Point Start, Point End, Random Dice)
+        protected static void DigTrail(DungeonFloor Floor, Point Start, Point End, Random Dice)
         {
             foreach (Point TrailCell in new TrailRoute(Floor, Start, End, Dice.Next()).GetCells())
             {

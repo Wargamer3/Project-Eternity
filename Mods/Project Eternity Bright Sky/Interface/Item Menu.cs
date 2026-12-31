@@ -1443,7 +1443,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (Page == BoardPages.Weapons && GetCellWeapon(BoardCell) != null)
             {
                 OwnedWeapon CellWeapon = GetCellWeapon(BoardCell);
-                return MenuMessages.GetDescriptionLines(Interface, CellWeapon.Name, CellWeapon.Level, CellWeapon.Definition.Description);
+                return MenuMessages.GetDescriptionLines(Interface, CellWeapon.Name, CellWeapon.Level, Interface.GetWeaponDescription(CellWeapon));
             }
 
             return new List<string>();

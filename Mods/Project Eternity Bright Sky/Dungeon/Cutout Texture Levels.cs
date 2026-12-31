@@ -51,14 +51,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             foreach (KeyValuePair<Texture2D, int> ActiveReference in DicReferenceByTexture)
             {
-                Texture2D Picture = ActiveReference.Key;
-                byte[] ArrayPixel = new byte[Picture.Width * Picture.Height * TexelSize];
-                Picture.GetData(ArrayPixel);
-                List<byte[]> ListLevel = GetLevels(ArrayPixel, Picture.Width, Picture.Height, Picture.LevelCount, ActiveReference.Value);
-                for (int L = 0; L < ListLevel.Count; ++L)
-                {
-                    Picture.SetData(L + 1, null, ListLevel[L], 0, ListLevel[L].Length);
-                }
+                SetLevels(ActiveReference.Key, ActiveReference.Value);
+            }
+        }
+
+        /// <summary>
+        /// The least opacity that a cut-out material draws, or 0 for any other material.
+        /// </summary>
+        public static int GetReference(Material ActiveMaterial)
+        {
+            if (ActiveMaterial.Alpha != AlphaMode.MASK || ActiveMaterial.AlphaCutoff < FullOpacityCutoff)
+            {
+                return 0;
+            }
+
+            return (int)Math.Ceiling(ActiveMaterial.AlphaCutoff * byte.MaxValue);
+        }
+
+        public static void SetLevels(Texture2D Picture, int Reference)
+        {
+            byte[] ArrayPixel = new byte[Picture.Width * Picture.Height * TexelSize];
+            Picture.GetData(ArrayPixel);
+            List<byte[]> ListLevel = GetLevels(ArrayPixel, Picture.Width, Picture.Height, Picture.LevelCount, Reference);
+            for (int L = 0; L < ListLevel.Count; ++L)
+            {
+                Picture.SetData(L + 1, null, ListLevel[L], 0, ListLevel[L].Length);
             }
         }
 

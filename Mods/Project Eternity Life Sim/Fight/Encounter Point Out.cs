@@ -84,8 +84,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A living ally of the user that sees it and has the target undetected.
         private static bool IsInformedAlly(Skirmish Fight, PlayerCharacter User, PlayerCharacter Ally, PlayerCharacter Target)
         {
-            return Ally != User && Ally != Target && Ally.CurrentHP > 0 && !Fight.Relations.IsHostile(User, Ally) && ConditionRules.SeesCreature(Ally, User)
-                && EncounterAwareness.GetDetectionState(Fight, Ally, Target) == EncounterAwareness.DetectionStates.Undetected;
+            // Looking for a clear line through the walls takes much longer than the rest.
+            return Ally != User && Ally != Target && Ally.CurrentHP > 0 && !Fight.Relations.IsHostile(User, Ally)
+                && EncounterAwareness.GetDetectionState(Fight, Ally, Target) == EncounterAwareness.DetectionStates.Undetected && ConditionRules.SeesCreature(Ally, User);
         }
     }
 }

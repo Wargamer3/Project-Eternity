@@ -104,10 +104,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
+            if (IsLeftForNextFrame())
+            {
+                return ListSteps;
+            }
+
             CombatCapabilityStep WeaponStep = PlanAIWeaponCapability(AITarget, StrikeWeapon);
             if (WeaponStep != null)
             {
                 ListSteps.Add(WeaponStep);
+                return ListSteps;
+            }
+
+            if (IsLeftForNextFrame())
+            {
                 return ListSteps;
             }
 
@@ -131,6 +141,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
+            if (IsLeftForNextFrame())
+            {
+                return ListSteps;
+            }
+
             CombatCapabilityStep MultiTargetStep = PlanAIMultiTargetCapability();
             if (MultiTargetStep != null)
             {
@@ -149,6 +164,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ThrownStrike != null)
             {
                 ListSteps.Add(ThrownStrike);
+                return ListSteps;
+            }
+
+            if (IsLeftForNextFrame())
+            {
                 return ListSteps;
             }
 
@@ -716,25 +736,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return WorthGivenUp;
         }
 
-        // True when the owner has the actions for the capability and all its effects can take place.
-        private bool CanUseNowAI(CharacterCapability EncounterCapability)
-        {
-            if (Params.Owner.Combat.ActionsLeft < Params.Owner.Combat.GetDiscountedActionCost(EncounterCapability))
-            {
-                return false;
-            }
-
-            foreach (ActionEffect ActiveEffect in EncounterCapability.ListActionEffect)
-            {
-                if (!ActiveEffect.CanActivate(EncounterCapability))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
         /// <summary>
         /// The chance, in percent, that a Hide of the owner succeeds, on average over the hostiles it can hide from: those that observe it, which it has cover
         /// against or is concealed from. Its Stealth check, with the bonus of its cover, against the Perception DC of each; a natural 20 always succeeds and a natural 1 fails.
@@ -1012,6 +1013,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CombatCapabilityStep BestStrikeSpellStep = null;
             int BestGain = 0;
             int HostileHitPoints = GetHostileHitPoints();
+            Dictionary<int, int> DicDamageGivenUpByActionCost = new Dictionary<int, int>();
             foreach (CharacterCapability EncounterCapability in Owner.GetEncounterCapabilities())
             {
                 int ActionCost = Owner.Combat.GetDiscountedActionCost(EncounterCapability);
@@ -1021,7 +1023,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 EncounterCapability.Init(Params);
-                int DamageGivenUp = GetAIStrikeDamageGivenUp(AITarget, StrikeWeapon, ActionCost);
+                if (!DicDamageGivenUpByActionCost.ContainsKey(ActionCost))
+                {
+                    DicDamageGivenUpByActionCost[ActionCost] = GetAIStrikeDamageGivenUp(AITarget, StrikeWeapon, ActionCost);
+                }
+
+                int DamageGivenUp = DicDamageGivenUpByActionCost[ActionCost];
                 foreach (PlayerCharacter AimTarget in Encounter.Fight.Bodies)
                 {
                     // A mark on another foe than the one the owner strikes would add nothing.

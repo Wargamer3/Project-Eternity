@@ -3,6 +3,7 @@ using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using SharpGLTF.Schema2;
+using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -178,6 +179,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return null;
             }
 
+            string DetailedPath = DetailedTextures.GetFilePath(ColorChannel.Value.Texture.PrimaryImage);
+            if (DetailedPath.Length > 0)
+            {
+                return new GltfImage(g, File.ReadAllBytes(DetailedPath), DetailedPath, GltfImage.ColorProcessings.Straight, 0f).Texture;
+            }
+
             Stream PictureStream = ColorChannel.Value.Texture.PrimaryImage.Content.Open();
             Texture2D NewTexture = Texture2D.FromStream(g, PictureStream);
             PictureStream.Close();
@@ -225,7 +232,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The ground at the grid's origin, both faces, with the scene models' fog and colour.
+        /// The ground at the grid's origin, both faces, with the scene models' fog. It is always whole: the effect still holds the opacity of the last
+        /// model drawn, such as the moon that rises.
         /// </summary>
         public void Draw(GraphicsDevice g, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection)
         {
@@ -237,8 +245,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             GroundEffect.World = Matrix.CreateTranslation(Area.Origin);
             GroundEffect.View = View;
             GroundEffect.Projection = Projection;
-            GroundEffect.DiffuseColor = ModelEffect.DiffuseColor;
-            GroundEffect.Alpha = ModelEffect.Alpha;
             GroundEffect.FogEnabled = ModelEffect.FogEnabled;
             GroundEffect.FogColor = ModelEffect.FogColor;
             GroundEffect.FogStart = ModelEffect.FogStart;

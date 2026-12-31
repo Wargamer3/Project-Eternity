@@ -49,7 +49,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             AIDegreeOdds Odds = AthleticsManeuverRules.GetAIGrappleOdds(Character, Target, GripWeapon);
-            return ManeuverWeakeningAI.GetAIWeakening(Fight, Character, Target, Odds, new ManeuverHarm("Grabbed", SuccessDamage), new ManeuverHarm("Restrained", SuccessDamage));
+            ManeuverHarm GrabHarm = new ManeuverHarm("Grabbed", SuccessDamage);
+            int Weakening = ManeuverWeakeningAI.GetAIWeakening(Fight, Character, Target, Odds, GrabHarm, new ManeuverHarm("Restrained", SuccessDamage));
+            return Weakening + Character.Combat.GetAICheckWorth(RollNames.Grapple, Odds);
         }
 
         public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)

@@ -2,7 +2,8 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // What stands around the combatants, kept while the AI of one of them decides: nothing moves in between, and it asks the same several times.
+    // What stands around the combatants, kept while the AI of one of them decides: nothing moves in between, or hardly when it thinks for a few frames (ActionThought), and it asks the
+    // same several times. The rules of the fight never read what was kept.
     public sealed class KeptSurroundings
     {
         private readonly Skirmish Fight;
@@ -17,15 +18,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicCoverByTargetByAttacker = new Dictionary<PlayerCharacter, Dictionary<PlayerCharacter, RangedCover>>();
         }
 
-        public void StartKeeping()
+        public void StartKeeping(bool GoesOn)
         {
-            Forget();
+            if (!GoesOn)
+            {
+                Forget();
+            }
+
             IsKeeping = true;
         }
 
         public void StopKeeping()
         {
-            Forget();
             IsKeeping = false;
         }
 
@@ -38,15 +42,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Whether the creature stands close enough to a wall to take cover against it.
         public bool IsBesideWall(PlayerCharacter Creature)
         {
-            bool HasContact;
-            if (DicWallContactByCreature.TryGetValue(Creature, out HasContact))
+            if (!IsKeeping)
             {
-                return HasContact;
+                return WallContact.IsBesideWall(Fight, Creature, TakenCover.WallFeet);
             }
 
-            HasContact = WallContact.IsBesideWall(Fight, Creature, TakenCover.WallFeet);
-            if (IsKeeping)
+            bool HasContact;
+            if (!DicWallContactByCreature.TryGetValue(Creature, out HasContact))
             {
+                HasContact = WallContact.IsBesideWall(Fight, Creature, TakenCover.WallFeet);
                 DicWallContactByCreature.Add(Creature, HasContact);
             }
 

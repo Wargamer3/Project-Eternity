@@ -33,9 +33,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool Sampling;
         // The grass, dirt, rock and snow parts of Paint mix, from 0 to 4 each.
         public readonly List<int> ListMixWeights;
+        // What the ground brush paints.
+        public readonly GroundBrushSettings Ground;
 
         public TerrainBrushSettings()
         {
+            Ground = new GroundBrushSettings();
             ListMixWeights = new List<int>();
             ListMixWeights.Add(2);
             ListMixWeights.Add(2);

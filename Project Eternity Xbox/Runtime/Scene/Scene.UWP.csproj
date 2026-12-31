@@ -15,6 +15,11 @@
     <ProjectReference Include="..\Input\Input.UWP.csproj"><Name>Input.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Rendering\Rendering.UWP.csproj"><Name>Rendering.UWP</Name></ProjectReference>
     <Compile Include="$(RuntimeSource)Scene Event.cs"><Link>Shared\Scene Event.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cinematic Facts.cs"><Link>Shared\Cinematic Facts.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Listed Facts.cs"><Link>Shared\Scene Listed Facts.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Story.cs"><Link>Shared\Scene Story.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Color Grade Table.cs"><Link>Shared\Scene Color Grade Table.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Color Table.cs"><Link>Shared\Scene Color Table.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Layer.cs"><Link>Shared\Scene Layer.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Answer Timing.cs"><Link>Shared\Scene Answer Timing.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Prompt Input.cs"><Link>Shared\Scene Prompt Input.cs</Link></Compile>

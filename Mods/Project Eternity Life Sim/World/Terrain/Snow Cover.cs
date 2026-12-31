@@ -55,7 +55,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0f;
             }
             float Facing = MathHelper.Clamp((NormalY - 0.45f) / 0.45f, 0f, 1f);
-            return SurfaceDepth * Facing * ForestScatter.Shade(WorldX, WorldZ);
+            return SurfaceDepth * Facing * ForestScatter.Shade(WorldX, WorldZ) * GetThickness(WorldX, WorldZ);
+        }
+
+        // How thick the snow lies in the region, next to the rest of the world.
+        private static float GetThickness(float WorldX, float WorldZ)
+        {
+            if (WorldStream.Slot == null)
+            {
+                return 1f;
+            }
+
+            return WorldStream.Slot.Meadows.GetSnowThickness(new Vector2(WorldX, WorldZ));
         }
 
         public static HeightVertex Cover(HeightVertex Vertex, Vector3 Origin)

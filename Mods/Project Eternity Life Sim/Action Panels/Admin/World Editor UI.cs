@@ -10,7 +10,7 @@ using Pages = ProjectEternity.GameScreens.LifeSimScreen.ActionPanelWorldEditor.P
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    internal enum EditorControls { None, Tab, Search, Row, SceneTools, FrameScene, NewSceneLot, EditSceneLot, Undo, Redo, Play, Save, Snap, Floor, Radius, Transform, Scroll, WaterLook, SkyLook, SeaPanel, SeaPreset, SeaLayer, SeaSetting, MeadowPanel, MeadowCommand, MeadowSetting, WaterLevel, LeftGravel, RightGravel, RiverMode, RemovePoint, ApplyRiver, Resize, Duplicate, Delete, Lot, Character, AssignedSlot, ScrollAssignments, Weather, Lighting, Bake, MapSize, Generate, InspectPage, InspectUse, InspectScroll, DungeonStyle, Seed, SeedDigit, RegenerateDungeon, DrawDungeon, StartDrawing, OpenDrawing, ForgetDrawing, EntrancePanel, MultiSelect, RotateCopy, GroupPanel, Arrange, SaveGroup, CancelGroup, Hide, Isolate, ShowAll, SelectBlocker, RouteStart, RouteGround, RouteClear, RouteSolids, RunRoute, PlayHere, PlayCharacter, PlayScroll, CancelPlayHere, EditPlaytest, SurfaceDrag, PointSnap, SnapHeading, SnapApply, SnapRestart, SnapCancel, ReplaceProp, FindProps, PropScope, PropInclude, PropIncludeAll, PropView, PropScroll, ReplaceChoice, ReplaceSearch, ReplaceFilter, ReplaceScroll, ReplaceApply, ReplaceCancel, CatalogLinks, CatalogScan, CatalogQueue, CatalogBatch, CatalogTest, CatalogLinkMode, CatalogSource, CatalogInstance, CatalogAdopt, CatalogReview, CatalogApply, CatalogPublish, CatalogDetach, CatalogBack, CatalogScroll, CatalogDetailScroll, CopyTest, CopyBuilding, CopyRow, CopyOption, CopySave, CopyBack, CopyScroll, CopyOptionScroll, Timeline, TimelineBack, PreviousMarker, LatestMarker, PreviousScroll, LatestScroll, RequireMarker, RemoveCheck, PlaytestRoster, PlaytestPerson, RosterScroll, StepCommand, StepRow, RunNearbyPlaytests, RunAllPlaytests, StopPlaytests, RerunPlaytest, SavePlaytest, FollowRoute, StopRoute, JumpOnMap, SaveView, RenameView, DeleteView, ConfirmDeleteView, CancelDeleteView, TreeTool, TreeRadius, TreeSpacing, TreeDensity, TreeSlope, TreeElevation, TreeKeep, TreeZones, TreeGeneratorAction, TreeSettingDown, TreeSettingUp, TreeGraphNode, TreeLeavesInput, TreeLeavesOutput, RoadMaterial, RoadSnap, RoadCurve, RoadPoint, ApplyRoad, DeleteRoad, CrossingKind, NumericTransform, NumericField, NumericMode, NumericSpace, NumericApply, NumericCancel, SelectSupportedProps, PickThrough, PickThroughRow, LockSelection, ToggleShellLock, UnlockAll, BoxSelect, BoxSelectFilter, TopView, FrontView, SideView, SceneBack, SceneForward, RenameBuilding, NumericPivot, ToggleRemoteControl, ClearRemoteLog, History, HistoryRow, TextSize, AssetCategory, AssetPack, AssetShow, AssetUsable, AssetFavorite, AssetThumbnails, CatalogTrace, CatalogOverride, CatalogSelectMembers, CatalogVariant, CatalogVariantChoice, PivotPoint, ClearPivot, MirrorCopy, MirrorAxis, MirrorApply, MirrorCancel, TerrainFalloff, TerrainStrength, TerrainLotMask, TerrainDoorways, TerrainHeightMask, TerrainLevel, TerrainMix, RoadPreset, WaterPreset, GenerationOption, GenerationWeight, NewSeed, RegionTown, RegionReach, RegionProtect, RegionApply, InteriorCheck, InteriorBack, InteriorRoom, InteriorScroll, InteriorEntrance, InteriorSetEntrance, InteriorRole, InteriorTab, InteriorPerson, InteriorPeopleScroll, InteriorJob, InteriorShiftStart, InteriorShiftEnd, PlaytestHour, PlaytestWeather, ValidateMap, ValidationBack, ValidationRescan, ValidationTab, ValidationIssue, ValidationScroll, ValidationTest, ValidationTestScroll, RunStaleTests, BakeScope, EmitterOpen, EmitterBack, EmitterColor, EmitterIntensity, EmitterReach, EmitterSchedule, EmitterSound, EmitterRadius, EmitterVolume, PreviewHour, PreviewPreset, Performance, PerformanceTab, PerformanceGroup, PerformanceScroll, TogglePanel, NumericRotation, SelectionOpen, SelectionBack, SelectionType, SelectionFloor, SelectionKeep, SelectionListed, SelectionClearFilter, SelectionSave, SelectionSet, SelectionSetAdd, SelectionSetRemove, SelectionSetRename, SelectionSetDelete, SelectionSetScroll, Measure, MaterialOpen, MaterialBack, MaterialPaint, MaterialVariant, MaterialEffect, MaterialEditEffect, PlaytestPause, PlaytestStep, PlaytestSpeed, PlaytestClock, PlaytestRestart, PlaytestSpawnPerson, PlaytestSpawnPlace, RealTimeEncounters, JumpToUser, SaveCheckpoint, AssetPackage, AssetRenameGroup, AssetPackages, AssetImport, ValidationKind, ValidationFloor, ValidationSearch, MeasureRuler, MeasureUndo, MeasureClear, DiagnosticOverlay, ScreenKey, Shortcuts, ShortcutKey, ShortcutPad, ShortcutSearch, ShortcutScroll, ShortcutReset, LogicView, LogicCommand, LogicProperty, LogicNode, LogicInput, LogicOutput, TagFolder, TagFolderBack }
+    internal enum EditorControls { None, Tab, Search, Row, SceneTools, FrameScene, NewSceneLot, EditSceneLot, Undo, Redo, Play, Save, Snap, Floor, Radius, Transform, Scroll, WaterLook, SkyLook, SeaPanel, SeaPreset, SeaLayer, SeaSetting, MeadowPanel, MeadowCommand, MeadowSetting, GroundPanel, GroundTab, GroundWaterPart, GroundCommand, GroundSetting, PaintGround, PaintSetting, WaterLevel, LeftGravel, RightGravel, RiverMode, RemovePoint, ApplyRiver, Resize, Duplicate, Delete, Lot, Character, AssignedSlot, ScrollAssignments, Weather, Lighting, Bake, MapSize, Generate, InspectPage, InspectUse, InspectScroll, DungeonStyle, Seed, SeedDigit, RegenerateDungeon, DrawDungeon, StartDrawing, OpenDrawing, ForgetDrawing, EntrancePanel, MultiSelect, RotateCopy, GroupPanel, Arrange, SaveGroup, CancelGroup, Hide, Isolate, ShowAll, SelectBlocker, RouteStart, RouteGround, RouteClear, RouteSolids, RunRoute, PlayHere, PlayCharacter, PlayScroll, CancelPlayHere, EditPlaytest, SurfaceDrag, PointSnap, SnapHeading, SnapApply, SnapRestart, SnapCancel, ReplaceProp, FindProps, PropScope, PropInclude, PropIncludeAll, PropView, PropScroll, ReplaceChoice, ReplaceSearch, ReplaceFilter, ReplaceScroll, ReplaceApply, ReplaceCancel, CatalogLinks, CatalogScan, CatalogQueue, CatalogBatch, CatalogTest, CatalogLinkMode, CatalogSource, CatalogInstance, CatalogAdopt, CatalogReview, CatalogApply, CatalogPublish, CatalogDetach, CatalogBack, CatalogScroll, CatalogDetailScroll, CopyTest, CopyBuilding, CopyRow, CopyOption, CopySave, CopyBack, CopyScroll, CopyOptionScroll, Timeline, TimelineBack, PreviousMarker, LatestMarker, PreviousScroll, LatestScroll, RequireMarker, RemoveCheck, PlaytestRoster, PlaytestPerson, RosterScroll, StepCommand, StepRow, RunNearbyPlaytests, RunAllPlaytests, StopPlaytests, RerunPlaytest, SavePlaytest, FollowRoute, StopRoute, JumpOnMap, SaveView, RenameView, DeleteView, ConfirmDeleteView, CancelDeleteView, TreeTool, TreeRadius, TreeSpacing, TreeDensity, TreeSlope, TreeElevation, TreeKeep, TreeZones, TreeGeneratorAction, TreeSettingDown, TreeSettingUp, TreeGraphNode, TreeLeavesInput, TreeLeavesOutput, RoadMaterial, RoadSnap, RoadCurve, RoadPoint, ApplyRoad, DeleteRoad, CrossingKind, NumericTransform, NumericField, NumericMode, NumericSpace, NumericApply, NumericCancel, SelectSupportedProps, PickThrough, PickThroughRow, LockSelection, ToggleShellLock, UnlockAll, BoxSelect, BoxSelectFilter, TopView, FrontView, SideView, SceneBack, SceneForward, RenameBuilding, NumericPivot, ToggleRemoteControl, ClearRemoteLog, History, HistoryRow, TextSize, AssetCategory, AssetPack, AssetShow, AssetUsable, AssetFavorite, AssetThumbnails, CatalogTrace, CatalogOverride, CatalogSelectMembers, CatalogVariant, CatalogVariantChoice, PivotPoint, ClearPivot, MirrorCopy, MirrorAxis, MirrorApply, MirrorCancel, TerrainFalloff, TerrainStrength, TerrainLotMask, TerrainDoorways, TerrainHeightMask, TerrainLevel, TerrainMix, RoadPreset, WaterPreset, GenerationOption, GenerationWeight, NewSeed, RegionTown, RegionReach, RegionProtect, RegionApply, InteriorCheck, InteriorBack, InteriorRoom, InteriorScroll, InteriorEntrance, InteriorSetEntrance, InteriorRole, InteriorTab, InteriorPerson, InteriorPeopleScroll, InteriorJob, InteriorShiftStart, InteriorShiftEnd, PlaytestHour, PlaytestWeather, ValidateMap, ValidationBack, ValidationRescan, ValidationTab, ValidationIssue, ValidationScroll, ValidationTest, ValidationTestScroll, RunStaleTests, BakeScope, EmitterOpen, EmitterBack, EmitterColor, EmitterIntensity, EmitterReach, EmitterSchedule, EmitterSound, EmitterRadius, EmitterVolume, PreviewHour, PreviewPreset, Performance, PerformanceTab, PerformanceGroup, PerformanceScroll, TogglePanel, NumericRotation, SelectionOpen, SelectionBack, SelectionType, SelectionFloor, SelectionKeep, SelectionListed, SelectionClearFilter, SelectionSave, SelectionSet, SelectionSetAdd, SelectionSetRemove, SelectionSetRename, SelectionSetDelete, SelectionSetScroll, Measure, MaterialOpen, MaterialBack, MaterialPaint, MaterialVariant, MaterialEffect, MaterialEditEffect, PlaytestPause, PlaytestStep, PlaytestSpeed, PlaytestClock, PlaytestRestart, PlaytestSpawnPerson, PlaytestSpawnPlace, RealTimeEncounters, JumpToUser, SaveCheckpoint, AssetPackage, AssetRenameGroup, AssetPackages, AssetImport, ValidationKind, ValidationFloor, ValidationSearch, MeasureRuler, MeasureUndo, MeasureClear, DiagnosticOverlay, ScreenKey, Shortcuts, ShortcutKey, ShortcutPad, ShortcutSearch, ShortcutScroll, ShortcutReset, LogicView, LogicCommand, LogicProperty, LogicNode, LogicInput, LogicOutput, TagFolder, TagFolderBack }
 
     internal sealed class EditorButton
     {
@@ -744,9 +744,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 Top += 6;
             }
+            else if (Brush == TerrainStroke.Paint)
+            {
+                Top = LayoutGroundBrush(TerrainBrush.Ground, Left, Top, Span, Half);
+            }
             ListTextLines.AddRange(ListTerrainReadout);
             TextOrigin = new Point(Left, Top);
             TextWidth = Span;
+        }
+
+        // What the ground brush paints: grass, earth, a layer of the world or nothing, then its settings. Returns the top of what follows.
+        int LayoutGroundBrush(GroundBrushSettings Ground, int Left, int Top, int Span, int Half)
+        {
+            List<GroundLayer> ListLayer = WorldStream.Slot.Grounds.ListLayer;
+            Button(Left, Top, Half, 26, EditorControls.PaintGround, GroundBrushSettings.GrassButton, "Grass", Ground.Paint == GroundBrushSettings.Paints.Grass);
+            Button(Left + Half + 2, Top, Half, 26, EditorControls.PaintGround, GroundBrushSettings.EarthButton, "Earth", Ground.Paint == GroundBrushSettings.Paints.Earth);
+            Top += 29;
+            for (int L = 0; L <= ListLayer.Count; L++)
+            {
+                int ColumnLeft = Left;
+                if (L % 2 == 1)
+                {
+                    ColumnLeft += Half + 2;
+                }
+
+                if (L == ListLayer.Count)
+                {
+                    Button(ColumnLeft, Top + L / 2 * 29, Half, 26, EditorControls.PaintGround, GroundBrushSettings.EraseButton, "Erase", Ground.Paint == GroundBrushSettings.Paints.Erase);
+                }
+                else
+                {
+                    bool IsPainted = Ground.Paint == GroundBrushSettings.Paints.Layer && Ground.GetLayer() == L;
+                    Button(ColumnLeft, Top + L / 2 * 29, Half, 26, EditorControls.PaintGround, L, ListLayer[L].Name, IsPainted);
+                }
+            }
+
+            Top += (ListLayer.Count / 2 + 1) * 29 + 4;
+            foreach (GroundBrushSettings.Settings Setting in Enum.GetValues<GroundBrushSettings.Settings>())
+            {
+                if (Ground.UsesSetting(Setting))
+                {
+                    int Value = Convert.ToInt32(Setting) * 2;
+                    Button(Left, Top, 24, 24, EditorControls.PaintSetting, Value, "<", false);
+                    Button(Left + 26, Top, Span - 52, 24, EditorControls.None, 0, Ground.GetSettingLabel(Setting), false, false);
+                    Button(Left + Span - 24, Top, 24, 24, EditorControls.PaintSetting, Value + 1, ">", false);
+                    Top += 27;
+                }
+            }
+
+            return Top + 6;
         }
 
         // The Scene dialogs that replace the whole editor layout. Returns false when none is open.
@@ -1787,7 +1833,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Span = Inspector - 12;
             int Column = Span / 2;
             int Top = 140;
-            int Step = Math.Clamp((Height - Top - 34) / 14, 18, 30);
+            int Step = Math.Clamp((Height - Top - 34) / 15, 18, 30);
             if (EnvironmentTab.Sea.Open)
             {
                 LayoutSeaPanel(EnvironmentTab.Sea, Left, Top, Span);
@@ -1796,6 +1842,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (EnvironmentTab.Meadows.Open)
             {
                 LayoutMeadowPanel(EnvironmentTab.Meadows, Left, Top, Span);
+                return;
+            }
+            if (EnvironmentTab.Grounds.Open)
+            {
+                LayoutGroundPanel(EnvironmentTab.Grounds, Left, Top, Span);
                 return;
             }
             if (!Lighting && Weather.ShowsPeriodPanel)
@@ -1808,7 +1859,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int LooksThird = Span / 3;
             Button(Left, Top + 10 * Step, LooksThird - 2, Step - 2, EditorControls.SkyLook, 0, "Sky: " + WorldStream.Slot.SkyLook.ToString(), false);
             Button(Left + LooksThird, Top + 10 * Step, LooksThird - 2, Step - 2, EditorControls.SeaPanel, 1, "Sea...", false);
-            Button(Left + LooksThird * 2, Top + 10 * Step, Span - LooksThird * 2, Step - 2, EditorControls.MeadowPanel, 1, "Grass...", false);
+            Button(Left + LooksThird * 2, Top + 10 * Step, Span - LooksThird * 2, Step - 2, EditorControls.MeadowPanel, 1, "Zones...", false);
+            Button(Left, Top + 14 * Step, Span, Step - 2, EditorControls.GroundPanel, 1, "Grounds, waters and roads...", false);
             Button(Left, Top + 8 * Step, 24, Step - 2, EditorControls.PreviewHour, -1, "<", false);
             Button(Left + 26, Top + 8 * Step, Span - 52, Step - 2, EditorControls.None, 0, PreviewLabel, false, false);
             Button(Left + Span - 24, Top + 8 * Step, 24, Step - 2, EditorControls.PreviewHour, 1, ">", false);
@@ -1885,12 +1937,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         void LayoutSeaPanel(SeaColorEditor Sea, int Left, int Top, int Span)
         {
             Title = "Sea colors";
+            if (Sea.IsOfZone())
+            {
+                Title = "Sea of the zone";
+            }
+
             int Step = Math.Clamp((Height - Top - 34) / 9, 18, 28);
             int Column = Span / 2;
             int Third = Span / 3;
-            Button(Left, Top, Span, Step - 2, EditorControls.SeaPanel, 0, "< Back to weather", false);
-            Button(Left, Top + Step, Column - 2, Step - 2, EditorControls.SeaPreset, 0, "Northern", SeaColorEditor.IsPresetShown(SeaLooks.Northern));
-            Button(Left + Column, Top + Step, Span - Column, Step - 2, EditorControls.SeaPreset, 1, "Tropical", SeaColorEditor.IsPresetShown(SeaLooks.Tropical));
+            Button(Left, Top, Span, Step - 2, EditorControls.SeaPanel, 0, "< Back", false);
+            Button(Left, Top + Step, Column - 2, Step - 2, EditorControls.SeaPreset, 0, "Northern", Sea.IsPresetShown(SeaLooks.Northern));
+            Button(Left + Column, Top + Step, Span - Column, Step - 2, EditorControls.SeaPreset, 1, "Tropical", Sea.IsPresetShown(SeaLooks.Tropical));
             for (int L = 0; L < 3; L++)
             {
                 SeaColors.Layers Layer = SeaColorEditor.GetLayer(L);
@@ -1907,11 +1964,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The zones where the grass has its own look: which one is chosen, the tools around the point the camera looks at, and the chosen one's settings.
+        // The zones with their own ground, snow and sea: which one is chosen, the tools around the point the camera looks at, and the chosen one's settings.
         void LayoutMeadowPanel(MeadowEditor Meadows, int Left, int Top, int Span)
         {
-            Title = "Grass zones";
-            int Step = Math.Clamp((Height - Top - 34) / 14, 18, 28);
+            Title = "Ground zones";
+            int Step = Math.Clamp((Height - Top - 34) / (MeadowEditor.ArraySetting.Length + 5), 18, 28);
             int Column = Span / 2;
             Button(Left, Top, Span, Step - 2, EditorControls.MeadowPanel, 0, "< Back to weather", false);
             MeadowCommandButton(Left, Top + Step, 24, Step - 2, MeadowEditor.Commands.Previous, "<", true);
@@ -1923,12 +1980,75 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool HasZone = Meadows.GetSelectedZone() != null;
             MeadowCommandButton(Left, Top + Step * 4, Column - 2, Step - 2, MeadowEditor.Commands.MoveHere, "Move here", HasZone);
             MeadowCommandButton(Left + Column, Top + Step * 4, Span - Column, Step - 2, MeadowEditor.Commands.Delete, "Delete zone", HasZone);
-            for (int S = 0; S < MeadowEditor.ArraySetting.Length; S++)
+            for (int S = 0; HasZone && S < MeadowEditor.ArraySetting.Length; S++)
             {
                 int Y = Top + Step * (S + 5) + 4;
-                Button(Left, Y, 24, Step - 2, EditorControls.MeadowSetting, S * 2, "<", false, HasZone);
-                Button(Left + 26, Y, Span - 52, Step - 2, EditorControls.None, 0, Meadows.GetSettingLabel(MeadowEditor.ArraySetting[S]), false, false);
-                Button(Left + Span - 24, Y, 24, Step - 2, EditorControls.MeadowSetting, S * 2 + 1, ">", false, HasZone);
+                Button(Left, Y, 24, Step - 2, EditorControls.MeadowSetting, S * 2, "<", false);
+                // The sea of a zone opens the panel of the sea's colors.
+                if (MeadowEditor.ArraySetting[S] == MeadowEditor.Settings.Sea && Meadows.GetSelectedZone().Sea != null)
+                {
+                    Button(Left + 26, Y, Span - 52, Step - 2, EditorControls.MeadowPanel, 2, Meadows.GetSettingLabel(MeadowEditor.ArraySetting[S]), false);
+                }
+                else
+                {
+                    Button(Left + 26, Y, Span - 52, Step - 2, EditorControls.None, 0, Meadows.GetSettingLabel(MeadowEditor.ArraySetting[S]), false, false);
+                }
+
+                Button(Left + Span - 24, Y, 24, Step - 2, EditorControls.MeadowSetting, S * 2 + 1, ">", false);
+            }
+        }
+
+        // What the world is made of: which list, which one of it, then its picture, its size and its colors.
+        void LayoutGroundPanel(GroundLooksEditor Grounds, int Left, int Top, int Span)
+        {
+            Title = "Grounds";
+            List<GroundLooksEditor.Settings> ListSetting = Grounds.GetShownSettings();
+            int Step = Math.Clamp((Height - Top - 34) / 17, 18, 28);
+            int Column = Span / 2;
+            Button(Left, Top, Span, Step - 2, EditorControls.GroundPanel, 0, "< Back to weather", false);
+            for (int T = 0; T < 4; T++)
+            {
+                GroundLooksEditor.Tabs Tab = (GroundLooksEditor.Tabs)T;
+                Button(Left + T % 2 * Column, Top + Step * (1 + T / 2), Column - 2, Step - 2, EditorControls.GroundTab, T, Tab.ToString(), Grounds.Tab == Tab);
+            }
+
+            bool HasEntry = Grounds.HasEntry();
+            int Y = Top + Step * 3 + 4;
+            Button(Left, Y, 24, Step - 2, EditorControls.GroundCommand, Convert.ToInt32(GroundLooksEditor.Commands.Previous), "<", false, HasEntry);
+            Button(Left + 26, Y, Span - 52, Step - 2, EditorControls.None, 0, Grounds.GetEntryLabel(), false, false);
+            Button(Left + Span - 24, Y, 24, Step - 2, EditorControls.GroundCommand, Convert.ToInt32(GroundLooksEditor.Commands.Next), ">", false, HasEntry);
+            Y += Step;
+            if (Grounds.HasList())
+            {
+                Button(Left, Y, Column - 2, Step - 2, EditorControls.GroundCommand, Convert.ToInt32(GroundLooksEditor.Commands.Add), "+ Copy", false, Grounds.HasRoom());
+                Button(Left + Column, Y, Span - Column, Step - 2, EditorControls.GroundCommand, Convert.ToInt32(GroundLooksEditor.Commands.Rename), "Rename", false, HasEntry);
+                Y += Step;
+            }
+
+            if (Grounds.Tab == GroundLooksEditor.Tabs.Layers)
+            {
+                Button(Left, Y, Span, Step - 2, EditorControls.GroundCommand, Convert.ToInt32(GroundLooksEditor.Commands.Remove), "Remove from the world", false, HasEntry);
+                Y += Step;
+            }
+            else if (Grounds.Tab == GroundLooksEditor.Tabs.Waters)
+            {
+                for (int P = 0; P < 4; P++)
+                {
+                    GroundLooksEditor.WaterParts Part = (GroundLooksEditor.WaterParts)P;
+                    Button(Left + P % 2 * Column, Y + P / 2 * Step, Column - 2, Step - 2, EditorControls.GroundWaterPart, P, Part.ToString(), Grounds.WaterPart == Part);
+                }
+
+                Y += Step * 2;
+            }
+
+            Y += 4;
+            foreach (GroundLooksEditor.Settings Setting in ListSetting)
+            {
+                int Value = Convert.ToInt32(Setting) * 2;
+                Button(Left, Y, 24, Step - 2, EditorControls.GroundSetting, Value, "<", false);
+                Button(Left + 26, Y, Span - 52, Step - 2, EditorControls.None, 0, Grounds.GetSettingLabel(Setting), false, false);
+                Button(Left + Span - 24, Y, 24, Step - 2, EditorControls.GroundSetting, Value + 1, ">", false);
+                Y += Step;
             }
         }
 
@@ -2554,14 +2674,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Location = "Width " + Roads.Width.ToString("0") + "   Points " + Roads.ListPoints.Count;
-            Button(Left, 174, Half, 26, EditorControls.RoadMaterial, 0, "Dirt road", !Roads.Paved);
+            Button(Left, 174, Half, 26, EditorControls.RoadMaterial, 0, "Dirt road", !Roads.Paved && !Roads.Rutted);
             Button(Left + Half + 2, 174, Half, 26, EditorControls.RoadMaterial, 1, "Stone road", Roads.Paved);
+            Button(Left, 205, Half, 26, EditorControls.RoadMaterial, 2, "Cart track", !Roads.Paved && Roads.Rutted);
             string Mode = "Straight";
             if (Roads.Curved)
             {
                 Mode = "Curved";
             }
-            Button(Left, 205, Inspector - 20, 26, EditorControls.RoadCurve, 0, Mode + "  (C)", Roads.Curved);
+            Button(Left + Half + 2, 205, Half, 26, EditorControls.RoadCurve, 0, Mode + "  (C)", Roads.Curved);
             Button(Left, 236, Inspector - 20, 26, EditorControls.RoadSnap, 0, "Snap to roads", Roads.Snap);
             Button(Left, 267, Inspector - 20, 26, EditorControls.RoadPoint, 0, "Remove point", Roads.ListPoints.Count > 0);
             Button(Left, 298, Inspector - 20, 26, EditorControls.ApplyRoad, 0, ApplyLabel, Roads.ListPoints.Count > 1);
@@ -2596,7 +2717,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Location = "Radius " + Radius.ToString("0") + "   Level " + Water.LevelOffset.ToString("+0;-0;0");
-            Button(Left, 150, Half * 2 + 2, 26, EditorControls.WaterLook, 0, Water.Look.ToString() + "  (L)", false);
+            Button(Left, 150, Half * 2 + 2, 26, EditorControls.WaterLook, 0, WorldWater.GetCurrent().ListLook[Water.Look].Name + "  (L)", false);
             if (Brush != TerrainStroke.Waterfall)
             {
                 Button(Left, 182, Half, 26, EditorControls.WaterLevel, -1, "Level -", false);
@@ -4109,7 +4230,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The three sea colors under their buttons, the chosen one framed.
         void DrawSeaSwatch(CustomSpriteBatch Batch)
         {
-            SeaColors Sea = WorldStream.Slot.Sea;
+            SeaColors Sea = EnvironmentTab.Sea.GetSea();
             int Third = (SeaSwatch.Width + 2) / 3;
             for (int L = 0; L < 3; L++)
             {

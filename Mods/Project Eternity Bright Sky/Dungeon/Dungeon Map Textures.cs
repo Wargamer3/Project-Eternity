@@ -30,6 +30,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly List<Animated3DModel> ListModel;
         private readonly List<Dictionary<int, string>> ListPictureNameByMaterial;
         private readonly List<Dictionary<int, Texture2D>> ListTextureByMaterial;
+        private readonly DetailedTextures LargerTextures;
         private readonly List<MonsterTextureStroke> ListStroke;
         private readonly List<MonsterTextureStroke> ListGroupStroke;
         private readonly List<MonsterTextureStroke> ListLastStroke;
@@ -43,6 +44,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListModel = new List<Animated3DModel>();
             ListPictureNameByMaterial = new List<Dictionary<int, string>>();
             ListTextureByMaterial = new List<Dictionary<int, Texture2D>>();
+            LargerTextures = new DetailedTextures();
             ListStroke = new List<MonsterTextureStroke>();
             ListGroupStroke = new List<MonsterTextureStroke>();
             ListLastStroke = new List<MonsterTextureStroke>();
@@ -68,6 +70,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (Model == null || Root == null)
             {
                 return;
+            }
+
+            Dictionary<int, Texture2D> DicTexture = LargerTextures.GetTextures(g, Root);
+            if (DicTexture.Count > 0)
+            {
+                Model.SetMaterialTextures(DicTexture);
             }
 
             List<MonsterTextureGroup> ListGroup = ReadScrollGroups(Root);
@@ -98,6 +106,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (DicCanvasByName.ContainsKey(PictureName))
                 {
                     DicPictureName.Add(M, PictureName);
+                    DicTexture.Remove(M);
                 }
             }
 
@@ -106,7 +115,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            Dictionary<int, Texture2D> DicTexture = new Dictionary<int, Texture2D>();
             ListModel.Add(Model);
             ListPictureNameByMaterial.Add(DicPictureName);
             ListTextureByMaterial.Add(DicTexture);
@@ -170,9 +178,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             for (int M = 0; M < ListModel.Count; ++M)
             {
                 Dictionary<int, Texture2D> DicTexture = ListTextureByMaterial[M];
-                DicTexture.Clear();
                 foreach (KeyValuePair<int, string> ActivePicture in ListPictureNameByMaterial[M])
                 {
+                    DicTexture.Remove(ActivePicture.Key);
                     MonsterTextureCanvas ActiveCanvas = DicCanvasByName[ActivePicture.Value];
                     if (ActiveCanvas.IsPainted && ActiveCanvas.Texture != null)
                     {
@@ -201,6 +209,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
+            LargerTextures.Clear();
             DicPictureByName.Clear();
             DicCanvasByName.Clear();
             DicAnimatorByKey.Clear();

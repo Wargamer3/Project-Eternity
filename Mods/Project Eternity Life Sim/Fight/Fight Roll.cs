@@ -1240,8 +1240,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public static int RollCheckNatural(PlayerCharacter Creature, string RollName, int Natural)
         {
+            return RollCheckNatural(Creature, RollName, Natural, string.Empty);
+        }
+
+        // ActionName: the action the check is for, which its user can roll twice. Empty for none.
+        public static int RollCheckNatural(PlayerCharacter Creature, string RollName, int Natural, string ActionName)
+        {
             bool HasMisfortune = EndMisfortuneConditions(Creature, RollName);
-            bool HasFortune = Creature.ActiveSpells.UseRollFortune(RollName, HasMisfortune);
+            // A fortune it always has comes before one a spell keeps for it.
+            bool HasFortune = Creature.Combat.RollsCheckTwice(ActionName) || Creature.ActiveSpells.UseRollFortune(RollName, HasMisfortune);
             if (HasFortune != HasMisfortune && FateTwist.Offer(Creature, HasMisfortune).IsDisrupted)
             {
                 return Natural;
@@ -1374,7 +1381,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             bool HasMisfortune = EndMisfortuneConditions(Creature, RollName);
-            bool HasFortune = Creature.ActiveSpells.UseRollFortune(RollName, HasMisfortune) || Creature.ActiveSpells.UseTurnFate(Opponent);
+            bool HasFortune = Creature.Combat.RollsCheckTwice(ActionName) || Creature.ActiveSpells.UseRollFortune(RollName, HasMisfortune) || Creature.ActiveSpells.UseTurnFate(Opponent);
             bool IsTwisted = HasMisfortune || HasFortune;
             if (HasFortune != HasMisfortune)
             {

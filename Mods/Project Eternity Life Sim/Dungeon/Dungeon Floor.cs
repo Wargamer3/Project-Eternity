@@ -4,8 +4,8 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Nobody walks on the cells of the sea, which close nothing: people see over them, and swim there.
-    public enum DungeonRole { Empty, Floor, Wall, Door, StairUp, StairDown, Step, Sea }
+    // Nobody walks on the cells of the sea nor on those of the sky, which close nothing: people see over them. They swim in the sea.
+    public enum DungeonRole { Empty, Floor, Wall, Door, StairUp, StairDown, Step, Sea, Sky }
 
     public class DungeonCell
     {
@@ -24,7 +24,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Whether something is built on the cell, in the rock or on open ground.
         public bool IsBuilt()
         {
-            return Role != DungeonRole.Empty && Role != DungeonRole.Sea;
+            return Role != DungeonRole.Empty && !IsGap();
+        }
+
+        // Whether nothing stands there to walk on, nor to stop anyone.
+        public bool IsGap()
+        {
+            return Role == DungeonRole.Sea || Role == DungeonRole.Sky;
         }
     }
 
@@ -94,7 +100,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsRock(int X, int Y)
         {
             DungeonCell Cell = At(X, Y);
-            return Cell == null || (!Cell.Walkable() && Cell.RoomId < 0 && Cell.Role != DungeonRole.Sea);
+            return Cell == null || (!Cell.Walkable() && Cell.RoomId < 0 && !Cell.IsGap());
         }
 
         // Whether the step goes up to a cell beside it.
@@ -155,6 +161,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 SetReached = Finder.GetReachedCells(StairCell);
+            }
+
+            // A closed place can stand across the way itself. Only the lock that lets people through opens, not those of the places beside it.
+            for (int L = 0; L < ListLock.Count && !SetReached.Contains(At(UpX, UpY)); L++)
+            {
+                if (!ListLock[L].IsOpen)
+                {
+                    ListLock[L].IsOpen = true;
+                    SetReached = Finder.GetReachedCells(StairCell);
+                    ListLock[L].IsOpen = SetReached.Contains(At(UpX, UpY));
+                }
             }
         }
 

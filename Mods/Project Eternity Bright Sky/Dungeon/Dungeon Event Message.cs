@@ -5,8 +5,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
     /// A message of a dungeon's event script, decoded into pages of lines. Letters are negative codes into the font's letter grid (gametext.cpp);
-    /// -0xFE is a space, -0x100 a new line, -0xFD a new page. The highlight colour marks its line; an icon (such as -0x2F7, the square button)
-    /// is written as its font character (GaijiFont.GetIconLetter); the other control codes (colours, waits) are left out. -749 (-0x2ED)
+    /// -0xFE is a space, -0x100 a new line, -0xFD a new page. A colour stands for what follows it, over the lines and the pages, until the next; an
+    /// icon (such as -0x2F7, the square button) is written as its font character (GaijiFont.GetIconLetter); the waits are left out. -749 (-0x2ED)
     /// writes the value _MES_MAKE gave, an item's number plus 100, as the item's name (ValueText); -0x506 to -0x501 write the names of
     /// Toan to Osmond (ArrayCharacterName).
     /// </summary>
@@ -15,7 +15,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int CodeNewLine = -0x100;
         private const int CodeSpace = -0xFE;
         private const int CodePage = -0xFD;
-        private const int CodeHighlight = -0x301;
+        private const int CodeRed = -0x301;
         private const int CodeDefaultColor = -0x400;
         private const int ColorCodeCount = 15;
         private const int CodeItemValue = -0x2ED;
@@ -48,17 +48,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             StringBuilder MarkedLine = new StringBuilder();
             string LineColor = string.Empty;
             int SpaceWidth = NoSpaceWidth;
-            bool IsHighlighted = false;
 
             foreach (short Code in ArrayCode)
             {
                 if (Code == CodeNewLine || Code == CodePage)
                 {
-                    ActivePage.Add(new DungeonEventLine(ActiveLine.ToString(), MarkedLine.ToString(), IsHighlighted));
+                    ActivePage.Add(new DungeonEventLine(ActiveLine.ToString(), MarkedLine.ToString()));
                     ActiveLine.Clear();
                     MarkedLine = new StringBuilder(LineColor);
                     SpaceWidth = NoSpaceWidth;
-                    IsHighlighted = false;
 
                     if (Code == CodePage)
                     {
@@ -86,7 +84,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     SpaceWidth = Code - FirstSpaceWidthCode;
                 }
-                else if (Code >= CodeDefaultColor && Code < CodeDefaultColor + ColorCodeCount)
+                else if (IsColorCode(Code))
                 {
                     LineColor = GetColorText(Code);
                     MarkedLine.Append(LineColor);
@@ -104,10 +102,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         MarkedLine.Append(ArrayCharacterName[Code - FirstCharacterNameCode]);
                     }
                 }
-                else if (Code == CodeHighlight)
-                {
-                    IsHighlighted = true;
-                }
                 else if (Code >= FirstGridCode && Code < FirstGridCode + GridLetters.Length)
                 {
                     ActiveLine.Append(GridLetters[Code - FirstGridCode]);
@@ -120,7 +114,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            ActivePage.Add(new DungeonEventLine(ActiveLine.ToString(), MarkedLine.ToString(), IsHighlighted));
+            ActivePage.Add(new DungeonEventLine(ActiveLine.ToString(), MarkedLine.ToString()));
             ListPage.Add(ActivePage);
         }
 
@@ -148,7 +142,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     ActiveText.Append(' ');
                 }
-                else if (Code >= CodeDefaultColor && Code < CodeDefaultColor + ColorCodeCount)
+                else if (IsColorCode(Code))
                 {
                     ColorText = GetColorText(Code);
                     ActiveText.Append(ColorText);
@@ -167,8 +161,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return ListText;
         }
 
+        private static bool IsColorCode(int Code)
+        {
+            return Code == CodeRed || (Code >= CodeDefaultColor && Code < CodeDefaultColor + ColorCodeCount);
+        }
+
         private static string GetColorText(int Code)
         {
+            if (Code == CodeRed)
+            {
+                return GaijiFont.GetColorMark(GaijiFont.Red);
+            }
+
             if (Code == CodeDefaultColor)
             {
                 return GaijiFont.GetColorMark(GaijiFont.DefaultColor);
@@ -199,7 +203,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int LetterCount = 0;
             foreach (DungeonEventLine ActiveLine in ListPage[Page])
             {
-                LetterCount += ActiveLine.Text.Length;
+                LetterCount += GaijiFont.CountColumns(ActiveLine.MarkedText);
             }
 
             return LetterCount;

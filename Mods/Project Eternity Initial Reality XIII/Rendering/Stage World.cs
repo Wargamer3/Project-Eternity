@@ -385,7 +385,13 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             RenderTargetBinding[] ArrayPreviousTarget = Device.GetRenderTargets();
             Viewport PreviousViewport = Device.Viewport;
             HasSmoothEdges = ArrayPreviousTarget.Length > 0 && ((RenderTarget2D)ArrayPreviousTarget[0].RenderTarget).MultiSampleCount > 1;
-            ShadowMap.Draw(Route, Frame, CameraPosition, ListVisibleModel);
+            float ShadowReach = 0;
+            if (Place != null)
+            {
+                ShadowReach = Place.GetShadowReach(GetWrittenFrame());
+            }
+
+            ShadowMap.Draw(Route, Frame, View, Projection, ShadowReach, ListVisibleModel);
             if (ShadowMap.HasShadows)
             {
                 Device.SetRenderTargets(ArrayPreviousTarget);
@@ -429,6 +435,10 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                     Vector3 ModelCenter = (Bounds.Min + Bounds.Max) / 2;
                     float ModelRadius = Vector3.Distance(Bounds.Min, Bounds.Max) / 2;
                     LitModel.Lighting.Read(Route, Frame, LitModel.LightingGroup, ModelCenter, ModelRadius, ListModel, LampFade, HasLampShadow);
+                    if (Place != null && LitModel.HasRoot)
+                    {
+                        LitModel.Lighting.ReadMeasuredLight(Place, WrittenFrame, LitModel.GetRootPosition());
+                    }
                 }
             }
 
@@ -641,6 +651,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             DrawEffect.SetValues("LightColors", DrawnModel.Lighting.ArrayColor);
             DrawEffect.SetValue("LampPlace", DrawnModel.Lighting.LampPlace);
             DrawEffect.SetValue("LampColor", DrawnModel.Lighting.LampColor);
+            DrawEffect.SetValues("MeasuredLight", DrawnModel.Lighting.ArrayMeasuredLight);
+            DrawEffect.SetValue("MeasuredLightRoot", DrawnModel.Lighting.MeasuredLightRoot);
             Vector4 FogRange = Fog.Range;
             if (!IsInFog(Route, DrawnModel.LentCharacter.Name))
             {

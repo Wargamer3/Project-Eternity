@@ -495,6 +495,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             DungeonMessages = new DarkCloudMessages(File.ReadAllBytes(GetDungeonMessagePath()));
 
             int ImportedWeaponCount = ImportWeapons();
+            new DarkCloudWeaponPowers().Save(Files);
             int ImportedAttachmentCount = ImportAttachments();
             int ImportedItemCount = ImportItems();
             int ImportedMonsterCount = ImportMonsters();
@@ -778,6 +779,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
 
                 string WeaponPath = GetUniquePath(SetUsedPath, DarkCloudCharacters.GetName(NewWeapon.Owner) + "/", FileName, ArrayWeaponItem[W]);
 
+                DarkCloudWeaponPowers.AddPower(NewWeapon, WeaponPath);
                 ListWeapon.Add(NewWeapon);
                 ListWeaponPath.Add(WeaponPath);
                 DicBoxItemByItemNumber[ArrayWeaponItem[W]] = new DungeonBoxItem(DungeonBoxItem.BoxItemKinds.Weapon, WeaponPath, 0);

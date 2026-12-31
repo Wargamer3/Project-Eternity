@@ -16,6 +16,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The next capability it uses that has all these traits costs that many fewer actions.
         public readonly List<string> ListDiscountedTraitPath;
         public int DiscountedActions;
+        // It lets every other creature of the fight act before it.
+        public bool GoesLast;
 
         public SpellUserAftermath()
         {
@@ -31,6 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EndsTurn = false;
             ListDiscountedTraitPath.Clear();
             DiscountedActions = 0;
+            GoesLast = false;
         }
 
         public void Apply(PlayerCharacter SpellUser)
@@ -43,6 +46,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (DiscountedActions > 0)
             {
                 SpellUser.Combat.PrepareCapabilityActionDiscount(ListDiscountedTraitPath, DiscountedActions);
+            }
+
+            if (GoesLast)
+            {
+                SpellUser.Combat.CombatEncounter.Fight.GoLast(SpellUser);
             }
 
             foreach (RollCondition LeftCondition in ListCondition)

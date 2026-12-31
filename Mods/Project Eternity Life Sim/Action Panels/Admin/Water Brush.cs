@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float WidestGravel = 160f;
 
         internal readonly WaterPicker Picker;
-        internal WaterLook Look;
+        internal int Look;
         internal float LoadedRadius;
         WaterVolume Original;
         MapInfo LipChunk;
@@ -202,7 +202,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal void NextLook()
         {
-            Look = Enum.GetValues<WaterLook>()[(Convert.ToInt32(Look) + 1) % Enum.GetValues<WaterLook>().Length];
+            Look = (Look + 1) % WorldWater.GetCurrent().ListLook.Count;
         }
 
         // Reach is how far the water goes from there.
@@ -269,7 +269,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Tool == TerrainStroke.Pool)
             {
                 WaterVolume Pool = WaterPlace.MakePool(At, Look);
-                if (OpenWater.Find(WorldStream.Slot, new Vector2(At.X, At.Y), Radius, out _, out WaterLook OpenLook))
+                if (OpenWater.Find(WorldStream.Slot, new Vector2(At.X, At.Y), Radius, out _, out int OpenLook))
                 {
                     Pool.Look = OpenLook;
                 }

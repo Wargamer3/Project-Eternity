@@ -21,7 +21,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Made by the first frame that shows the land.
         Texture2D LookTexture;
 
-        public LandLook(DungeonFloor Floor, OpenLand Ground, Vector2 FloorOrigin)
+        public LandLook(DungeonFloor Floor, FloorLand Ground, Vector2 FloorOrigin)
         {
             Width = Convert.ToInt32(Floor.Width * DungeonKit.CellSize / Texel);
             Height = Convert.ToInt32(Floor.Height * DungeonKit.CellSize / Texel);

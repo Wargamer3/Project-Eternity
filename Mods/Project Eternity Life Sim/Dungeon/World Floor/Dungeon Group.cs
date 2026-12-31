@@ -101,19 +101,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Floor.OpenAround(StairCell);
             Place = WorldStream.DungeonPlaces.GetPlaceFor(Manager, Floor);
-            List<PlayerCharacter> ListTraveler = new List<PlayerCharacter>();
             foreach (DungeonMember GroupMember in ListMember)
             {
                 GroupMember.HasStandPoint = false;
-                ListTraveler.Add(GroupMember.Body);
                 GroupMember.Body.Logs.AddLog("Entered dungeon floor " + (Floor.Index + 1) + ".");
             }
 
-            foreach (DungeonMember GroupMember in ListMember)
-            {
-                ListTraveler.AddRange(GroupMember.Body.Companions.GetCreaturesInWorld());
-            }
-
+            List<PlayerCharacter> ListTraveler = GetTravelers();
             List<Vector3> ListArrivalPoint = Place.GetArrivalPoints(StairCell, ListTraveler.Count);
             for (int T = 0; T < ListTraveler.Count; T++)
             {
@@ -252,6 +246,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Place.Update(ElapsedSeconds);
+            Place.CatchFallen(Manager, GetTravelers());
             if (IsDefeated())
             {
                 DefeatedTime += ElapsedSeconds;
@@ -280,6 +275,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Place.FillFountains(Manager.Clock.HoursPassed);
                 FollowLeader();
             }
+        }
+
+        // The members, then the creatures that follow them.
+        List<PlayerCharacter> GetTravelers()
+        {
+            List<PlayerCharacter> ListTraveler = GetBodies();
+            foreach (DungeonMember GroupMember in ListMember)
+            {
+                ListTraveler.AddRange(GroupMember.Body.Companions.GetCreaturesInWorld());
+            }
+
+            return ListTraveler;
         }
 
         List<PlayerCharacter> GetBodies()

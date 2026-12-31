@@ -9,7 +9,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// <summary>
     /// The Options screen (InitMenuOption, MenuOptionKey, DrawMenuOption and OptionMenuDraw of memcard.cpp, the USA twelve rows with PAL
     /// positions): two pages of six rows slide side by side, each row its label and its value plates (the chosen one bright), and an EXIT
-    /// button under them. The cursor is 10 * (row + 1) + column; Up and Down move between rows and to EXIT, Left and Right run in a ring over a
+    /// button under them. A third page has the additions of the fan patch Dark Cloud Enhanced, written in the game's letters.
+    /// The cursor is 10 * (row + 1) + column; Up and Down move between rows and to EXIT, Left and Right run in a ring over a
     /// row and the row six below it, L or R swap the pages. Cross on a row picks the column; on EXIT it closes, as Circle does anywhere; Square
     /// on EXIT puts the defaults back and Triangle the values the screen opened with. The screen fades in over 13 frames and out over 25, and
     /// only then writes its values (ExitMenuOption): there is no cancel. Callers draw the frozen scene, the help window (HelpMessage of
@@ -44,6 +45,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int FullAlpha = 0x80;
         private const int FirstCursor = 10;
         private const int PageRows = 6;
+        private const int PageCount = 4;
+        private const int TabLabelWidth = 64;
+        private const int AddedLabelShiftX = 8;
+        private const int AddedLabelShiftY = 5;
+        private const int AddedHelpWidth = 262;
+        private const string PatchTitle = "After Dark Cloud Enhanced";
+        private const string OwnTitle = "Bright Sky";
+        private const int PatchPage = 2;
+        private const int OwnPage = 3;
         private const int PageShift = 60;
         private const int MapDensityRow = 6;
         private const int RowsTop = 86;
@@ -53,8 +63,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int ExitHandX = 402;
         private const int ExitHandY = 300;
         private const float FirstPageX = 136f;
-        private const float SecondPageX = -424f;
-        private const int SecondPageOffset = 560;
+        private const int PageWidth = 560;
         private const int OpeningHandX = 316;
         private const int FrameCycle = 30;
         private const int HandResetTicks = 0x107AC0;
@@ -65,7 +74,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// label[] and kind[] of the USA screen: each row's label picture, and its kind (0 ON/OFF, 1 NORMAL/SPEEDY, 2 STEREO/MONO, 3 1/2/3/OFF).
         /// </summary>
         private static readonly int[] ArrayRowLabel = { 10, 8, 4, 5, 2, 3, 9, 11, 12, 13, 6, 7 };
-        private static readonly int[] ArrayRowKind = { 0, 0, 1, 2, 0, 1, 3, 0, 0, 0, 0, 0 };
+        private static readonly int[] ArrayRowKind = { 0, 0, 1, 2, 0, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+        /// <summary>
+        /// The labels of the third page and their help.
+        /// </summary>
+        private static readonly string[] ArrayAddedLabel = { "Element change", "Champions", "Weapon powers", "Villager quests", "Daily goods", "Allies in town",
+            "Far monsters", "Light halos", "Lasting weapons", "Hard mode", "New game plus", "Auto save" };
+        private static readonly string[] ArrayAddedHelp =
+        {
+            "Up and down of the cross change the element of the weapon in hand.",
+            "Now and then a bigger, stronger monster haunts a floor and guards a treasure.",
+            "Twelve of the best weapons have a power of their own.",
+            "Some villagers ask for help in the dungeons and at the water.",
+            "Each shop sells one more thing, which changes every day.",
+            "The allies can walk in town in place of Toan.",
+            "The monsters are seen from as far as the walls of the dungeon.",
+            "The fires and the lamps shine around them.",
+            "A weapon worn to nothing stays, all but harmless, until it is repaired.",
+            "The monsters of the next floors have half as much life again and hit as much harder.",
+            "Once the game is finished, a new one keeps the last save's weapons, bodies and money.",
+            "The game is saved by itself on each floor and in town.",
+        };
 
         private readonly BrightSkyInterface Interface;
         private readonly int[] ArrayFlag;
@@ -137,8 +167,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return ExitHelpMessage;
                 }
 
+                if (GetRow() >= BrightSkyOptions.FirstAddedRow)
+                {
+                    return NoHelp;
+                }
+
                 return FirstHelpMessage + GetRow();
             }
+        }
+
+        /// <summary>
+        /// The help of a row of the third page, which the game has no message for, or no line.
+        /// </summary>
+        public List<string> GetAddedHelp()
+        {
+            if (State != MenuStates.Run || IsOnExit || GetRow() < BrightSkyOptions.FirstAddedRow)
+            {
+                return new List<string>();
+            }
+
+            return Interface.Font.FitToWidth(ArrayAddedHelp[GetRow() - BrightSkyOptions.FirstAddedRow], AddedHelpWidth, GaijiFont.MenuStyle);
         }
 
         public void LoadSheet(GraphicsDevice Device, List<string> ListLoadError)
@@ -173,6 +221,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int GetRow()
         {
             return Cursor / 10 - 1;
+        }
+
+        private int GetPage()
+        {
+            return GetRow() / PageRows;
         }
 
         private int GetColumn()
@@ -217,12 +270,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
             }
 
-            float PageTarget = FirstPageX;
-            if (GetRow() >= PageRows)
-            {
-                PageTarget = SecondPageX;
-            }
-
+            float PageTarget = FirstPageX - PageWidth * GetPage();
             PageX += (PageTarget - PageX) / 4f;
             Point Target = GetHandTarget();
             CursorX += (Target.X - CursorX) / 4f;
@@ -237,16 +285,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             int OldCursor = Cursor;
             bool WasOnExit = IsOnExit;
-            if ((PadBits & (ShopBoardMenu.PadL1 | ShopBoardMenu.PadR1)) != 0)
+            if ((PadBits & ShopBoardMenu.PadR1) != 0)
             {
-                if (GetRow() < PageRows)
-                {
-                    Cursor += PageShift;
-                }
-                else
-                {
-                    Cursor -= PageShift;
-                }
+                TurnPage(1);
+            }
+            else if ((PadBits & ShopBoardMenu.PadL1) != 0)
+            {
+                TurnPage(PageCount - 1);
             }
 
             if (IsOnExit)
@@ -269,12 +314,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        private void TurnPage(int PageStep)
+        {
+            int NewPage = (GetPage() + PageStep) % PageCount;
+            Cursor += PageShift * (NewPage - GetPage());
+        }
+
         private void UpdateRows(int PadBits)
         {
             int Row = GetRow();
             if ((PadBits & ShopBoardMenu.PadDown) != 0)
             {
-                if (Row == PageRows - 1 || Row == PageRows * 2 - 1)
+                if (Row % PageRows == PageRows - 1)
                 {
                     IsOnExit = true;
                     return;
@@ -285,7 +336,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if ((PadBits & ShopBoardMenu.PadUp) != 0)
             {
-                if (Row == 0 || Row == PageRows)
+                if (Row % PageRows == 0)
                 {
                     IsOnExit = true;
                     return;
@@ -297,17 +348,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if ((PadBits & ShopBoardMenu.PadRight) != 0)
             {
                 ++Cursor;
-                if (GetRow() == MapDensityRow && GetColumn() == 4)
+                if ((GetRow() == MapDensityRow && GetColumn() == 4) || (GetRow() != MapDensityRow && GetColumn() == 2))
                 {
-                    Cursor -= 64;
-                }
-                else if (GetRow() != MapDensityRow && GetColumn() == 2)
-                {
-                    Cursor += PageShift - 2;
-                    if (GetRow() >= PageRows * 2)
-                    {
-                        Cursor -= PageShift * 2;
-                    }
+                    Cursor -= GetColumn();
+                    TurnPage(1);
                 }
             }
 
@@ -317,17 +361,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     --Cursor;
                 }
-                else if (GetRow() == 0)
-                {
-                    Cursor = 10 * (MapDensityRow + 1) + 3;
-                }
-                else if (GetRow() < PageRows)
-                {
-                    Cursor += PageShift + 1;
-                }
                 else
                 {
-                    Cursor -= PageShift - 1;
+                    TurnPage(PageCount - 1);
+                    Cursor += BrightSkyOptions.GetMaximum(GetRow());
                 }
             }
 
@@ -344,7 +381,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The EXIT button: Down goes back to the first row of the first page (or, from the second page, the first page's last row, as the game
+        /// The EXIT button: Down goes back to the first row of the first page (or, from another page, the last row of the one before, as the game
         /// does), Up to the last row of the page shown; Cross closes; Square puts the defaults back, Triangle the values the screen opened with.
         /// </summary>
         private void UpdateExitButton(int PadBits)
@@ -352,26 +389,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if ((PadBits & ShopBoardMenu.PadDown) != 0)
             {
                 IsOnExit = false;
-                if (GetRow() < PageRows)
+                if (GetPage() == 0)
                 {
                     Cursor = FirstCursor;
                 }
                 else
                 {
-                    Cursor = 10 * PageRows;
+                    Cursor = 10 * PageRows * GetPage();
                 }
             }
             else if ((PadBits & ShopBoardMenu.PadUp) != 0)
             {
                 IsOnExit = false;
-                if (GetRow() < PageRows)
-                {
-                    Cursor = 10 * PageRows;
-                }
-                else
-                {
-                    Cursor = 10 * PageRows * 2;
-                }
+                Cursor = 10 * PageRows * (GetPage() + 1);
             }
             else if ((PadBits & ShopBoardMenu.PadCross) != 0)
             {
@@ -435,7 +465,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// DrawMenuOption: both pages at the slid place, EXIT, the page tab; while running, the corner frame and the floating hand.
+        /// DrawMenuOption: the pages at the slid place, EXIT, the page tabs; while running, the corner frame and the floating hand.
         /// </summary>
         public void Draw(CustomSpriteBatch g)
         {
@@ -449,24 +479,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int X = (int)PageX;
             for (int R = 0; R < BrightSkyOptions.RowCount; ++R)
             {
-                int RowX = X;
-                if (R >= PageRows)
-                {
-                    RowX += SecondPageOffset;
-                }
-
-                DrawRow(g, R, RowX, RowsTop + RowSpacing * (R % PageRows), SpriteColor);
+                DrawRow(g, R, X + PageWidth * (R / PageRows), RowsTop + RowSpacing * (R % PageRows), SpriteColor, Alpha);
             }
+
+            Interface.DrawText(g, PatchTitle, X + PageWidth * PatchPage + AddedLabelShiftX, RowsTop + RowSpacing * PageRows + AddedLabelShiftY, GaijiFont.MenuStyle, Alpha);
+            Interface.DrawText(g, OwnTitle, X + PageWidth * OwnPage + AddedLabelShiftX, RowsTop + RowSpacing * PageRows + AddedLabelShiftY, GaijiFont.MenuStyle, Alpha);
 
             Interface.DrawStretchedSprite(g, Sheet, new Rectangle(ExitX, ExitY, 60, 29), 452, 226, 60, 29, SpriteColor);
-            if (X >= -144)
-            {
-                Interface.DrawStretchedSprite(g, Sheet, new Rectangle(520, 180, 96, 32), 416, 288, 96, 32, SpriteColor);
-            }
-            else
-            {
-                Interface.DrawStretchedSprite(g, Sheet, new Rectangle(32, 180, 96, 32), 416, 256, 96, 32, SpriteColor);
-            }
+            DrawPageTabs(g, SpriteColor);
 
             if (State != MenuStates.Run)
             {
@@ -478,6 +498,30 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int HandY = (int)(CursorY + 5 * Math.Sin(HandRateY * HandTicks));
             Interface.DrawSprite(g, Sheet, HandX + 5, HandY + 3, 210, 248, 32, 32, BrightSkyInterface.GetColor(0, 0, 0, (Alpha * 100) >> 7));
             Interface.DrawSprite(g, Sheet, HandX, HandY, 210, 248, 32, 32, SpriteColor);
+        }
+
+        /// <summary>
+        /// The game's tabs name the other of its two pages. Those that lead to the third page and back from it only keep their arrows.
+        /// </summary>
+        private void DrawPageTabs(CustomSpriteBatch g, Color SpriteColor)
+        {
+            switch (GetPage())
+            {
+                case 0:
+                    Interface.DrawStretchedSprite(g, Sheet, new Rectangle(520, 180, 96, 32), 416, 288, 96, 32, SpriteColor);
+                    break;
+
+                case 1:
+                    Interface.DrawStretchedSprite(g, Sheet, new Rectangle(32, 180, 96, 32), 416, 256, 96, 32, SpriteColor);
+                    Interface.DrawStretchedSprite(g, Sheet, new Rectangle(520 + TabLabelWidth, 180, 96 - TabLabelWidth, 32), 416 + TabLabelWidth, 288, 96 - TabLabelWidth, 32,
+                        SpriteColor);
+                    break;
+
+                default:
+                    Interface.DrawStretchedSprite(g, Sheet, new Rectangle(32, 180, 96 - TabLabelWidth, 32), 416 + TabLabelWidth, 256, 96 - TabLabelWidth, 32,
+                        SpriteColor);
+                    break;
+            }
         }
 
         /// <summary>
@@ -494,6 +538,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Interface.DrawStretchedSprite(g, Sheet, new Rectangle(PlateX, PlateY, PlateWidth, PlateHeight), PlateU, PlateV, PlateWidth, PlateHeight,
                 BrightSkyInterface.GetAlpha(Alpha));
             Interface.DrawHelpWindow(g, HelpWindowX, HelpWindowY, HelpWindowColumns, HelpWindowRows, Alpha);
+            List<string> ListAddedHelp = GetAddedHelp();
+            if (ListAddedHelp.Count > 0)
+            {
+                Interface.DrawHelpLines(g, ListAddedHelp, HelpWindowX + HelpTextX, HelpWindowY + HelpTextY, Alpha);
+                return;
+            }
+
             if (ArrayMenuMessage == null || HelpMessage == NoHelp)
             {
                 return;
@@ -524,9 +575,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// One row: the label, then the value plates (the chosen word bright, the other dim) or, for the map density, three numbers and OFF.
         /// </summary>
-        private void DrawRow(CustomSpriteBatch g, int Row, int X, int Y, Color SpriteColor)
+        private void DrawRow(CustomSpriteBatch g, int Row, int X, int Y, Color SpriteColor, int Alpha)
         {
-            int Label = ArrayRowLabel[Row];
+            if (Row >= BrightSkyOptions.FirstAddedRow)
+            {
+                Interface.DrawText(g, ArrayAddedLabel[Row - BrightSkyOptions.FirstAddedRow], X + AddedLabelShiftX, Y + AddedLabelShiftY, GaijiFont.MenuStyle, Alpha);
+            }
+            else
+            {
+                DrawLabel(g, ArrayRowLabel[Row], X, Y, SpriteColor);
+            }
+
+            DrawValues(g, Row, X, Y, SpriteColor);
+        }
+
+        private void DrawLabel(CustomSpriteBatch g, int Label, int X, int Y, Color SpriteColor)
+        {
             int LabelU = 0;
             int LabelV = Label * 24;
             if (Label >= 7)
@@ -536,6 +600,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Interface.DrawStretchedSprite(g, Sheet, new Rectangle(X, Y + 1, 210, 24), LabelU, LabelV, 210, 24, SpriteColor);
+        }
+
+        private void DrawValues(CustomSpriteBatch g, int Row, int X, int Y, Color SpriteColor)
+        {
             int Value = ArrayFlag[Row];
             int Kind = ArrayRowKind[Row];
             if (Kind < 3)

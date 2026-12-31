@@ -227,6 +227,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Ocean.DrawHorizon(Device, Camera.View, Projection, Far * 0.92f);
             PassTimings.EndPass();
             TownMass.DrawMovingWater(Device, Camera.View, Projection, SkyDraw.FogStart, Haze, SkyDraw.FogColor);
+            LandscapeView.DrawClouds(Device, Camera.View, Projection);
         }
 
         // Draws the map's ground, with each finer ground near the eye in its place.
@@ -627,9 +628,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The look of the highest water over a point of a chunk. A dry point takes the look of the chunk's first water, which the shore beside it shows.
-        public static WaterLook WaterLookAt(List<WaterVolume> ListWater, float X, float Z, float Ground)
+        public static int WaterLookAt(List<WaterVolume> ListWater, float X, float Z, float Ground)
         {
-            WaterLook Look = WaterLook.Northern;
+            int Look = WorldWater.Northern;
             if (ListWater.Count > 0)
             {
                 Look = ListWater[0].Look;

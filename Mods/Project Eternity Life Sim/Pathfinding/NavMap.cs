@@ -132,6 +132,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal bool HasStoredExcavation;
         internal long PreparationStarted;
         public HeightField Heights;
+        // What the ground brush painted over it. Null without any. Its revision goes up each time a stroke changes it.
+        public GroundPaint Paint;
+        public int PaintRevision;
         // The collision of Heights, built ahead of the player. Null while the simulation holds it, and far from the players.
         public PreparedGroundMesh GroundMesh;
         // The land this chunk is a share of, when it is not of the map.

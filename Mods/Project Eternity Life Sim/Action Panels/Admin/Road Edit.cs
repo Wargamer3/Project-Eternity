@@ -145,6 +145,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MapInfo Chunk = RoadStrip.Chunk;
             BuildingItem OriginalTile = RoadStrip.Tile;
             BuildingItem Tile = RoadTile.Create(Center - StructureWorld.OriginOf(Chunk), RoadStrip.Direction * (To - From), OriginalTile.Interaction == "Paved Road", RoadTile.ThemeOf(OriginalTile));
+            if (RoadTile.IsCartTrack(OriginalTile))
+            {
+                Tile.Model = RoadTile.CartTrackModel;
+            }
+
             Tile.Position = new Vector3(Tile.Position.X, Tile.Position.Y, OriginalTile.Position.Z);
             AddTile(Chunk, Tile);
         }

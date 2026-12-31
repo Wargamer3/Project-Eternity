@@ -16,13 +16,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The card stands above the slots.
         private const int CardLift = 40;
 
+        private const float WheelMargin = 24f;
+
         private readonly ActionShortcutBar Shortcuts;
+        private readonly ChoiceWheel Wheel;
 
         public ActionPanelOverworldEncounterShortcuts(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter,
             PlayerCharacter Character, ActionShortcutBar Shortcuts)
             : base("OverworldEncounterShortcuts", Owner, MapManager, Panels, Encounter, Character)
         {
             this.Shortcuts = Shortcuts;
+            Wheel = new ChoiceWheel(ActionShortcuts.SlotCount, 0d);
         }
 
         public override void OnSelect()
@@ -45,9 +49,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void DoUpdate(GameTime gameTime)
         {
             ActionInput Input = Owner.ReadActionInput(Keyboard.GetState());
+            Wheel.Update(Input.Wheel, gameTime.ElapsedGameTime.TotalSeconds);
             if (!Encounter.IsPausedForOrders())
             {
                 RemoveFromPanelList(this);
+            }
+            else if (Input.Wheel.Cancels && Wheel.IsAiming())
+            {
+                Wheel.GiveUp();
+            }
+            else if (Wheel.HasChosenSlice() && HasChoices())
+            {
+                PutHighlightedCapability(Wheel.GetChosenSlice());
             }
             else if (Input.OpensShortcuts || Owner.CancelPressed())
             {
@@ -58,7 +71,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 PutHighlightedCapability(Input.Shortcut);
             }
-            else
+            else if (!Input.Wheel.IsHeld)
             {
                 NavigateThroughShownChoices();
             }
@@ -86,7 +99,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void Draw(CustomSpriteBatch g)
         {
             TextHelper.DrawText(g, "Shortcuts of " + Character.Name + "    Press 1 to 8 to put the highlighted line there, and again to take it off", new Vector2(40, 48), Color.LightGray);
-            TextHelper.DrawText(g, "K or Escape goes on with the fight", new Vector2(40, 76), Color.LightGray);
+            string Hint = "K or Escape goes on with the fight";
+            if (Owner.HasPad())
+            {
+                Hint += "    With a pad: hold RB, aim with the right stick and let go. Back goes on with the fight";
+            }
+
+            TextHelper.DrawText(g, Hint, new Vector2(40, 76), Color.LightGray);
             DrawShownChoices(g);
             ActionShortcutHud.Draw(g, Encounter, Character, Shortcuts);
             if (HasHighlightedCard())
@@ -94,6 +113,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Viewport Pane = g.GraphicsDevice.Viewport;
                 Rectangle CardBounds = GetHighlightedCard().GetBounds(GetHighlightedName(), GetMenuRight(), Pane.Width, Pane.Height - CardLift);
                 GetHighlightedCard().Draw(g, GetHighlightedName(), CardBounds);
+            }
+
+            if (Wheel.IsShown())
+            {
+                Viewport WheelPane = g.GraphicsDevice.Viewport;
+                float Radius = ChoiceWheelDrawing.GetRadius(WheelPane.Width, WheelPane.Height);
+                ChoiceWheelDrawing.Draw(g, Wheel, ActionShortcutHud.CreateSlices(Encounter, Character, Shortcuts), new Vector2(WheelPane.Width - WheelMargin - Radius, WheelPane.Height / 2f),
+                    Radius);
             }
         }
 

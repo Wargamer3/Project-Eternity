@@ -4,16 +4,23 @@ using System.IO;
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
-    /// The Options screen's twelve settings (CSaveData::config, minimap_status and menu_cursor.reset_pos), in the screen's row order, kept in
+    /// The Options screen's twelve settings (CSaveData::config, minimap_status and menu_cursor.reset_pos), in the screen's row order, then the six
+    /// additions of the fan patch Dark Cloud Enhanced, then six of Bright Sky's own, each of which can be turned off to play the game as it was. They are kept in
     /// Options.txt beside the save files. Each value is the column chosen on its row: 0 is ON, NORMAL or STEREO, 1 OFF, SPEEDY or MONO; the
-    /// map density is "1", "2", "3" or OFF (0 to 3). All start at 0 but the map density, at "2".
+    /// map density is "1", "2", "3" or OFF (0 to 3). All start at 0 but the map density, at "2", and those that change the game's balance or its look too much, OFF.
     /// </summary>
     public class BrightSkyOptions
     {
         public enum Rows { SaveCursorPosition, Vibration, MessageSpeed, Sound, ClockDisplay, TimeProgress, MapDensity, EnemyDamage, PlayerDamage,
-            EnemyLife, Names, FarsideSoftFocus }
+            EnemyLife, Names, FarsideSoftFocus, ElementChange, Champions, WeaponPowers, VillagerQuests, DailyGoods, TownAllies,
+            DistantMonsters, LightHalos, LastingWeapons, StrongMonsters, NewGamePlus, AutoSave }
 
-        public const int RowCount = 12;
+        public const int RowCount = 24;
+
+        /// <summary>
+        /// The first of the patch's rows.
+        /// </summary>
+        public const int FirstAddedRow = (int)Rows.ElementChange;
         public const int DefaultMapDensity = 1;
         public const int MapHidden = 3;
         private const string FileName = "Options.txt";
@@ -33,7 +40,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// InitOptionFlag: every row at 0, the map density at "2".
+        /// InitOptionFlag: every row at 0, the map density at "2". The blur of a town's far side starts OFF, where the game has it ON: a larger picture only
+        /// shows it as dirty. Scenes keep theirs whatever it is.
         /// </summary>
         public static void SetDefaults(int[] ArrayValue)
         {
@@ -43,6 +51,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             ArrayValue[(int)Rows.MapDensity] = DefaultMapDensity;
+            ArrayValue[(int)Rows.FarsideSoftFocus] = 1;
+            ArrayValue[(int)Rows.LastingWeapons] = 1;
+            ArrayValue[(int)Rows.StrongMonsters] = 1;
+            ArrayValue[(int)Rows.NewGamePlus] = 1;
         }
 
         public int Get(Rows Row)
@@ -107,6 +119,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             try
             {
                 string[] ArrayText = File.ReadAllText(FilePath).Split(',');
+                if (ArrayText.Length > (int)Rows.FarsideSoftFocus && ArrayText.Length <= (int)Rows.ElementChange)
+                {
+                    // Kept when the blur's row did nothing yet: it was never chosen.
+                    ArrayText[(int)Rows.FarsideSoftFocus] = ArrayValue[(int)Rows.FarsideSoftFocus].ToString();
+                }
+
                 for (int R = 0; R < RowCount && R < ArrayText.Length; ++R)
                 {
                     int Value;

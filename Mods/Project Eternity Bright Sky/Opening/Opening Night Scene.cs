@@ -544,7 +544,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ListFire = ListRuinFire;
                 }
 
-                Stage.FireEffect.Draw(Stage.Device, Stage.Billboard, Stage.View, Stage.Projection, ListFire, true, Vector3.Zero);
+                Stage.FireEffect.Draw(Stage.Device, Stage.Billboard, Stage.View, Stage.Projection, ListFire, true, Vector3.Zero, false);
             }
 
             if (ActiveScene >= GenieScene)

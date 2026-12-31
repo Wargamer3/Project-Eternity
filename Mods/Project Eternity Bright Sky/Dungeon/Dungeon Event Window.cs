@@ -237,7 +237,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Rows = Math.Max(Rows, ActivePage.Count);
                 foreach (DungeonEventLine ActiveLine in ActivePage)
                 {
-                    Columns = Math.Max(Columns, ActiveLine.Text.Length);
+                    Columns = Math.Max(Columns, GaijiFont.CountColumns(ActiveLine.MarkedText));
                 }
             }
         }
@@ -257,26 +257,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int LettersLeft = (int)ShownLetters;
             for (int L = 0; L < ListLine.Count && LettersLeft > 0; ++L)
             {
-                string ShownText = ListLine[L].Text;
-                if (ShownText.Length > LettersLeft)
-                {
-                    ShownText = ShownText.Substring(0, LettersLeft);
-                }
-
-                LettersLeft -= ShownText.Length;
-                int TextColor = Style.DefaultColor;
-                if (ListLine[L].IsHighlighted)
-                {
-                    TextColor = GaijiFont.Gold;
-                }
-
+                string ShownText = GaijiFont.GetFirstColumns(ListLine[L].MarkedText, LettersLeft);
+                LettersLeft -= GaijiFont.CountColumns(ShownText);
                 int TextAlpha = BrightSkyInterface.FullIntensity;
                 if (_Cursor != NoCursor && L != _Cursor)
                 {
                     TextAlpha = DimmedAlpha;
                 }
 
-                Interface.DrawText(g, ShownText, TextX, TextY + L * Style.CharHeight, Style, TextColor, TextAlpha);
+                Interface.DrawText(g, ShownText, TextX, TextY + L * Style.CharHeight, Style, TextAlpha);
             }
 
             if (_Cursor != NoCursor)
@@ -307,7 +296,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int TextWidth = 0;
             foreach (DungeonEventLine ActiveLine in ListLine)
             {
-                TextWidth = Math.Max(TextWidth, Interface.Font.MeasureWidth(ActiveLine.Text, Style));
+                TextWidth = Math.Max(TextWidth, Interface.Font.MeasureWidth(ActiveLine.MarkedText, Style));
             }
 
             int TextX = PaddingWidth;
@@ -331,27 +320,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int LettersLeft = (int)ShownLetters;
             for (int L = 0; L < ListLine.Count && LettersLeft > 0; ++L)
             {
-                string ShownText = ListLine[L].Text;
-                if (ShownText.Length > LettersLeft)
-                {
-                    ShownText = ShownText.Substring(0, LettersLeft);
-                }
-
-                LettersLeft -= ShownText.Length;
-
-                int TextColor = Style.DefaultColor;
-                if (ListLine[L].IsHighlighted)
-                {
-                    TextColor = GaijiFont.Gold;
-                }
-
+                string ShownText = GaijiFont.GetFirstColumns(ListLine[L].MarkedText, LettersLeft);
+                LettersLeft -= GaijiFont.CountColumns(ShownText);
                 int TextAlpha = BrightSkyInterface.FullIntensity;
                 if (_Cursor != NoCursor && L != _Cursor)
                 {
                     TextAlpha = DimmedAlpha;
                 }
 
-                Interface.DrawText(g, ShownText, WindowX + TextX, WindowY + PaddingHeight + L * LineHeight, Style, TextColor, TextAlpha);
+                Interface.DrawText(g, ShownText, WindowX + TextX, WindowY + PaddingHeight + L * LineHeight, Style, TextAlpha);
             }
 
             if (_Cursor != NoCursor)

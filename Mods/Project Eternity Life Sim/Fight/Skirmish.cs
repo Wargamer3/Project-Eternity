@@ -408,6 +408,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SortInitiative();
         }
 
+        // The creature lets every other one act before it.
+        public void GoLast(PlayerCharacter Who)
+        {
+            foreach (PlayerCharacter Combatant in Order)
+            {
+                Who.Combat.Initiative = Math.Min(Who.Combat.Initiative, Combatant.Combat.Initiative - 1);
+            }
+
+            SortInitiative();
+        }
+
         private void SortInitiative()
         {
             Dictionary<PlayerCharacter, int> DicInitiativeOrder = new Dictionary<PlayerCharacter, int>();
@@ -2481,7 +2492,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // In a real-time fight nobody stands on a space of the ground: a foe is as near as its blows reach.
         private static bool IsNearEnoughToFlank(PlayerCharacter Flanker, PlayerCharacter Target)
         {
-            float LongestDistance = PracticeMath.ToUnits(5f);
+            float LongestDistance = PracticeMath.ToUnits(5f) + .01f;
             if (Flanker.Combat.CombatEncounter != null && Flanker.Combat.CombatEncounter.RealTime)
             {
                 LongestDistance = OverworldEncounter.GetReachUnits(Flanker, Target, 5f);

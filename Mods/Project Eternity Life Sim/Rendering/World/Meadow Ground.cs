@@ -5,37 +5,29 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The looks of the meadow zones over the whole world as one texture, for the ground: the tint of the grass in the color of its first half and the share of
-    // earth in its alpha, then in its second half the shares of moss and sand.
+    // The looks of the ground over the whole world as one texture, and those around the eye as another with finer cells. Each has three pictures over one another:
+    // the tint of the grass with the share of earth in its alpha, the shares of the first four layers, then those of the others with the missing snow.
     public static class MeadowGround
     {
+        public const int RowCount = 3;
         private const float SmallestCell = 256f;
         private const int LargestSide = 2048;
-        // The tint a full color channel stands for. It leaves the common grass exactly as it is.
-        private const float FullTint = 255f / 128f;
 
         private static Texture2D LookTexture;
         private static Vector4 LookFrame;
         private static WorldSlot BuiltSlot;
         private static int BuiltRevision;
 
-        // Around the eye, the looks are kept in finer cells too: a path or a yard is narrower than the cells of the whole world.
-        private const float NearCell = 32f;
-        private const int NearSide = 512;
         // How far the eye goes before the finer cells follow it.
         private const float NearStep = 2048f;
 
-        private static readonly MeadowLook[] ArrayNearLook = new MeadowLook[NearSide * NearSide];
-        private static readonly Color[] ArrayNearColor = new Color[NearSide * NearSide * 2];
         private static Texture2D NearTexture;
-        private static WorldSlot NearSlot;
-        private static int NearRevision;
-        private static Vector2 NearCorner;
-        private static bool HasNearZone;
-        // Half a row of the finer cells, as a share of their texture.
-        public const float NearHalfRow = 0.5f / (NearSide * 2);
+        // Those shown, and those being worked out for a new place or after a change. Null for none.
+        private static NearGroundLooks NearLooks;
+        private static NearGroundLooks PendingLooks;
 
-        // A ground position maps to its texture coordinate as (position - Frame.xy) * Frame.zw. Returns null when no zone changes the color of the ground. An open dungeon floor has its own.
+        // A ground position maps to its texture coordinate as (position - Frame.xy) * Frame.zw. Returns null when nothing changes the ground. An open dungeon floor
+        // has its own, with the first picture alone.
         public static Texture2D GetTexture(GraphicsDevice Device, out Vector4 Frame)
         {
             if (LandscapeView.Landscape != null)
@@ -53,7 +45,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return LookTexture;
         }
 
-        // The finer cells around the eye, on the same terms. Returns null where no zone comes near.
+        // How many pictures follow the first in the texture of the whole world, and in the one around the eye.
+        public static Vector2 GetShareRows()
+        {
+            if (LandscapeView.Landscape != null)
+            {
+                return new Vector2(0f, RowCount - 1);
+            }
+
+            return new Vector2(RowCount - 1);
+        }
+
+        // Half a row of texels of each, as a share of the texture.
+        public static Vector2 GetHalfRows(Texture2D WorldLooks)
+        {
+            float WorldHalfRow = 0f;
+            if (WorldLooks != null)
+            {
+                WorldHalfRow = 0.5f / WorldLooks.Height;
+            }
+
+            return new Vector2(WorldHalfRow, 0.5f / (NearGroundLooks.CellsAcross * RowCount));
+        }
+
+        // The finer cells around the eye, on the same terms. Returns null where nothing changes the ground.
         public static Texture2D GetNearTexture(GraphicsDevice Device, Vector2 Eye, out Vector4 Frame)
         {
             Frame = Vector4.Zero;
@@ -64,103 +79,139 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Vector2 Middle = new Vector2(MathF.Round(Eye.X / NearStep), MathF.Round(Eye.Y / NearStep)) * NearStep;
-            Vector2 Corner = Middle - new Vector2(NearSide * NearCell * 0.5f);
-            bool IsLost = NearTexture != null && (NearTexture.IsDisposed || NearTexture.GraphicsDevice != Device);
-            if (Slot != NearSlot || Slot.Meadows.Revision != NearRevision || Corner != NearCorner || IsLost)
-            {
-                BuildNear(Device, Slot, Corner);
-            }
-
-            if (!HasNearZone)
+            Vector2 Corner = Middle - new Vector2(NearGroundLooks.Span * 0.5f);
+            HoldNearLooks(Device, Slot, Corner);
+            if (NearLooks == null || !NearLooks.HasLooks())
             {
                 return null;
             }
 
-            Frame = new Vector4(NearCorner.X, NearCorner.Y, 1f / (NearSide * NearCell), 1f / (NearSide * NearCell));
+            Frame = new Vector4(NearLooks.Corner.X, NearLooks.Corner.Y, 1f / NearGroundLooks.Span, 1f / NearGroundLooks.Span);
             return NearTexture;
         }
 
-        // Each zone covers those before it, as in WorldMeadows.GetLook, over the cells it reaches.
-        private static void BuildNear(GraphicsDevice Device, WorldSlot Slot, Vector2 Corner)
+        private static void HoldNearLooks(GraphicsDevice Device, WorldSlot Slot, Vector2 Corner)
         {
-            NearSlot = Slot;
-            NearRevision = Slot.Meadows.Revision;
-            NearCorner = Corner;
-            HasNearZone = false;
-            foreach (MeadowZone NearZone in Slot.Meadows.GetZonesIn(Corner, Corner + new Vector2(NearSide * NearCell)))
+            if (NearLooks != null && NearLooks.Slot != Slot)
             {
-                if (!NearZone.ChangesGroundColor())
-                {
-                    continue;
-                }
-
-                if (!HasNearZone)
-                {
-                    HasNearZone = true;
-                    Array.Fill(ArrayNearLook, WorldMeadows.CommonLook);
-                }
-
-                CoverCells(NearZone, Corner);
+                NearLooks = null;
+                PendingLooks = null;
             }
 
-            if (!HasNearZone)
+            // Where nothing changes the ground, there is no texture to lose.
+            bool IsLost = NearLooks != null && NearLooks.HasLooks() && (NearTexture == null || NearTexture.IsDisposed || NearTexture.GraphicsDevice != Device);
+            if (PendingLooks == null && (NearLooks == null || IsLost || NearLooks.Corner != Corner || NearLooks.Revision != Slot.Meadows.Revision || HasReadPaint(Slot)))
+            {
+                PendingLooks = new NearGroundLooks(Slot, Corner);
+                // A world that just opened, or a place far from the last one, has nothing else to show.
+                if (NearLooks == null || IsLost || Vector2.Distance(NearLooks.Corner, Corner) > NearGroundLooks.Span * 0.5f)
+                {
+                    PendingLooks.Building.Wait();
+                }
+            }
+
+            if (PendingLooks == null || !PendingLooks.Building.IsCompleted)
             {
                 return;
             }
 
-            for (int C = 0; C < ArrayNearLook.Length; C++)
+            PendingLooks.Building.GetAwaiter().GetResult();
+            NearLooks = PendingLooks;
+            PendingLooks = null;
+            if (!NearLooks.HasLooks())
             {
-                ArrayNearColor[C] = GetColor(ArrayNearLook[C]);
-                ArrayNearColor[ArrayNearLook.Length + C] = GetShareColor(ArrayNearLook[C]);
+                return;
             }
 
-            if (NearTexture == null || NearTexture.IsDisposed || NearTexture.GraphicsDevice != Device)
-            {
-                NearTexture = new Texture2D(Device, NearSide, NearSide * 2, false, SurfaceFormat.Color);
-            }
-
-            NearTexture.SetData(ArrayNearColor);
+            UploadNearLooks(Device);
         }
 
-        private static void CoverCells(MeadowZone NearZone, Vector2 Corner)
+        // Whether a painted chunk it shows with the large cells has been read since.
+        private static bool HasReadPaint(WorldSlot Slot)
         {
-            int FirstX = 0;
-            int FirstZ = 0;
-            int LastX = NearSide - 1;
-            int LastZ = NearSide - 1;
-            if (NearZone.GetBounds(out Vector2 Low, out Vector2 High))
+            int ReadCount = 0;
+            foreach (KeyValuePair<Point, GroundPaintSummary> PaintEntry in Slot.Meadows.DicPaintByCell)
             {
-                FirstX = Math.Max(FirstX, Convert.ToInt32(MathF.Floor((Low.X - Corner.X) / NearCell)));
-                FirstZ = Math.Max(FirstZ, Convert.ToInt32(MathF.Floor((Low.Y - Corner.Y) / NearCell)));
-                LastX = Math.Min(LastX, Convert.ToInt32(MathF.Floor((High.X - Corner.X) / NearCell)));
-                LastZ = Math.Min(LastZ, Convert.ToInt32(MathF.Floor((High.Y - Corner.Y) / NearCell)));
-            }
-
-            for (int Z = FirstZ; Z <= LastZ; Z++)
-            {
-                for (int X = FirstX; X <= LastX; X++)
+                Vector2 ChunkCorner = PaintEntry.Key.ToVector2() * Slot.ChunkSize;
+                Vector2 Beside = ChunkCorner - NearLooks.Corner;
+                if (Beside.X >= NearGroundLooks.Span || Beside.Y >= NearGroundLooks.Span || Beside.X <= -Slot.ChunkSize || Beside.Y <= -Slot.ChunkSize)
                 {
-                    float Share = NearZone.GetShare(Corner + new Vector2(X + 0.5f, Z + 0.5f) * NearCell);
-                    if (Share > 0f)
-                    {
-                        int Cell = Z * NearSide + X;
-                        ArrayNearLook[Cell] = MeadowLook.Blend(ArrayNearLook[Cell], NearZone.Look, Share);
-                    }
+                    continue;
+                }
+
+                MapInfo Chunk;
+                if (WorldStream.ByCoord.TryGetValue(WorldStream.Key(PaintEntry.Key.X, PaintEntry.Key.Y), out Chunk) && Chunk.Paint != null)
+                {
+                    ReadCount++;
                 }
             }
+
+            return ReadCount > NearLooks.ReadChunkCount;
         }
 
-        // Half a row of the looks of the whole world, as a share of their texture. 0 for the land of a dungeon, whose looks have no second half.
-        public static float GetHalfRow()
+        // Gives the finer cells the paint a stroke of the brush is changing in a chunk, so that RefreshNear shows it before the stroke ends.
+        public static void HoldNearPaint(GraphicsDevice Device, Point Cell, GroundPaint Paint)
         {
-            if (LandscapeView.Landscape != null || LookTexture == null)
+            if (NearLooks == null)
             {
-                return 0f;
+                return;
             }
 
-            return 0.5f / LookTexture.Height;
+            bool HadLooks = NearLooks.HasLooks();
+            NearLooks.HoldPaint(Cell, Paint);
+            // Without anything to show, the cells had not been worked out.
+            if (!HadLooks)
+            {
+                NearLooks.FillAll();
+                UploadNearLooks(Device);
+            }
         }
 
+        private static void UploadNearLooks(GraphicsDevice Device)
+        {
+            if (NearTexture == null || NearTexture.IsDisposed || NearTexture.GraphicsDevice != Device)
+            {
+                NearTexture = new Texture2D(Device, NearGroundLooks.CellsAcross, NearGroundLooks.CellsAcross * RowCount, false, SurfaceFormat.Color);
+            }
+
+            NearTexture.SetData(NearLooks.ArrayColor);
+        }
+
+        // Shows at once what a stroke of the brush changed around a place of the world.
+        public static void RefreshNear(Vector2 Center, float Radius)
+        {
+            if (NearLooks == null || !NearLooks.HasLooks())
+            {
+                return;
+            }
+
+            Vector2 Low = (Center - new Vector2(Radius) - NearLooks.Corner) / NearGroundLooks.CellSize;
+            Vector2 High = (Center + new Vector2(Radius) - NearLooks.Corner) / NearGroundLooks.CellSize;
+            int FirstColumn = Math.Max(0, Convert.ToInt32(MathF.Floor(Low.X)));
+            int FirstRow = Math.Max(0, Convert.ToInt32(MathF.Floor(Low.Y)));
+            int LastColumn = Math.Min(NearGroundLooks.CellsAcross - 1, Convert.ToInt32(MathF.Floor(High.X)));
+            int LastRow = Math.Min(NearGroundLooks.CellsAcross - 1, Convert.ToInt32(MathF.Floor(High.Y)));
+            if (LastColumn < FirstColumn || LastRow < FirstRow)
+            {
+                return;
+            }
+
+            Rectangle Cells = new Rectangle(FirstColumn, FirstRow, LastColumn - FirstColumn + 1, LastRow - FirstRow + 1);
+            NearLooks.Fill(Cells);
+            Color[] ArrayPart = new Color[Cells.Width * Cells.Height];
+            for (int L = 0; L < RowCount; L++)
+            {
+                for (int R = 0; R < Cells.Height; R++)
+                {
+                    int First = ((L * NearGroundLooks.CellsAcross) + Cells.Y + R) * NearGroundLooks.CellsAcross + Cells.X;
+                    Array.Copy(NearLooks.ArrayColor, First, ArrayPart, R * Cells.Width, Cells.Width);
+                }
+
+                NearTexture.SetData(0, new Rectangle(Cells.X, Cells.Y + L * NearGroundLooks.CellsAcross, Cells.Width, Cells.Height), ArrayPart, 0, ArrayPart.Length);
+            }
+        }
+
+        // Only the part of the world whose ground changes, with a common cell around it: the texture goes on with its edges past it.
         private static void Build(GraphicsDevice Device, WorldSlot Slot)
         {
             BuiltSlot = Slot;
@@ -177,74 +228,136 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             BuiltRevision = Slot.Meadows.Revision;
+            Vector2 WorldLow = new Vector2(Slot.ChunkMinX, Slot.ChunkMinZ) * Slot.ChunkSize;
+            Vector2 WorldHigh = new Vector2(Slot.ChunkMaxX + 1, Slot.ChunkMaxZ + 1) * Slot.ChunkSize;
+            Vector2 Low = WorldHigh;
+            Vector2 High = WorldLow;
             List<MeadowZone> ListColoredZone = new List<MeadowZone>();
             foreach (MeadowZone ActiveZone in Slot.Meadows.ListZone)
             {
-                if (ActiveZone.ChangesGroundColor())
+                if (!ActiveZone.ChangesGround())
                 {
-                    ListColoredZone.Add(ActiveZone);
+                    continue;
                 }
+
+                ListColoredZone.Add(ActiveZone);
+                Vector2 ZoneLow;
+                Vector2 ZoneHigh;
+                if (!ActiveZone.GetBounds(out ZoneLow, out ZoneHigh))
+                {
+                    ZoneLow = WorldLow;
+                    ZoneHigh = WorldHigh;
+                }
+
+                Low = Vector2.Min(Low, ZoneLow);
+                High = Vector2.Max(High, ZoneHigh);
             }
 
-            if (ListColoredZone.Count == 0)
+            foreach (Point PaintedCell in Slot.Meadows.DicPaintByCell.Keys)
+            {
+                Low = Vector2.Min(Low, PaintedCell.ToVector2() * Slot.ChunkSize);
+                High = Vector2.Max(High, (PaintedCell.ToVector2() + Vector2.One) * Slot.ChunkSize);
+            }
+
+            Low = Vector2.Max(Low, WorldLow);
+            High = Vector2.Min(High, WorldHigh);
+            if (High.X <= Low.X || High.Y <= Low.Y)
             {
                 return;
             }
 
-            Vector2 Corner = new Vector2(Slot.ChunkMinX, Slot.ChunkMinZ) * Slot.ChunkSize;
-            Vector2 Span = new Vector2(Slot.ChunkMaxX - Slot.ChunkMinX + 1, Slot.ChunkMaxZ - Slot.ChunkMinZ + 1) * Slot.ChunkSize;
-            float Cell = Math.Max(SmallestCell, Math.Max(Span.X, Span.Y) / LargestSide);
-            int Width = Convert.ToInt32(MathF.Ceiling(Span.X / Cell));
-            int Height = Convert.ToInt32(MathF.Ceiling(Span.Y / Cell));
-            Color[] ArrayLook = new Color[Width * Height * 2];
-            Array.Fill(ArrayLook, GetColor(WorldMeadows.CommonLook), 0, Width * Height);
+            float Cell = Math.Max(SmallestCell, Math.Max(High.X - Low.X, High.Y - Low.Y) / (LargestSide - 4));
+            // The cells stay on the same grid, that of the chunks, whatever part they cover.
+            Vector2 Corner = new Vector2(MathF.Floor(Low.X / Cell) - 1f, MathF.Floor(Low.Y / Cell) - 1f) * Cell;
+            int Width = Convert.ToInt32(MathF.Ceiling((High.X - Corner.X) / Cell)) + 1;
+            int Height = Convert.ToInt32(MathF.Ceiling((High.Y - Corner.Y) / Cell)) + 1;
+            MeadowLook[] ArrayLook = new MeadowLook[Width * Height];
+            Array.Fill(ArrayLook, WorldMeadows.CommonLook);
             foreach (MeadowZone ColoredZone in ListColoredZone)
             {
-                PaintZone(ColoredZone, ListColoredZone, Corner, Cell, Width, Height, ArrayLook);
+                CoverWithZone(ColoredZone, Corner, Cell, Width, Height, ArrayLook);
             }
 
-            LookTexture = new Texture2D(Device, Width, Height * 2, false, SurfaceFormat.Color);
-            LookTexture.SetData(ArrayLook);
+            foreach (KeyValuePair<Point, GroundPaintSummary> PaintEntry in Slot.Meadows.DicPaintByCell)
+            {
+                CoverWithPaint(PaintEntry.Value.Cells, PaintEntry.Key.ToVector2() * Slot.ChunkSize, Slot.ChunkSize, Corner, Cell, Width, Height, ArrayLook);
+            }
+
+            Color[] ArrayColor = new Color[ArrayLook.Length * RowCount];
+            for (int L = 0; L < RowCount; L++)
+            {
+                for (int C = 0; C < ArrayLook.Length; C++)
+                {
+                    ArrayColor[L * ArrayLook.Length + C] = GetRowColor(ArrayLook[C], L);
+                }
+            }
+
+            LookTexture = new Texture2D(Device, Width, Height * RowCount, false, SurfaceFormat.Color);
+            LookTexture.SetData(ArrayColor);
             LookFrame = new Vector4(Corner.X, Corner.Y, 1f / (Width * Cell), 1f / (Height * Cell));
         }
 
-        // Only the cells the zone reaches are worked out, each with all the zones that cover it.
-        private static void PaintZone(MeadowZone ColoredZone, List<MeadowZone> ListColoredZone, Vector2 Corner, float Cell, int Width, int Height, Color[] ArrayLook)
+        // Each zone covers those before it, as in WorldMeadows.GetLook, over the cells it reaches.
+        private static void CoverWithZone(MeadowZone ColoredZone, Vector2 Corner, float Cell, int Width, int Height, MeadowLook[] ArrayLook)
         {
-            int FirstX = 0;
-            int FirstZ = 0;
-            int LastX = Width - 1;
-            int LastZ = Height - 1;
+            Rectangle Reached = new Rectangle(0, 0, Width, Height);
             Vector2 Low;
             Vector2 High;
             if (ColoredZone.GetBounds(out Low, out High))
             {
-                FirstX = Math.Max(FirstX, Convert.ToInt32(MathF.Floor((Low.X - Corner.X) / Cell)));
-                FirstZ = Math.Max(FirstZ, Convert.ToInt32(MathF.Floor((Low.Y - Corner.Y) / Cell)));
-                LastX = Math.Min(LastX, Convert.ToInt32(MathF.Floor((High.X - Corner.X) / Cell)));
-                LastZ = Math.Min(LastZ, Convert.ToInt32(MathF.Floor((High.Y - Corner.Y) / Cell)));
+                Reached = GetCells(Low, High, Corner, Cell, Width, Height);
             }
 
-            for (int Z = FirstZ; Z <= LastZ; Z++)
+            for (int R = Reached.Top; R < Reached.Bottom; R++)
             {
-                for (int X = FirstX; X <= LastX; X++)
+                for (int C = Reached.Left; C < Reached.Right; C++)
                 {
-                    Vector2 Place = Corner + new Vector2(X + .5f, Z + .5f) * Cell;
-                    MeadowLook Look = WorldMeadows.GetLook(ListColoredZone, Place);
-                    ArrayLook[Z * Width + X] = GetColor(Look);
-                    ArrayLook[(Height + Z) * Width + X] = GetShareColor(Look);
+                    float Share = ColoredZone.GetShare(Corner + new Vector2(C + 0.5f, R + 0.5f) * Cell);
+                    if (Share > 0f)
+                    {
+                        ArrayLook[R * Width + C] = ColoredZone.GetLookOver(ArrayLook[R * Width + C], Share);
+                    }
                 }
             }
         }
 
-        private static Color GetColor(MeadowLook Look)
+        private static void CoverWithPaint(GroundPaint Paint, Vector2 ChunkCorner, float ChunkSize, Vector2 Corner, float Cell, int Width, int Height, MeadowLook[] ArrayLook)
         {
-            return new Color(new Vector4(Look.Tint / FullTint, Look.BareShare));
+            Rectangle Reached = GetCells(ChunkCorner, ChunkCorner + new Vector2(ChunkSize - 1f), Corner, Cell, Width, Height);
+            float SiteScale = Paint.CellsAcross * GroundPaint.CellSize / ChunkSize;
+            for (int R = Reached.Top; R < Reached.Bottom; R++)
+            {
+                for (int C = Reached.Left; C < Reached.Right; C++)
+                {
+                    Vector2 Site = (Corner + new Vector2(C + 0.5f, R + 0.5f) * Cell - ChunkCorner) * SiteScale;
+                    ArrayLook[R * Width + C] = Paint.GetLookOver(ArrayLook[R * Width + C], Site);
+                }
+            }
         }
 
-        private static Color GetShareColor(MeadowLook Look)
+        private static Rectangle GetCells(Vector2 Low, Vector2 High, Vector2 Corner, float Cell, int Width, int Height)
         {
-            return new Color(new Vector4(Look.GroundShares, 0f, 0f));
+            int FirstColumn = Math.Clamp(Convert.ToInt32(MathF.Floor((Low.X - Corner.X) / Cell)), 0, Width - 1);
+            int FirstRow = Math.Clamp(Convert.ToInt32(MathF.Floor((Low.Y - Corner.Y) / Cell)), 0, Height - 1);
+            int LastColumn = Math.Clamp(Convert.ToInt32(MathF.Floor((High.X - Corner.X) / Cell)), 0, Width - 1);
+            int LastRow = Math.Clamp(Convert.ToInt32(MathF.Floor((High.Y - Corner.Y) / Cell)), 0, Height - 1);
+            return new Rectangle(FirstColumn, FirstRow, LastColumn - FirstColumn + 1, LastRow - FirstRow + 1);
+        }
+
+        // One of the three texels a look fills, one in each picture.
+        public static Color GetRowColor(MeadowLook Look, int Row)
+        {
+            switch (Row)
+            {
+                case 0:
+                    return new Color(new Vector4(Look.Tint / GroundPaint.FullTint, Look.BareShare));
+
+                case 1:
+                    return new Color(Look.FirstLayers);
+
+                default:
+                    return new Color(new Vector4(Look.LastLayers, Look.MissingSnow));
+            }
         }
     }
 }

@@ -168,7 +168,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 MapManager.Clock.Weather = new WorldWeather();
             }
-            Environment = new EnvironmentPage(MapManager.Clock.Weather, History);
+            Environment = new EnvironmentPage(MapManager.Clock.Weather, History, TextPrompt);
             UI.EnvironmentTab = Environment;
             Logic = new LogicPage(History, TextPrompt);
             UI.LogicTab = Logic;
@@ -530,6 +530,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     RenamingHouse = null;
                     BuildingNameInput = null;
                 }
+                Input.PreviousKeys = KeysDown;
+                Input.PreviousMouse = Mouse;
+                return;
+            }
+            if (Environment.Grounds.IsNaming())
+            {
+                Message = Environment.Grounds.ReadName();
                 Input.PreviousKeys = KeysDown;
                 Input.PreviousMouse = Mouse;
                 return;
@@ -995,6 +1002,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return EditorEscape.Steps.CloseGrassZones;
             }
+            if (Page == Pages.Environment && Environment.Grounds.Open)
+            {
+                return EditorEscape.Steps.CloseGrounds;
+            }
             if (Page == Pages.Logic && Logic.IsBusy())
             {
                 return EditorEscape.Steps.CancelLogicEdit;
@@ -1118,6 +1129,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case EditorEscape.Steps.CloseGrassZones:
                     Environment.Meadows.Open = false;
+                    break;
+
+                case EditorEscape.Steps.CloseGrounds:
+                    Environment.Grounds.Open = false;
                     break;
 
                 case EditorEscape.Steps.CancelLogicEdit:
@@ -2924,9 +2939,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Message = Environment.Sea.Activate(Button);
                     break;
 
+                case EditorControls.GroundPanel:
+                case EditorControls.GroundTab:
+                case EditorControls.GroundWaterPart:
+                case EditorControls.GroundCommand:
+                case EditorControls.GroundSetting:
+                    Message = Environment.Grounds.Activate(Button);
+                    break;
+
                 case EditorControls.MeadowPanel:
                 case EditorControls.MeadowCommand:
                 case EditorControls.MeadowSetting:
+                    if (Button.Control == EditorControls.MeadowPanel && Button.Value == 2)
+                    {
+                        Environment.Sea.OpenZone();
+                        break;
+                    }
+
                     Message = Environment.Meadows.Activate(Button, new Vector2(Focus.X, Focus.Z));
                     break;
 
@@ -3708,6 +3737,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case EditorControls.TerrainHeightMask:
                 case EditorControls.TerrainLevel:
                 case EditorControls.TerrainMix:
+                case EditorControls.PaintGround:
+                case EditorControls.PaintSetting:
                 case EditorControls.RoadPreset:
                 case EditorControls.WaterPreset:
                     string ToolMessage = Terrain.Activate(Button, History);

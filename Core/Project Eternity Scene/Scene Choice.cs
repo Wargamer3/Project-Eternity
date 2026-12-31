@@ -50,14 +50,14 @@ namespace ProjectEternity.Core.Scene
         /// <summary>
         /// The answer the scene takes by itself, which asks the player nothing; null when the player has to give one, or when no answer can be given.
         /// </summary>
-        public SceneAnswer GetAutomaticAnswer(List<SceneGivenAnswer> ListGivenAnswer, List<string> ListRememberedAnswer)
+        public SceneAnswer GetAutomaticAnswer(List<SceneGivenAnswer> ListGivenAnswer, SceneStory Story)
         {
             if (Dialogue == null)
             {
                 return null;
             }
 
-            List<SceneAnswer> ListOfferedAnswer = Dialogue.GetOfferedAnswers(ListGivenAnswer, ListRememberedAnswer);
+            List<SceneAnswer> ListOfferedAnswer = Dialogue.GetOfferedAnswers(ListGivenAnswer, Story);
             if (ListOfferedAnswer.Count > 0 && ListOfferedAnswer[0].Automatic)
             {
                 return ListOfferedAnswer[0];
@@ -69,14 +69,14 @@ namespace ProjectEternity.Core.Scene
         /// <summary>
         /// Whether the player has to answer. Those given so far can leave a dialogue with nothing to ask.
         /// </summary>
-        public bool AsksPlayer(List<SceneGivenAnswer> ListGivenAnswer, List<string> ListRememberedAnswer)
+        public bool AsksPlayer(List<SceneGivenAnswer> ListGivenAnswer, SceneStory Story)
         {
             if (Dialogue == null)
             {
                 return true;
             }
 
-            List<SceneAnswer> ListOfferedAnswer = Dialogue.GetOfferedAnswers(ListGivenAnswer, ListRememberedAnswer);
+            List<SceneAnswer> ListOfferedAnswer = Dialogue.GetOfferedAnswers(ListGivenAnswer, Story);
             return ListOfferedAnswer.Count > 0 && !ListOfferedAnswer[0].Automatic;
         }
     }

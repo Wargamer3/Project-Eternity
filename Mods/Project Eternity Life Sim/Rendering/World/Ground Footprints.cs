@@ -400,6 +400,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Point.Wet = (First.Wet + Second.Wet) * 0.5f;
             Point.WaterDepth = (First.WaterDepth + Second.WaterDepth) * 0.5f;
             Point.Gravel = (First.Gravel + Second.Gravel) * 0.5f;
+            Point.WaterLook = First.WaterLook;
             Point.Shade = (First.Shade + Second.Shade) * 0.5f;
             Point.Open = (First.Open + Second.Open) * 0.5f;
             return Point;

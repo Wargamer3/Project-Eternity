@@ -82,7 +82,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             AIDegreeOdds Odds = new AIDegreeOdds();
             Odds.AddSkillRoll(Character, "Deception", GetFeintBonus(Character), GetFeintPenalty(Character), GetDifficultyClass(Target));
-            return FeintWeakeningAI.GetAIWeakening(Fight, Character, Target, Odds);
+            return FeintWeakeningAI.GetAIWeakening(Fight, Character, Target, Odds) + Character.Combat.GetAICheckWorth(RollNames.Feint, Odds);
         }
 
         private int GetFeintBonus(PlayerCharacter Character)

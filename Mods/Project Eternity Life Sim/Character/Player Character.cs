@@ -218,8 +218,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly UncommandedActions Uncommanded;
         public readonly KnownSpells Spells;
         public readonly StudiedSpells StudiedSpells;
-        // What it has under its number keys in an action fight.
+        // What it has under its number keys in an action fight, and on the wheel of its turn.
         public readonly ActionShortcuts Shortcuts;
+        public readonly ActionShortcuts TurnShortcuts;
         public readonly CharacterStory Story;
         public readonly CharacterBattleForm BattleForm;
         public readonly CharacterUnarmedAttacks UnarmedAttacks;
@@ -270,6 +271,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Spells = new KnownSpells();
             StudiedSpells = new StudiedSpells();
             Shortcuts = new ActionShortcuts();
+            TurnShortcuts = new ActionShortcuts();
             Story = new CharacterStory();
             BattleForm = new CharacterBattleForm(this);
             ActiveSpells = new CharacterActiveSpells(this);
@@ -404,6 +406,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Spells = new KnownSpells();
             StudiedSpells = new StudiedSpells();
             Shortcuts = new ActionShortcuts();
+            TurnShortcuts = new ActionShortcuts();
             Story = new CharacterStory();
             BattleForm = new CharacterBattleForm(this);
             ActiveSpells = new CharacterActiveSpells(this);
@@ -1929,6 +1932,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.FarShot = false;
             Combat.SightTraining.Clear();
             Combat.AddedActionTraits.Clear();
+            Combat.CheckTraits.Clear();
+            Combat.ListCheckFortuneTraitPath.Clear();
+            Combat.ListCheckWorth.Clear();
+            Combat.ListManeuverAttackPenalty.Clear();
             Combat.WildSkills.Clear();
             Combat.IgnoredMoveCost = 0;
             Combat.IgnoresHazardousTerrain = false;

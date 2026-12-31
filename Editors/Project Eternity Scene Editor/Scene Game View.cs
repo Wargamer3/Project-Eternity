@@ -89,10 +89,12 @@ namespace ProjectEternity.Editors.SceneEditor
             ViewChanged = true;
         }
 
-        public void ShowAnswers(HashSet<SceneAnswer> SetShownAnswer, List<string> ListStoryAnswer, SceneAnswer OpenAnswer)
+        public void ShowAnswers(HashSet<SceneAnswer> SetShownAnswer, List<string> ListStoryAnswer, List<string> ListTrueFact, SceneAnswer OpenAnswer)
         {
             AskedView.ListStoryAnswer.Clear();
             AskedView.ListStoryAnswer.AddRange(ListStoryAnswer);
+            AskedView.ListTrueFact.Clear();
+            AskedView.ListTrueFact.AddRange(ListTrueFact);
             AskedView.SetAnswers(SetShownAnswer, OpenAnswer);
             ViewChanged = true;
         }

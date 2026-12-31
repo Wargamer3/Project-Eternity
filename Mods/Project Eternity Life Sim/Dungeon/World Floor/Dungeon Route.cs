@@ -73,14 +73,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             DungeonCell StartCell = GetCell(Start);
             DungeonCell GoalCell = GetCell(Goal);
-            if (GoalCell != null && GoalCell.Role == DungeonRole.Sea)
+            if (GoalCell != null && GoalCell.IsGap())
             {
-                // Whoever swims there is waited for on the shore.
+                // Whoever swims or flies there is waited for on the shore.
                 GoalCell = GetShoreCell(GoalCell);
                 Goal = new Vector3(DungeonFloorLayout.GetCenter(GoalCell), Plan.GetLevel(GoalCell));
             }
 
-            if (StartCell != null && StartCell.Role == DungeonRole.Sea)
+            if (StartCell != null && StartCell.IsGap())
             {
                 StartCell = GetShoreCell(StartCell);
             }
@@ -95,7 +95,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return new List<Vector3> { Start, Goal };
             }
 
-            List<DungeonCell> ListCell = GetCellsBetween(GetWayIn(StartCell), GetWayIn(GoalCell));
+            DungeonCell FirstCell = GetWayIn(StartCell);
+            DungeonCell LastCell = GetWayIn(GoalCell);
+            if (FirstCell == null || LastCell == null)
+            {
+                return new List<Vector3>();
+            }
+
+            List<DungeonCell> ListCell = GetCellsBetween(FirstCell, LastCell);
             if (ListCell.Count == 0)
             {
                 return new List<Vector3>();
@@ -189,7 +196,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // The cell a point is reached from: its own, or the one its furniture is used from when some stands there.
+        // The cell a point is reached from: its own, or the one its furniture is used from when some stands there. Null when furniture closes it off.
         DungeonCell GetWayIn(DungeonCell Cell)
         {
             if (!Furnishing.SetFurnishedCell.Contains(Cell))
@@ -197,7 +204,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Cell;
             }
 
-            return Furnishing.GetUseCell(Cell);
+            DungeonCell UseCell = Furnishing.GetUseCell(Cell);
+            if (UseCell != null)
+            {
+                return UseCell;
+            }
+
+            return GetNearestOpenCell(Cell);
+        }
+
+        // People stand in the middle of the widest pieces too, under a canopy or in a hut: the first cell without furniture on the way out. Null when there is none.
+        DungeonCell GetNearestOpenCell(DungeonCell FurnishedCell)
+        {
+            HashSet<DungeonCell> SetSeenCell = new HashSet<DungeonCell>();
+            Queue<DungeonCell> ListReached = new Queue<DungeonCell>();
+            SetSeenCell.Add(FurnishedCell);
+            ListReached.Enqueue(FurnishedCell);
+            while (ListReached.Count > 0)
+            {
+                foreach (DungeonCell NextCell in Plan.GetNextCells(ListReached.Dequeue()))
+                {
+                    if (!Furnishing.SetFurnishedCell.Contains(NextCell))
+                    {
+                        return NextCell;
+                    }
+
+                    if (SetSeenCell.Add(NextCell))
+                    {
+                        ListReached.Enqueue(NextCell);
+                    }
+                }
+            }
+
+            return null;
         }
 
         // The cells of a shortest way, both ends included. Empty when there is none.

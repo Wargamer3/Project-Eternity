@@ -256,16 +256,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PendingDefensiveRoll = new Queue<DefensiveRollChoice>();
             ListStrikeContact = new List<StrikeContact>();
             PendingTemporaryHitPoints = new Queue<TemporaryHitPointOffer>();
-            ListSharedCapability = new List<CharacterCapability>();
-            const string SharedCapabilityFolder = "Content/Life Sim/Capabilities/Encounter Actions";
-            if (Directory.Exists(SharedCapabilityFolder))
-            {
-                LifeSimCharacterParams.Init();
-                foreach (string ActivePath in Directory.EnumerateFiles(SharedCapabilityFolder, "*.pecap"))
-                {
-                    ListSharedCapability.Add(new CharacterCapability("Encounter Actions/" + Path.GetFileNameWithoutExtension(ActivePath), null));
-                }
-            }
+            LifeSimCharacterParams.Init();
+            ListSharedCapability = new List<CharacterCapability>(LifeSimCharacterParams.ListEncounterCapability);
             if (Participants == null)
             {
                 throw new ArgumentNullException(nameof(Participants));
@@ -921,12 +913,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ActionsPerDecision;
         }
 
-        // The combatant decides by the weights of its behaviors, and starts what the best one plans. A blow in reach or a walk goes to its body (ActionBrain), and the rest is
-        // played by the rules. False when no behavior has anything to do.
+        // The combatant thinks for a few frames (ActionThought), then decides by the weights of its behaviors and starts what the best one plans. A blow in reach or a walk goes to its
+        // body (ActionBrain), and the rest is played by the rules. False while it thinks, and when no behavior has anything to do.
         public bool DecideInAction(PlayerCharacter Combatant, GameTime gameTime)
         {
-            StopWalk(Combatant);
             AIObjective Objective = DicCombatObjectiveByCharacter[Combatant];
+            // Its walk goes on while it thinks: it plans from where it is, as if it stood there.
+            List<AutomatedAction> ListWalkStep = null;
+            if (IsRevisableRealTimeWalk(Combatant) && Combatant.Orders.TopObjective() == Objective)
+            {
+                ListWalkStep = Objective.ListRemainingStep;
+                Objective.ListRemainingStep = new List<AutomatedAction>();
+            }
+            else
+            {
+                StopWalk(Combatant);
+            }
+
             if (IsMoving(Combatant) || Combatant.Orders.TopObjective() != Objective)
             {
                 return false;
@@ -939,7 +942,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             RefillActions(Combatant);
-            AIBehavior Chosen = Combatant.AISelection.PickAICombatBehavior();
+            ActionThought Thought = Action.GetBrain(Combatant).Thought;
+            Thought.IsUnderWay = true;
+            AIBehavior Chosen = Combatant.AISelection.PickAICombatBehavior(Thought.GoesOn);
+            Thought.IsUnderWay = false;
+            if (ListWalkStep != null)
+            {
+                Objective.ListRemainingStep = ListWalkStep;
+            }
+
+            if (Thought.IsUnfinished)
+            {
+                return false;
+            }
+
+            StopWalk(Combatant);
             FightAIDecisionRecord DecisionRecord = RecordAIDecision(Combatant);
             if (Chosen == null)
             {
@@ -6644,7 +6661,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            AIBehavior Chosen = Active.AISelection.PickAICombatBehavior();
+            AIBehavior Chosen = Active.AISelection.PickAICombatBehavior(false);
             FightAIDecisionRecord DecisionRecord = RecordAIDecision(Active);
             if (Chosen == null)
             {

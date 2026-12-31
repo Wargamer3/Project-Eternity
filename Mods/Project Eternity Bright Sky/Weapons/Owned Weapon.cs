@@ -136,6 +136,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// Worn to nothing but kept (the Lasting weapons option): it strikes for nothing until it is repaired, as in Dark Cloud 2.
+        /// </summary>
+        public bool IsWornOut
+        {
+            get
+            {
+                return !IsBroken && MaximumWHP > 0 && WHP <= 0f;
+            }
+        }
+
         public bool CanBreakStatus
         {
             get
@@ -451,6 +462,36 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return BestElement;
+        }
+
+        /// <summary>
+        /// The next element the weapon has any of, Step places further (1 or -1), going through no element unless the weapon needs one.
+        /// </summary>
+        public void ChangeElement(int Step, bool NeedsElement)
+        {
+            int NewElement = Element;
+            if (NewElement == NoElement)
+            {
+                NewElement = WeaponAttributes.ElementCount;
+            }
+
+            for (int E = 0; E <= WeaponAttributes.ElementCount; ++E)
+            {
+                NewElement = (NewElement + Step + WeaponAttributes.ElementCount + 1) % (WeaponAttributes.ElementCount + 1);
+                if (NewElement == WeaponAttributes.ElementCount)
+                {
+                    if (!NeedsElement)
+                    {
+                        Element = NoElement;
+                        return;
+                    }
+                }
+                else if (GetTotalAttribute(NewElement) > 0)
+                {
+                    Element = NewElement;
+                    return;
+                }
+            }
         }
 
         /// <summary>

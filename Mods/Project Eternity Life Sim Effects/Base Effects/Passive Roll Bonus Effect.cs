@@ -100,7 +100,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Bonus")]
-        [Description("The names of the rolls and the DCs, separated by commas, as Shove, Trip, Trip DC, Athletics DC, Stealth or Feint.")]
+        [Description("The names of the rolls and the DCs, separated by commas, as Shove, Trip, Trip DC, Athletics DC, Stealth or Feint, or of a trait given to checks (Passive Check Trait), as Bravado.")]
         [DefaultValue("Shove")]
         public string Rolls
         {

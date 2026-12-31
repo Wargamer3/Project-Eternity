@@ -94,7 +94,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int ThrowingSlot;
         public Item DrinkingItem;
         public int DrinkingSlot;
-        public double CancelHeldSeconds;
         public int SelectedQuickSlot;
         public int FallenWaitTicks;
 
@@ -239,7 +238,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ThrowingSlot = 0;
             DrinkingItem = null;
             DrinkingSlot = 0;
-            CancelHeldSeconds = 0;
             SelectedQuickSlot = 0;
             FallenWaitTicks = 0;
             FallenKeyTicks = 0;

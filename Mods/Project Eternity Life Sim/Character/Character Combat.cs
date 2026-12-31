@@ -112,6 +112,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly GrantedReactions GrantedReactions;
         public readonly SightTraining SightTraining;
         public readonly AddedActionTraits AddedActionTraits;
+        public readonly CheckTraits CheckTraits;
+        // The traits of the checks it rolls twice.
+        public readonly List<string> ListCheckFortuneTraitPath;
+        // What the results of its checks are worth to it, for the AI.
+        public readonly List<CheckWorth> ListCheckWorth;
+        public readonly List<ManeuverAttackPenalty> ListManeuverAttackPenalty;
         public readonly WildSkills WildSkills;
         // What the character shares of its lasting casts with its companions.
         public readonly List<CompanionCastShare> ListCompanionCastShare;
@@ -890,6 +896,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             GrantedReactions = new GrantedReactions();
             SightTraining = new SightTraining();
             AddedActionTraits = new AddedActionTraits();
+            CheckTraits = new CheckTraits();
+            ListCheckFortuneTraitPath = new List<string>();
+            ListCheckWorth = new List<CheckWorth>();
+            ListManeuverAttackPenalty = new List<ManeuverAttackPenalty>();
             WildSkills = new WildSkills(Character);
             ListCompanionCastShare = new List<CompanionCastShare>();
             ListAnyCreatureKnowledgeSkillPath = new List<string>();
@@ -2160,6 +2170,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return CooldownTurn == 1;
         }
 
+        // True once the creature started a turn in the fight.
+        public bool HasStartedTurn()
+        {
+            return CooldownTurn > 0;
+        }
+
         internal void ClearEncounterCooldowns()
         {
             DicCooldownEndTurn.Clear();
@@ -2942,13 +2958,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Best = 0;
             foreach (PassiveRollBonus OwnBonus in ListPassiveRollBonus)
             {
-                if (OwnBonus.Kind == Kind && OwnBonus.Value > Best && BattleCondition.Listed(OwnBonus.Rolls, Roll))
+                bool CountsForRoll = BattleCondition.Listed(OwnBonus.Rolls, Roll) || CheckTraits.HasOneOf(Roll, OwnBonus.Rolls);
+                if (OwnBonus.Kind == Kind && OwnBonus.Value > Best && CountsForRoll)
                 {
                     Best = OwnBonus.Value;
                 }
             }
 
             return Best;
+        }
+
+        // True when the creature rolls the checks of the action twice and keeps the better roll.
+        public bool RollsCheckTwice(string ActionName)
+        {
+            foreach (string FortuneTraitPath in ListCheckFortuneTraitPath)
+            {
+                if (CheckTraits.Has(ActionName, FortuneTraitPath))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // What the result of a check of the action is worth to the creature besides what the action does, in average damage.
+        public int GetAICheckWorth(string ActionName, AIDegreeOdds Odds)
+        {
+            int Worth = 0;
+            foreach (CheckWorth WantedResult in ListCheckWorth)
+            {
+                Worth += WantedResult.GetAIDamage(Character, ActionName, Odds);
+            }
+
+            return Worth;
         }
 
         // What its sharp senses add to Seek the creature. 0 for none.

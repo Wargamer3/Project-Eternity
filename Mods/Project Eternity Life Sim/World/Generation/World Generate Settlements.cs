@@ -1453,15 +1453,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Houses >= 3)
             {
                 Vector2 Bench = Well + Along * (3.2f * Meter);
-                PlaceSquareProp(Bench, VillageProps.Bench(Theme), Heading);
-                PlaceSquareProp(Bench + SquareSide * Meter, VillageProps.Lamp(Theme), Heading);
+                VillageProp Seat = VillageProps.Bench(Theme);
+                VillageProp Lamp = VillageProps.Lamp(Theme);
+                PlaceSquareProp(Bench, Seat, Heading);
+                PlaceSquareProp(Bench + SquareSide * (GetDistanceBeside(Seat, Lamp) * Meter), Lamp, Heading);
             }
 
             if (Houses >= 5)
             {
                 Vector2 Stall = Well - Along * (4.5f * Meter);
-                PlaceSquareProp(Stall, VillageProps.Stall(Theme), Heading + MathHelper.Pi);
-                PlaceSquareProp(Stall + SquareSide * (1.6f * Meter), VillageProps.Container(Theme, Hash(Seed, Index * 19 + 6)), Heading);
+                VillageProp Table = VillageProps.Stall(Theme);
+                VillageProp Goods = VillageProps.Container(Theme, Hash(Seed, Index * 19 + 6));
+                PlaceSquareProp(Stall, Table, Heading + MathHelper.Pi);
+                PlaceSquareProp(Stall + SquareSide * (GetDistanceBeside(Table, Goods) * Meter), Goods, Heading);
             }
             if (Street)
             {
@@ -2710,6 +2714,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             float Scale = PracticeMath.UnitsPerMeter;
             PlaceModel(At, Model, Tall, Tall * Scale, Angle, Owner, default, BuildingKind.Floor, Wide * Scale, Deep * Scale, 0f);
+        }
+
+        // In meters, from the middle of one thing of a square to the middle of the next one along its long side. Not every village has a Neighbor there.
+        static float GetDistanceBeside(VillageProp Neighbor, VillageProp Prop)
+        {
+            const float Gap = .15f;
+            float Distance = Gap + (Prop.Bounds.Max.X - Prop.Bounds.Min.X) * .5f;
+            if (Neighbor != null)
+            {
+                Distance += (Neighbor.Bounds.Max.X - Neighbor.Bounds.Min.X) * .5f;
+            }
+
+            return Distance;
         }
 
         void PlaceSquareProp(Vector2 At, VillageProp Prop, float Angle, float Scale = 1f)

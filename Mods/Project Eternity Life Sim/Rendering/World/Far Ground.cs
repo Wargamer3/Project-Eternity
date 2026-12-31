@@ -13,7 +13,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class FarGround
     {
         // How many looks of water Height Triplanar.fx has room for.
-        const int LookCount = 8;
         // How many samples past its shore a water's surface is carried on, so four levels of the sheet read it flat.
         const int ShoreReach = 12;
         // The wet share of a coarse texel that keeps its water, and how deep it then shows at the least.
@@ -33,6 +32,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static readonly VertexDeclaration PatchDeclaration = new VertexDeclaration(new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.TextureCoordinate, 1));
         // How far a level of this sheet reaches, in its own patch sides.
         readonly float RangeSides;
+        // How Height Triplanar.fx draws it: a sheet can have places without ground, where its paint is empty.
+        readonly string Technique;
         readonly VertexBufferBinding[] ArrayBindings;
         readonly Vector2[] ArrayMorph;
         readonly float[] ArrayRange;
@@ -55,7 +56,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         byte[] ArrayWaterLook;
         readonly Vector4[] ArrayShallowByLook;
         readonly Vector4[] ArrayDeepByLook;
-        readonly float[] ArrayStreamByLook;
+        // The color of the current of each look over its bed, and how much of the look is that current.
+        readonly Vector4[] ArrayStreamByLook;
+        // The waters of the world those were taken from, and how many times they had changed.
+        WorldWater HeldWater;
+        int HeldWaterRevision;
         // Whether any sample has water over its ground.
         bool HasWater;
         int LevelCount;
@@ -85,13 +90,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         Vector3 SelectionShift;
 
         public FarGround()
-            : this(ShortestRangeSides)
+            : this(ShortestRangeSides, "FarGround")
         {
         }
 
         public FarGround(float RangeSides)
+            : this(RangeSides, "FarGround")
+        {
+        }
+
+        FarGround(float RangeSides, string Technique)
         {
             this.RangeSides = RangeSides;
+            this.Technique = Technique;
             ArrayBindings = new VertexBufferBinding[2];
             ArrayMorph = new Vector2[MaximumLevels];
             ArrayRange = new float[MaximumLevels];
@@ -102,16 +113,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ArrayPatches = new Vector3[256];
             ListLeftOut = new List<Rectangle>();
             ListDepthPart = new List<Rectangle>();
-            ArrayShallowByLook = new Vector4[LookCount];
-            ArrayDeepByLook = new Vector4[LookCount];
-            ArrayStreamByLook = new float[LookCount];
-            foreach (WaterLook Look in Enum.GetValues<WaterLook>())
+            ArrayShallowByLook = new Vector4[WorldWater.MostLooks];
+            ArrayDeepByLook = new Vector4[WorldWater.MostLooks];
+            ArrayStreamByLook = new Vector4[WorldWater.MostLooks];
+        }
+
+        // Takes the colors of the waters of the open world, again once one of them changes.
+        void HoldWaterColors(GraphicsDevice Device)
+        {
+            WorldWater Water = WorldWater.GetCurrent();
+            if (Water == HeldWater && Water.Revision == HeldWaterRevision)
             {
-                WaterLookStyle Style = WaterLookStyle.Of(Look);
-                ArrayShallowByLook[Convert.ToInt32(Look)] = new Vector4(Style.Shallow.X, Style.Shallow.Y, Style.Shallow.Z, Style.Strengths.X);
-                ArrayDeepByLook[Convert.ToInt32(Look)] = new Vector4(Style.Deep.X, Style.Deep.Y, Style.Deep.Z, Style.Strengths.Y);
-                ArrayStreamByLook[Convert.ToInt32(Look)] = Style.StreamShare;
+                return;
             }
+
+            HeldWater = Water;
+            HeldWaterRevision = Water.Revision;
+            GroundPictures Pictures = LifeSimRenderResources.Get(Device).Grounds;
+            for (int L = 0; L < Water.ListLook.Count; L++)
+            {
+                WaterLook Look = Water.ListLook[L];
+                ArrayShallowByLook[L] = new Vector4(Look.Shallow, Look.BankFroth);
+                ArrayDeepByLook[L] = new Vector4(Look.Deep, Look.BrokenLight);
+                // From far away, the thin layers of a stream only lighten its bed a little.
+                Vector3 BedColor = Pictures.GetAverageColor(Look.Bed) * 1.1f + new Vector3(0.015f);
+                ArrayStreamByLook[L] = new Vector4(Vector3.Lerp(Look.Shallow, BedColor, Look.BedShare), Look.CurrentShare);
+            }
+        }
+
+        // For ground with holes in it, such as islands in the open sky. The ground of the loaded chunks passes in front of it.
+        public static FarGround CreateWithGaps()
+        {
+            return new FarGround(ShortestRangeSides, "FarIsland");
         }
 
         // Takes the look of the water at each sample, before Hold takes the samples.
@@ -333,13 +366,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // The ground reads the water's level too, to soak what lies under it.
             SheetEffect.Parameters["FarWater"].SetValue(WaterTexture);
             SheetEffect.Parameters["FarWaterLook"].SetValue(WaterLookTexture);
+            HoldWaterColors(Device);
             SheetEffect.Parameters["FarWaterShallow"].SetValue(ArrayShallowByLook);
             SheetEffect.Parameters["FarWaterDeep"].SetValue(ArrayDeepByLook);
             SheetEffect.Parameters["FarWaterStream"].SetValue(ArrayStreamByLook);
             SheetEffect.Parameters["FarWaterTime"].SetValue(WaterDraw.Time);
             SheetEffect.Parameters["FarZenith"].SetValue(SkyDraw.ZenithColor);
             SheetEffect.Parameters["RainWet"].SetValue(Climate.Now.WetGround);
-            DrawPatches(Device, SheetEffect, "FarGround");
+            DrawPatches(Device, SheetEffect, Technique);
             if (HasWater)
             {
                 SheetEffect.Parameters["WashMap"].SetValue(LifeSimRenderResources.Get(Device).GetSurfaceTexture("Water/Wake Froth", Color.White));
@@ -730,7 +764,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ArrayWaterLook == null)
             {
                 WaterLookTexture = new Texture2D(Device, 1, 1, false, SurfaceFormat.Alpha8);
-                WaterLookTexture.SetData(new byte[] { Convert.ToByte(WaterLook.Northern) });
+                WaterLookTexture.SetData(new byte[] { Convert.ToByte(WorldWater.Northern) });
             }
             else
             {

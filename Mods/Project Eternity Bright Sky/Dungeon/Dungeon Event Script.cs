@@ -356,6 +356,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int PlayerMotionSerial;
 
         /// <summary>
+        /// The player's motion stops at its last key (motion flag 2) instead of coming round again.
+        /// </summary>
+        public bool IsPlayerMotionHeld;
+
+        /// <summary>
         /// The keys a tick the script gives the player's motion, or OwnMotionSpeed; whether the player's steps sound in the scene
         /// (_SET_NPC_FOOT_SOUND(2, -1)) and on which ground (_SET_NPC_FLOOR_ID).
         /// </summary>
@@ -532,6 +537,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// in a dungeon.
         /// </summary>
         private byte[] ArrayTalkMessage;
+        private byte[] ArrayMapMessage;
 
         /// <summary>
         /// The pack and cfg of the main character a cfg loaded on -1 goes onto, on a town map; empty in a dungeon, where the player stands for it.
@@ -736,6 +742,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             TalkSelectMessage = 0;
             FadeOutEvent = NoFadeOutEvent;
             ArrayTalkMessage = null;
+            ArrayMapMessage = null;
             MainCharacterBasePackPath = string.Empty;
             FishingCharacter = null;
             IsAskingBait = false;
@@ -841,6 +848,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void SetTalkMessages(byte[] ArrayMessage)
         {
             ArrayTalkMessage = ArrayMessage;
+        }
+
+        /// <summary>
+        /// A town map's own messages in the game's language (DungeonSceneMap.EventMessagePath), which its scenes show in place of the script's.
+        /// </summary>
+        public void SetMapMessages(byte[] ArrayMessage)
+        {
+            ArrayMapMessage = ArrayMessage;
         }
 
         /// <summary>
@@ -1001,6 +1016,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsAskingName = false;
             PlayerMotion = 0;
             PlayerMotionSerial = 0;
+            IsPlayerMotionHeld = false;
             PlayerMotionSpeed = OwnMotionSpeed;
             IsPlayerFootSoundOn = false;
             PlayerFootSound = 0;
@@ -2574,8 +2590,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ActiveCharacter = GetCharacter(CallingMachine.GetInteger(A));
                     if (ActiveCharacter == null && CallingMachine.GetInteger(A) == MainCharacterNumber)
                     {
+                        int PlayerMotionFlags = 0;
+                        if (ArgumentCount >= 4)
+                        {
+                            PlayerMotionFlags = CallingMachine.GetInteger(A + 3);
+                        }
+
+                        // The motion already playing goes on, unless flag 4 starts it again.
+                        if (PlayerMotion != CallingMachine.GetInteger(A + 1) || (PlayerMotionFlags & 4) != 0)
+                        {
+                            ++PlayerMotionSerial;
+                        }
+
                         PlayerMotion = CallingMachine.GetInteger(A + 1);
-                        ++PlayerMotionSerial;
+                        IsPlayerMotionHeld = (PlayerMotionFlags & 2) != 0;
                         PlayerMotionSpeed = OwnMotionSpeed;
                         if (ArgumentCount >= 3)
                         {
@@ -2586,6 +2614,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     {
                         bool Restarts = ArgumentCount >= 4 && (CallingMachine.GetInteger(A + 3) & 4) != 0;
                         ActiveCharacter.SetMotion(CallingMachine.GetInteger(A + 1), false, Restarts);
+                        ActiveCharacter.MotionSpeed = DungeonEventCharacter.NoMotionSpeed;
+                        if (ArgumentCount >= 3)
+                        {
+                            ActiveCharacter.MotionSpeed = CallingMachine.GetFloat(A + 2);
+                        }
                     }
                     break;
 
@@ -3385,7 +3418,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Host.SetDepthBlurLevel(CallingMachine.GetInteger(A));
                     break;
 
-                case 710: // _SSET_PARTY_NUM: the story's party size (party_size), which _SGET_PARTY_NUM gives back; every character stays playable.
+                case 710: // _SSET_PARTY_NUM: the story's party size (party_size), which _SGET_PARTY_NUM gives back.
                     Host.SetPartyCount(CallingMachine.GetInteger(A));
                     break;
 
@@ -5032,8 +5065,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// _MES_MAKE: a message of the script's own messages; on a town map, window 0 (EditMes1) takes the map's talk messages instead, and in a
-        /// dungeon window 2 (BtEventMes1) those of its own file. The message already open turns its page instead.
+        /// _MES_MAKE: a message of the script's own messages, or of the town map's file when it has one; on a town map, window 0 (EditMes1) takes the
+        /// map's talk messages instead, and in a dungeon window 2 (BtEventMes1) those of its own file. The message already open turns its page instead.
         /// </summary>
         private void OpenMessage(int WindowNumber, int MessageNumber, string ValueText)
         {
@@ -5056,6 +5089,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             else if (WindowNumber == DungeonMessageWindowSetting.LegendWindow && Host.GetLegendMessages() != null)
             {
                 ArrayCode = MonsterScript.ReadMessageCodes(Host.GetLegendMessages(), 0, MessageNumber);
+            }
+            else if (ArrayMapMessage != null)
+            {
+                ArrayCode = MonsterScript.ReadMessageCodes(ArrayMapMessage, 0, MessageNumber);
             }
             else
             {

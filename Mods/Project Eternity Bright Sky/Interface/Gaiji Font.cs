@@ -4,6 +4,7 @@ using System.Text;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
@@ -12,7 +13,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// The game's message font: the glyphs of GaijiDataTbl, drawn from the gaiji sheet as ClsMes::DrawMesWin draws them. Each character takes
     /// its cells (char_width each), is centred in them and drawn 3 pixels higher; letters get the window's outline first, then their colour.
     /// A tilde followed by a hex digit sets the colour of the text after it, the way the messages' codes -0x400 to -0x3F1 do: ~0 goes back to the
-    /// window's default colour, ~1 to ~F pick that entry of FontColorTbl (~3 yellow, ~4 cyan, ~7 gold).
+    /// window's default colour, ~1 to ~E pick that entry of FontColorTbl (~3 yellow, ~4 cyan, ~7 gold). ~F is the red of the important words (code
+    /// -0x301), which goes from bright to dark and back.
     /// The icons (the pad's buttons and the like, codes -0x300 to -0x2E0) have no letter: a text writes one as a private-use character,
     /// U+E000 plus its code's distance from -0x300 (GetIconLetter), and it is drawn in its own colours. A shift of 0 to 255 to the right, which draws
     /// nothing, is U+E100 plus its width (GetShiftLetter).
@@ -30,6 +32,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int Green = 5;
         public const int Gold = 7;
         public const int Grey = 8;
+        public const int Red = 15;
         public const int ScreenLift = 3;
 
         public const int FirstIconCode = -0x300;
@@ -54,13 +57,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int WideScale = 2;
 
         /// <summary>
+        /// DrawGaijiFont's red for the code -0x301, dark for 28 pictures of every 56 (DrawMesWin's blink).
+        /// </summary>
+        private const int DarkRed = 0x40;
+        private const int DarkRedRest = 0x11;
+        private const double RedBlinkSeconds = 28d / 60d;
+
+        /// <summary>
         /// The empty texels around each letter of the spread picture, and its letters to a row.
         /// </summary>
         private const int LetterMargin = 2;
         private const int SpreadLettersPerRow = 16;
 
         /// <summary>
-        /// DrawGaijiFont's colour of each FontColorTbl entry on the PS2 scale: 0 and 15 have none and fall to the dark default.
+        /// DrawGaijiFont's colour of each FontColorTbl entry on the PS2 scale: 0 has none and falls to the dark default. The last is the bright red, which
+        /// the table does not hold.
         /// </summary>
         private static readonly int[] ArrayColorRed;
         private static readonly int[] ArrayColorGreen;
@@ -166,9 +177,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         static GaijiFont()
         {
-            ArrayColorRed = new int[] { 0x28, 0x22, 0x5F, 0x5E, 0x20, 0x20, 0x22, 0x73, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x28 };
-            ArrayColorGreen = new int[] { 0x28, 0x20, 0x5F, 0x5E, 0x5E, 0x5E, 0x20, 0x67, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x28 };
-            ArrayColorBlue = new int[] { 0x20, 0x18, 0x5F, 0x20, 0x5E, 0x20, 0x18, 0x33, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x20 };
+            ArrayColorRed = new int[] { 0x28, 0x22, 0x5F, 0x5E, 0x20, 0x20, 0x22, 0x73, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x7F };
+            ArrayColorGreen = new int[] { 0x28, 0x20, 0x5F, 0x5E, 0x5E, 0x5E, 0x20, 0x67, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x22 };
+            ArrayColorBlue = new int[] { 0x20, 0x18, 0x5F, 0x20, 0x5E, 0x20, 0x18, 0x33, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x22 };
 
             MenuStyle = new GaijiTextStyle(11, 20, true, false, GaijiTextStyle.Edges.Black, White);
             ItemStyle = new GaijiTextStyle(11, 20, true, true, GaijiTextStyle.Edges.None, White);
@@ -331,6 +342,48 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return Count;
+        }
+
+        /// <summary>
+        /// Text up to its Count first characters, counted as CountColumns does, its colour marks kept.
+        /// </summary>
+        public static string GetFirstColumns(string Text, int Count)
+        {
+            int ColumnsLeft = Count;
+            for (int L = 0; L < Text.Length; ++L)
+            {
+                if (IsColorMark(Text, L))
+                {
+                    ++L;
+                    continue;
+                }
+
+                if (ColumnsLeft <= 0)
+                {
+                    return Text.Substring(0, L);
+                }
+
+                --ColumnsLeft;
+            }
+
+            return Text;
+        }
+
+        /// <summary>
+        /// The lines of Text, each starting in the colour the one before it ends in.
+        /// </summary>
+        public static string[] SplitLines(string Text)
+        {
+            string[] ArrayLine = Text.Replace("\r", string.Empty).Split('\n');
+            string CarriedMark = string.Empty;
+            for (int L = 0; L < ArrayLine.Length; ++L)
+            {
+                string LineMark = CarriedMark;
+                CarriedMark = GetLastColorMark(ArrayLine[L], CarriedMark);
+                ArrayLine[L] = LineMark + ArrayLine[L];
+            }
+
+            return ArrayLine;
         }
 
         /// <summary>
@@ -577,8 +630,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Scale = WideScale;
             }
 
-            DrawPass(g, Sheet, Source, ScreenX, ScreenY, BrightSkyInterface.GetColor(ArrayColorRed[ColorIndex] * Scale, ArrayColorGreen[ColorIndex] * Scale,
-                ArrayColorBlue[ColorIndex] * Scale, Math.Min(Alpha, BrightSkyInterface.FullIntensity)));
+            int LetterRed = ArrayColorRed[ColorIndex];
+            int LetterGreen = ArrayColorGreen[ColorIndex];
+            int LetterBlue = ArrayColorBlue[ColorIndex];
+            if (ColorIndex == Red && (long)(Constants.TotalGameTime / RedBlinkSeconds) % 2 != 0)
+            {
+                LetterRed = DarkRed;
+                LetterGreen = DarkRedRest;
+                LetterBlue = DarkRedRest;
+            }
+
+            DrawPass(g, Sheet, Source, ScreenX, ScreenY, BrightSkyInterface.GetColor(LetterRed * Scale, LetterGreen * Scale, LetterBlue * Scale,
+                Math.Min(Alpha, BrightSkyInterface.FullIntensity)));
         }
 
         /// <summary>

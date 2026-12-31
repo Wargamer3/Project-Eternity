@@ -669,7 +669,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        WaterLook Meltwater(int X, int Z, float Surface)
+        int Meltwater(int X, int Z, float Surface)
         {
             int Reach = Math.Max(1, (int)Math.Ceiling(480f / Slot.Spacing));
             float High = Surface;
@@ -698,10 +698,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (High >= Ocean.Level + (26f - Ocean.Level) * Slot.ElevationScale || High >= Surface + 8f * Slot.ElevationScale)
             {
-                return WaterLook.Northern;
+                return WorldWater.Northern;
             }
 
-            return WaterLook.Tropical;
+            return WorldWater.Tropical;
         }
 
     }

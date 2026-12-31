@@ -7,7 +7,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class ChunkFile
     {
-        public const int Format = 8;
+        public const int Format = 9;
         // A heightmap with a cut list has its own body type in the native chunk header.
         internal const int ExcavatedHeightmap = 5;
 
@@ -479,6 +479,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Field.Excavation.Write(BW);
                 }
                 GroundStrip.WriteList(BW, Field.ListStrip);
+                BW.Write(Info.Paint != null);
+                if (Info.Paint != null)
+                {
+                    Info.Paint.Write(BW);
+                }
             }
 
             WriteLists(BW, Info);
@@ -540,6 +545,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         TerrainExcavation.Read(BR);
                     }
                     GroundStrip.ReadList(BR);
+                    if (BR.ReadBoolean())
+                    {
+                        GroundPaint.Skip(BR);
+                    }
+
                     return;
                 }
                 HeightField Field = new HeightField();
@@ -571,6 +581,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Field.Excavation = TerrainExcavation.Read(BR);
                 }
                 Field.ListStrip = GroundStrip.ReadList(BR);
+                Info.Paint = null;
+                if (BR.ReadBoolean())
+                {
+                    Info.Paint = new GroundPaint(BR, Slot.ChunkSize);
+                }
+
                 Field.Rebuild();
                 Info.Heights = Field;
                 Info.Kind = GroundKind.Heightmap;
@@ -627,6 +643,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     CheckBodyLength(Source.ChunkPath(Target.ChunkX, Target.ChunkZ), 0, Objects.Length, Objects.Position);
                 }
                 Target.Heights = Detached.Heights;
+                Target.Paint = Detached.Paint;
                 WaterDraw.StorePrepared(Target.Water, Target.Heights, ListSheets);
                 Target.BodyReady = true;
             }
@@ -866,7 +883,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 WaterVolume Volume = Volumes[V];
                 BW.Write((int)Volume.Kind);
-                BW.Write((int)Volume.Look);
+                BW.Write(Volume.Look);
                 WriteVector(BW, Volume.Start);
                 WriteVector(BW, Volume.End);
                 BW.Write(Volume.Radius);
@@ -903,7 +920,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 WaterVolume Volume = new WaterVolume();
                 Volume.Kind = (WaterKind)BR.ReadInt32();
-                Volume.Look = (WaterLook)BR.ReadInt32();
+                Volume.Look = BR.ReadInt32();
                 Volume.Start = ReadVector(BR);
                 Volume.End = ReadVector(BR);
                 Volume.Radius = BR.ReadSingle();

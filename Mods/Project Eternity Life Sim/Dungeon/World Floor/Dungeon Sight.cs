@@ -220,7 +220,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         bool IsBlocked(Vector3 Point)
         {
             DungeonCell Cell = GetCell(Point);
-            return Cell == null || (!Cell.Walkable() && Cell.Role != DungeonRole.Sea) || Plan.GetLevel(Cell) > Point.Z;
+            return Cell == null || (!Cell.Walkable() && !Cell.IsGap()) || Plan.GetLevel(Cell) > Point.Z;
         }
 
         DungeonCell GetCell(Vector3 Point)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -9,13 +10,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         internal readonly string Model;
         internal readonly BoundingBox Bounds;
+        // The part that people and their paths go around.
+        internal readonly BoundingBox SolidBounds;
         internal readonly float Angle;
 
         internal VillageProp(string Model, Vector3 Minimum, Vector3 Maximum, float Angle = 0f)
         {
             this.Model = Model;
             Bounds = new BoundingBox(Minimum, Maximum);
+            SolidBounds = Bounds;
             this.Angle = Angle;
+        }
+
+        internal VillageProp(string Model, BoundingBox Bounds, BoundingBox SolidBounds)
+        {
+            this.Model = Model;
+            this.Bounds = Bounds;
+            this.SolidBounds = SolidBounds;
+        }
+
+        // Every piece with the model stops people from then on, in the worlds already saved too.
+        internal void AddSolidModel()
+        {
+            if (WallCatalog.FittedModel(Model) != null)
+            {
+                return;
+            }
+
+            SurfaceItem Surface = new SurfaceItem();
+            Surface.ModelSize = Bounds.Max - Bounds.Min;
+            Surface.ModelStart = Bounds.Min;
+            Surface.CollisionBounds = new BoundingBox[] { SolidBounds };
+            WallCatalog.AddFittedModel(Model, Surface);
         }
     }
 
@@ -61,7 +87,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 new VillageProp(AbandonedProps + "Well 01.glb", new Vector3(-1.1680947f, -0.0569000f, -1.1313980f), new Vector3(1.1012344f, 0.9851850f, 1.1646899f)),
                 new VillageProp(AbandonedProps + "Barrel 01.glb", new Vector3(-0.4222911f, -0.0010004f, -0.4016458f), new Vector3(0.4016458f, 1.0801999f, 0.4016459f)),
                 null,
-                new VillageProp(AbandonedProps + "Light Pole.glb", new Vector3(-0.1859701f, 0f, -0.5478473f), new Vector3(0.1859701f, 5.0127011f, 1.2086025f)),
+                // People walk under the arm of the pole.
+                new VillageProp(AbandonedProps + "Light Pole.glb", new BoundingBox(new Vector3(-0.1859701f, 0f, -0.5478473f), new Vector3(0.1859701f, 5.0127011f, 1.2086025f)),
+                    new BoundingBox(new Vector3(-0.1859701f, 0f, -0.1859701f), new Vector3(0.1859701f, 5.0127011f, 0.1859701f))),
                 null,
                 new VillageProp[]
                 {
@@ -122,6 +150,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     new VillageProp(TavernProps + "Tavern Sack.glb", new Vector3(-0.2457862f, 0f, -0.3249832f), new Vector3(0.2457862f, 0.7991769f, 0.3249832f)),
                     new VillageProp(TavernProps + "Tavern Jug.glb", new Vector3(-0.1141592f, 0f, -0.1466861f), new Vector3(0.1141592f, 0.3334184f, 0.1466861f)),
                 });
+        }
+
+        // Before a world is read, as PieceModel.AddFolder.
+        internal static void AddSolidModels()
+        {
+            foreach (VillagePalette ActivePalette in new VillagePalette[] { Abandoned, Demonic, Tavern })
+            {
+                List<VillageProp> ListProp = new List<VillageProp>();
+                ListProp.Add(ActivePalette.Well);
+                ListProp.Add(ActivePalette.Barrel);
+                ListProp.Add(ActivePalette.Bench);
+                ListProp.Add(ActivePalette.Lamp);
+                ListProp.Add(ActivePalette.Stall);
+                ListProp.AddRange(ActivePalette.ArrayContainers);
+                ListProp.AddRange(ActivePalette.ArrayCarts);
+                foreach (VillageProp SquareProp in ListProp)
+                {
+                    // Not every village has a well, a bench or a stall.
+                    if (SquareProp != null)
+                    {
+                        SquareProp.AddSolidModel();
+                    }
+                }
+            }
         }
 
         internal static VillageProp Container(VillageTheme Theme, int Salt)

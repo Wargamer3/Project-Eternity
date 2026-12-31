@@ -181,7 +181,7 @@ float3 GetSquaredLight(LitSurface Surface)
         Light += LightColors[L].rgb * LightColors[L].rgb * LitShare;
     }
 
-    return sqrt(Light + Surface.Ambient * Surface.Ambient * saturate(1 - dot(Light, LightShare)));
+    return sqrt(Light + Surface.Ambient * Surface.Ambient);
 }
 
 float3 GetSquaredSpecular(LitSurface Surface, float Power)
@@ -190,12 +190,8 @@ float3 GetSquaredSpecular(LitSurface Surface, float Power)
     for (int L = 0; L < LightCount; L++)
     {
         float Shine = pow(max(saturate(dot(Surface.Reflected, LightDirections[L].xyz)), 0.0001), Power);
-        if (L == 0)
-        {
-            Shine *= Surface.LitShare;
-        }
-
-        Specular += LightColors[L].rgb * LightColors[L].rgb * Shine;
+        float3 ShineColor = LightColors[L].rgb * GetShineShare(Surface, L);
+        Specular += ShineColor * ShineColor * Shine;
     }
 
     return sqrt(Specular);

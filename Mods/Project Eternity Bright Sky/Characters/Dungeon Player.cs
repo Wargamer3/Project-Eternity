@@ -219,6 +219,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float DeathKeySpeed = 0.2f;
         private const float KnockedOutEndKeys = 2f;
         private const float WarningWHP = 10f;
+
+        /// <summary>
+        /// How much harder the monsters hit: more than 1 in hard mode.
+        /// </summary>
+        public static float MonsterStrength = 1f;
         private const int WarningTicksPerWHP = 10;
         private const int MinimumWarningTicks = 10;
         private const int FootStepWaitTicks = 5;
@@ -344,6 +349,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The level the charge reached: 0 before its first, then one more for each of the character's charge times it held through.
         /// </summary>
         public int ChargeLevel;
+
+        /// <summary>
+        /// For the powers of the weapons (WeaponPowers): the ticks a full magic charge has been held, how many times its damage it does, the ticks spent
+        /// on floors, and whether a monster just hurt the player.
+        /// </summary>
+        public int OverchargeTicks;
+        public float ChargeDamageRate;
+        public int PowerTicks;
+        public bool WasHurt;
 
         /// <summary>
         /// The wear the weapon takes on the tick a charge is let loose, against no monster's hardness (SwordDmgCheck1), or 0.
@@ -516,6 +530,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// Whether Toan's motion looped as the tick began, for the motion a blend leaves.
         /// </summary>
         private bool WasMotionLooping;
+        private bool IsSceneMotionLooping;
         private Vector3 BlockPush;
         private int NextHitPointMark;
         private int BlockedSoundTicksLeft;
@@ -666,6 +681,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return true;
                 }
 
+                if (State == PlayerStates.InScene)
+                {
+                    return IsSceneMotionLooping;
+                }
+
                 return State == PlayerStates.Free || State == PlayerStates.Guarding || State == PlayerStates.Charging;
             }
         }
@@ -746,6 +766,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BlendFromSeconds = 0f;
             NextMotionTime = 0f;
             WasMotionLooping = true;
+            IsSceneMotionLooping = false;
             BlockPush = Vector3.Zero;
             ArrayHitPointMark = new DungeonHitPointMark[HitPointMarkCount];
             for (int M = 0; M < HitPointMarkCount; ++M)
@@ -768,6 +789,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ComboStep = 0;
             IsNextHitQueued = false;
             HasReleasedAttack = false;
+            OverchargeTicks = 0;
+            ChargeDamageRate = 1f;
+            PowerTicks = 0;
+            WasHurt = false;
             ChargeTicks = 0;
             HasJumped = false;
             GroundGap = 0f;
@@ -1339,7 +1364,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void UpdateWeaponWarning()
         {
-            if (Weapon == null || Weapon.IsBroken || Weapon.WHP > WarningWHP)
+            if (Weapon == null || Weapon.IsBroken || Weapon.IsWornOut || Weapon.WHP > WarningWHP)
             {
                 return;
             }
@@ -1890,6 +1915,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     {
                         AttackPhase = AttackPhases.Holding;
                         ChargeTicks = 0;
+                        OverchargeTicks = 0;
+                        ChargeDamageRate = 1f;
                         IsChargeOrbSpent = false;
                         IsChargeOrbLighting = !IsFirstPerson;
                         SetMotion(Character.ChargeMotion);
@@ -1908,6 +1935,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     HoldCast();
                     if (HasReleasedAttack)
                     {
+                        OverchargeTicks = 0;
                         ChargeLevel = 0;
                         if (ChargeTicks >= Character.ListChargeLevelTicks[0])
                         {
@@ -1952,6 +1980,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     StartFlash(Character.ChargeFlashTicks, RecoveryFlashColor);
                 }
             }
+            else
+            {
+                ++OverchargeTicks;
+            }
+        }
+
+        public void FlashCharge()
+        {
+            StartFlash(Character.ChargeFlashTicks, RecoveryFlashColor);
+        }
+
+        /// <summary>
+        /// What the powers of the weapon make of the damage of a shot fired now: a charge released does more the longer it was held.
+        /// </summary>
+        public float GetChargeRate()
+        {
+            if (ChargeLevel == 0)
+            {
+                return 1f;
+            }
+
+            return ChargeDamageRate;
         }
 
         /// <summary>
@@ -2402,17 +2452,29 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The pose of a scene in which the player's steps sound, on the ground the scene names (SetFootSoundID).
         /// </summary>
-        public void StepScene(int SceneMotion, float SceneSeconds, int FootSound)
+        public void StepScene(int SceneMotion, float SceneSeconds, bool IsLooped, int FootSound)
         {
             int OldMotion = Motion;
             float OldMotionTime = MotionTime;
-            PoseScene(SceneMotion, SceneSeconds);
+            PoseScene(SceneMotion, SceneSeconds, IsLooped);
             GroundFootSound = FootSound;
             UpdateFootSteps(OldMotion, OldMotionTime);
         }
 
+        /// <summary>
+        /// The pose of a scene whose motions play once, but those of standing, walking and running.
+        /// </summary>
         public void PoseScene(int SceneMotion, float SceneSeconds)
         {
+            PoseScene(SceneMotion, SceneSeconds, SceneMotion <= LastPhaseMatchedMotion);
+        }
+
+        /// <summary>
+        /// The pose of a script's scene. A motion comes round again at its last key (SetMotionEX) unless the script holds it there (motion flag 2).
+        /// </summary>
+        public void PoseScene(int SceneMotion, float SceneSeconds, bool IsLooped)
+        {
+            IsSceneMotionLooping = IsLooped;
             Motion = SceneMotion;
             MotionTime = SceneSeconds;
             IsBlendingMotion = false;
@@ -2515,6 +2577,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public int GetHitDamage(PlayerShotStep.DamageSources Source, float Multiplier)
         {
+            if (Weapon.IsWornOut)
+            {
+                return 1;
+            }
+
             if (Source == PlayerShotStep.DamageSources.AttackAndMagic)
             {
                 int MeanDamage = (int)((Weapon.GetTotalAttack() / 2 + Weapon.GetTotalMagic() / 2) * Multiplier);
@@ -3595,7 +3662,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Guard *= StaminaDefenseRate;
             }
 
-            int GuardedDamage = Math.Max(Damage - Guard, 0);
+            int GuardedDamage = Math.Max((int)(Damage * MonsterStrength) - Guard, 0);
             int TakenDamage = GuardedDamage;
             ApplyHitEffects(Effects, Attacker);
             if ((Effects & HitEffects.HalvesHP) != 0)
@@ -3655,6 +3722,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ShowDamage(TakenDamage);
             TakeDamage(TakenDamage);
+            WasHurt = TakenDamage > 0;
             if (State == PlayerStates.Dead)
             {
                 return GuardedDamage;

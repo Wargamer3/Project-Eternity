@@ -35,6 +35,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             { "GlowGain", Vector4.One },
             { "HeightFogRange", new Vector4(0, 1, 0, 0) },
             { "LayerNormalPower", Vector4.One },
+            { "MeasuredLightShare", new Vector4(0.5f, 0, 0, 0) },
             { "NormalPower", Vector4.One },
             { "OwnLightChannel", new Vector4(0, 1, 0, 0) },
             { "OverColor", Vector4.One },
@@ -48,7 +49,6 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             { "WaterScale", Vector4.One },
         };
 
-        private readonly List<EffectParameter> ListSetting;
         private readonly List<Vector4> ListSettingValue;
         private readonly List<EffectParameter> ListPictureSetting;
         private readonly List<Texture> ListPicture;
@@ -79,7 +79,6 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         {
             this.Pictures = Pictures;
             this.DrawEffect = DrawEffect;
-            ListSetting = new List<EffectParameter>();
             ListSettingValue = new List<Vector4>();
             ListPictureSetting = new List<EffectParameter>();
             ListPicture = new List<Texture>();
@@ -135,11 +134,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                         ListPicture.Add(ReadPicture(Textures, Role, FolderPath, Pictures));
                     }
                 }
-                else if (StageEffect.IsMaterialSetting(ShaderSetting))
-                {
-                    ListSetting.Add(ShaderSetting);
-                    ListSettingValue.Add(ReadValue(Values, ShaderSetting.Name));
-                }
+            }
+
+            foreach (EffectParameter MaterialSetting in DrawEffect.ListMaterialSetting)
+            {
+                ListSettingValue.Add(ReadValue(Values, MaterialSetting.Name));
             }
         }
 
@@ -223,10 +222,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// </summary>
         public void Apply(Texture2D ReplacedColorPicture)
         {
-            for (int S = 0; S < ListSetting.Count; S++)
-            {
-                ListSetting[S].SetValue(ListSettingValue[S]);
-            }
+            DrawEffect.SetMaterialValues(ListSettingValue);
 
             for (int P = 0; P < ListPicture.Count; P++)
             {

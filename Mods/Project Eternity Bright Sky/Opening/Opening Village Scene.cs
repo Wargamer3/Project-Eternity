@@ -296,7 +296,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Stage.DrawPlace(House, Ambient, FullAlpha);
             }
 
-            Stage.FireEffect.Draw(Stage.Device, Stage.Billboard, Stage.View, Stage.Projection, ListFire, true, Vector3.Zero);
+            Stage.FireEffect.Draw(Stage.Device, Stage.Billboard, Stage.View, Stage.Projection, ListFire, true, Vector3.Zero, false);
             Stage.PrepareDevice();
 
             Vector3 ShadowDirection = GetShadowDirection(Config.Lighting.ArrayLightDirection[0]);

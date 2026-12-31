@@ -487,6 +487,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         HeightDraw.DrawDepth(Device, ShownChunk, Matrix.CreateTranslation(GroundDrop) * LightView, LightProjection);
                     }
                 }
+
+                LandscapeView.DrawIslandDepth(Device, Matrix.CreateTranslation(GroundDrop) * LightView, LightProjection);
             }
 
             TownMass.DrawDepth(Device, Effect, LightView, LightProjection, CoversCity, Simplest, true);

@@ -183,7 +183,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0;
             }
 
-            return WorldStream.Slot.Meadows.Revision;
+            return WorldStream.Slot.Meadows.Revision + GroundPictures.GetGrounds().Revision;
         }
 
         private static bool HasGrass(MapInfo Chunk, Vector2 Site)
@@ -193,7 +193,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            return WorldStream.Slot.Meadows.HasGrass(new Vector2(Chunk.ChunkX, Chunk.ChunkZ) * WorldStream.Slot.ChunkSize + Site);
+            return WorldStream.Slot.Meadows.HasGrass(Chunk, WorldStream.Slot.ChunkSize, Site);
         }
 
         // Whether the paint is that of the bare ground of a coast, where nothing of a wood lies.

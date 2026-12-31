@@ -44,6 +44,8 @@ namespace ProjectEternity.Core.Scene
             ListMotionEvent.AddRange(Motion.GetCameraDissolves());
             ListMotionEvent.AddRange(Motion.GetKeySettings());
             ListMotionEvent.AddRange(Motion.GetClipTimings());
+            ListMotionEvent.AddRange(Motion.GetFaceLooks());
+            ListMotionEvent.AddRange(Motion.GetColorGradeTables());
             Motion.WriteTimeline(BW, ListMotionEvent);
         }
 
@@ -62,7 +64,7 @@ namespace ProjectEternity.Core.Scene
                 new SceneCameraCut(), new SceneCameraDissolve(), new SceneCameraPositionKey(), new SceneCameraTargetKey(), new SceneCameraLens(), new SceneCameraRoll(), new SceneCameraFollow(),
                 new SceneCameraFocus(), new SceneColorGrade(), new SceneFilmLook(), new SceneAttachment(), new SceneFace(), new SceneSpeech(),
                 new ScenePositionKey(), new SceneScaleKey(), new SceneRotation(), new SceneModelClip(), new SceneGesture(), new SceneAudio(), new SceneTexture(), new SceneMouthKey(),
-                new SceneKeyEasing(), new SceneKeySpeed(), new SceneClipTiming()
+                new SceneKeyEasing(), new SceneKeySpeed(), new SceneClipTiming(), new SceneFaceLook(), new SceneColorGradeTable()
             };
             Dictionary<string, SceneEvent> DicMotionEventByType = new Dictionary<string, SceneEvent>();
             foreach (SceneEvent MotionEvent in ArrayMotionEvent)

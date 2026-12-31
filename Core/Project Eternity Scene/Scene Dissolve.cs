@@ -17,9 +17,10 @@ namespace ProjectEternity.Core.Scene
         private SceneCameraCut PlayedCut;
         private double PlayedFrames;
 
-        public SceneDissolve(GraphicsDevice Device)
+        /// <param name="ContentFolder">Where the paths of the color tables start.</param>
+        public SceneDissolve(GraphicsDevice Device, string ContentFolder)
         {
-            LeavingPicture = new SceneStagePicture(Device);
+            LeavingPicture = new SceneStagePicture(Device, ContentFolder);
         }
 
         /// <summary>

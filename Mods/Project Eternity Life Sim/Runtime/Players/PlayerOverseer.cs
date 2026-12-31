@@ -939,6 +939,47 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Input;
         }
 
+        // What the pads of the player ask of a wheel of choices this frame. Nothing while a replay plays for the player.
+        public WheelInput ReadWheelInput()
+        {
+            WheelInput Input = new WheelInput();
+            if (ActiveInputManager != _deviceInput)
+            {
+                return Input;
+            }
+
+            foreach (GamepadInput Pad in Pads)
+            {
+                Pad.ReadWheelInput(Input);
+            }
+
+            return Input;
+        }
+
+        public bool HasPad()
+        {
+            return Pads.Count > 0;
+        }
+
+        // The player with a pad wants to choose what its wheel holds.
+        public bool ShortcutChoicePressed()
+        {
+            if (ActiveInputManager != _deviceInput)
+            {
+                return false;
+            }
+
+            foreach (GamepadInput Pad in Pads)
+            {
+                if (Pad.ShortcutChoicePressed())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // The keys around the hand that moves the character.
         private ActionOrders.Orders ReadPartyOrder(KeyboardState Held)
         {
@@ -1324,9 +1365,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 g.GraphicsDevice.Viewport = Previous;
                 return;
             }
+            // What stands in the world goes under the menu.
+            bool IsMenuOpen = ForegroundPanel != null && !ForegroundDrawsWorld;
+            if (IsMenuOpen)
+            {
+                DrawWorldCursor(g);
+                DrawHeadHealth(g);
+            }
             if (ForegroundPanel != null)
             {
                 ForegroundPanel.Draw(g);
+            }
+            if (!IsMenuOpen)
+            {
+                DrawWorldCursor(g);
+                DrawHeadHealth(g);
             }
             if (Camera != null)
             {
@@ -1339,8 +1392,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 TextHelper.DrawText(g, ShownMessage, new Vector2(40, g.GraphicsDevice.Viewport.Height - 76), Color.White);
             }
-
-            DrawWorldCursor(g);
 
             if (MapManager.ShowColliders && Camera != null)
             {
@@ -1413,20 +1464,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The controlled character's hit points, and during an encounter those of every combatant above their heads and, when the player fights in it, in a list.
+        // The hit points of every combatant of an encounter, above their heads.
+        void DrawHeadHealth(CustomSpriteBatch g)
+        {
+            if (GameScreen.sprPixel == null || TextHelper.fntShadowFont == null || Session == null || Camera == null)
+            {
+                return;
+            }
+
+            foreach (OverworldEncounter SeenEncounter in MapManager.Encounters.ListEncounter)
+            {
+                HealthBars.DrawAboveHeads(g, SeenEncounter, Camera.View, Camera.Projection, Camera.LookAtTarget);
+            }
+        }
+
+        // The controlled character's hit points, and those of every combatant in a list when the player fights in an encounter.
         void DrawHealth(CustomSpriteBatch g)
         {
             if (GameScreen.sprPixel == null || TextHelper.fntShadowFont == null || Session == null)
             {
                 return;
-            }
-
-            if (Camera != null)
-            {
-                foreach (OverworldEncounter SeenEncounter in MapManager.Encounters.ListEncounter)
-                {
-                    HealthBars.DrawAboveHeads(g, SeenEncounter, Camera.View, Camera.Projection, Camera.LookAtTarget);
-                }
             }
 
             if (Session.Controlled != null && Session.Controlled.MaxHP > 0)

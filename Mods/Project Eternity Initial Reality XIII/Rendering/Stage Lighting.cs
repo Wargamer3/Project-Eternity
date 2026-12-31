@@ -24,11 +24,15 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public Vector4 LampPlace;
         // Its colour, then 1 when it lights this model, 2 when it is also the light that casts the shadow.
         public Vector4 LampColor;
+        // The light that was measured where the model stands, then the base of its skeleton and 1 when there is some.
+        public readonly Vector4[] ArrayMeasuredLight;
+        public Vector4 MeasuredLightRoot;
 
         public StageLighting()
         {
             ArrayDirection = new Vector4[LightCount];
             ArrayColor = new Vector4[LightCount];
+            ArrayMeasuredLight = new Vector4[StageMeasuredLight.NumberCount];
             Ambient = Vector4.One;
         }
 
@@ -62,6 +66,15 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
             ReadPointLights(Route, Frame, LightingGroup, ModelCenter, ListModel);
             ReadLamp(Route, Frame, LightingGroup, ModelCenter, ModelRadius, ListModel, LampFade, HasLampShadow);
+        }
+
+        public void ReadMeasuredLight(StagePlace Place, int Frame, Vector3 RootPosition)
+        {
+            MeasuredLightRoot = Vector4.Zero;
+            if (Place.ReadMeasuredLight(RootPosition, Frame, ArrayMeasuredLight))
+            {
+                MeasuredLightRoot = new Vector4(RootPosition, 1);
+            }
         }
 
         private void ReadPointLights(CinematicScene Route, int Frame, string LightingGroup, Vector3 ModelCenter, List<StageModel> ListModel)

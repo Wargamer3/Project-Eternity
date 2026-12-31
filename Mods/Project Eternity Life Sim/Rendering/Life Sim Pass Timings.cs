@@ -42,6 +42,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Structures,
             People,
             Sky,
+            SkyClouds,
             Grids,
             Water,
             Effects,

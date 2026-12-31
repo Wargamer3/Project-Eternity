@@ -250,6 +250,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The messages of its scenes in the game's language (LoadScript: the map's name, "_" and the language), such as gedit/e01/in/i01h06/i01h06_1.mes.
+        /// They stand for those in its script, a first translation, which only the maps without the file show.
+        /// </summary>
+        public string EventMessagePath
+        {
+            get
+            {
+                return Folder + "/" + Path.GetFileName(Folder) + "_" + TalkLanguage + ".mes";
+            }
+        }
+
+        /// <summary>
         /// The models of its scene.scn (the church, its roof and the snow outside for s34), each placed by its own nodes, in the order of
         /// their offsets in scene.scn: the order of its parts, which the cfg's GROUND lines place one after the other.
         /// </summary>

@@ -17,10 +17,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly WorldEditHistory History;
         internal bool Open;
         internal SeaColors.Layers SelectedLayer;
+        private readonly MeadowEditor Zones;
+        // The panel shows the sea of the zone chosen in the zone panel instead of the one of the world.
+        private bool ShowsZone;
 
-        internal SeaColorEditor(WorldEditHistory History)
+        internal SeaColorEditor(WorldEditHistory History, MeadowEditor Zones)
         {
             this.History = History;
+            this.Zones = Zones;
+        }
+
+        // Opens the sea of the chosen zone.
+        public void OpenZone()
+        {
+            Open = true;
+            ShowsZone = true;
+        }
+
+        public bool IsOfZone()
+        {
+            return ShowsZone && Zones.GetSelectedZone() != null && Zones.GetSelectedZone().Sea != null;
+        }
+
+        // The colors the panel shows.
+        public SeaColors GetSea()
+        {
+            if (IsOfZone())
+            {
+                return Zones.GetSelectedZone().Sea;
+            }
+
+            return WorldStream.Slot.Sea;
         }
 
         // The panel's buttons. Returns the status line.
@@ -30,6 +57,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 case EditorControls.SeaPanel:
                     Open = Button.Value == 1;
+                    ShowsZone = false;
                     return "";
 
                 case EditorControls.SeaPreset:
@@ -90,29 +118,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Settings.Hue;
         }
 
-        internal static bool IsPresetShown(SeaLooks Preset)
+        internal bool IsPresetShown(SeaLooks Preset)
         {
             SeaColors PresetColors = new SeaColors(Preset);
-            return PresetColors.IsSame(WorldStream.Slot.Sea);
+            return PresetColors.IsSame(GetSea());
         }
 
         string ApplyPreset(SeaLooks Preset)
         {
-            SeaColors Sea = WorldStream.Slot.Sea;
-            SeaColors Before = new SeaColors(Sea);
-            Sea.SetPreset(Preset);
-            return Commit(Before, "Sea colors: " + Preset.ToString());
+            return Commit(new SeaColors(Preset), "Sea colors: " + Preset.ToString());
         }
 
         string ChangeSetting(Settings Setting, int Direction)
         {
-            SeaColors Sea = WorldStream.Slot.Sea;
-            SeaColors Before = new SeaColors(Sea);
+            SeaColors Sea = new SeaColors(GetSea());
             if (Setting == Settings.Clarity)
             {
                 float Clarity = MathF.Round((Sea.Clarity + Direction * ClarityStep) / ClarityStep) * ClarityStep;
                 Sea.Clarity = Math.Clamp(Clarity, SeaColors.LowestClarity, SeaColors.HighestClarity);
-                return Commit(Before, GetSettingLabel(Setting));
+                Commit(Sea, "Sea clarity");
+                return GetSettingLabel(Setting);
             }
 
             float Hue;
@@ -133,18 +158,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Brightness = Math.Clamp(MathF.Round((Brightness + Direction * BrightnessStep) / BrightnessStep) * BrightnessStep, 0f, 1f);
             }
             Sea.SetLayer(SelectedLayer, GetRgb(Hue, Saturation, Brightness));
-            return Commit(Before, GetSettingLabel(Setting));
+            Commit(Sea, "Sea " + Setting.ToString().ToLowerInvariant());
+            return GetSettingLabel(Setting);
         }
 
         // Adds the change to the history unless it changed nothing, such as a step past the end of a range.
-        string Commit(SeaColors Before, string Label)
+        string Commit(SeaColors Changed, string Label)
         {
-            SeaColors Sea = WorldStream.Slot.Sea;
-            if (Sea.IsSame(Before))
+            if (Changed.IsSame(GetSea()))
             {
                 return Label;
             }
-            History.Add(new SeaColorsEdit(Label, Before, new SeaColors(Sea)));
+
+            if (IsOfZone())
+            {
+                Zones.ChangeSea(Changed);
+                return Label;
+            }
+
+            SeaColors Before = new SeaColors(WorldStream.Slot.Sea);
+            WorldStream.Slot.Sea.CopyFrom(Changed);
+            History.Add(new SeaColorsEdit(Label, Before, Changed));
             WorldStream.Slot.LooksNeedSave = true;
             return Label;
         }
@@ -156,7 +190,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal string GetSettingLabel(Settings Setting)
         {
-            SeaColors Sea = WorldStream.Slot.Sea;
+            SeaColors Sea = GetSea();
             if (Setting == Settings.Clarity)
             {
                 return "Clarity " + Sea.Clarity.ToString("0.00");

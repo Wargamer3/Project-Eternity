@@ -85,6 +85,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             Stage = new StageWorld(GraphicsDevice, Content);
             ModelLibrary Library = new ModelLibrary();
             Playback = Stage.CreatePlayback(PlayedScene, Library);
+            Playback.Facts = new StoryFacts();
             // The models are made: the game has no more use for their files.
             Library.Clear();
             WasConfirmHeld = InputHelper.InputConfirmHold();

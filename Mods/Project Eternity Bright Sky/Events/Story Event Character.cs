@@ -458,7 +458,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Model.SetColor(LightColor);
-            Model.FaceCamera(World, View);
             Model.Draw(g, gameTime, ModelEffect, View, Projection, World, Opacity);
             Model.SetColor(new Vector3(CharacterModel.FullIntensity));
         }

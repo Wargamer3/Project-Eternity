@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// </summary>
     public class DungeonDrop
     {
-        public enum DropKinds { Money, Key, Item, Attachment }
+        public enum DropKinds { Money, Key, Item, Attachment, Treasure }
 
         /// <summary>
         /// CRandomItem's states: a drop rises out of the monster, then waits to be taken; taken money hops once more before it goes.
@@ -49,6 +49,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly int Money;
         public readonly string ItemName;
         public readonly Attachment DroppedAttachment;
+
+        /// <summary>
+        /// What a champion leaves, for the Treasure kind.
+        /// </summary>
+        public readonly DungeonBoxItem Treasure;
         public DropStates State;
         public float Phase;
 
@@ -77,6 +82,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Money = Money;
             this.ItemName = ItemName;
             this.DroppedAttachment = DroppedAttachment;
+            Treasure = null;
+            State = DropStates.Rising;
+            Phase = 0f;
+        }
+
+        public DungeonDrop(Vector3 Position, DungeonBoxItem Treasure)
+        {
+            Kind = DropKinds.Treasure;
+            this.Position = Position;
+            Money = 0;
+            ItemName = Treasure.Path;
+            DroppedAttachment = null;
+            this.Treasure = Treasure;
             State = DropStates.Rising;
             Phase = 0f;
         }
@@ -175,6 +193,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 ListDrop.Add(new DungeonDrop(DropKinds.Money, GroundPosition + new Vector3(StolenMoneyOffset, 0f, 0f), DefeatedMonster.StolenMoney, string.Empty, null));
                 CanDropMoney = false;
+            }
+
+            if (DefeatedMonster.Champion != null)
+            {
+                ListDrop.Add(new DungeonDrop(GroundPosition, DefeatedMonster.Champion.Treasure));
+                if (Definition.Money > 0)
+                {
+                    ListDrop.Add(new DungeonDrop(DropKinds.Money, GroundPosition - new Vector3(StolenMoneyOffset, 0f, 0f), Definition.Money * DungeonChampion.MoneyRate,
+                        string.Empty, null));
+                }
+
+                return;
             }
 
             if (!Definition.DropsItems || Definition.Kind == Monster.MonsterKinds.NoLockOn)

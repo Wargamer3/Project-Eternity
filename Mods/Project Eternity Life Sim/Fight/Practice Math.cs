@@ -644,12 +644,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Roll.ExtraDiceCount > 0)
             {
                 ListFace.Clear();
-                for (int I = 0; I < Roll.ExtraDiceCount; I++)
+                int ExtraDiceCount = Roll.ExtraDiceCount * Roll.ExtraDiceMultiplier;
+                for (int I = 0; I < ExtraDiceCount; I++)
                 {
                     ListFace.Add(RollDie(Roll, Roll.ExtraFaces, I, ExtraRolls));
                     Total += ListFace[I];
                 }
-                Roll.ListDamageDetail.Add("  Extra: " + Roll.ExtraDiceCount + "d" + Roll.ExtraFaces + " " + FightRoll.FormatFaces(ListFace));
+                Roll.ListDamageDetail.Add("  Extra: " + ExtraDiceCount + "d" + Roll.ExtraFaces + " " + FightRoll.FormatFaces(ListFace));
             }
             if (Roll.Critical && Roll.AdditionalCriticalDieFaces > 0)
             {

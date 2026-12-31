@@ -40,6 +40,29 @@
     <Compile Include="Requirements\Hit Requirement.cs" />
     <Compile Include="Requirements\Monster Defeated Requirement.cs" />
     <Compile Include="Requirements\Wear Requirement.cs" />
+    <Compile Include="Effects\Bless Circle Effect.cs" />
+    <Compile Include="Effects\Copy Attachment Effect.cs" />
+    <Compile Include="Effects\Gain Stamina Effect.cs" />
+    <Compile Include="Effects\Give Attachment Effect.cs" />
+    <Compile Include="Effects\Grow Charge Effect.cs" />
+    <Compile Include="Effects\Heal Allies Effect.cs" />
+    <Compile Include="Effects\Open Door Effect.cs" />
+    <Compile Include="Effects\Random Ailment Effect.cs" />
+    <Compile Include="Effects\Shrink Monster Effect.cs" />
+    <Compile Include="Effects\Spread Damage Effect.cs" />
+    <Compile Include="Effects\Stop Monsters Effect.cs" />
+    <Compile Include="Effects\Strength In Need Effect.cs" />
+    <Compile Include="Requirements\Power Attachment Found Requirement.cs" />
+    <Compile Include="Requirements\Power Attack Requirement.cs" />
+    <Compile Include="Requirements\Power Charge Held Requirement.cs" />
+    <Compile Include="Requirements\Power Circle Stepped Requirement.cs" />
+    <Compile Include="Requirements\Power Damage Dealt Requirement.cs" />
+    <Compile Include="Requirements\Power Door Requirement.cs" />
+    <Compile Include="Requirements\Power Held Requirement.cs" />
+    <Compile Include="Requirements\Power Hurt Requirement.cs" />
+    <Compile Include="Requirements\Power Monster Defeated Requirement.cs" />
+    <Compile Include="Effects\Describe Power Effect.cs" />
+    <Compile Include="Requirements\Power Description Requirement.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
 

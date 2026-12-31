@@ -14,8 +14,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float Shade;
         public float Open;
         public float Snow;
-        // 1 where the strip is laid with cobbles, 0 on bare dirt.
-        public float Cobbled;
+        // The place of its look in WorldRoads.ListLook.
+        public float Kind;
 
         public static readonly VertexDeclaration Declaration;
 

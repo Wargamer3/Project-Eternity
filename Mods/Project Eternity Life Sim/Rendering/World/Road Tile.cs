@@ -6,6 +6,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     internal static class RoadTile
     {
         internal const string DirtModel = "Content/Life Sim/Assets/Models/Roads/Dirt Road.glb";
+        // A dirt road with two ruts. It has a model of its own so that it can be told apart from the others.
+        public const string CartTrackModel = "Content/Life Sim/Assets/Models/Roads/Cart Track.glb";
         const string TavernDirtModel = "Content/Life Sim/Assets/Models/Roads/Tavern Dirt Road.glb";
         const string DemonicModel = "Content/Life Sim/Assets/Models/Roads/Demonic Stone Road.glb";
         internal const string PavedModel = "Content/Life Sim/Assets/Models/Build Mode/Medieval Tavern/Tavern Stone Path.glb";
@@ -77,13 +79,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return Piece.Model == DirtModel || Piece.Model == TavernDirtModel || Piece.Model == PavedModel;
+            return Piece.Model == DirtModel || Piece.Model == CartTrackModel || Piece.Model == TavernDirtModel || Piece.Model == PavedModel;
         }
 
-        // Whether the strip of this road is laid with cobbles.
-        public static bool IsCobbled(BuildingItem Piece)
+        public static bool IsCartTrack(BuildingItem Piece)
         {
-            return Piece.Interaction == "Paved Road" && Piece.Model == PavedModel;
+            return Piece.Model == CartTrackModel;
+        }
+
+        // Which look of WorldRoads the strip of this road takes.
+        public static WorldRoads.Kinds GetKind(BuildingItem Piece)
+        {
+            if (Piece.Interaction == FrontPathName)
+            {
+                return WorldRoads.Kinds.FrontPath;
+            }
+
+            if (Piece.Interaction == "Paved Road")
+            {
+                if (Piece.Model == PavedModel)
+                {
+                    return WorldRoads.Kinds.StoneStreet;
+                }
+
+                return WorldRoads.Kinds.DirtStreet;
+            }
+
+            if (IsCartTrack(Piece))
+            {
+                return WorldRoads.Kinds.CartTrack;
+            }
+
+            return WorldRoads.Kinds.DirtRoad;
         }
 
         // How far a tile runs past each end of its stretch, so neighbors overlap.
@@ -118,7 +145,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal static bool IsTile(BuildingItem Piece)
         {
             return Piece != null && RoadTravel.Area(Piece) != NavArea.Ground
-                && (Piece.Model == DirtModel || Piece.Model == PavedModel || Piece.Model == TavernDirtModel || Piece.Model == DemonicModel);
+                && (Piece.Model == DirtModel || Piece.Model == CartTrackModel || Piece.Model == PavedModel || Piece.Model == TavernDirtModel || Piece.Model == DemonicModel);
         }
 
         internal static bool GetGroundPose(BuildingItem Tile, Vector3 Shift, HeightField Ground, Structure Owner, out Matrix World)

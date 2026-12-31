@@ -132,7 +132,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Fill(Volumes, Volume.End.X, Volume.End.Y, Bottom, .9f),
                 Fill(Volumes, Volume.Start.X, Volume.Start.Y, Bottom, .9f),
             };
-            WaterLookStyle Style = WaterLookStyle.Of(Volume.Look);
+            WaterLookStyle Style = WorldWater.GetStyle(Volume.Look);
             for (int V = 0; V < Sheet.Vertices.Length; V++)
             {
                 Sheet.Vertices[V].Shallow = Style.Shallow;
@@ -359,7 +359,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // the banks. A steep bank leaves no shallows for the froth to show in.
         static void MarkFroth(WaterSheet Sheet, WaterVolume River, IList<WaterVolume> Volumes, HeightField Ground)
         {
-            float BankFroth = WaterLookStyle.Of(River.Look).Strengths.X;
+            float BankFroth = WorldWater.GetStyle(River.Look).Strengths.X;
             for (int V = 0; V < Sheet.Vertices.Length; V++)
             {
                 Vector2 Place = Sheet.Vertices[V].WorldXZ;
@@ -388,7 +388,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Each vertex of a river keeps where it lies along it, so the ripples follow its bends. The current dies out where the river opens onto another water.
         static void MarkCurrent(WaterSheet Sheet, WaterVolume River)
         {
-            if (WaterLookStyle.Of(River.Look).StreamShare <= 0f)
+            if (WorldWater.GetCurrent().ListLook[River.Look].CurrentShare <= 0f)
             {
                 return;
             }
@@ -407,6 +407,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float Beside = MathHelper.Clamp((River.Width * CurrentReach - Away) / (River.Width * (CurrentReach - 0.5f)), 0f, 1f);
                 float FromEnds = MathHelper.Clamp(Math.Min(PlaceAlong.X, Length - PlaceAlong.X) / (River.Width * CurrentFade), 0f, 1f);
                 Sheet.Vertices[V].Current = new Vector4(PlaceAlong.X, PlaceAlong.Y / (River.Width * 0.5f), Beside * FromEnds, Sheet.Vertices[V].Current.W);
+                Sheet.Vertices[V].Look = River.Look;
             }
         }
 

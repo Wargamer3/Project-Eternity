@@ -53,6 +53,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private HashSet<SceneAnswer> SetShownAnswer;
         // The answers of other scenes the player is supposed to have given before.
         private List<string> ListStoryAnswer;
+        private List<string> ListTrueFact;
         private SceneAnswer OpenAnswer;
         // The scene played through them in its whole length.
         private CinematicScene ShownRoute;
@@ -304,6 +305,7 @@ namespace ProjectEternity.Editors.SceneEditor
             ArrayCastByte = Array.Empty<byte>();
             SetShownAnswer = new HashSet<SceneAnswer>();
             ListStoryAnswer = new List<string>();
+            ListTrueFact = new List<string>();
             _MarkedObjectName = string.Empty;
             PointedBoneName = string.Empty;
         }
@@ -556,7 +558,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 List<SceneEvent> ListTimedLight = SceneLightEdit.HoldHour(Scene, ShownHour, out List<SceneLight.Hours> ListOwnHour, out List<string> ListOwnGroup);
                 GameView.ReadScene(ScenePath, Scene);
                 SceneLightEdit.ReleaseHour(ListTimedLight, ListOwnHour, ListOwnGroup);
-                GameView.ShowAnswers(SetShownAnswer, ListStoryAnswer, OpenAnswer);
+                GameView.ShowAnswers(SetShownAnswer, ListStoryAnswer, ListTrueFact, OpenAnswer);
                 GameView.ShowCamera(Playback.FreeCamera);
             }
         }
@@ -688,16 +690,17 @@ namespace ProjectEternity.Editors.SceneEditor
         /// Shows the scene through these answers from the next scrub on, the open one in its whole length, as if those of other scenes had been given before.
         /// Route: the scene played through them.
         /// </summary>
-        public void ShowAnswers(HashSet<SceneAnswer> SetShownAnswer, List<string> ListStoryAnswer, SceneAnswer OpenAnswer, CinematicScene Route)
+        public void ShowAnswers(HashSet<SceneAnswer> SetShownAnswer, List<string> ListStoryAnswer, List<string> ListTrueFact, SceneAnswer OpenAnswer, CinematicScene Route)
         {
             ShownRoute = Route;
             this.SetShownAnswer = SetShownAnswer;
             this.ListStoryAnswer = ListStoryAnswer;
+            this.ListTrueFact = ListTrueFact;
             this.OpenAnswer = OpenAnswer;
             if (Playback != null)
             {
                 ShowPlaybackAnswers();
-                GameView.ShowAnswers(SetShownAnswer, ListStoryAnswer, OpenAnswer);
+                GameView.ShowAnswers(SetShownAnswer, ListStoryAnswer, ListTrueFact, OpenAnswer);
                 if (GameView.FollowsPlay)
                 {
                     // The frame the game plays is counted along the answer it was just given.
@@ -711,6 +714,7 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             Playback.ListStoryAnswer.Clear();
             Playback.ListStoryAnswer.AddRange(ListStoryAnswer);
+            Playback.Facts = new SceneListedFacts(ListTrueFact);
             Playback.ShowAnswers(SetShownAnswer, OpenAnswer);
         }
 

@@ -452,7 +452,7 @@ namespace ProjectEternity.Editors.SceneEditor
         /// </summary>
         private void ShowPath()
         {
-            Preview.ShowAnswers(Place.ShownPath.GetShownAnswers(), Place.ShownPath.GetStoryAnswers(), Place.ShownPath.OpenAnswer, Place.ShownPath.Route);
+            Preview.ShowAnswers(Place.ShownPath.GetShownAnswers(), Place.ShownPath.GetStoryAnswers(), Place.ShownPath.GetTrueFacts(), Place.ShownPath.OpenAnswer, Place.ShownPath.Route);
             BoxTab.ShowScene();
             MainTimeline.RefreshTracks(Place.GetSceneTracks());
         }
@@ -862,12 +862,12 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// Shows the scene as if the player had given the answers of other scenes checked above the boxes.
+        /// Shows the scene as if what is checked above the boxes was true: the answers given in other scenes, and what the game says.
         /// </summary>
         private void ChangeStory(object sender, EventArgs e)
         {
             CinematicScene PreviousRoute = Place.ShownPath.Route;
-            Place.ShownPath.ShowAfter(BoxTab.GetCheckedStoryAnswers());
+            Place.ShownPath.ShowAfter(BoxTab.GetCheckedNames(false), BoxTab.GetCheckedNames(true));
             Place.KeepPlayhead(PreviousRoute);
             ShowPath();
             ScrubToEditedFrame();
@@ -2783,7 +2783,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private void LoadPreview(int Frame)
         {
             PlayedPath = null;
-            Preview.ShowAnswers(Place.ShownPath.GetShownAnswers(), Place.ShownPath.GetStoryAnswers(), Place.ShownPath.OpenAnswer, Place.ShownPath.Route);
+            Preview.ShowAnswers(Place.ShownPath.GetShownAnswers(), Place.ShownPath.GetStoryAnswers(), Place.ShownPath.GetTrueFacts(), Place.ShownPath.OpenAnswer, Place.ShownPath.Route);
             Preview.LoadScene(SceneAssetPicker.GetContentRelativePath(FilePath), Place.Scene, Frame, StageTab.PlayerName, StageTab.PlayerModelPath, StageTab.PlayerPortraitPath);
         }
 

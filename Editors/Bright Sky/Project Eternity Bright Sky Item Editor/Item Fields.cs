@@ -34,6 +34,9 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
             FieldGroup gbBuildUp = pnlWeapon.AddGroup("Builds up into", 100);
             gbBuildUp.AddFileList(nameof(Weapon.ListBuildUpWeaponPath), new ContentFile(EditorHelper.GUIRootPathBrightSkyWeapons, Weapon.ContentPath, Weapon.FileExtension));
 
+            FieldGroup gbPower = pnlWeapon.AddGroup("Powers", 100);
+            gbPower.AddFileList(nameof(Weapon.ListEffectName), new ContentFile(WeaponPowerEditor.RootPath, BrightSkyContent.WeaponEffectsPath, WeaponEffect.FileExtension));
+
             pnlWeapon.StartColumn(200);
             FieldGroup gbStats = pnlWeapon.AddGroup("Stats", 110);
             gbStats.AddField("WHP", nameof(Weapon.WHP));

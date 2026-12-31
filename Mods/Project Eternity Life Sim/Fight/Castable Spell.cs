@@ -1673,6 +1673,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // and for the checks made before the trigger is known.
         public LifeSimSpellCastContext Prepare(int CastRank, int ActionsSpent, PlayerCharacter Target, ReactionTrigger Trigger)
         {
+            LifeSimSpellCasts SpellCasts = LifeSimCharacterParams.GlobalParams.SpellCasts;
+            bool IsKept = SpellCasts.KeptCasts.IsKeeping && Target == null && Trigger == null && !IsRaisingDamage;
+            if (IsKept)
+            {
+                LifeSimSpellCastContext KeptContext = SpellCasts.KeptCasts.GetContext(this, CastRank, ActionsSpent);
+                if (KeptContext != null)
+                {
+                    StartBattleContext(Target);
+                    SpellCasts.ShowContext(KeptContext);
+                    return KeptContext;
+                }
+            }
+
             LifeSimSpellCastContext SpellCastContext = StartContext(CastRank, ActionsSpent, Target, new ActiveSpell(this, CastRank, GetDurationRounds()));
             SpellCastContext.LastingSpell.CastTarget = Target;
             SpellCastContext.Trigger = Trigger;
@@ -1684,6 +1697,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             SpellUser.Combat.SpellSpecialties.RaiseDamage(CastSpell, SpellCastContext.ListDamage);
             MarkNonlethalDamage(SpellCastContext);
+            if (IsKept)
+            {
+                SpellCasts.KeptCasts.Keep(this, SpellCastContext);
+            }
+
             return SpellCastContext;
         }
 
@@ -1833,20 +1851,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SpellUser.Combat.SpellDifficultyClass(SourceName) + SpellUser.Combat.SpellSpecialties.GetDifficultyBonus(CastSpell);
         }
 
+        private void StartBattleContext(PlayerCharacter Target)
+        {
+            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
+            BattleContext.Self = SpellUser;
+            BattleContext.Opponent = Target;
+            BattleContext.Roll = null;
+            if (SpellUser.Combat.CombatEncounter != null)
+            {
+                BattleContext.Fight = SpellUser.Combat.CombatEncounter.Fight;
+            }
+        }
+
         // Starts the context of the spell's skills. Their effects add what lasts to the active spell.
         private LifeSimSpellCastContext StartContext(int CastRank, int ActionsSpent, PlayerCharacter Target, ActiveSpell LastingSpell)
         {
-            LifeSimCharacterParams Params = LifeSimCharacterParams.GlobalParams;
-            Params.BattleContext.Self = SpellUser;
-            Params.BattleContext.Opponent = Target;
-            Params.BattleContext.Roll = null;
-            if (SpellUser.Combat.CombatEncounter != null)
-            {
-                Params.BattleContext.Fight = SpellUser.Combat.CombatEncounter.Fight;
-            }
-
+            StartBattleContext(Target);
             string SourceName = GetSourceName();
-            LifeSimSpellCastContext SpellCastContext = Params.SpellCastContext;
+            LifeSimSpellCastContext SpellCastContext = LifeSimCharacterParams.GlobalParams.SpellCasts.GetReusedContext();
             SpellCastContext.CastSpell = CastSpell;
             SpellCastContext.CastRank = CastRank;
             SpellCastContext.HeightenSteps = CastSpell.GetHeightenSteps(CastRank);
@@ -2350,7 +2372,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // The maneuvers that follow a Strike wait for it to hit.
             foreach (EncounterManeuver MadeManeuver in SpellCastContext.ListManeuver)
             {
-                if (SpellCastContext.ListStrike.Count == 0 && !MadeManeuver.CanTarget(Fight, SpellUser, Target))
+                if (SpellCastContext.ListStrike.Count == 0 && !MovesToTargetFirst(SpellCastContext) && !MadeManeuver.CanTarget(Fight, SpellUser, Target))
                 {
                     return false;
                 }
@@ -3695,6 +3717,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     if (MadeStrikeResult.IsHit() && StruckCreature.CurrentHP > 0)
                     {
+                        SpellCastContext.Outcome.FollowsCriticalStrike = MadeStrikeResult.Degree == StrikeDegree.CriticalSuccess;
                         AddStartedSequence(ListStartedSequence, Fight.Spells.CastSaveSpell(SpellUser, StruckCreature, CreateCastLine(StruckCreature), CastSpell.Name,
                             GetEffectTraits(SpellCastContext), SpellCastContext.Defense.ToString(), SpellCastContext.DifficultyClass, SpellCastContext.ListDamage,
                             SpellCastContext.ListCondition, SpellCastContext.Outcome, RandomHelper.Next(20) + 1, true));

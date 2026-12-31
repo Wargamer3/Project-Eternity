@@ -16,6 +16,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The creature doesn't roll it (AssuredChecks).
         private bool IsAssured;
         private StrikeDegree WorstDegree;
+        private StrikeDegree BestDegree;
         // The last DC it was compared to.
         private int LastDifficultyClass;
         private int LastBonus;
@@ -38,6 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.ActionName = ActionName;
             this.Natural = Natural;
             WorstDegree = StrikeDegree.CriticalSuccess;
+            BestDegree = StrikeDegree.CriticalFailure;
         }
 
         // Rolls the check the first time it is compared, its misfortune applied, then returns the natural it kept.
@@ -45,7 +47,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (!IsRolled)
             {
-                Natural = FightRoll.RollCheckNatural(Creature, CheckEvent.GetRollName(Kind, SkillName), Natural);
+                Natural = FightRoll.RollCheckNatural(Creature, CheckEvent.GetRollName(Kind, SkillName), Natural, ActionName);
                 IsRolled = true;
             }
 
@@ -111,6 +113,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 WorstDegree = Degree;
             }
+
+            if (Degree > BestDegree)
+            {
+                BestDegree = Degree;
+            }
         }
 
         // Once every DC is compared, the creatures are asked about the check's worst degree. A check compared to no DC wasn't rolled.
@@ -118,7 +125,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (IsRolled)
             {
-                FightRoll.OfferCheckResult(new CheckEvent(Creature, Kind, SkillName, WorstDegree, ActionName));
+                CheckEvent ComparedCheck = new CheckEvent(Creature, Kind, SkillName, WorstDegree, ActionName);
+                ComparedCheck.BestDegree = BestDegree;
+                FightRoll.OfferCheckResult(ComparedCheck);
             }
         }
     }

@@ -180,6 +180,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public DungeonPartyMember[] ArrayMember;
 
+        /// <summary>
+        /// The powers of the weapons, which the menus describe, or null.
+        /// </summary>
+        public WeaponPowers Powers;
+
         private readonly Texture2D PixelTexture;
         private readonly Dictionary<string, Texture2D> DicCharacterSheetByName;
 
@@ -188,6 +193,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public BrightSkyInterface(GraphicsDevice Device, Texture2D PixelTexture, List<string> ListLoadError)
         {
+            Powers = null;
             this.PixelTexture = PixelTexture;
             DicCharacterSheetByName = new Dictionary<string, Texture2D>();
             ItemPackSheet = LoadSheet(Device, "itempack", ListLoadError);
@@ -627,6 +633,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// What the menus say about a weapon.
+        /// </summary>
+        public string GetWeaponDescription(OwnedWeapon ShownWeapon)
+        {
+            if (Powers == null)
+            {
+                return ShownWeapon.Definition.Description;
+            }
+
+            return Powers.GetDescription(ShownWeapon);
         }
 
         /// <summary>

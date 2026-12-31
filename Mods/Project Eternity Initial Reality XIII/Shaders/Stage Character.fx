@@ -7,13 +7,19 @@ StagePicture(LayerNormal, Wrap);
 StagePicture(ToneMask, Wrap);
 // The water that runs down in the rain.
 StagePicture(Flow, Wrap);
+// The fine colours over a cloth of FF13-2.
+StagePicture(FineColor, Wrap);
 
 // What is left of the tone picture in a shadow.
 static const float ShadowTone = 0.2;
+// How much of the outline of the strands of FF13-2 is seen from the front.
+static const float StrandOutline = 0.028;
 
 cbuffer Material
 {
     float4 BackColor;
+    // 1 for the eyes of FF13-2, which catch the light another way.
+    float4 CatchLight;
     float4 ColorLimit;
     float4 ColorScale;
     float4 DetailEverywhere;
@@ -23,16 +29,32 @@ cbuffer Material
     float4 DetailNormalPower;
     float4 DetailShininess;
     float4 DetailTint;
+    // Which place on the pictures the grain of a body is at, the second or the third one.
+    float4 GrainPlace;
     // How much stronger the shine of the skin gets on its outline.
     float4 EdgeShine;
+    // Which place on the pictures the fine colours of a body are at, the second or the third one, then how strong they are.
+    float4 FinePlace;
     float4 FuzzMask;
     float4 FuzzScale;
+    // Which channels of the masks of a body make its colour brighter in the light, then which one says where it shows its colour by itself (GlowGain), without any light.
+    float4 GainChannel;
+    float4 GlowChannel;
     float4 GlowFromMask;
     // How much brighter the colour gets where it glows.
     float4 GlowGain;
     // How much of its colour the surroundings take instead of being added to it, then 1 when it does not show them at all.
+    // Then 1 for the strands of FF13-2, which are drawn another way.
     float4 HairReflection;
     float4 LayerNormalPower;
+    // The light that comes from behind and shows on the outline of a body: its colour, then how far behind it has to be.
+    float4 LightThrough;
+    // 1 when the surroundings take the place of the colour of a body on its outline, how much of them is seen from the front, how much of its colour stays, and the power of the outline.
+    float4 MirrorEdge;
+    // Which place on the pictures the second colours of a body are at, the second or the third one, then what says where they are: a channel of the picture of their masks, or the third one
+    // of the grain.
+    float4 OverPlace;
+    float4 OverChannel;
     // Which channel of the specular picture reflects.
     float4 ReflectionChannel;
     float4 ReflectionScale;
@@ -40,18 +62,24 @@ cbuffer Material
     float4 RiseFromSlope;
     // Which channel of the specular picture shines, then the strength of the shine.
     float4 ShineChannel;
+    // How much a body shines where its masks say nothing, then how much it shines with the colours of its masks.
+    float4 ShineEverywhere;
     float4 Shininess;
     // Which channel of the specular picture says how bright the back of the hair is, and which one chooses its tone picture when it is not the mask.
     float4 StrandBack;
     float4 StrandTone;
     // From the channel of the specular picture that says it to the power of the shine: scale and lowest value.
     float4 ShineRange;
-    // How much narrower each colour of the masks makes the light that is reflected.
+    // How much narrower each colour of the masks makes the light that is reflected, then the third channel of the relief of a body.
     float4 PowerChannel;
     // 1 when the picture that cuts out the edges is at the second place on it.
     float4 AlphaPlace;
     // Which channel of the mask chooses the tone picture, then the share it has everywhere.
     float4 ToneChannel;
+    // Which channels of the picture that chooses the tone picture of a body reflect too.
+    float4 ToneReflection;
+    // 1 for a body whose light goes through the tone picture.
+    float4 IsToned;
 };
 
 cbuffer Weather
@@ -129,11 +157,70 @@ float4 SkinPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
     return FinishPixel(Light * Input.Light.rgb, Input.Light.a, Input.WorldPosition.xyz);
 }
 
+// How one light falls on a body, with what the shadow leaves of it.
+float3 GetBodyShare(LitSurface Surface, float3 LightDirection, float LitShare, float ToneShare)
+{
+    float Facing = dot(Surface.Normal, LightDirection);
+    float3 Share = saturate(Facing);
+    [branch]
+    if (IsToned.x > 0)
+    {
+        float ToneFacing = 0.5 * (Facing + 1) * lerp(ShadowTone, 1, LitShare);
+        Share = lerp(saturate(Facing) * LitShare, tex2Dlod(ToneSampler, float4(1 - ToneFacing, 0.5, 0, 0)).rgb, ToneShare);
+    }
+
+    float Behind = dot(Surface.View, LightDirection) + LightThrough.w;
+    return (Share + LightThrough.rgb * saturate(Behind * saturate(1 - abs(Facing)))) * LitShare;
+}
+
+// The light on what FF13-2 makes its characters of, and on its hair.
+float3 GetBodyLight(LitSurface Surface, float ToneShare)
+{
+    float3 Light = 0;
+    float3 SquaredLight = 0;
+    [branch]
+    if (LampColor.w > 0)
+    {
+        Light = Surface.LampLight * GetBodyShare(Surface, Surface.LampDirection, Surface.LampLitShare, ToneShare);
+        SquaredLight = Light * Surface.LampLight;
+    }
+
+    for (int L = 0; L < LightCount; L++)
+    {
+        [branch]
+        if (IsLightOn(L))
+        {
+            float LitShare = 1;
+            if (L == 0)
+            {
+                LitShare = Surface.LitShare;
+            }
+
+            float3 AddedLight = LightColors[L].rgb * GetBodyShare(Surface, LightDirections[L].xyz, LitShare, ToneShare);
+            Light += AddedLight;
+            SquaredLight += LightColors[L].rgb * AddedLight;
+        }
+    }
+
+    return AddUp(Surface, Light, SquaredLight);
+}
+
+// The hair of FF13-2: the picture of the strands says where the surroundings and the lights shine, so none of them shows as a whole. Only its outline has them everywhere.
+float3 ShadeStrands(LitSurface Surface, float3 Color, float4 Reflection, float3 Mask, float FuzzShare, float ToneShare)
+{
+    float Outline = lerp(StrandOutline, 1, pow(max(1 - abs(dot(Surface.View, Surface.Normal)), 0.0001), 5));
+    float Strand = dot(Mask, ShineChannel.xyz);
+    float3 Shown = Color * saturate(2 - Outline - Strand) + Reflection.rgb * Reflection.a * dot(Mask, ReflectionChannel.xyz);
+    float3 Light = saturate(Shown + Surface.OutlineLight * Strand) * (GetBodyLight(Surface, ToneShare) + Surface.Ambient);
+    Light += GetRootSpecular(Surface, Shininess.x) * Strand;
+    return Light + ReadFuzz(Surface) * FuzzShare * GetBrightness(Surface);
+}
+
 // Hair hides what is behind it by the share of the samples it fills, so its parts can be drawn in any order.
 float4 HairPS(PixelInput Input, bool IsBehind : SV_IsFrontFace, out uint Samples : SV_Coverage) : SV_TARGET0
 {
     float4 Mask = tex2D(MaskSampler, Input.FirstUv.xy);
-    float Alpha = Mask.y * Input.Light.a;
+    float Alpha = dot(Mask, AlphaChannel) * Input.Light.a;
     KeepAlpha(Alpha);
     Samples = 15;
     [branch]
@@ -150,11 +237,23 @@ float4 HairPS(PixelInput Input, bool IsBehind : SV_IsFrontFace, out uint Samples
     float4 Reflection = ReadReflection(Surface);
     float ReflectionShare = Reflection.a * Mask.x * (1 - HairReflection.y);
     float3 Color = tex2D(ColorSampler, Input.FirstUv.xy).rgb;
-    Color = lerp(Color + (Reflection.rgb - 0.5) * ReflectionShare, lerp(Color, Reflection.rgb, ReflectionShare), HairReflection.x);
-
     float4 Strand = tex2D(SpecularSampler, Input.FirstUv.xy);
-    float3 Light = Color * (GetTonedLight(Surface, dot(Mask.xyz, ToneChannel.xyz) + ToneChannel.w + dot(Strand, StrandTone), ShadowTone) + Surface.Ambient) + GetSpecular(Surface, Shininess.x) * Mask.x;
-    Light += ReadFuzz(Surface) * dot(Mask.xyz, FuzzMask.xyz);
+    float ToneShare = dot(Mask.xyz, ToneChannel.xyz) + ToneChannel.w + dot(Strand, StrandTone);
+    float FuzzShare = dot(Mask.xyz, FuzzMask.xyz);
+    float3 Light;
+    [branch]
+    if (HairReflection.z > 0)
+    {
+        Reflection.a *= 1 - HairReflection.y;
+        Light = ShadeStrands(Surface, Color, Reflection, Mask.xyz, FuzzShare, ToneShare);
+    }
+    else
+    {
+        Color = lerp(Color + (Reflection.rgb - 0.5) * ReflectionShare, lerp(Color, Reflection.rgb, ReflectionShare), HairReflection.x);
+        Light = Color * (GetTonedLight(Surface, ToneShare, ShadowTone) + Surface.Ambient) + GetSpecular(Surface, Shininess.x) * Mask.x;
+        Light += ReadFuzz(Surface) * FuzzShare;
+    }
+
     if (IsBehind)
     {
         Light *= dot(Strand, StrandBack) * BackColor.rgb;
@@ -182,8 +281,22 @@ float4 EyePS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
     LitSurface Surface = ReadSurface(Input, TurnBump(Input, ReadBump(Bump.xy, NormalPower.x), GetSide(IsBehind)));
 
     float4 Reflection = ReadReflection(Surface);
-    float3 Color = tex2D(ColorSampler, Input.FirstUv.xy).rgb + (Reflection.rgb - 0.5) * Reflection.a * Specular.y * ReflectionScale.x;
-    float3 Light = Color * (GetTonedLight(Surface, 1, ShadowTone) + Surface.Ambient) + GetSpecular(Surface, Shininess.x) * Bump.z;
+    float3 Color = tex2D(ColorSampler, Input.FirstUv.xy).rgb;
+    float3 Shine;
+    [branch]
+    if (CatchLight.x > 0)
+    {
+        float4 Channels = float4(Specular, Bump.z);
+        Color = abs(Color + (Reflection.rgb - 0.5) * Reflection.a * dot(Channels, ReflectionChannel));
+        Shine = GetCatchLight(Surface, Shininess.x) * dot(Channels, ShineChannel);
+    }
+    else
+    {
+        Color += (Reflection.rgb - 0.5) * Reflection.a * Specular.y * ReflectionScale.x;
+        Shine = GetSpecular(Surface, Shininess.x) * Bump.z;
+    }
+
+    float3 Light = Color * (GetTonedLight(Surface, 1, ShadowTone) + Surface.Ambient) + Shine;
     return FinishPixel(Light * Input.Light.rgb, Input.Light.a, Input.WorldPosition.xyz);
 }
 
@@ -295,11 +408,33 @@ float3 AddWater(float3 Normal, float3 Position)
     return AddBump(Normal, WaterBump);
 }
 
-float4 ShadeWeapon(PixelInput Input, bool IsBehind, uniform bool IsWet)
+// Anything that FF13-2 makes its characters of, but their hair and their eyes: skin, cloth, leather, metal and crystal. Their programs all do the same thing; what changes is what the
+// channels of the masks and the third one of the relief say.
+float4 ShadeBody(PixelInput Input, bool IsBehind, uniform bool IsWet)
 {
     float4 Mask = tex2D(SpecularSampler, Input.FirstUv.xy);
     float4 Bump = tex2D(NormalSampler, Input.FirstUv.xy);
-    float3 Normal = TurnBump(Input, ReadBump(Bump.xy, NormalPower.x), GetSide(IsBehind));
+    float3 Color = tex2D(ColorSampler, Input.FirstUv.xy).rgb;
+    float4 Channels = float4(Mask.xyz, Bump.z);
+    float3 ToneChoice = tex2D(ToneMaskSampler, Input.FirstUv.xy).xyz;
+    float3 Normal = ReadBump(Bump.xy, NormalPower.x);
+    float3 Grain = 0;
+    [branch]
+    if (GrainPlace.x + GrainPlace.y > 0)
+    {
+        Grain = tex2D(DetailNormalSampler, Input.FirstUv.zw * GrainPlace.x + Input.LastUv.xy * GrainPlace.y).xyz;
+        Normal = AddBump(Normal, ReadBump(Grain.xy, DetailNormalPower.x));
+    }
+
+    [branch]
+    if (OverPlace.x + OverPlace.y > 0)
+    {
+        float2 OverUv = Input.FirstUv.zw * OverPlace.x + Input.LastUv.xy * OverPlace.y;
+        float OverShare = dot(float4(tex2D(DetailSpecularSampler, OverUv).xyz, Grain.z), OverChannel);
+        Color = lerp(Color, tex2D(DetailColorSampler, OverUv).rgb, OverShare);
+    }
+
+    Normal = TurnBump(Input, Normal, GetSide(IsBehind));
     if (IsWet)
     {
         Normal = AddWater(Normal, Input.WorldPosition.xyz);
@@ -308,8 +443,67 @@ float4 ShadeWeapon(PixelInput Input, bool IsBehind, uniform bool IsWet)
     LitSurface Surface = ReadSurface(Input, Normal);
 
     float4 Reflection = ReadReflection(Surface);
+    float Outline = pow(max(1 - abs(dot(Surface.View, Surface.Normal)), 0.0001), 5);
+    Outline = max(lerp(1, lerp(MirrorEdge.y, 1, Outline), MirrorEdge.x), 0.0001);
+    float3 Shown = Color * lerp(1, saturate(1 - Outline + MirrorEdge.z), MirrorEdge.x);
+    Shown += (Reflection.rgb - 0.5 * (1 - MirrorEdge.x)) * Reflection.a * pow(Outline, MirrorEdge.w) * (dot(Channels, ReflectionChannel) + dot(ToneChoice, ToneReflection.xyz));
+    Shown += Color * dot(Channels, GainChannel) + Surface.OutlineLight * MeasuredLightShare.y;
+    [branch]
+    if (FinePlace.z > 0)
+    {
+        Shown += (tex2D(FineColorSampler, Input.FirstUv.zw * FinePlace.x + Input.LastUv.xy * FinePlace.y).rgb - 0.5) * FinePlace.z;
+    }
+
+    float ToneShare = ToneChannel.w + dot(ToneChoice, ToneChannel.xyz);
+    float3 Light = Shown * (GetBodyLight(Surface, ToneShare) + Surface.Ambient);
+    Light += GetRootSpecular(Surface, max(ShineRange.y + dot(Channels, PowerChannel), 0.6)) * (dot(Channels, ShineChannel) + ShineEverywhere.x + Mask.xyz * ShineEverywhere.y);
+    [branch]
+    if (dot(FuzzMask, 1) > 0)
+    {
+        Light += ReadFuzz(Surface) * (dot(Mask.xyz, FuzzMask.xyz) + FuzzMask.w) * GetBrightness(Surface);
+    }
+
+    Light = lerp(Light, Color * GlowGain.x, dot(Channels, GlowChannel));
+    return FinishPixel(min(Light * Input.Light.rgb, ColorLimit.x), Input.Light.a, Input.WorldPosition.xyz);
+}
+
+float4 BodyPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
+{
+    return ShadeBody(Input, IsBehind, false);
+}
+
+// The same with edges cut out by a picture.
+float4 SoftBodyPS(PixelInput Input, bool IsBehind : SV_IsFrontFace, out uint Samples : SV_Coverage) : SV_TARGET0
+{
+    float Alpha = ReadAlpha(lerp(Input.FirstUv.xy, Input.FirstUv.zw, AlphaPlace.x)) * Input.Light.a;
+    KeepAlpha(Alpha);
+    Samples = 15;
+    [branch]
+    if (AlphaRange.z > 0)
+    {
+        return 0;
+    }
+
+    Samples = FilledSamples[uint(saturate(Alpha) * 4 + 0.5)];
+    return ShadeBody(Input, IsBehind, false);
+}
+
+// The same for the skin of someone in the rain.
+float4 WetBodyPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
+{
+    return ShadeBody(Input, IsBehind, true);
+}
+
+float4 ShadeWeapon(PixelInput Input, bool IsBehind)
+{
+    float4 Mask = tex2D(SpecularSampler, Input.FirstUv.xy);
+    float4 Bump = tex2D(NormalSampler, Input.FirstUv.xy);
+    LitSurface Surface = ReadSurface(Input, TurnBump(Input, ReadBump(Bump.xy, NormalPower.x), GetSide(IsBehind)));
+
+    float4 Reflection = ReadReflection(Surface);
     float3 Color = tex2D(ColorSampler, Input.FirstUv.xy).rgb + (Reflection.rgb - 0.5) * Reflection.a * dot(Mask, ReflectionChannel);
-    float3 MainLight = GetTonedLight(Surface, ToneChannel.w, ShadowTone);
+    float ToneShare = ToneChannel.w + dot(tex2D(ToneMaskSampler, Input.FirstUv.xy).xyz, ToneChannel.xyz);
+    float3 MainLight = GetTonedLight(Surface, ToneShare, ShadowTone);
     float Strength = dot(float4(Mask.xyz, Bump.z), ShineChannel);
     float3 Light = Color * (MainLight + Surface.Ambient) + GetSpecular(Surface, ShineRange.y + dot(Mask.xyz, PowerChannel.xyz)) * Strength;
     Light += ReadFuzz(Surface) * dot(Mask.xyz, FuzzMask.xyz) * saturate(dot(MainLight + AmbientColor.rgb, 0.33333));
@@ -319,7 +513,7 @@ float4 ShadeWeapon(PixelInput Input, bool IsBehind, uniform bool IsWet)
 // The weapon of a hero. A picture says how much its parts shine; its lights can be softened by the tone picture, and its outline glows in the light.
 float4 WeaponPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
 {
-    return ShadeWeapon(Input, IsBehind, false);
+    return ShadeWeapon(Input, IsBehind);
 }
 
 // The same with edges cut out by a picture.
@@ -335,13 +529,7 @@ float4 SoftWeaponPS(PixelInput Input, bool IsBehind : SV_IsFrontFace, out uint S
     }
 
     Samples = FilledSamples[uint(saturate(Alpha) * 4 + 0.5)];
-    return ShadeWeapon(Input, IsBehind, false);
-}
-
-// The same for the skin of someone in the rain.
-float4 WetWeaponPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
-{
-    return ShadeWeapon(Input, IsBehind, true);
+    return ShadeWeapon(Input, IsBehind);
 }
 
 technique Armor
@@ -362,12 +550,40 @@ technique Weapon
     }
 }
 
-technique WetWeapon
+technique Body
 {
     pass P0
     {
         VertexShader = compile vs_4_0 StageVS();
-        PixelShader = compile ps_4_0 WetWeaponPS();
+        PixelShader = compile ps_4_0 BodyPS();
+    }
+}
+
+technique SoftBody
+{
+    pass P0
+    {
+        VertexShader = compile vs_4_0 StageVS();
+        PixelShader = compile ps_5_0 SoftBodyPS();
+    }
+}
+
+// What is cut out without being soft is drawn once: only a soft edge needs its distance apart.
+technique CutBody
+{
+    pass P0
+    {
+        VertexShader = compile vs_4_0 StageVS();
+        PixelShader = compile ps_5_0 SoftBodyPS();
+    }
+}
+
+technique WetBody
+{
+    pass P0
+    {
+        VertexShader = compile vs_4_0 StageVS();
+        PixelShader = compile ps_4_0 WetBodyPS();
     }
 }
 

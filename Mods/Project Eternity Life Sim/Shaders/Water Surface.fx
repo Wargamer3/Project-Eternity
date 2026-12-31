@@ -72,11 +72,11 @@ float RippleShare;
 #include "Broken Light.fxh"
 #include "Stream.fxh"
 
-// The layers of a stream's water: its veil in red, its white veins in green and its mist in blue. It runs down the picture.
-texture StreamCurrent;
+// The layers of the water of each stream: its veil in red, its white veins in green and its mist in blue. It runs down the picture.
+Texture2DArray StreamCurrents;
 sampler StreamCurrentSampler = sampler_state
 {
-    Texture = (StreamCurrent);
+    Texture = (StreamCurrents);
     MinFilter = Anisotropic;
     MagFilter = Linear;
     MipFilter = Linear;
@@ -87,8 +87,8 @@ sampler StreamCurrentSampler = sampler_state
 
 
 // The water of a stream at a place along it, in units, and across it, from -1 at its right bank to 1 at its left one: the color of its layers together, and in
-// w how much of what lies under them they hide.
-float4 StreamWater(float2 Place)
+// w how much of what lies under them they hide. Run is how long its layers have been running, in seconds of a brook.
+float4 StreamWater(float2 Place, float Picture, float Run)
 {
     float Along = Place.x / 320.0;
     float From = saturate(abs(Place.y));
@@ -99,20 +99,20 @@ float4 StreamWater(float2 Place)
     float Through = 1.0;
 
     // The white veins, thickest halfway to the banks. They bow downstream.
-    float Vein = tex2D(StreamCurrentSampler, float2(Place.y * 0.5 + 0.5, Along * 2.13 + 0.34 * (1.0 - From) - Time * 0.312)).g;
+    float Vein = StreamCurrents.Sample(StreamCurrentSampler, float3(Place.y * 0.5 + 0.5, Along * 2.13 + 0.34 * (1.0 - From) - Run * 0.624, Picture)).g;
     float VeinShare = Vein * lerp(0.5 * saturate(From / 0.65), 0.0, saturate((From - 0.65) / 0.35));
     Color = lerp(Color, lerp(Pale, White, LeftShare), VeinShare);
     Through *= 1.0 - VeinShare;
 
     // The dark blue veil, drawn out along the current.
-    float Veil = tex2D(StreamCurrentSampler, float2(Place.y * 1.56, Along * 0.70 - Time * 0.0375)).r;
+    float Veil = StreamCurrents.Sample(StreamCurrentSampler, float3(Place.y * 1.56, Along * 0.70 - Run * 0.075, Picture)).r;
     float VeilShare = Veil * lerp(0.9, lerp(0.8, 0.55, LeftShare), saturate(From / 0.65)) * saturate((1.0 - From) / 0.35);
     float3 VeilColor = max(Veil * 0.80 - 0.094, 0.0) * float3(0.83, 1.07, 1.10) * AcrossStream(From, float3(0.30, 0.48, 0.69), float3(0.30, 0.44, 0.51), White);
     Color = lerp(Color, VeilColor, VeilShare);
     Through *= 1.0 - VeilShare;
 
     // A thin mist over them.
-    float Mist = tex2D(StreamCurrentSampler, float2(0.5 - Place.y * 0.33, Along * 2.47 - Time * 0.166)).b;
+    float Mist = StreamCurrents.Sample(StreamCurrentSampler, float3(0.5 - Place.y * 0.33, Along * 2.47 - Run * 0.332, Picture)).b;
     float MistShare = Mist * lerp(lerp(0.14, 0.36, saturate(From / 0.65)), 0.0, saturate((From - 0.65) / 0.35));
     Color = lerp(Color, (Mist * 0.707 + 0.079) * float3(0.95, 1.03, 1.02) * lerp(Pale, White, LeftShare), MistShare);
     Through *= 1.0 - MistShare;
@@ -120,8 +120,9 @@ float4 StreamWater(float2 Place)
     return float4(Color / max(1.0 - Through, 0.02), 1.0 - Through);
 }
 
-// The light of day on the layers of a stream.
-static const float3 StreamLight = float3(0.62, 0.70, 0.56);
+// The color of the layers of each look, and in w their picture. Then how fast they run.
+float4 CurrentTint[8];
+float CurrentSpeed[8];
 
 struct WaterInput
 {
@@ -135,6 +136,8 @@ struct WaterInput
     float UnderRock : TEXCOORD5;
     // Where the place lies along its stream, in units, and across it, from one bank to the other, then how much of the stream's own water is there in w.
     float4 Current : TEXCOORD6;
+    // The place of its look in WorldWater.ListLook.
+    float Look : TEXCOORD7;
 };
 
 struct WaterOutput
@@ -149,6 +152,7 @@ struct WaterOutput
     float2 Plane : TEXCOORD6;
     float UnderRock : TEXCOORD7;
     float4 Current : TEXCOORD8;
+    nointerpolation float Look : TEXCOORD9;
 };
 
 float2 RippleGrad(float2 Uv)
@@ -251,6 +255,7 @@ WaterOutput WaterVertex(WaterInput Input)
     Output.Plane = Plane;
     Output.UnderRock = Input.UnderRock;
     Output.Current = Input.Current;
+    Output.Look = Input.Look;
     return Output;
 }
 
@@ -388,9 +393,11 @@ float4 WaterPixel(WaterOutput Input) : SV_Target0
     [branch]
     if (StreamShare > 0.004)
     {
-        float4 Stream = StreamWater(Input.Current.xy);
+        int Look = (int)(Input.Look + 0.5);
+        float4 CurrentLook = CurrentTint[Look];
+        float4 Stream = StreamWater(Input.Current.xy, CurrentLook.w, Time * CurrentSpeed[Look]);
         float StreamMirror = saturate(Fresnel * 0.8);
-        float3 StreamColor = lerp(Stream.rgb * StreamLight * BankLight, Mirror, StreamMirror) + Specular * SunColor * Input.Deep.w * 0.06 * lift * Sunlit;
+        float3 StreamColor = lerp(Stream.rgb * CurrentLook.rgb * BankLight, Mirror, StreamMirror) + Specular * SunColor * Input.Deep.w * 0.06 * lift * Sunlit;
         Color = lerp(Color, StreamColor, StreamShare);
         Alpha = lerp(Alpha, max(Stream.a, StreamMirror * smoothstep(1.0, 0.8, abs(Input.Current.y))), StreamShare);
     }

@@ -1184,7 +1184,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         DesignerSerializationVisibility(DesignerSerializationVisibility.Content),
         DisplayName("Weapon Effects"),
         Category("Dark Cloud 2"),
-        Description("Special powers of the weapon, relative to Content/Bright Sky 2/Weapon Effects, without the extension.")]
+        Description("Special powers of the weapon, relative to the Weapon Effects folder of its game, without the extension.")]
         public List<string> ListEffectName
         {
             get

@@ -1357,6 +1357,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Top;
         }
 
+        // Whether people walk into the piece itself, as into the hold of a wreck. Only its own parts stand in the way of what is behind them.
+        public bool HoldsPeople()
+        {
+            const float NarrowestHall = 4f * PracticeMath.UnitsPerMeter;
+            return Width > NarrowestHall && Length > NarrowestHall && BlocksWithModel();
+        }
+
         internal bool BlocksWithModel()
         {
             return Kind != BuildingKind.Stairs && HasModelCollision();

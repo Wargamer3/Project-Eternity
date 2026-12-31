@@ -43,6 +43,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The villager menu's row that asks what the home needs.
         /// </summary>
         public const int AskHomeRow = 3;
+        /// <summary>
+        /// The number that stands for the row asking for work among the talk's messages, whose text is not the game's.
+        /// </summary>
+        public const int WorkMessage = int.MaxValue;
         public const float TurnStep = 0.1f;
         public const float CameraLift = 15f;
         public const int CameraViewCount = 3;
@@ -79,8 +83,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public bool IsHomeAsked;
 
+        /// <summary>
+        /// Set as the row asking for work is chosen, for the screen to answer (ShowText).
+        /// </summary>
+        public bool IsWorkAsked;
+
+        private DungeonEventMessage AllyHello;
+
         public GeoramaTalk(Random Randomizer)
         {
+            AllyHello = null;
             Window = new DungeonEventWindow();
             Bubble = new MessageBubble(Randomizer);
             ListMessage = new List<int>();
@@ -94,6 +106,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ShopNumber = NoShop;
             EventNumber = NoEvent;
             IsHomeAsked = false;
+            IsWorkAsked = false;
         }
 
         public bool IsOpen
@@ -105,15 +118,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// EdTalkModeInit and the talk's first tick: the menu on its first row, or the first message.
+        /// EdTalkModeInit and the talk's first tick: the menu on its first row, or the first message. HasWork adds the row of VillagerQuests to the menu.
+        /// AllyHello is the answer to an ally's hello, or null for the game's.
         /// </summary>
-        public void Open(int Slot, int Villager, int CameraView, List<int> ListTalkMessage, int MenuKind, int MenuMessage, DungeonEventScript Script)
+        public void Open(int Slot, int Villager, int CameraView, List<int> ListTalkMessage, int MenuKind, int MenuMessage, DungeonEventScript Script,
+            bool HasWork, DungeonEventMessage AllyHello)
         {
             this.Slot = Slot;
             this.Villager = Villager;
             this.CameraView = CameraView;
             this.MenuKind = MenuKind;
             this.MenuMessage = MenuMessage;
+            this.AllyHello = AllyHello;
             ListMessage.Clear();
             foreach (int ActiveMessage in ListTalkMessage)
             {
@@ -124,10 +140,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ShopNumber = NoShop;
             EventNumber = NoEvent;
             IsHomeAsked = false;
+            IsWorkAsked = false;
             if (MenuKind >= 0)
             {
                 Mode = TalkModes.Select;
-                Window.Open(Script.MakeTalkMessage(MenuMessage));
+                DungeonEventMessage Menu = Script.MakeTalkMessage(MenuMessage);
+                if (HasWork && MenuKind != ShopListMenu && Menu.ListPage.Count > 0)
+                {
+                    ListMessage.Insert(GetRowCount(), WorkMessage);
+                    Menu.ListPage[0].Add(new DungeonEventLine(VillagerQuests.MenuRow, VillagerQuests.MenuRow));
+                }
+
+                Window.Open(Menu);
                 Window.SetDrawSpeed(0f);
                 Window.SetCursor(0);
                 OpenBubble();
@@ -168,6 +192,34 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Mode = TalkModes.Message;
             Window.Open(Script.MakeTalkMessage(ListMessage[Row]));
             OpenBubble();
+        }
+
+        /// <summary>
+        /// The villager says something that is not in the game's messages.
+        /// </summary>
+        public void ShowText(string Text)
+        {
+            ShowText(VillagerQuests.CreateMessage(Text));
+        }
+
+        private void ShowText(DungeonEventMessage Text)
+        {
+            Mode = TalkModes.Message;
+            Window.Open(Text);
+            OpenBubble();
+        }
+
+        /// <summary>
+        /// The menu's "Hello.", which comes after the shop in a shopkeeper's.
+        /// </summary>
+        private int GetHelloRow()
+        {
+            if (MenuKind == VillagerMenu)
+            {
+                return 0;
+            }
+
+            return 1;
         }
 
         /// <summary>
@@ -252,6 +304,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 if (IsConfirm && Bubble.IsGrown)
                 {
+                    if (Selection < ListMessage.Count && ListMessage[Selection] == WorkMessage)
+                    {
+                        IsWorkAsked = true;
+                        return true;
+                    }
+
+                    if (AllyHello != null && Selection == GetHelloRow())
+                    {
+                        ShowText(AllyHello);
+                        return true;
+                    }
+
                     if (MenuKind == VillagerMenu && Selection == AskHomeRow)
                     {
                         IsHomeAsked = true;

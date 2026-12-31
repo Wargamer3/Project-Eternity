@@ -1,5 +1,6 @@
 using System;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -17,10 +18,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const double FallenSeconds = 1.6d;
         // One that sprints away from the foe it keeps its eyes on flees after this long, and looks where it goes.
         private const double FleeingSeconds = .35d;
+        // A shortcut used at once with its button doesn't show the wheel.
+        private const double WheelHiddenSeconds = .2d;
+        // The wheel stays out of the middle of the pane, where the fight is.
+        private const float WheelMargin = 24f;
 
         private readonly ActionTargetLock TargetLock;
         private readonly ActionCamera View;
         private readonly ActionShortcutBar Shortcuts;
+        private readonly ChoiceWheel Wheel;
         private double SecondsSinceFall;
         private double SecondsAway;
 
@@ -30,6 +36,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TargetLock = new ActionTargetLock(Encounter, Character);
             View = Owner.StartActionView(Character);
             Shortcuts = new ActionShortcutBar(Encounter, Character);
+            Wheel = new ChoiceWheel(ActionShortcuts.SlotCount, WheelHiddenSeconds);
         }
 
         public override void OnSelect()
@@ -42,6 +49,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Owner.PausePressed() && Encounter.HasHostilePair())
             {
                 View.ReleaseMouse();
+                Wheel.GiveUp();
                 Encounter.PauseForOrders();
                 AddToPanelListAndSelect(new ActionPanelOverworldEncounterOrders(Owner, MapManager, ListActionMenuChoice, Encounter, Character));
                 Owner.EndKeys();
@@ -68,16 +76,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Input.OpensShortcuts && Encounter.HasHostilePair())
             {
                 View.ReleaseMouse();
+                Wheel.GiveUp();
                 Encounter.PauseForOrders();
                 AddToPanelListAndSelect(new ActionPanelOverworldEncounterShortcuts(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Shortcuts));
             }
             else
             {
                 Shortcuts.Update();
+                AimWheel(Input, gameTime.ElapsedGameTime.TotalSeconds);
                 Drive(Input, gameTime.ElapsedGameTime.TotalSeconds);
             }
 
             Owner.EndKeys(Held);
+        }
+
+        // The slice the wheel is let go over is used as the button of the same shortcut would. The cancel button is one of them until the stick aims at a slice.
+        private void AimWheel(ActionInput Input, double Seconds)
+        {
+            if (Input.Wheel.Cancels && Wheel.IsAiming())
+            {
+                Input.ForgetShortcut();
+                Wheel.GiveUp();
+            }
+            else if (Input.UsesShortcut())
+            {
+                Wheel.GiveUp();
+            }
+
+            Wheel.Update(Input.Wheel, Seconds);
+            if (Wheel.HasChosenSlice())
+            {
+                Input.Shortcut = Wheel.GetChosenSlice();
+            }
         }
 
         private void FleeByStairs()
@@ -342,6 +372,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ActionShortcutHud.Draw(g, Encounter, Character, Shortcuts);
+            if (Wheel.IsShown())
+            {
+                Viewport Pane = g.GraphicsDevice.Viewport;
+                float Radius = ChoiceWheelDrawing.GetRadius(Pane.Width, Pane.Height);
+                ChoiceWheelDrawing.Draw(g, Wheel, ActionShortcutHud.CreateSlices(Encounter, Character, Shortcuts), new Vector2(Pane.Width - WheelMargin - Radius, Pane.Height / 2f), Radius);
+            }
         }
 
         public override void DoRead(ByteReader BR)

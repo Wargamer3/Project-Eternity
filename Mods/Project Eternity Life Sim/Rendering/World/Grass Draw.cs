@@ -90,6 +90,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static Tuft Dense;
         static MeadowBlades MeadowMesh;
         static readonly Color[] ArrayGroundColors;
+        // The grounds those were read from, and how many times they had changed.
+        private static WorldGrounds HeldGrounds;
+        private static int HeldGroundRevision;
         static readonly List<MeadowBlades.Clump> ListMeadowClumps;
         const float ClumpStart = 230f;
         const float ClumpEnd = 385f;
@@ -656,6 +659,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Field.SurfaceRevision = Info.Heights.SurfaceRevision;
             Field.MeadowRevision = GetMeadowRevision();
             Field.Grass = PictureOptions.Grass;
+            HoldGroundColors(Device);
             Fill(Info, Min, Max, Meadow);
             if (Meadow)
             {
@@ -679,6 +683,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Field;
         }
 
+        // The colors of the grounds the blades take over, read again once the world or one of its grounds changes.
+        private static void HoldGroundColors(GraphicsDevice Device)
+        {
+            WorldGrounds Grounds = GroundPictures.GetGrounds();
+            if (Grounds == HeldGrounds && Grounds.Revision == HeldGroundRevision)
+            {
+                return;
+            }
+
+            HeldGrounds = Grounds;
+            HeldGroundRevision = Grounds.Revision;
+            TerrainMaterials.ReadMaterialColors(Device, ArrayGroundColors);
+        }
+
         static int GetMeadowRevision()
         {
             if (WorldStream.Slot == null)
@@ -686,7 +704,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0;
             }
 
-            return WorldStream.Slot.Meadows.Revision;
+            return WorldStream.Slot.Meadows.Revision + GroundPictures.GetGrounds().Revision;
         }
 
         // Chance goes from 0 for the last tuft to go at the edge of the woods to 1 for the first.
@@ -724,6 +742,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int SeedX = Info.ChunkX * 13 + 3;
             int SeedZ = Info.ChunkZ * 29 + 7;
             List<MeadowZone> ListNearZone = new List<MeadowZone>();
+            WorldGrounds Grounds = GroundPictures.GetGrounds();
             if (WorldStream.Slot != null)
             {
                 Vector2 WorldCorner = new Vector2(ChunkCorner.X, ChunkCorner.Z);
@@ -768,7 +787,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
                     MeadowLook Look = WorldMeadows.GetLook(ListNearZone, new Vector2(ChunkCorner.X + LocalX, ChunkCorner.Z + LocalZ));
-                    if (Look.BladeHeight < WorldMeadows.SmallestBladeHeight || Hash(CellX - SeedZ + 31, CellZ + SeedX + 67) < Look.BareShare * 1.4f - 0.2f)
+                    if (Info.Paint != null)
+                    {
+                        Look = Info.Paint.GetLookOver(Look, new Vector2(LocalX, LocalZ));
+                    }
+
+                    if (Look.BladeHeight < WorldMeadows.SmallestBladeHeight || Hash(CellX - SeedZ + 31, CellZ + SeedX + 67) < Look.GetCoveredShare(Grounds) * 1.4f - 0.2f)
                     {
                         continue;
                     }
@@ -1069,7 +1093,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (Dense == null)
                 {
-                    TerrainMaterials.ReadMaterialColors(Device, ArrayGroundColors);
                     byte[] ArrayImage;
                     Dense = Load(Model, out ArrayImage);
                     if (Dense == null || ArrayImage == null)

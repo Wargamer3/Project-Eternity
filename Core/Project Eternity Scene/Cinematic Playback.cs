@@ -107,6 +107,9 @@ namespace ProjectEternity.Core.Scene
         private double PromptFollowedFrame;
         // The story answers the conditions still look at: once a scene is played again, what it leads to only knows the answers given this time.
         private readonly List<string> ListRememberedAnswer;
+        // What happened before the first scene, and before the one being played.
+        private readonly SceneStory FirstStory;
+        private readonly SceneStory PlayedStory;
         // The answers an editor shows the scene through; empty in a game.
         private HashSet<SceneAnswer> SetShownAnswer;
         // The one it has open, shown in its whole length even while it holds nothing; null in a game.
@@ -165,6 +168,20 @@ namespace ProjectEternity.Core.Scene
         public SceneFilmLook EditedLook;
         // The names of the answers the player gave in the scenes played before, for the conditions that ask for them. A game that keeps them adds them before it plays the scene.
         public readonly List<string> ListStoryAnswer;
+
+        // The game asked by the conditions on its state; without one, it says no to all of them.
+        public ICinematicFacts Facts
+        {
+            get
+            {
+                return PlayedStory.Facts;
+            }
+            set
+            {
+                FirstStory.Facts = value;
+                PlayedStory.Facts = value;
+            }
+        }
 
         public int Frame { get; private set; }
         public string PlayingScenePath { get; private set; } = string.Empty;
@@ -324,6 +341,8 @@ namespace ProjectEternity.Core.Scene
             DicMissCountByGroup = new Dictionary<string, int>();
             ListStoryAnswer = new List<string>();
             ListRememberedAnswer = new List<string>();
+            FirstStory = new SceneStory(ListStoryAnswer);
+            PlayedStory = new SceneStory(ListRememberedAnswer);
             ListShownAnswer = new List<SceneGivenAnswer>();
             SetShownAnswer = new HashSet<SceneAnswer>();
             this.StoryPlayerName = StoryPlayerName;
@@ -335,7 +354,7 @@ namespace ProjectEternity.Core.Scene
             ModelEffect = new AlphaTestEffect(Device);
             ModelDrawBatch = new AnimatedModelDrawBatch(Device);
             ShadowVolumes = new ModelShadowVolumes(Device);
-            StagePicture = new SceneStagePicture(Device);
+            StagePicture = new SceneStagePicture(Device, Content.RootDirectory);
             FadeTexture = Content.Load<Texture2D>("Pixel");
             DicVisibleOverlay = new Dictionary<string, SceneOverlay>(StringComparer.Ordinal);
             ListVisibleOverlay = new List<SceneOverlay>();
@@ -402,6 +421,14 @@ namespace ProjectEternity.Core.Scene
             {
                 foreach (CinematicScene SceneTimeline in LoadedStage.WrittenScene.GetAllTimelines())
                 {
+                    foreach (SceneColorGrade ColorCue in SceneTimeline.ListColorGrade)
+                    {
+                        if (ColorCue.TablePath.Length > 0)
+                        {
+                            StagePicture.PrepareTable(ColorCue.TablePath);
+                        }
+                    }
+
                     UsesFocus |= SceneTimeline.ListCameraFocus.Count > 0;
                     UsesColors |= SceneTimeline.ListColorGrade.Count > 0;
                     UsesFilm |= SceneTimeline.ListFilmLook.Count > 0;
@@ -432,7 +459,7 @@ namespace ProjectEternity.Core.Scene
                     {
                         if (CameraCut.DissolveFrames > 0 && Dissolve == null)
                         {
-                            Dissolve = new SceneDissolve(Device);
+                            Dissolve = new SceneDissolve(Device, Content.RootDirectory);
                             Dissolve.Prepare();
                         }
                     }
@@ -640,7 +667,7 @@ namespace ProjectEternity.Core.Scene
         /// </summary>
         private void OfferAnswers()
         {
-            ListOfferedAnswer = ActiveDialogue.GetOfferedAnswers(ListChosenAnswer, ListRememberedAnswer);
+            ListOfferedAnswer = ActiveDialogue.GetOfferedAnswers(ListChosenAnswer, PlayedStory);
             SelectedAnswerIndex = 0;
             for (int A = 0; A < ListOfferedAnswer.Count; A++)
             {
@@ -665,7 +692,7 @@ namespace ProjectEternity.Core.Scene
         private void ShowFirstSceneFrom(int StartFrame)
         {
             List<SceneGivenAnswer> ListGivenAnswer = new List<SceneGivenAnswer>();
-            CinematicScene PlayedScene = SceneRoute.CreateShownScene(ListStage[0].JoinedScene, SetShownAnswer, OpenAnswer, StartFrame, ListGivenAnswer, ListStoryAnswer);
+            CinematicScene PlayedScene = SceneRoute.CreateShownScene(ListStage[0].JoinedScene, SetShownAnswer, OpenAnswer, StartFrame, ListGivenAnswer, FirstStory);
             ResetToFirstScene(PlayedScene, ListGivenAnswer, StartFrame);
         }
 
@@ -737,7 +764,7 @@ namespace ProjectEternity.Core.Scene
         {
             this.SetShownAnswer = SetShownAnswer;
             this.OpenAnswer = OpenAnswer;
-            ShownScene = SceneRoute.CreateShownScene(ListStage[0].JoinedScene, SetShownAnswer, OpenAnswer, int.MaxValue, ListShownAnswer, ListStoryAnswer);
+            ShownScene = SceneRoute.CreateShownScene(ListStage[0].JoinedScene, SetShownAnswer, OpenAnswer, int.MaxValue, ListShownAnswer, FirstStory);
         }
 
         private bool PlayNextScene()
@@ -1112,9 +1139,29 @@ namespace ProjectEternity.Core.Scene
             {
                 if (DialogueCue.Frame == Frame && DialogueCue.ListPage.Count > 0)
                 {
-                    StartDialogue(DialogueCue, 0, 0);
+                    if (DialogueCue.OnlyDecides())
+                    {
+                        TakeAutomaticAnswer(new SceneChoice(DialogueCue));
+                    }
+                    else
+                    {
+                        StartDialogue(DialogueCue, 0, 0);
+                    }
+
                     return;
                 }
+            }
+        }
+
+        /// <summary>
+        /// Goes on with what the scene decides by itself, on the same frame. Without any answer to take, it goes on as if nothing was there.
+        /// </summary>
+        private void TakeAutomaticAnswer(SceneChoice DecidedChoice)
+        {
+            SceneAnswer TakenAnswer = DecidedChoice.GetAutomaticAnswer(ListChosenAnswer, PlayedStory);
+            if (TakenAnswer != null)
+            {
+                GiveAnswer(DecidedChoice, DecidedChoice.Frame, TakenAnswer);
             }
         }
 
@@ -1628,12 +1675,12 @@ namespace ProjectEternity.Core.Scene
             SceneChoice NextChoice = Scene.GetNextChoice(FirstFrame);
             while (NextChoice != null)
             {
-                if (NextChoice.AsksPlayer(ListChosenAnswer, ListRememberedAnswer))
+                if (NextChoice.AsksPlayer(ListChosenAnswer, PlayedStory))
                 {
                     return NextChoice;
                 }
 
-                SceneAnswer AutomaticAnswer = NextChoice.GetAutomaticAnswer(ListChosenAnswer, ListRememberedAnswer);
+                SceneAnswer AutomaticAnswer = NextChoice.GetAutomaticAnswer(ListChosenAnswer, PlayedStory);
                 if (AutomaticAnswer != null)
                 {
                     if (ActiveDialogue != null)
@@ -2288,7 +2335,7 @@ namespace ProjectEternity.Core.Scene
         /// </summary>
         public void ReloadPlacements()
         {
-            ShownScene = SceneRoute.CreateShownScene(ListStage[0].JoinedScene, SetShownAnswer, OpenAnswer, int.MaxValue, ListShownAnswer, ListStoryAnswer);
+            ShownScene = SceneRoute.CreateShownScene(ListStage[0].JoinedScene, SetShownAnswer, OpenAnswer, int.MaxValue, ListShownAnswer, FirstStory);
             Stage.ReloadPlacements();
             PrepareDissolve();
         }

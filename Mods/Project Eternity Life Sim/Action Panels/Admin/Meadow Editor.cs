@@ -5,15 +5,19 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The Environment tab's grass panel: the zones where the grass has its own color and height, down to bare earth. A new zone goes around the point the camera looks at.
+    // The Environment tab's zone panel: the regions with their own grass, ground, snow and sea. A new zone goes around the point the camera looks at.
     // Every change is one undoable MeadowZoneEdit, which world.bin saves.
     internal sealed class MeadowEditor
     {
-        public enum Settings { Size, Length, Edge, Red, Green, Blue, BladeHeight, BareEarth, Ground }
+        public enum Settings { Size, Length, Edge, OwnGrass, Red, Green, Blue, BladeHeight, BareEarth, Layer, LayerShare, Snow, Sea }
 
         public enum Commands { Previous, Next, PickHere, AddCircle, AddSquare, MoveHere, Delete }
 
-        public static readonly Settings[] ArraySetting = { Settings.Size, Settings.Length, Settings.Edge, Settings.Red, Settings.Green, Settings.Blue, Settings.BladeHeight, Settings.BareEarth, Settings.Ground };
+        public static readonly Settings[] ArraySetting =
+        {
+            Settings.Size, Settings.Length, Settings.Edge, Settings.OwnGrass, Settings.Red, Settings.Green, Settings.Blue, Settings.BladeHeight, Settings.BareEarth, Settings.Layer, Settings.LayerShare,
+            Settings.Snow, Settings.Sea
+        };
         public static readonly Commands[] ArrayCommand = { Commands.Previous, Commands.Next, Commands.PickHere, Commands.AddCircle, Commands.AddSquare, Commands.MoveHere, Commands.Delete };
         private const float SizeStep = 2f * PracticeMath.UnitsPerMeter;
         private const float EdgeStep = PracticeMath.UnitsPerMeter;
@@ -113,6 +117,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case Settings.Edge:
                     return "Soft edge " + GetMetersLabel(ShownZone.EdgeWidth);
 
+                case Settings.OwnGrass:
+                    if (ShownZone.HasOwnGrass)
+                    {
+                        return "Its own grass";
+                    }
+
+                    return "Grass around it";
+
                 case Settings.Red:
                     return "Red " + GetPercentLabel(ShownZone.Look.Tint.X);
 
@@ -122,8 +134,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case Settings.Blue:
                     return "Blue " + GetPercentLabel(ShownZone.Look.Tint.Z);
 
-                case Settings.Ground:
-                    return "Ground " + ShownZone.Ground;
+                case Settings.Layer:
+                    if (ShownZone.Layer == MeadowZone.NoLayer)
+                    {
+                        return "No other ground";
+                    }
+
+                    return WorldStream.Slot.Grounds.ListLayer[ShownZone.Layer].Name;
+
+                case Settings.LayerShare:
+                    return "Ground amount " + GetPercentLabel(ShownZone.LayerShare);
+
+                case Settings.Snow:
+                    return "Snow " + GetPercentLabel(ShownZone.SnowThickness);
+
+                case Settings.Sea:
+                    if (ShownZone.Sea == null)
+                    {
+                        return "Sea of the world";
+                    }
+
+                    return "Its own sea...";
 
                 case Settings.BladeHeight:
                     return "Grass height " + GetPercentLabel(ShownZone.Look.BladeHeight);
@@ -188,7 +219,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ZoneShape Moved = CopyShape(EditedZone.Shape);
             Moved.Position = Focus - Moved.Size / 2f;
-            Commit(EditedZone, new MeadowZone(EditedZone.Name, Moved, EditedZone.EdgeWidth, EditedZone.Look, EditedZone.Ground));
+            Commit(EditedZone, GetChangedZone(EditedZone, Moved, EditedZone.EdgeWidth, EditedZone.Look));
             return "Moved " + EditedZone.Name + ".";
         }
 
@@ -223,14 +254,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             List<MeadowZone> ListZone = WorldStream.Slot.Meadows.ListZone;
             int Number = ListZone.Count + 1;
-            string Name = "Grass zone " + Number;
+            string Name = "Zone " + Number;
             while (HasZoneNamed(Name))
             {
                 Number++;
-                Name = "Grass zone " + Number;
+                Name = "Zone " + Number;
             }
 
-            Commit(null, new MeadowZone(Name, Shape, FirstEdge, new MeadowLook(new Vector3(1.2f, 1.1f, .9f), .5f, 0f), MeadowZone.Grounds.Meadow));
+            Commit(null, new MeadowZone(Name, Shape, FirstEdge, true, new MeadowLook(new Vector3(1.2f, 1.1f, .9f), .5f, 0f), MeadowZone.NoLayer, 1f, 1f, null));
         }
 
         private static bool HasZoneNamed(string Name)
@@ -257,8 +288,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ZoneShape Shape = CopyShape(EditedZone.Shape);
             Vector2 Center = Shape.Position + Shape.Size / 2f;
             float EdgeWidth = EditedZone.EdgeWidth;
+            bool HasOwnGrass = EditedZone.HasOwnGrass;
             MeadowLook Look = EditedZone.Look;
-            MeadowZone.Grounds Ground = EditedZone.Ground;
+            int Layer = EditedZone.Layer;
+            float LayerShare = EditedZone.LayerShare;
+            float SnowThickness = EditedZone.SnowThickness;
+            SeaColors Sea = EditedZone.Sea;
             switch (Setting)
             {
                 case Settings.Size:
@@ -285,6 +320,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     EdgeWidth = Math.Max(0f, EdgeWidth + Direction * EdgeStep);
                     break;
 
+                case Settings.OwnGrass:
+                    HasOwnGrass = !HasOwnGrass;
+                    break;
+
                 case Settings.Red:
                     Look.Tint.X = Math.Clamp(Look.Tint.X + Direction * TintStep, LowestTint, HighestTint);
                     break;
@@ -305,15 +344,66 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Look.BareShare = Math.Clamp(Look.BareShare + Direction * ShareStep, 0f, 1f);
                     break;
 
-                case Settings.Ground:
-                    int GroundCount = Enum.GetValues<MeadowZone.Grounds>().Length;
-                    Ground = (MeadowZone.Grounds)(((int)Ground + Direction + GroundCount) % GroundCount);
+                case Settings.Layer:
+                    // The first choice is no layer.
+                    int ChoiceCount = WorldStream.Slot.Grounds.ListLayer.Count + 1;
+                    Layer = (Layer + 1 + Direction + ChoiceCount) % ChoiceCount - 1;
+                    break;
+
+                case Settings.LayerShare:
+                    LayerShare = Math.Clamp(LayerShare + Direction * ShareStep, 0f, 1f);
+                    break;
+
+                case Settings.Snow:
+                    SnowThickness = Math.Clamp(SnowThickness + Direction * ShareStep, 0f, MeadowZone.MostSnow);
+                    break;
+
+                case Settings.Sea:
+                    if (Sea != null)
+                    {
+                        Sea = null;
+                    }
+                    else if (GetSeaCount() >= Ocean.MostSeaRegions)
+                    {
+                        return "A world holds " + Ocean.MostSeaRegions + " zones with their own sea.";
+                    }
+                    else
+                    {
+                        Sea = new SeaColors(WorldStream.Slot.Sea);
+                    }
+
                     break;
             }
 
             Shape.Position = Center - Shape.Size / 2f;
-            Commit(EditedZone, new MeadowZone(EditedZone.Name, Shape, EdgeWidth, Look, Ground));
+            Commit(EditedZone, new MeadowZone(EditedZone.Name, Shape, EdgeWidth, HasOwnGrass, Look, Layer, LayerShare, SnowThickness, Sea));
             return GetSettingLabel(Setting);
+        }
+
+        private static MeadowZone GetChangedZone(MeadowZone Source, ZoneShape Shape, float EdgeWidth, MeadowLook Look)
+        {
+            return new MeadowZone(Source.Name, Shape, EdgeWidth, Source.HasOwnGrass, Look, Source.Layer, Source.LayerShare, Source.SnowThickness, Source.Sea);
+        }
+
+        private static int GetSeaCount()
+        {
+            int SeaCount = 0;
+            foreach (MeadowZone PlacedZone in WorldStream.Slot.Meadows.ListZone)
+            {
+                if (PlacedZone.Sea != null)
+                {
+                    SeaCount++;
+                }
+            }
+
+            return SeaCount;
+        }
+
+        // Gives the chosen zone other sea colors.
+        public void ChangeSea(SeaColors Sea)
+        {
+            MeadowZone EditedZone = GetSelectedZone();
+            Commit(EditedZone, new MeadowZone(EditedZone.Name, EditedZone.Shape, EditedZone.EdgeWidth, EditedZone.HasOwnGrass, EditedZone.Look, EditedZone.Layer, EditedZone.LayerShare, EditedZone.SnowThickness, Sea));
         }
 
         private static ZoneShape CopyShape(ZoneShape Shape)

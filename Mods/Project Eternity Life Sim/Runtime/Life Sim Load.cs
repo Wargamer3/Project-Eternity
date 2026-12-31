@@ -118,6 +118,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LifeSimCharacterParams.Init();
                 Map = new NavMapGameManager(WorldSlot.ReadFolder(WorldFolder));
                 Map.HasCrimes = true;
+                Map.HasWideSight = true;
                 if (StartsArena)
                 {
                     Map.Arena = new ArenaSession(WorldStream.Slot.Logic.ListArea, ArenaTeamSize, ArenaClassName);

@@ -104,15 +104,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private static bool CanActivate(PlayerCharacter User, CharacterCapability UsedCapability)
         {
             UsedCapability.Init(User.SharedMapContex);
+            KeptSpellCasts KeptCasts = LifeSimCharacterParams.GlobalParams.SpellCasts.KeptCasts;
+            KeptCasts.StartKeeping();
+            bool HasUsableEffect = false;
             foreach (ActionEffect UsedEffect in UsedCapability.ListActionEffect)
             {
                 if (UsedEffect.CanActivate(UsedCapability))
                 {
-                    return true;
+                    HasUsableEffect = true;
+                    break;
                 }
             }
 
-            return false;
+            KeptCasts.StopKeeping();
+            return HasUsableEffect;
         }
 
         public static double GetCooldownSeconds(CharacterCapability UsedCapability)

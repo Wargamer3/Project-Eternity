@@ -38,6 +38,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public float[] ArrayWaterDepth;
             // HeightVertex.Gravel for each of its vertices, filled at the same time. Null where no river has gravel.
             public float[] ArrayGravel;
+            // HeightVertex.WaterLook for each of its vertices, filled at the same time. Null without water.
+            public float[] ArrayWaterLook;
             // How much of the rain reaches each vertex, and the roofs and the plants it was found with.
             public float[] ArrayRainShare;
             public int Roofs;
@@ -118,6 +120,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Field.SamplesX = SourceField.SamplesX;
                 Field.SamplesZ = SourceField.SamplesZ;
                 Field.Spacing = SourceField.Spacing;
+                Field.ArrayCover = SourceField.ArrayCover;
                 if (SourceField.Excavation != null)
                 {
                     Field.Excavation = new TerrainExcavation();
@@ -801,6 +804,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Chunk.ArrayWaterDepth = GetWaterDepths(Info, Field);
                     Chunk.ArrayGravel = GetGravels(Info, Field);
+                    Chunk.ArrayWaterLook = GetWaterLooks(Info, Field);
                     Chunk.Water = Water;
                 }
 
@@ -822,6 +826,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     if (Chunk.ArrayGravel != null)
                     {
                         Vertex.Gravel = Chunk.ArrayGravel[S];
+                    }
+
+                    if (Chunk.ArrayWaterLook != null)
+                    {
+                        Vertex.WaterLook = Chunk.ArrayWaterLook[S];
                     }
 
                     if (S < ArrayShade.Length)
@@ -891,6 +900,52 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return ArrayGravel;
+        }
+
+        // HeightVertex.WaterLook for each vertex of the ground, that of the water it is closest to, or null without water.
+        static float[] GetWaterLooks(MapInfo Info, HeightField Field)
+        {
+            if (Info.Water == null || Info.Water.Count == 0)
+            {
+                return null;
+            }
+
+            float[] ArrayWaterLook = new float[Field.DrawVertices.Length];
+            Array.Fill(ArrayWaterLook, Info.Water[0].Look);
+            if (HasOneLook(Info.Water))
+            {
+                return ArrayWaterLook;
+            }
+
+            for (int V = 0; V < ArrayWaterLook.Length; V++)
+            {
+                Vector3 Position = Field.DrawVertices[V].Position;
+                float ShortestDistance = float.MaxValue;
+                foreach (WaterVolume NearWater in Info.Water)
+                {
+                    float Distance = NearWater.GetDistanceToEdge(Position.X, Position.Z);
+                    if (Distance < ShortestDistance)
+                    {
+                        ShortestDistance = Distance;
+                        ArrayWaterLook[V] = NearWater.Look;
+                    }
+                }
+            }
+
+            return ArrayWaterLook;
+        }
+
+        static bool HasOneLook(List<WaterVolume> ListWater)
+        {
+            foreach (WaterVolume OtherWater in ListWater)
+            {
+                if (OtherWater.Look != ListWater[0].Look)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         // HeightVertex.WaterDepth for each vertex of the ground.
@@ -1015,6 +1070,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Key = Mix(Key, (int)Volume.Kind);
+                Key = Mix(Key, Volume.Look);
                 Key = Mix(Key, Volume.Start.X);
                 Key = Mix(Key, Volume.Start.Y);
                 Key = Mix(Key, Volume.Start.Z);
@@ -1060,6 +1116,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Key = Water;
             Key = Mix(Key, (int)(Climate.Now.WetGround * 20f));
             Key = Mix(Key, SnowCover.Revision);
+            if (WorldStream.Slot != null)
+            {
+                Key = Mix(Key, WorldStream.Slot.Meadows.SnowRevision);
+            }
+
             Key = Mix(Key, Convert.ToInt32(Math.Floor(SnowCover.Fallen * 8f)));
             return Mix(Key, Roofs);
         }
@@ -1181,7 +1242,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Effect.Parameters["CanopyShade"].SetValue(CanopyShade);
             }
             Effect.Parameters["CanopyShadeFrame"].SetValue(CanopyShadeFrame);
-            // The same for the zones where the grass has its own color.
+            // The same for what changes the ground.
             Vector4 MeadowLookFrame;
             Texture2D MeadowLook = MeadowGround.GetTexture(Device, out MeadowLookFrame);
             if (MeadowLook != null)
@@ -1200,7 +1261,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Effect.Parameters["MeadowLookNearFrame"].SetValue(NearLookFrame);
-            Effect.Parameters["MeadowHalfRow"].SetValue(new Vector2(MeadowGround.GetHalfRow(), MeadowGround.NearHalfRow));
+            Effect.Parameters["MeadowShareRows"].SetValue(MeadowGround.GetShareRows());
+            Effect.Parameters["MeadowHalfRow"].SetValue(MeadowGround.GetHalfRows(MeadowLook));
             EffectParameter Eye = Effect.Parameters["Eye"];
             if (Eye != null)
             {
@@ -1255,7 +1317,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Bind("Noise", Noise);
-            BindMaterialAtlases(Device);
+            LifeSimRenderResources.Get(Device).Grounds.Apply(Effect);
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
             Device.RasterizerState = RasterizerState.CullNone;
@@ -1323,6 +1385,53 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Effect;
         }
 
+        // Writes the depth of rock or ground that belongs to no chunk.
+        public static void DrawSolidDepth(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Origin, VertexBuffer Vertices, IndexBuffer Indices)
+        {
+            Ensure(Device);
+            if (Failed || Effect == null)
+            {
+                return;
+            }
+
+            Effect.Parameters["WorldViewProj"].SetValue(View * Projection);
+            Effect.Parameters["ChunkOrigin"].SetValue(Origin);
+            Effect.CurrentTechnique = Effect.Techniques["Depth"];
+            Device.SetVertexBuffer(Vertices);
+            Device.Indices = Indices;
+            foreach (EffectPass Pass in Effect.CurrentTechnique.Passes)
+            {
+                Pass.Apply();
+                Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, Indices.IndexCount / 3);
+            }
+
+            Effect.CurrentTechnique = Effect.Techniques["Height"];
+        }
+
+        // Draws rock or ground that belongs to no chunk, with everything the ground near people is shaded with.
+        // GroundShare is the light that comes from under it, for each unit of the sky's.
+        public static void DrawSolid(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Origin, VertexBuffer Vertices, IndexBuffer Indices, Vector3 GroundShare)
+        {
+            Ensure(Device);
+            if (Failed || Effect == null)
+            {
+                return;
+            }
+
+            BindFrame(Device, View, Projection, Origin);
+            Effect.Parameters["GroundShare"].SetValue(GroundShare);
+            Device.BlendState = BlendState.Opaque;
+            Device.DepthStencilState = DepthStencilState.Default;
+            Device.RasterizerState = RasterizerState.CullNone;
+            Device.SetVertexBuffer(Vertices);
+            Device.Indices = Indices;
+            foreach (EffectPass Pass in Effect.CurrentTechnique.Passes)
+            {
+                Pass.Apply();
+                Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, Indices.IndexCount / 3);
+            }
+        }
+
         public static void DrawSheet(GraphicsDevice Device, VertexBuffer Vertices, IndexBuffer Indices, int SheetTriangles, Matrix View, Matrix Projection, Vector3 Origin, float FogStart,
             float FogSpan, Vector3 FogTint, Vector3? SurfaceTint = null, bool SeasonalSnow = false)
         {
@@ -1362,6 +1471,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             float[] ArrayWaterDepth = GetWaterDepths(Info, Field);
             float[] ArrayGravel = GetGravels(Info, Field);
+            float[] ArrayWaterLook = GetWaterLooks(Info, Field);
             float[] ArrayRainShare = GroundRainShares.GetShares(Info, Field);
             float[] ArrayShade = SunShade.For(Info);
             float[] ArrayOpen = GroundOpen.For(Info);
@@ -1375,6 +1485,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (ArrayGravel != null)
                 {
                     Vertex.Gravel = ArrayGravel[V];
+                }
+
+                if (ArrayWaterLook != null)
+                {
+                    Vertex.WaterLook = ArrayWaterLook[V];
                 }
 
                 if (V < ArrayShade.Length)
@@ -1403,21 +1518,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Ensure(Device);
             if (Effect != null && !Failed)
             {
-                BindMaterialAtlases(Device);
+                LifeSimRenderResources.Get(Device).Grounds.Apply(Effect);
             }
-        }
-
-        static void BindMaterialAtlases(GraphicsDevice Device)
-        {
-            LifeSimRenderResources Resources = LifeSimRenderResources.Get(Device);
-            Bind("ColorAtlas", Resources.GetSurfaceTexture("Prepared/Color", new Color(120, 110, 80)));
-            Bind("NormalAtlas", Resources.GetSurfaceTexture("Prepared/Normal", new Color(128, 128, 255)));
-            // The surface atlas stores roughness in red and displacement in alpha.
-            Bind("RoughAtlas", Resources.GetSurfaceTexture("Prepared/Surface", new Color(210, 210, 210, 128)));
-            // The cobbles of the village streets keep the height of their stones in alpha.
-            // The stains of old moss over a meadow, as shares of its color: half is the color itself. Its alpha is how light the stones under its waters are.
-            Bind("Moss", Resources.GetSurfaceTexture("Moss", new Color(128, 128, 128)));
-            Bind("Cobbles", Resources.GetSurfaceTexture("Roads/Cobbles", new Color(120, 113, 102, 190)));
         }
 
         static void Ensure(GraphicsDevice Device)

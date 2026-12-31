@@ -22,6 +22,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<DungeonMonster> ListAwakeMonster;
 
         /// <summary>
+        /// The awake monsters, then with AreDistantMonstersShown (an addition: the game draws none but the awake) those asleep, which only play their motion.
+        /// </summary>
+        public readonly List<DungeonMonster> ListShownMonster;
+        public bool AreDistantMonstersShown;
+
+        /// <summary>
         /// The game's sorted list: the awake monsters nearest to Toan first, when more than four are awake.
         /// </summary>
         private readonly List<DungeonMonster> ListNearMonster;
@@ -37,16 +43,34 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             HasSecondPlayer = false;
             SecondPlayerPosition = Vector3.Zero;
             ListAwakeMonster = new List<DungeonMonster>();
+            ListShownMonster = new List<DungeonMonster>();
+            AreDistantMonstersShown = false;
             ListNearMonster = new List<DungeonMonster>();
         }
 
         public void Clear()
         {
             ListAwakeMonster.Clear();
+            ListShownMonster.Clear();
             ListNearMonster.Clear();
         }
 
         public void Update(Vector3 PlayerPosition, List<DungeonMonster> ListMonster, bool IsLastFloor)
+        {
+            WakeMonsters(PlayerPosition, ListMonster, IsLastFloor);
+            ListShownMonster.Clear();
+            ListShownMonster.AddRange(ListAwakeMonster);
+            foreach (DungeonMonster ActiveMonster in ListMonster)
+            {
+                ActiveMonster.IsDistant = AreDistantMonstersShown && !ActiveMonster.IsAwake && !ActiveMonster.IsHiddenInBox;
+                if (ActiveMonster.IsDistant)
+                {
+                    ListShownMonster.Add(ActiveMonster);
+                }
+            }
+        }
+
+        private void WakeMonsters(Vector3 PlayerPosition, List<DungeonMonster> ListMonster, bool IsLastFloor)
         {
             ListAwakeMonster.Clear();
             foreach (DungeonMonster ActiveMonster in ListMonster)
@@ -114,6 +138,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void Remove(DungeonMonster RemovedMonster)
         {
             ListAwakeMonster.Remove(RemovedMonster);
+            ListShownMonster.Remove(RemovedMonster);
         }
 
         /// <summary>

@@ -74,7 +74,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Odds.AddSkillRoll(Character, "Athletics", AthleticsManeuverRules.GetAthleticsModifier(Character, ManeuverWeapon, RollNames.Shove),
                 AthleticsManeuverRules.GetMultipleAttackPenalty(Character, ManeuverWeapon),
                 Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Fortitude", RollNames.Shove)));
-            return PushWeakeningAI.GetAIWeakening(Fight, Character, Target, Odds, 1);
+            return PushWeakeningAI.GetAIWeakening(Fight, Character, Target, Odds, 1) + Character.Combat.GetAICheckWorth(RollNames.Shove, Odds);
         }
 
         public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)

@@ -66,6 +66,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int HandX = 0x78;
         private const int HandY = 0xBC;
         private const int HandResetTicks = 105299;
+        private const string AutoFileText = "Auto";
+        private const int AutoFileTextX = 0x42;
+        private const int AutoFileTextY = 7;
         private const float HandRateX = 0.0805536583f;
         private const float HandRateY = 0.116355285f;
 
@@ -450,7 +453,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void DrawSaveBoard(CustomSpriteBatch g, BrightSkySaveFile File, int X, int Y, int Alpha)
         {
             DrawRamped(g, SaveSheet, new Rectangle(X, Y, BoardWidth, BoardHeight), new Rectangle(0, 0, BoardWidth, 0x88), Y, 0x88, Alpha, Color.White);
-            DrawNumber(g, File.Slot + 1, X + 0x54, Y + 8, NumberDigitV, NumberDigitHeight, Y, NumberDigitHeight, Alpha);
+            if (File.Slot == BrightSkySaveFile.AutoSlot)
+            {
+                Interface.DrawText(g, AutoFileText, X + AutoFileTextX, Y + AutoFileTextY, GaijiFont.MenuStyle, Alpha);
+            }
+            else
+            {
+                DrawNumber(g, File.Slot + 1, X + 0x54, Y + 8, NumberDigitV, NumberDigitHeight, Y, NumberDigitHeight, Alpha);
+            }
+
             DrawName(g, File.LeaderName, X + 0x22, Y + 0x1C, Y, Alpha);
 
             int Hours;

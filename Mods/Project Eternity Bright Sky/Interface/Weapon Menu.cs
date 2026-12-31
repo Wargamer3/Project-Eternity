@@ -580,7 +580,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return new List<string>();
             }
 
-            return MenuMessages.GetDescriptionLines(Interface, SelectedWeapon.Name, SelectedWeapon.Level, SelectedWeapon.Definition.Description);
+            return MenuMessages.GetDescriptionLines(Interface, SelectedWeapon.Name, SelectedWeapon.Level, Interface.GetWeaponDescription(SelectedWeapon));
         }
 
         /// <summary>

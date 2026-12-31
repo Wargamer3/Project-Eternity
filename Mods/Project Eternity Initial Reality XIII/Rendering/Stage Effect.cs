@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
@@ -10,11 +11,25 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
     /// </summary>
     public sealed class StageEffect
     {
+        // What the last material that was drawn gave to each of its settings. Giving one again costs time, and most of them are the same from a material to the next.
+        private readonly List<Vector4> ListMaterialValue;
+
         public readonly Effect Shader;
+        public readonly List<EffectParameter> ListMaterialSetting;
 
         public StageEffect(GraphicsDevice Device, ContentManager Content, string ShaderName)
         {
             Shader = new Effect(Device, File.ReadAllBytes(Path.Combine(Content.RootDirectory, "Initial Reality XIII", "Shaders", ShaderName + ".mgfx")));
+            ListMaterialSetting = new List<EffectParameter>();
+            ListMaterialValue = new List<Vector4>();
+            foreach (EffectParameter ShaderSetting in Shader.Parameters)
+            {
+                if (IsMaterialSetting(ShaderSetting))
+                {
+                    ListMaterialSetting.Add(ShaderSetting);
+                    ListMaterialValue.Add(new Vector4(float.NaN));
+                }
+            }
         }
 
         public void SetValue(string Name, Vector4 Value)
@@ -53,6 +68,21 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             }
         }
 
+        /// <summary>
+        /// Gives the settings of a material, in the order of ListMaterialSetting.
+        /// </summary>
+        public void SetMaterialValues(List<Vector4> ListValue)
+        {
+            for (int S = 0; S < ListMaterialSetting.Count; S++)
+            {
+                if (ListMaterialValue[S] != ListValue[S])
+                {
+                    ListMaterialSetting[S].SetValue(ListValue[S]);
+                    ListMaterialValue[S] = ListValue[S];
+                }
+            }
+        }
+
         public void SetPicture(string Name, Texture Picture)
         {
             EffectParameter Setting = Shader.Parameters[Name];
@@ -65,7 +95,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// <summary>
         /// Tells the settings of a material from those of the frame, which the stage gives.
         /// </summary>
-        public static bool IsMaterialSetting(EffectParameter Setting)
+        private static bool IsMaterialSetting(EffectParameter Setting)
         {
             if (Setting.ParameterClass != EffectParameterClass.Vector || Setting.Elements.Count > 0)
             {
@@ -77,6 +107,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 case "AlphaRange":
                 case "AmbientColor":
                 case "CameraPosition":
+                case "CatchDirection":
                 case "DrawnLight":
                 case "EffectLightNumber":
                 case "FogColor":
@@ -84,6 +115,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 case "LampColor":
                 case "LampPlace":
                 case "LightRoot":
+                case "MeasuredLightRoot":
                 case "Opacity":
                 case "PlaceLampNumber":
                 case "ScreenPixel":

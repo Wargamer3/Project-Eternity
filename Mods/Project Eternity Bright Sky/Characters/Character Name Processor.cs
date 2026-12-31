@@ -93,34 +93,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The text with the given names in place of their tags, its highlighted lines (HighlightedLine) still marked.
+        /// The text with the given names in place of their tags and GaijiFont's colour marks in place of the red words' (RedWords).
         /// </summary>
         public static string WriteNames(string Text, Dictionary<string, string> DicGivenName)
         {
-            if (Text.IndexOf(HighlightedLine.TagStart, StringComparison.Ordinal) < 0)
-            {
-                return WriteLineNames(Text, DicGivenName);
-            }
-
-            string[] ArrayLine = Text.Replace("\r", string.Empty).Split('\n');
-            for (int L = 0; L < ArrayLine.Length; ++L)
-            {
-                string Letters = WriteLineNames(HighlightedLine.GetLetters(ArrayLine[L]), DicGivenName);
-                if (HighlightedLine.IsHighlighted(ArrayLine[L]))
-                {
-                    Letters = HighlightedLine.Highlight(Letters);
-                }
-
-                ArrayLine[L] = Letters;
-            }
-
-            return string.Join("\n", ArrayLine);
+            return WriteTagNames(RedWords.WriteMarks(Text), DicGivenName);
         }
 
         /// <summary>
         /// A text without a tag, or whose last tag isn't whole, stays as it was typed.
         /// </summary>
-        private static string WriteLineNames(string Text, Dictionary<string, string> DicGivenName)
+        private static string WriteTagNames(string Text, Dictionary<string, string> DicGivenName)
         {
             int LastTagIndex = Text.LastIndexOf(TagStart, StringComparison.Ordinal);
             if (LastTagIndex < 0)

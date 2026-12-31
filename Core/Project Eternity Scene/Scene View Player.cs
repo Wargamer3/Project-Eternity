@@ -97,6 +97,7 @@ namespace ProjectEternity.Core.Scene
         {
             Playback.ListStoryAnswer.Clear();
             Playback.ListStoryAnswer.AddRange(AskedView.ListStoryAnswer);
+            Playback.Facts = new SceneListedFacts(AskedView.ListTrueFact);
             Playback.ShowAnswers(AskedView.GetShownAnswers(EditedScene), AskedView.GetOpenAnswer(EditedScene));
         }
 

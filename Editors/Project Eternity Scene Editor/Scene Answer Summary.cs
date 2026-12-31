@@ -101,6 +101,11 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             bool HasCondition = Answer.Condition != SceneAnswer.Conditions.Always;
+            if (Answer.AsksGame() && Answer.ConditionAnswer.Length == 0)
+            {
+                return "Write the name the game is asked for.";
+            }
+
             if (HasCondition && Answer.ConditionAnswer.Length == 0)
             {
                 return "Choose the earlier answer it depends on.";
@@ -113,7 +118,7 @@ namespace ProjectEternity.Editors.SceneEditor
                     return SceneShownPath.GetSceneName(Answer.ConditionScene) + ", as it was last saved, has no answer named “" + Answer.ConditionAnswer + "”.";
                 }
             }
-            else if (HasCondition)
+            else if (HasCondition && !Answer.AsksGame())
             {
                 bool ConditionKnown = false;
                 foreach (SceneAnswer EarlierAnswer in ShownPath.GetEarlierAnswers(Answer))

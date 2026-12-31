@@ -254,6 +254,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool AddsDexterityToDamage;
         public int ExtraDiceCount;
         public int ExtraFaces;
+        // How many times these dice count.
+        public int ExtraDiceMultiplier = 1;
         // Precision damage such as Sneak Attack, doubled with the weapon damage on a critical hit.
         public int PrecisionDiceCount;
         // What the precision dice dealt once rolled, doubled on a critical hit, part of the weapon damage. A creature immune to precision damage ignores it.
@@ -367,6 +369,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool DealsNoDamage;
         // What the Strike deals when it fails without a critical failure, each with its type, as the damage of another blade.
         public readonly List<DamagePacket> ListFailureDamage;
+        // The precision damage it still deals then. Null for none.
+        public FailurePrecisionDice FailurePrecision;
         // The target is off-guard against this Strike alone.
         public bool MakesTargetOffGuard;
         public string TargetTrait = "";
@@ -428,6 +432,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return ListPrecisionDice;
+        }
+
+        // The highest of the effects that have the Strike deal precision damage when it fails counts.
+        public void RaiseFailurePrecision(FailurePrecisionDice GivenDice)
+        {
+            if (FailurePrecision == null
+                || GivenDice.DiceCount * (GivenDice.DiceFaces + 1) * FailurePrecision.Divisor > FailurePrecision.DiceCount * (FailurePrecision.DiceFaces + 1) * GivenDice.Divisor)
+            {
+                FailurePrecision = GivenDice;
+            }
         }
 
         public void ClearPrecisionDice()

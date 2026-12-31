@@ -14,6 +14,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     {
         public enum HitReactions { None, Hurt, Defeated }
 
+        /// <summary>
+        /// The ailments a weapon's power gives.
+        /// </summary>
+        public enum WeaponAilments { Freeze, Poison, Rage, Goo }
+
+        public const int WeaponAilmentCount = 4;
+
         public const int NoEvent = -1;
         public const int NoEventProgram = -1;
 
@@ -22,6 +29,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int FreeProgram = 100;
         private const int HurtProgram = 110;
         private const int DefeatedProgram = 120;
+
+        private const int StandMotion = 0;
+        private const int WalkMotion = 1;
+        private const int RunMotion = 2;
 
         private const int SelfTarget = -1;
         private const int PlayerTarget = -2;
@@ -40,6 +51,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int FreezeDuration = 300;
         private const int PoisonInterval = 180;
         private const int SlowDuration = 180;
+        private const int WeaponRageTicks = 300;
         private const int MonsterHitAngerDuration = 1800;
         private const float WeaponPoisonChance = 10f;
         private const float WeaponStopChance = 4f;
@@ -79,6 +91,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float DegreesToRadians = MathHelper.Pi / 180f;
         private const float PoisonDamageRate = 0.1f;
         private const float SlowSpeedRate = 0.5f;
+        private const int ChampionAngerTicks = 60;
         private const float DefaultLockOnRange = 120f;
         private const float DefaultClipDistance = 300f;
         private const float LockOnLift = 8f;
@@ -187,6 +200,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private string ReferenceFrameName;
         private Matrix ReferenceWorld;
         public int HP;
+        public int MaximumHP;
+
+        /// <summary>
+        /// How big the monster is, 1 as its file has it: a champion is bigger, and a Tall Hammer shrinks what it hits.
+        /// </summary>
+        public float Size;
+
+        /// <summary>
+        /// What makes the monster a champion, or null.
+        /// </summary>
+        public DungeonChampion Champion;
 
         /// <summary>
         /// attachment_weight: the share, in hundredths, of a hit's elemental damage the monster takes, fire, ice, thunder, wind and holy, its
@@ -217,6 +241,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// (state 1) until Toan comes nearer than its clip distance, and falls asleep again past the clip distance and 10 more.
         /// </summary>
         public bool IsAwake;
+
+        /// <summary>
+        /// Asleep but drawn: its script waits, and it stands where it would walk.
+        /// </summary>
+        public bool IsDistant;
 
         /// <summary>
         /// SetupViewMonstor's event_flag (event_flag2): the program a script's monster starts when its HP runs out, or NoEventProgram. It waits
@@ -457,7 +486,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return ReferenceWorld;
                 }
 
-                return Matrix.CreateRotationX(Pitch) * Matrix.CreateRotationY(Facing) * Matrix.CreateTranslation(Position);
+                return Matrix.CreateScale(Size) * Matrix.CreateRotationX(Pitch) * Matrix.CreateRotationY(Facing) * Matrix.CreateTranslation(Position);
             }
         }
 
@@ -516,7 +545,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ArrayShotDamage[S] = -1;
             }
 
-            HP = Definition.MaximumHP;
+            MaximumHP = Definition.MaximumHP;
+            HP = MaximumHP;
+            Size = 1f;
+            Champion = null;
             HeldKeyName = string.Empty;
             IsKilledByWeapon = false;
             KillerHitId = -1;
@@ -612,7 +644,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public void PoseModel()
         {
-            BodyMotion.Pose(Model, Motion);
+            BodyMotion.Pose(Model, GetShownMotion());
         }
 
         /// <summary>
@@ -621,6 +653,55 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// AllBin2 (a trap circle): the monster is angry for that many ticks, whatever it was.
         /// </summary>
+        public void BecomeChampion(DungeonChampion NewChampion)
+        {
+            Champion = NewChampion;
+            Size = DungeonChampion.Size;
+            MaximumHP *= DungeonChampion.LifeRate;
+            HP = MaximumHP;
+        }
+
+        public void Strengthen(float LifeRate)
+        {
+            MaximumHP = (int)(MaximumHP * LifeRate);
+            HP = MaximumHP;
+        }
+
+        private int GetShownMotion()
+        {
+            if (IsDistant && (Motion == WalkMotion || Motion == RunMotion) && BodyMotion.HasMotion(StandMotion))
+            {
+                return StandMotion;
+            }
+
+            return Motion;
+        }
+
+        /// <summary>
+        /// A tick of a monster drawn asleep.
+        /// </summary>
+        public void StepDistantMotion()
+        {
+            int ShownMotion = GetShownMotion();
+            if (!BodyMotion.HasMotion(ShownMotion))
+            {
+                return;
+            }
+
+            float ShownSpeed = MotionSpeed;
+            if (ShownMotion != Motion)
+            {
+                ShownSpeed = 0f;
+            }
+
+            int ShownFlags = MotionFlags & ~MonsterMotionPlayer.MotionFlagRestart;
+            BodyMotion.Advance(ShownMotion, ShownSpeed, ShownFlags, MotionBlendStep);
+            foreach (DungeonMonsterAttachment ActiveAttachment in ListAttachment)
+            {
+                ActiveAttachment.MotionPlayer.Advance(ShownMotion, ShownSpeed, ShownFlags, MotionBlendStep);
+            }
+        }
+
         public void MakeAngry(int Ticks)
         {
             AngerTicks = Ticks;
@@ -640,7 +721,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void PoseShadowModel()
         {
-            BodyMotion.Pose(ShadowModel, Motion);
+            BodyMotion.Pose(ShadowModel, GetShownMotion());
         }
 
         /// <summary>
@@ -648,7 +729,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void PoseAttachment(DungeonMonsterAttachment ActiveAttachment)
         {
-            ActiveAttachment.MotionPlayer.Pose(ActiveAttachment.Model, Motion);
+            ActiveAttachment.MotionPlayer.Pose(ActiveAttachment.Model, GetShownMotion());
         }
 
         /// <summary>
@@ -729,6 +810,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             else
             {
                 --FreezeTicks;
+            }
+
+            if (Champion != null)
+            {
+                AngerTicks = ChampionAngerTicks;
             }
 
             if (AngerTicks > 0)
@@ -1378,7 +1464,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return GetFramePosition(LockOnFrameName);
             }
 
-            return Position + new Vector3(0f, LockOnLift, 0f);
+            return Position + new Vector3(0f, LockOnLift * Size, 0f);
         }
 
         /// <summary>
@@ -1424,6 +1510,37 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if ((HitAbilities & Weapon.WeaponAbilities.Stop) != 0 && StopRoll <= WeaponStopChance && IsStatusRolled)
             {
                 ToggleFreeze();
+            }
+        }
+
+        /// <summary>
+        /// An ailment from a weapon's power, which takes hold at once, but for a monster no ailment can touch.
+        /// </summary>
+        public void TakeAilment(WeaponAilments Ailment)
+        {
+            if (Definition.StatusChance <= 0 || HP <= 0)
+            {
+                return;
+            }
+
+            switch (Ailment)
+            {
+                case WeaponAilments.Freeze:
+                    FreezeTicks = 0;
+                    ToggleFreeze();
+                    break;
+
+                case WeaponAilments.Poison:
+                    Poison();
+                    break;
+
+                case WeaponAilments.Rage:
+                    MakeAngry(WeaponRageTicks);
+                    break;
+
+                case WeaponAilments.Goo:
+                    SlowTicks = SlowDuration;
+                    break;
             }
         }
 
@@ -1505,6 +1622,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             HitDamage *= Definition.ItemDamageRate / (float)FullRate;
+            if (Champion != null)
+            {
+                HitDamage *= DungeonChampion.ItemDamageRate;
+            }
+
             HitDamage = Math.Max(HitDamage, 0f);
 
             LastHitId = -1;
@@ -1587,7 +1709,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (PoisonTicks == 0)
             {
                 PoisonTicks = PoisonInterval;
-                int PoisonDamage = (int)(PoisonDamageRate * Definition.MaximumHP);
+                int PoisonDamage = (int)(PoisonDamageRate * MaximumHP);
                 LoseHP(PoisonDamage);
                 if (HitValues != null)
                 {
@@ -2035,7 +2157,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 109: // _STATUS_GET_LIFE_RATE
-                    Machine.SetFloat(A, 100f * HP / Definition.MaximumHP);
+                    Machine.SetFloat(A, 100f * HP / MaximumHP);
                     break;
 
                 case 110: // _STATUS_GET_USER_VECTOR
@@ -2285,7 +2407,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 228: // _STATUS_SET_LIFE
-                    HP = (int)(Definition.MaximumHP * Machine.GetFloat(A));
+                    HP = (int)(MaximumHP * Machine.GetFloat(A));
                     break;
 
                 case 242: // _SET_GRAVITY

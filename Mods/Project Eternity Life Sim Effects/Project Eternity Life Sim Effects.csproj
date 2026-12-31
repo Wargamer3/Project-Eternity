@@ -1398,6 +1398,7 @@
     <Compile Include="Base Effects\Spells\Spell Teleport Companion Effect.cs" />
     <Compile Include="Base Effects\Spells\Spell Companion Action Effect.cs" />
     <Compile Include="Base Effects\Spells\Spell Brings Companion Beside Effect.cs" />
+    <Compile Include="Base Effects\Spells\Spell Critical Strike Worsens Save Effect.cs" />
     <Compile Include="Base Effects\Spells\Spell Weapon Damage Effect.cs" />
     <Compile Include="Base Effects\Spells\Spell Frees From Tether Effect.cs" />
     <Compile Include="Base Effects\Spells\Spell Spends Master Focus Effect.cs" />
@@ -1572,6 +1573,7 @@
     <Compile Include="Requirements\Ally Roll Fails Requirement.cs" />
     <Compile Include="Requirements\Ally Saves Better Requirement.cs" />
     <Compile Include="Requirements\Before Recovery Check Requirement.cs" />
+    <Compile Include="Requirements\Character Acts First Requirement.cs" />
     <Compile Include="Requirements\Character Fell Below Half Requirement.cs" />
     <Compile Include="Requirements\Character Has Reaction Requirement.cs" />
     <Compile Include="Requirements\Character Skill Above Armor Requirement.cs" />
@@ -1730,6 +1732,7 @@
     <Compile Include="Requirements\Shaped Spell Shaped By Requirement.cs" />
     <Compile Include="Requirements\Strike Delivers Spell Requirement.cs" />
     <Compile Include="Requirements\Character Can Cast Spell Requirement.cs" />
+    <Compile Include="Requirements\Character Flanked Requirement.cs" />
     <Compile Include="Requirements\Triggering Spell Affects User Alone Requirement.cs" />
     <Compile Include="Requirements\Character Wields Favored Weapon Requirement.cs" />
     <Compile Include="Requirements\Character Knows Spell With Traits Requirement.cs" />
@@ -1741,11 +1744,15 @@
     <Compile Include="Requirements\Character Flying Requirement.cs" />
     <Compile Include="Requirements\Character Has Spent Slot Requirement.cs" />
     <Compile Include="Requirements\Character Has Focus Point Requirement.cs" />
+    <Compile Include="Requirements\Character Own Turn Requirement.cs" />
+    <Compile Include="Requirements\Character Shield Name Requirement.cs" />
     <Compile Include="Requirements\Shaped Spell Choice Requirement.cs" />
     <Compile Include="Requirements\Starts Turn Requirement.cs" />
     <Compile Include="Requirements\Ends Turn Requirement.cs" />
     <Compile Include="Requirements\Character Weapon Hands Requirement.cs" />
     <Compile Include="Requirements\Character Wounded Requirement.cs" />
+    <Compile Include="Requirements\Check Best Degree Requirement.cs" />
+    <Compile Include="Requirements\Check Has Trait Requirement.cs" />
     <Compile Include="Requirements\Made Strike Pair Requirement.cs" />
     <Compile Include="Requirements\Opponent Affected By Trait Requirement.cs" />
     <Compile Include="Requirements\Opponent Attacked Requirement.cs" />
@@ -1776,6 +1783,7 @@
     <Compile Include="Requirements\Spell Once Per Lasting Spell Requirement.cs" />
     <Compile Include="Requirements\Spell Time Is Up Requirement.cs" />
     <Compile Include="Requirements\Started Turn Unobserved Requirement.cs" />
+    <Compile Include="Requirements\Strike Action Trait Requirement.cs" />
     <Compile Include="Requirements\Strike Critical Rolled Requirement.cs" />
     <Compile Include="Requirements\Strike Dealt Precision Damage Requirement.cs" />
     <Compile Include="Requirements\Strike Follows Another Requirement.cs" />
@@ -1802,6 +1810,7 @@
     <Compile Include="Base Effects\Enemies Follow Up Action Effect.cs" />
     <Compile Include="Base Effects\Spells\Spell Damage Divisor Effect.cs" />
     <Compile Include="Base Effects\Spells\Spell Damage By Level Effect.cs" />
+    <Compile Include="Base Effects\Spells\Spell User Goes Last Effect.cs" />
     <Compile Include="Base Effects\Encounter Attribute Damage Effect.cs" />
     <Compile Include="Base Effects\End Own Spell Effect.cs" />
     <Compile Include="Base Effects\Passive Flanks With Companion Effect.cs" />
@@ -1953,6 +1962,9 @@
     <Compile Include="Base Effects\Passive Condition Decrease Effect.cs" />
     <Compile Include="Base Effects\Save Skill Counteract Effect.cs" />
     <Compile Include="Base Effects\Passive Affliction Care Effect.cs" />
+    <Compile Include="Base Effects\Passive Check Fortune Effect.cs" />
+    <Compile Include="Base Effects\Passive Check Trait Effect.cs" />
+    <Compile Include="Base Effects\Passive Check Worth Effect.cs" />
     <Compile Include="Base Effects\Passive Treatment Aid Effect.cs" />
     <Compile Include="Base Effects\Passive Rest Condition Recovery Effect.cs" />
     <Compile Include="Base Effects\Passive Rest Hit Points Effect.cs" />
@@ -2022,6 +2034,7 @@
     <Compile Include="Base Effects\Passive Hides With Thievery Effect.cs" />
     <Compile Include="Base Effects\Passive Inquiry Insight Effect.cs" />
     <Compile Include="Base Effects\Passive Interferes With Reactions Effect.cs" />
+    <Compile Include="Base Effects\Passive Maneuver Attack Penalty Effect.cs" />
     <Compile Include="Base Effects\Passive Shield Hardness Effect.cs" />
     <Compile Include="Base Effects\Passive Reinforced Shield Effect.cs" />
     <Compile Include="Base Effects\Passive Maneuver Skill Effect.cs" />
@@ -2043,6 +2056,8 @@
     <Compile Include="Base Effects\Passive Takes Worn Items Effect.cs" />
     <Compile Include="Base Effects\Passive Town Knowledge Effect.cs" />
     <Compile Include="Base Effects\Passive Usual Disguise Effect.cs" />
+    <Compile Include="Base Effects\Strike Failure Precision Dice Effect.cs" />
+    <Compile Include="Base Effects\Strike Multiplies Extra Dice Effect.cs" />
     <Compile Include="Base Effects\Suspends Own Condition Effect.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Unlocks\Fused Stance Rules.cs" />
@@ -2126,6 +2141,7 @@
     <Compile Include="Unlocks\Unlcokable Action.cs" />
     <Compile Include="Unlocks\Unlockable Daily Choice.cs" />
     <Compile Include="Unlocks\Unlockable Proficiency.cs" />
+    <Compile Include="Unlocks\Unlockable Skill Feat Slot.cs" />
     <Compile Include="Unlocks\Unlockable Stat Boost.cs" />
     <Compile Include="Action Effects\Social\Agreed Behavior Favor Effect.cs" />
     <Compile Include="Action Effects\Social\Coercion Rules.cs" />

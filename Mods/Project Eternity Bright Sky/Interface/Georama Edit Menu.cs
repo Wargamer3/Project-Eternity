@@ -911,6 +911,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Interface.DrawHelpWindow(g, 318, 320, 15.6f, 2.7f, HelpAlpha);
+            if (State == MenuStates.Option)
+            {
+                List<string> ListAddedHelp = OptionPage.GetAddedHelp();
+                if (ListAddedHelp.Count > 0)
+                {
+                    Interface.DrawHelpLines(g, ListAddedHelp, 338, 332, HelpAlpha);
+                    return;
+                }
+            }
+
             byte[] ArrayMessage = ArrayMenuMessage;
             int Message = ArrayHelpMessage[Selection];
             if (State == MenuStates.Option && OptionPage.HelpMessage != OptionMenu.NoHelp)

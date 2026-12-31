@@ -57,7 +57,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AIDegreeOdds Odds = new AIDegreeOdds();
             int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, TripWeapon, RollNames.Trip);
             Odds.AddSkillRoll(Character, "Athletics", Bonus, AthleticsManeuverRules.GetMultipleAttackPenalty(Character, TripWeapon), GetDifficultyClass(Target));
-            return ManeuverWeakeningAI.GetAIWeakening(Fight, Character, Target, Odds, new ManeuverHarm("Prone", 0), new ManeuverHarm("Prone", AverageCriticalDamage));
+            int Weakening = ManeuverWeakeningAI.GetAIWeakening(Fight, Character, Target, Odds, new ManeuverHarm("Prone", 0), new ManeuverHarm("Prone", AverageCriticalDamage));
+            return Weakening + Character.Combat.GetAICheckWorth(RollNames.Trip, Odds);
         }
 
         private static int GetDifficultyClass(PlayerCharacter Target)

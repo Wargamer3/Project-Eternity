@@ -13,6 +13,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const Buttons CancelButton = Buttons.B;
         public const Buttons LButton = Buttons.LeftTrigger;
         public const Buttons RButton = Buttons.RightTrigger;
+        // Held, it opens the wheel of the shortcuts and turns the other buttons into them.
+        private const Buttons WheelButton = Buttons.RightShoulder;
         // The sticks steer from this far on in an action fight.
         private const float StickDeadZone = .2f;
         // The button of each shortcut, in order.
@@ -65,7 +67,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Input.Move = Stick();
             }
 
-            if (Pad.RightStickPosition().LengthSquared() > StickDeadZone * StickDeadZone)
+            ReadWheelInput(Input.Wheel);
+            // The stick that turns the camera aims the wheel while it is open.
+            if (!Pad.IsButtonDown(WheelButton) && Pad.RightStickPosition().LengthSquared() > StickDeadZone * StickDeadZone)
             {
                 Input.Look = Pad.RightStickPosition();
             }
@@ -74,9 +78,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Input.Attacks |= AttackPressed();
             Input.Guards |= Pad.IsButtonDown(Buttons.LeftTrigger);
             Input.SwitchesTarget |= Pad.IsButtonPressed(Buttons.RightStick);
-            Input.OpensShortcuts |= Pad.IsButtonPressed(Buttons.Back);
+            Input.OpensShortcuts |= ShortcutChoicePressed();
             // The other buttons are the shortcuts while the right shoulder is held.
-            if (!Pad.IsButtonDown(Buttons.RightShoulder))
+            if (!Pad.IsButtonDown(WheelButton))
             {
                 Input.Dodges |= Pad.IsButtonPressed(Buttons.B);
                 Input.TakesStairs |= Pad.IsButtonPressed(Buttons.A);
@@ -100,6 +104,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Input.Shortcut = B;
                 }
             }
+        }
+
+        public bool ShortcutChoicePressed()
+        {
+            return Pad != null && Pad.IsButtonPressed(Buttons.Back);
+        }
+
+        // Adds what the pad asks of a wheel to what the other devices of the player ask.
+        public void ReadWheelInput(WheelInput Input)
+        {
+            if (Pad == null || !Pad.IsButtonDown(WheelButton))
+            {
+                return;
+            }
+
+            Input.IsHeld = true;
+            Input.Aim = Pad.RightStickPosition();
+            Input.Cancels |= Pad.IsButtonPressed(CancelButton);
+            Input.PressesLeft |= Pad.IsButtonPressed(Buttons.DPadLeft);
+            Input.PressesDown |= Pad.IsButtonPressed(Buttons.DPadDown);
+            Input.PressesRight |= Pad.IsButtonPressed(Buttons.DPadRight);
         }
 
         private void ReadPartyOrder(ActionInput Input)

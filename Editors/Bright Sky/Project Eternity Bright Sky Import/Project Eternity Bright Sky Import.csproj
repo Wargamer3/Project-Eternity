@@ -47,6 +47,7 @@
     <Compile Include="Dark Cloud Texture Bank.cs" />
     <Compile Include="Dark Cloud 2 Village Rules.cs" />
     <Compile Include="Dark Cloud 2 Weapon Powers.cs" />
+    <Compile Include="Dark Cloud Weapon Powers.cs" />
     <Compile Include="Edited Files.cs" />
     <Compile Include="Executable Segment.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

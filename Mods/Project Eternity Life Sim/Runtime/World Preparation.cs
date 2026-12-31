@@ -31,6 +31,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PieceModel.AddFolder(CliffModelFolder.ModelFolder);
             PieceModel.AddFolder(VillageHouseLayout.ModelRoot);
             PieceModel.AddFolder(Shipwreck.ModelFolder);
+            PieceModel.AddFolder(HighHall.ModelFolder);
+            VillageProps.AddSolidModels();
             PieceModel.AddFolder(PieceFolder);
         }
 

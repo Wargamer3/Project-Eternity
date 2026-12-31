@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using System;
+using System.ComponentModel;
 using System.IO;
 
 namespace ProjectEternity.Core.Scene
@@ -15,6 +16,8 @@ namespace ProjectEternity.Core.Scene
         private float _Saturation = 1;
         private string _DarkTint = "1, 1, 1";
         private string _LightTint = "1, 1, 1";
+        private string _TablePath = "";
+        private float _TableStrength = 1;
 
         public SceneColorGrade()
             : base("ColorGrade")
@@ -54,6 +57,8 @@ namespace ProjectEternity.Core.Scene
             MovedCue.Saturation = Saturation;
             MovedCue.DarkTint = DarkTint;
             MovedCue.LightTint = LightTint;
+            MovedCue.TablePath = TablePath;
+            MovedCue.TableStrength = TableStrength;
             return MovedCue;
         }
 
@@ -179,6 +184,40 @@ namespace ProjectEternity.Core.Scene
                 {
                     _LightTint = value;
                 }
+            }
+        }
+
+        [Category("Color table")]
+        [Description("Content-relative path of a color table (LUT): a .cube file, or a .png as wide as the square of its height. It is used after the settings above. Leave it empty for none.")]
+        [DefaultValue("")]
+        public string TablePath
+        {
+            get
+            {
+                return _TablePath;
+            }
+            set
+            {
+                _TablePath = string.Empty;
+                if (value != null)
+                {
+                    _TablePath = value;
+                }
+            }
+        }
+
+        [Category("Color table")]
+        [Description("How much of the color table is seen. 1 shows it whole, 0 nothing of it.")]
+        [DefaultValue(1f)]
+        public float TableStrength
+        {
+            get
+            {
+                return _TableStrength;
+            }
+            set
+            {
+                _TableStrength = Math.Clamp(value, 0, 1);
             }
         }
 

@@ -154,10 +154,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly ActionPanelOverworldEncounterGroup SpellGroup;
         private readonly ActionPanelOverworldEncounterGroup ManeuverGroup;
         private readonly ActionPanelOverworldEncounterGroup SustainGroup;
+        private readonly TurnShortcutBar Shortcuts;
+        // The wheel left without a choice while its button was held: it opens again once the button was let go.
+        private bool IsWheelKeptClosed;
 
         public ActionPanelOverworldEncounter(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character)
             : base("OverworldEncounter", Owner, MapManager, Panels, Encounter, Character)
         {
+            Shortcuts = new TurnShortcutBar(Encounter, Character);
             UnarmedGroup = new ActionPanelOverworldEncounterGroup(Owner, MapManager, Panels, Encounter, Character, this, "Unarmed Strikes", "Strike with one of the attacks of your body.");
             SpellGroup = new ActionPanelOverworldEncounterGroup(Owner, MapManager, Panels, Encounter, Character, this, "Spells", "Cast one of the spells you can cast now.");
             ManeuverGroup = new ActionPanelOverworldEncounterGroup(Owner, MapManager, Panels, Encounter, Character, this, "Maneuvers", "Use one of your other actions, such as Grapple, Seek or Step.");
@@ -196,6 +200,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListedActionsLeft = Character.Combat.ActionsLeft;
             CouldAct = Encounter.CanAct(Character);
             ClearChoices();
+            Shortcuts.ClearMenu();
             UnarmedGroup.ClearChoices();
             SpellGroup.ClearChoices();
             ManeuverGroup.ClearChoices();
@@ -214,13 +219,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (EncounterStrikeVariant StrikeVariant in ListStrikeVariant)
             {
                 ActionPanelOverworldEncounterStrike StrikeLine = new ActionPanelOverworldEncounterStrike(Owner, MapManager, ListActionMenuChoice, Encounter, Character, StrikeVariant);
+                EncounterChoiceCard StrikeCard = StrikeLine.CreateCard();
+                Shortcuts.AddMenuLine(TurnShortcutBar.GetStrikeKey(Character, StrikeVariant), StrikeLine, StrikeCard);
                 if (ListUnarmedAttack.Contains(StrikeVariant.NamedAttack))
                 {
-                    UnarmedGroup.AddDescribedChoice(StrikeLine, StrikeLine.CreateCard());
+                    UnarmedGroup.AddDescribedChoice(StrikeLine, StrikeCard);
                 }
                 else
                 {
-                    AddDescribedChoice(StrikeLine, StrikeLine.CreateCard());
+                    AddDescribedChoice(StrikeLine, StrikeCard);
                 }
             }
 
@@ -453,7 +460,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void AddOption(EncounterOption Option)
         {
             ActionPanelOverworldEncounterOption Choice = new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Option);
-            AddDescribedChoice(Choice, Choice.CreateCard());
+            EncounterChoiceCard OptionCard = Choice.CreateCard();
+            Shortcuts.AddMenuLine(Option.ToString(), Choice, OptionCard);
+            AddDescribedChoice(Choice, OptionCard);
         }
 
         private void AddCapabilityChoices(List<CharacterCapability> ListCapability)
@@ -475,7 +484,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         ActionPanelOverworldEncounterCapability Choice = new ActionPanelOverworldEncounterCapability(Owner, MapManager, ListActionMenuChoice, Encounter, Character, this,
                             ActiveCapability, ActiveEffect, ActionError);
-                        CapabilityGroup.AddDescribedChoice(Choice, Choice.CreateCard());
+                        EncounterChoiceCard CapabilityCard = Choice.CreateCard();
+                        Shortcuts.AddMenuLine(ActionShortcuts.GetKey(ActiveCapability), Choice, CapabilityCard);
+                        CapabilityGroup.AddDescribedChoice(Choice, CapabilityCard);
                     }
                 }
             }
@@ -492,6 +503,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             RefreshChoices();
             Owner.Session.WatchFight(Character);
+            if (IsWheelAsked())
+            {
+                OpenWheel();
+                Owner.EndKeys();
+                return;
+            }
+
             AddRanges(Encounter, Character, MapManager, OverworldEncounter.GetEncounterStrikeWeapon(Character));
             PointedHostile = null;
             if (Character.Combat.HasStrikeAction() && !Character.Combat.ChoosingQuickenedActionLoss && !IsMenuPointed())
@@ -515,6 +533,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Owner.EndKeys();
         }
 
+        // The player holds the button of the wheel, or wants to choose what the wheel holds.
+        public bool IsWheelAsked()
+        {
+            if (Character.Combat.ChoosingQuickenedActionLoss)
+            {
+                return false;
+            }
+
+            bool IsHeld = Owner.ReadWheelInput().IsHeld;
+            if (!IsHeld)
+            {
+                IsWheelKeptClosed = false;
+            }
+
+            return (IsHeld && !IsWheelKeptClosed) || Owner.ShortcutChoicePressed();
+        }
+
+        public void OpenWheel()
+        {
+            if (Owner.ShortcutChoicePressed())
+            {
+                AddToPanelListAndSelect(new ActionPanelOverworldEncounterTurnShortcuts(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Shortcuts));
+            }
+            else
+            {
+                AddToPanelListAndSelect(new ActionPanelOverworldEncounterWheel(Owner, MapManager, ListActionMenuChoice, Encounter, Character, this, Shortcuts));
+            }
+        }
+
+        // Until its button is let go.
+        public void KeepWheelClosed()
+        {
+            IsWheelKeptClosed = true;
+        }
+
         public override void DoRead(ByteReader BR)
         {
         }
@@ -534,6 +587,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Character.Combat.ChoosingQuickenedActionLoss)
             {
                 Prompt = "You lost actions. Choose which type of action to keep.";
+            }
+            else if (Owner.HasPad())
+            {
+                Prompt += "    Hold RB for the wheel of your shortcuts, or press Back to choose them.";
             }
 
             DrawTurn(g, this, Prompt);

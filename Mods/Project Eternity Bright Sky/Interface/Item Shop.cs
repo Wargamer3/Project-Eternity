@@ -152,7 +152,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ArrayShopPlayerItem[C] = false;
             }
 
-            for (int G = 0; G < ListListedGoods.Count && G < GoodsListCount; ++G)
+            for (int G = 0; G < ListListedGoods.Count && G < StockCellCount; ++G)
             {
                 ArrayShopCell[G] = CopyGoods(ListListedGoods[G]);
             }

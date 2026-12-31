@@ -126,18 +126,18 @@ namespace ProjectEternity.Core.Scene
 
         /// <summary>
         /// The scene played through the shown answers of the choices before that frame, and through those it takes by itself. It fills the first list with them;
-        /// the second one holds the names of the answers remembered from the scenes played before.
+        /// the story holds the answers remembered from the scenes played before, and what the game says.
         /// A choice without either goes on with the scene.
         /// </summary>
         public static CinematicScene CreateShownScene(CinematicScene Scene, HashSet<SceneAnswer> SetShownAnswer, SceneAnswer OpenAnswer, int LastFrame,
-            List<SceneGivenAnswer> ListGivenAnswer, List<string> ListRememberedAnswer)
+            List<SceneGivenAnswer> ListGivenAnswer, SceneStory Story)
         {
             ListGivenAnswer.Clear();
             CinematicScene Route = Scene;
             SceneChoice ShownChoice = Route.GetNextChoice(0);
             while (ShownChoice != null && ShownChoice.Frame < LastFrame)
             {
-                SceneAnswer ShownAnswer = GetShownAnswer(ShownChoice, SetShownAnswer, ListGivenAnswer, ListRememberedAnswer);
+                SceneAnswer ShownAnswer = GetShownAnswer(ShownChoice, SetShownAnswer, ListGivenAnswer, Story);
                 if (ShownAnswer != null)
                 {
                     ListGivenAnswer.Add(new SceneGivenAnswer(ShownAnswer, ShownChoice.Frame));
@@ -154,7 +154,7 @@ namespace ProjectEternity.Core.Scene
         /// The answer a choice is shown through, even one the player couldn't give there; without one, the answer the scene takes by itself, or null.
         /// </summary>
         private static SceneAnswer GetShownAnswer(SceneChoice ShownChoice, HashSet<SceneAnswer> SetShownAnswer, List<SceneGivenAnswer> ListGivenAnswer,
-            List<string> ListRememberedAnswer)
+            SceneStory Story)
         {
             foreach (SceneAnswer ChoiceAnswer in ShownChoice.ListAnswer)
             {
@@ -164,7 +164,7 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
-            return ShownChoice.GetAutomaticAnswer(ListGivenAnswer, ListRememberedAnswer);
+            return ShownChoice.GetAutomaticAnswer(ListGivenAnswer, Story);
         }
 
         /// <summary>

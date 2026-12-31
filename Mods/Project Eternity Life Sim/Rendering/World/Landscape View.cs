@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -39,6 +40,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return TerrainMaterials.ShoreScale;
+        }
+
+        // The islands of a floor in the open sky, before the chunks draw the ground around the eye.
+        public static void DrawIslands(GraphicsDevice Device, Matrix View, Matrix Projection)
+        {
+            if (Landscape != null && Landscape.Islands != null)
+            {
+                Landscape.Islands.Draw(Device, View, Projection);
+            }
+        }
+
+        // What the islands of a floor in the open sky cast as shadows.
+        public static void DrawIslandDepth(GraphicsDevice Device, Matrix LightView, Matrix LightProjection)
+        {
+            if (Landscape != null && Landscape.Islands != null)
+            {
+                Landscape.Islands.DrawDepth(Device, LightView, LightProjection);
+            }
+        }
+
+        // The clouds between a floor in the open sky and the land under it, over the horizon.
+        public static void DrawClouds(GraphicsDevice Device, Matrix View, Matrix Projection)
+        {
+            if (Landscape != null && Landscape.Clouds != null)
+            {
+                Landscape.Clouds.Draw(Device, View, Projection);
+            }
         }
 
         public static FarGround GetFarGround()

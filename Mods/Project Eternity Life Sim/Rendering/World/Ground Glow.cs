@@ -24,7 +24,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const int MaterialCount = 8;
 
         private readonly Color[] ArrayMaterials;
-        private bool HasMaterials;
+        // The grounds those were read from, and how many times they had changed.
+        private WorldGrounds HeldGrounds;
+        private int HeldGroundRevision;
         private bool HasTint;
         private Vector2 TintPlace;
         private Vector3 Tint;
@@ -99,10 +101,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The share of each color of the light that the ground sends back there.
         private Vector3 GetAlbedo(MapInfo Chunk, float X, float Z)
         {
-            if (!HasMaterials)
+            WorldGrounds Grounds = GroundPictures.GetGrounds();
+            if (Grounds != HeldGrounds || Grounds.Revision != HeldGroundRevision)
             {
+                HeldGrounds = Grounds;
+                HeldGroundRevision = Grounds.Revision;
                 TerrainMaterials.ReadMaterialColors(GameScreen.GraphicsDevice, ArrayMaterials);
-                HasMaterials = true;
             }
 
             HeightField Field = Chunk.Heights;

@@ -14,6 +14,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly string SkillName;
         // The degree of the check; against several DCs, as a Stealth check against each observer, the worst of them.
         public readonly StrikeDegree Degree;
+        // Against several DCs, the best of its degrees. The same as the degree for a check against one.
+        public StrikeDegree BestDegree;
         // The action the check is for when it is one against a creature, as Trip. Empty for another check.
         public readonly string ActionName;
         // For a check against a creature, whether that creature was off-guard as it was made.
@@ -39,6 +41,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Kind = Kind;
             this.SkillName = SkillName;
             this.Degree = Degree;
+            BestDegree = Degree;
         }
 
         // The name the conditions give the roll, as their misfortune does: Attack, Perception, or the skill's name.

@@ -24,6 +24,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static Effect Effect;
         // The random values the clouds are made of, which every shader that shows them or their shadows reads.
         static Texture2D CloudCells;
+        static SkyClouds Clouds;
         static VertexPosition[] Vertices;
         static short[] Indices;
         static DepthStencilState Depth;
@@ -153,6 +154,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             GroundShare = Vector3.One;
         }
 
+        // Before the frame's own pictures, once Light has read the weather. Eye is relative to the anchor.
+        public static void PrepareClouds(GraphicsDevice Device, Vector3 Eye)
+        {
+            Ensure(Device);
+            if (Clouds != null)
+            {
+                Clouds.Prepare(Device, GetAbsolutePlace(Eye));
+            }
+        }
+
+        static Vector3 GetAbsolutePlace(Vector3 Place)
+        {
+            return new Vector3(Place.X + Convert.ToSingle(WorldAnchor.X), Place.Y, Place.Z + Convert.ToSingle(WorldAnchor.Z));
+        }
+
         public static void Draw(GraphicsDevice Device, Camera3D Camera, WorldClock Clock, NavMapGameManager World)
         {
             Draw(Device, Camera, Clock, World, 1f, 10000f, 1f);
@@ -220,11 +236,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["SunColor"].SetValue(SunTint);
             Effect.Parameters["MoonDir"].SetValue(MoonDirection);
             Effect.Parameters["MoonFullness"].SetValue(MoonFullness);
-            Effect.Parameters["CloudCells"].SetValue(CloudCells);
             Effect.Parameters["Cloud"].SetValue(CloudCover);
-            Effect.Parameters["CloudDrift"].SetValue(CloudDrift);
             Effect.Parameters["CloudBase"].SetValue(CloudBase);
-            Effect.Parameters["CloudEye"].SetValue(new Vector3(Eye.X + Convert.ToSingle(WorldAnchor.X), Eye.Y, Eye.Z + Convert.ToSingle(WorldAnchor.Z)));
+            Vector3 AbsoluteEye = GetAbsolutePlace(Eye);
+            Effect.Parameters["CloudEye"].SetValue(AbsoluteEye);
+            Clouds.Apply(Effect, AbsoluteEye);
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = Depth;
             Device.RasterizerState = RasterizerState.CullNone;
@@ -575,6 +591,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Effect = new Effect(Device, File.ReadAllBytes(PathName));
                 CloudCells = CreateCloudCells(Device);
+                Clouds = new SkyClouds(Device, CloudCells);
                 BuildSphere();
                 Depth = new DepthStencilState();
                 Depth.DepthBufferEnable = true;

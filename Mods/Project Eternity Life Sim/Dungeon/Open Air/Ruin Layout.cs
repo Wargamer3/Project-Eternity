@@ -46,14 +46,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Room = Room;
             Ring = Plan.Floor.Rooms[RoomId];
             Ring.Inflate(1, 1);
-            Pieces = RuinPieces.Broken;
+            Pieces = Plan.Floor.RoomDetails[RoomId].Theme.BrokenWalls;
             if (CountHoles() <= DungeonGate.WidestCells)
             {
                 Pieces = Plan.Floor.RoomDetails[RoomId].Theme.WholeWalls;
             }
             else if (Plan.Floor.RoomDetails[RoomId].Purpose == DungeonPurpose.Guard && Plan.Floor.VisualHash(RoomId, PalisadeShift) % RuinedCampEvery != 0)
             {
-                Pieces = RuinPieces.Palisade;
+                Pieces = Plan.Floor.RoomDetails[RoomId].Theme.CampWalls;
             }
         }
 

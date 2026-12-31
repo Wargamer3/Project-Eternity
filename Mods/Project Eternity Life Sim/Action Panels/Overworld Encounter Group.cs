@@ -77,6 +77,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            // The wheel opens over the turn menu, without this list between them.
+            if (EncounterMenu.IsWheelAsked())
+            {
+                RemoveFromPanelList(this);
+                EncounterMenu.OpenWheel();
+                Owner.EndKeys();
+                return;
+            }
+
             Owner.Session.WatchFight(Character);
             ActionPanelOverworldEncounter.AddRanges(Encounter, Character, MapManager, OverworldEncounter.GetEncounterStrikeWeapon(Character));
             if (Owner.CancelPressed())

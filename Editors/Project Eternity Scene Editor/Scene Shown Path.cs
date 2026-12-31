@@ -28,8 +28,12 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly List<SceneGivenAnswer> ListGivenAnswer;
         // The names of the answers of other scenes the player is supposed to have given before this one.
         private readonly List<string> ListStoryAnswer;
+        // What the game is supposed to say yes to.
+        private readonly List<string> ListTrueFact;
+        private readonly SceneStory Story;
         // Those the change of path under way already gave or left out: two answers that need the opposite don't change them in turn.
         private readonly HashSet<string> SetDecidedAnswer;
+        private readonly HashSet<string> SetDecidedFact;
         // What the names given to its answers start with.
         public string SceneName;
         private CinematicScene _Scene;
@@ -82,7 +86,10 @@ namespace ProjectEternity.Editors.SceneEditor
             DicStartByTimeline = new Dictionary<CinematicScene, int>();
             ListGivenAnswer = new List<SceneGivenAnswer>();
             ListStoryAnswer = new List<string>();
+            ListTrueFact = new List<string>();
+            Story = CreateStory();
             SetDecidedAnswer = new HashSet<string>();
+            SetDecidedFact = new HashSet<string>();
             SceneName = string.Empty;
             Read(Scene);
         }
@@ -101,10 +108,20 @@ namespace ProjectEternity.Editors.SceneEditor
             DicStartByTimeline = SamePath.DicStartByTimeline;
             ListGivenAnswer = new List<SceneGivenAnswer>();
             ListStoryAnswer = new List<string>(SamePath.ListStoryAnswer);
+            ListTrueFact = new List<string>(SamePath.ListTrueFact);
+            Story = CreateStory();
             SetDecidedAnswer = new HashSet<string>();
+            SetDecidedFact = new HashSet<string>();
             SceneName = SamePath.SceneName;
             _Scene = SamePath._Scene;
             _JoinedScene = SamePath._JoinedScene;
+        }
+
+        private SceneStory CreateStory()
+        {
+            SceneStory ShownStory = new SceneStory(ListStoryAnswer);
+            ShownStory.Facts = new SceneListedFacts(ListTrueFact);
+            return ShownStory;
         }
 
         /// <summary>
@@ -175,7 +192,7 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void CreateRoute()
         {
-            _Route = SceneRoute.CreateShownScene(_JoinedScene, SetShownAnswer, _OpenAnswer, int.MaxValue, ListGivenAnswer, ListStoryAnswer);
+            _Route = SceneRoute.CreateShownScene(_JoinedScene, SetShownAnswer, _OpenAnswer, int.MaxValue, ListGivenAnswer, Story);
         }
 
         /// <summary>
@@ -205,7 +222,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 return true;
             }
 
-            return Question.GetOfferedAnswers(GetAnswersBefore(Question), ListStoryAnswer).Contains(Answer);
+            return Question.GetOfferedAnswers(GetAnswersBefore(Question), Story).Contains(Answer);
         }
 
         /// <summary>
@@ -213,7 +230,7 @@ namespace ProjectEternity.Editors.SceneEditor
         /// </summary>
         public bool OffersNothing(SceneDialogue Question)
         {
-            return Question.GetOfferedAnswers(GetAnswersBefore(Question), ListStoryAnswer).Count == 0;
+            return Question.GetOfferedAnswers(GetAnswersBefore(Question), Story).Count == 0;
         }
 
         public bool Reaches(SceneDialogue Question)
@@ -255,30 +272,51 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// The conditions of the scene on the answers of other ones, once for each of those.
+        /// What the game is supposed to say yes to.
+        /// </summary>
+        public List<string> GetTrueFacts()
+        {
+            return new List<string>(ListTrueFact);
+        }
+
+        /// <summary>
+        /// The conditions of the scene on what isn't in it: the answers of other ones, then what the game says; once for each of those.
         /// </summary>
         public List<SceneAnswer> GetStoryConditions()
         {
             List<SceneAnswer> ListStoryCondition = new List<SceneAnswer>();
+            List<SceneAnswer> ListGameCondition = new List<SceneAnswer>();
             HashSet<string> SetStoryName = new HashSet<string>();
+            HashSet<string> SetFactName = new HashSet<string>();
             foreach (SceneAnswer KnownAnswer in _Scene.GetAllAnswers())
             {
-                if (KnownAnswer.ConditionScene.Length > 0 && SetStoryName.Add(KnownAnswer.ConditionAnswer))
+                if (KnownAnswer.AsksGame())
+                {
+                    if (KnownAnswer.ConditionAnswer.Length > 0 && SetFactName.Add(KnownAnswer.ConditionAnswer))
+                    {
+                        ListGameCondition.Add(KnownAnswer);
+                    }
+                }
+                else if (KnownAnswer.ConditionScene.Length > 0 && SetStoryName.Add(KnownAnswer.ConditionAnswer))
                 {
                     ListStoryCondition.Add(KnownAnswer);
                 }
             }
 
+            ListStoryCondition.AddRange(ListGameCondition);
+
             return ListStoryCondition;
         }
 
         /// <summary>
-        /// Shows the scene as if the player had given these answers of other scenes before, and no other one.
+        /// Shows the scene as if the player had given these answers of other scenes before, and the game said yes to these names; and no other one.
         /// </summary>
-        public void ShowAfter(List<string> ListAnswerName)
+        public void ShowAfter(List<string> ListAnswerName, List<string> ListFactName)
         {
             ListStoryAnswer.Clear();
             ListStoryAnswer.AddRange(ListAnswerName);
+            ListTrueFact.Clear();
+            ListTrueFact.AddRange(ListFactName);
             CreateRoute();
             RemoveUnofferedAnswers(new HashSet<SceneAnswer>());
         }
@@ -416,6 +454,7 @@ namespace ProjectEternity.Editors.SceneEditor
         public void ShowAnswer(SceneAnswer Answer)
         {
             SetDecidedAnswer.Clear();
+            SetDecidedFact.Clear();
             HashSet<SceneAnswer> SetNeededAnswer = GetAnswersTo(Answer.Timeline);
             bool PathChanged = true;
             while (PathChanged)
@@ -496,9 +535,14 @@ namespace ProjectEternity.Editors.SceneEditor
                 return false;
             }
 
+            if (Answer.AsksGame())
+            {
+                return Decide(ListTrueFact, SetDecidedFact, Answer.ConditionAnswer, Met == (Answer.Condition == SceneAnswer.Conditions.GameSaysYes));
+            }
+
             if (Answer.ConditionScene.Length > 0)
             {
-                return DecideStoryAnswer(Answer.ConditionAnswer, Met == (Answer.Condition == SceneAnswer.Conditions.AnswerGiven));
+                return Decide(ListStoryAnswer, SetDecidedAnswer, Answer.ConditionAnswer, Met == (Answer.Condition == SceneAnswer.Conditions.AnswerGiven));
             }
 
             if (Met == (Answer.Condition == SceneAnswer.Conditions.AnswerGiven))
@@ -537,22 +581,22 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// Supposes that the player gave an answer of another scene, or didn't. False when nothing changes: it was already so, or the opposite was decided.
+        /// Supposes that a name belongs to the story before the scene, or doesn't. False when nothing changes: it was already so, or the opposite was decided.
         /// </summary>
-        private bool DecideStoryAnswer(string AnswerName, bool Given)
+        private static bool Decide(List<string> ListStoryName, HashSet<string> SetDecidedName, string StoryName, bool IsThere)
         {
-            if (!SetDecidedAnswer.Add(AnswerName) || ListStoryAnswer.Contains(AnswerName) == Given)
+            if (!SetDecidedName.Add(StoryName) || ListStoryName.Contains(StoryName) == IsThere)
             {
                 return false;
             }
 
-            if (Given)
+            if (IsThere)
             {
-                ListStoryAnswer.Add(AnswerName);
+                ListStoryName.Add(StoryName);
             }
             else
             {
-                ListStoryAnswer.Remove(AnswerName);
+                ListStoryName.Remove(StoryName);
             }
 
             return true;
@@ -673,6 +717,14 @@ namespace ProjectEternity.Editors.SceneEditor
                 case SceneAnswer.Conditions.AnswerNotGiven:
                     ConditionText += " without " + DescribeCondition(Answer);
                     break;
+
+                case SceneAnswer.Conditions.GameSaysYes:
+                    ConditionText += " if the game says yes to “" + Answer.ConditionAnswer + "”";
+                    break;
+
+                case SceneAnswer.Conditions.GameSaysNo:
+                    ConditionText += " if the game says no to “" + Answer.ConditionAnswer + "”";
+                    break;
             }
 
             if (ConditionText.StartsWith(' '))
@@ -712,7 +764,7 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private static bool AsksFor(SceneAnswer Answer, SceneAnswer EarlierAnswer)
         {
-            bool AsksThisScene = Answer.Condition != SceneAnswer.Conditions.Always && Answer.ConditionScene.Length == 0;
+            bool AsksThisScene = Answer.Condition != SceneAnswer.Conditions.Always && !Answer.AsksGame() && Answer.ConditionScene.Length == 0;
             return AsksThisScene && EarlierAnswer.Name.Length > 0 && Answer.ConditionAnswer == EarlierAnswer.Name;
         }
 
@@ -746,10 +798,15 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// The answer of another scene a condition asks for, with that scene. The name of its scene comes only once.
+        /// What a condition asks for outside of the scene: what the game says, or the answer of another scene with that scene. The name of its scene comes only once.
         /// </summary>
         public static string DescribeStoryAnswer(SceneAnswer Answer)
         {
+            if (Answer.AsksGame())
+            {
+                return "the game says yes to “" + Answer.ConditionAnswer + "”";
+            }
+
             string StorySceneName = GetSceneName(Answer.ConditionScene);
             string AnswerText = Answer.ConditionAnswer;
             if (AnswerText.StartsWith(StorySceneName + NameSeparator, StringComparison.Ordinal))
@@ -819,7 +876,7 @@ namespace ProjectEternity.Editors.SceneEditor
 
             foreach (SceneAnswer KnownAnswer in DicQuestionByAnswer.Keys)
             {
-                if (KnownAnswer.ConditionScene.Length == 0 && KnownAnswer.ConditionAnswer == OldName)
+                if (!KnownAnswer.AsksGame() && KnownAnswer.ConditionScene.Length == 0 && KnownAnswer.ConditionAnswer == OldName)
                 {
                     KnownAnswer.ConditionAnswer = NewName;
                 }
@@ -834,6 +891,7 @@ namespace ProjectEternity.Editors.SceneEditor
             SceneShownPath AnswerPath = new SceneShownPath(_Scene);
             AnswerPath.SetShownAnswer.UnionWith(SetShownAnswer);
             AnswerPath.ListStoryAnswer.AddRange(ListStoryAnswer);
+            AnswerPath.ListTrueFact.AddRange(ListTrueFact);
             AnswerPath.ShowAnswer(Answer);
             return AnswerPath;
         }
@@ -847,6 +905,7 @@ namespace ProjectEternity.Editors.SceneEditor
             OtherPath.SetShownAnswer.UnionWith(SetShownAnswer);
             OtherPath.SetShownAnswer.ExceptWith(GetQuestion(Answer).ListAnswer);
             OtherPath.ListStoryAnswer.AddRange(ListStoryAnswer);
+            OtherPath.ListTrueFact.AddRange(ListTrueFact);
             OtherPath.CreateRoute();
             return OtherPath;
         }
@@ -889,6 +948,7 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             SetDecidedAnswer.Clear();
+            SetDecidedFact.Clear();
             HashSet<SceneAnswer> SetNeededAnswer = GetAnswersTo(Timeline);
             bool PathChanged = true;
             while (PathChanged && _Route.GetRouteFrame(Timeline, TimelineFrame) < 0)

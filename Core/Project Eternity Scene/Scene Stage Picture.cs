@@ -28,11 +28,12 @@ namespace ProjectEternity.Core.Scene
         private RenderTargetBinding[] ArrayPreviousTarget;
         private Viewport PreviousViewport;
 
-        public SceneStagePicture(GraphicsDevice Device)
+        /// <param name="ContentFolder">Where the paths of the color tables start.</param>
+        public SceneStagePicture(GraphicsDevice Device, string ContentFolder)
         {
             this.Device = Device;
             FocusBlur = new SceneFocusBlur(Device);
-            ColorFilter = new SceneColorFilter(Device);
+            ColorFilter = new SceneColorFilter(Device, ContentFolder);
             FilmFilter = new SceneFilmFilter(Device);
         }
 
@@ -61,6 +62,14 @@ namespace ProjectEternity.Core.Scene
                 LoadingFilm.Glow = 1;
                 FilmFilter.Filter(StageTarget, LoadingFilm, 0);
             }
+        }
+
+        /// <summary>
+        /// Reads a color table before a cue asks for it.
+        /// </summary>
+        public void PrepareTable(string TablePath)
+        {
+            ColorFilter.LoadTable(TablePath);
         }
 
         /// <summary>

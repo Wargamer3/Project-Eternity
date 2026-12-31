@@ -60,6 +60,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly OverworldEncounterManager Encounters;
         // Whether attacking, robbing and threatening the people of the towns is possible and has consequences. The game that opens the world decides.
         public bool HasCrimes;
+        // Whether people and creatures notice each other from across a street outside the dungeons, or only when they are side by side. The game that opens the world decides.
+        public bool HasWideSight;
         private readonly TrespassWatch Trespassers;
         private readonly CaptureWatch Captures;
         private readonly DisguiseWatch Disguises;
@@ -294,6 +296,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             sndCancel = new FMODSound(FMODSystem, "Content/SFX/Cancel.mp3");
             LifeSimLoadScreen.Report("Preparing simulation code");
             FirstUpdateMethodsAttribute.Prepare();
+            MethodPreparation.Start();
             LifeSimLoadScreen.Report("Preparing terrain contacts");
             PhysicsManager.WarmTerrainContacts();
             WarmPicture();
@@ -315,6 +318,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PieceModel.AddFolder(CliffModelFolder.ModelFolder);
             PieceModel.AddFolder(VillageHouseLayout.ModelRoot);
             PieceModel.AddFolder(Shipwreck.ModelFolder);
+            PieceModel.AddFolder(HighHall.ModelFolder);
+            VillageProps.AddSolidModels();
             LifeSimRenderResources.Get(Device).TavernEffects.Warm();
             WorldBursts.Warm(Content);
             LifeSimLoadScreen.Report("Painting the ground");

@@ -17,9 +17,8 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly SceneShownPath ShownPath;
         private readonly SceneBoxView BoxView;
         private readonly SceneAnswerNames OtherSceneNames;
-        // The answers of other scenes the conditions ask for, each with a box that tells whether the player is supposed to have given it.
+        // What the conditions ask for outside of the scene, each with a box: whether the player is supposed to have given that answer, or the game to say yes to that name.
         private readonly FlowLayoutPanel StoryBar;
-        private readonly List<string> ListStoryName;
         private readonly List<CheckBox> ListStoryBox;
         private readonly ContextMenuStrip BoxMenu;
         private readonly ToolStripMenuItem OpenMenuItem;
@@ -45,6 +44,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly FlowLayoutPanel AnswerCommands;
         private readonly Label TextCaption;
         private readonly Label ConditionCaption;
+        private readonly Label FactCaption;
         private readonly TextBox AnswerText;
         private readonly ComboBox AnswerMoment;
         private readonly NumericUpDown AnswerReturn;
@@ -54,11 +54,16 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly Button ChooseSceneButton;
         private readonly ComboBox AnswerCondition;
         private readonly ComboBox ConditionAnswer;
+        // The name the game is asked for, typed or picked among those of the scene.
+        private readonly ComboBox ConditionFact;
+        private bool IsFactTyped;
         private readonly CheckBox AutomaticAnswer;
         // The earlier answers a condition can ask for, as the box lists them. The way to those of other scenes comes last.
         private readonly List<SceneAnswer> ListConditionAnswer;
-        // The conditions on the answers of other scenes, listed after them: another one can ask for the same.
+        // The conditions on the answers of other scenes, listed after them, then those on what the game says: another one can ask for the same.
         private readonly List<SceneAnswer> ListStoryCondition;
+        // The names the scene asks the game for.
+        private readonly List<string> ListAskedFact;
         private readonly Label LengthText;
         private readonly Label ContentText;
         private readonly Label NextText;
@@ -168,8 +173,8 @@ namespace ProjectEternity.Editors.SceneEditor
             this.ShownPath = ShownPath;
             ListConditionAnswer = new List<SceneAnswer>();
             ListStoryCondition = new List<SceneAnswer>();
+            ListAskedFact = new List<string>();
             OtherSceneNames = new SceneAnswerNames();
-            ListStoryName = new List<string>();
             ListStoryBox = new List<CheckBox>();
             Panel BoxScroll = SceneWorkbenchControls.CreateTimelineScroll();
             BoxScroll.BackColor = Color.FromArgb(25, 33, 39);
@@ -267,10 +272,16 @@ namespace ProjectEternity.Editors.SceneEditor
             ChooseSceneButton.Text = "Choose scene";
             ChooseSceneButton.Click += RequestScene;
             AddRow(string.Empty, ChooseSceneButton);
-            AnswerCondition = CreateList(new string[] { "Always", "Only after an earlier answer", "Only without an earlier answer" }, ChangeCondition);
+            AnswerCondition = CreateList(new string[] { "Always", "Only after an earlier answer", "Only without an earlier answer", "Only if the game says yes", "Only if the game says no" }, ChangeCondition);
             ConditionCaption = AddRow("Offered", AnswerCondition);
             ConditionAnswer = CreateList(Array.Empty<string>(), ChangeConditionAnswer);
             AddRow(string.Empty, ConditionAnswer);
+            ConditionFact = CreateList(Array.Empty<string>(), PickFact);
+            ConditionFact.DropDownStyle = ComboBoxStyle.DropDown;
+            ConditionFact.TextChanged += TypeFact;
+            ConditionFact.KeyDown += ConfirmFact;
+            ConditionFact.Leave += LeaveFact;
+            FactCaption = AddRow("Asked", ConditionFact);
             AutomaticAnswer = new CheckBox();
             AutomaticAnswer.Text = "Plays by itself, without asking";
             AutomaticAnswer.Click += ChangeAutomatic;
@@ -381,16 +392,16 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// Shows which answers of other scenes the path supposes given.
+        /// Shows which answers of other scenes the path supposes given, and what it supposes the game says yes to.
         /// </summary>
         private void ShowStory()
         {
             ListStoryCondition.Clear();
             ListStoryCondition.AddRange(ShownPath.GetStoryConditions());
-            bool ListsSameNames = ListStoryCondition.Count == ListStoryName.Count;
+            bool ListsSameNames = ListStoryCondition.Count == ListStoryBox.Count;
             for (int S = 0; S < ListStoryCondition.Count && ListsSameNames; S++)
             {
-                ListsSameNames = ListStoryCondition[S].ConditionAnswer == ListStoryName[S];
+                ListsSameNames = SceneShownPath.DescribeStoryAnswer(ListStoryCondition[S]) == ListStoryBox[S].Text;
             }
 
             if (!ListsSameNames)
@@ -399,9 +410,16 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             List<string> ListStoryAnswer = ShownPath.GetStoryAnswers();
+            List<string> ListTrueFact = ShownPath.GetTrueFacts();
             for (int S = 0; S < ListStoryBox.Count; S++)
             {
-                ListStoryBox[S].Checked = ListStoryAnswer.Contains(ListStoryName[S]);
+                List<string> ListKnownName = ListStoryAnswer;
+                if (ListStoryCondition[S].AsksGame())
+                {
+                    ListKnownName = ListTrueFact;
+                }
+
+                ListStoryBox[S].Checked = ListKnownName.Contains(ListStoryCondition[S].ConditionAnswer);
             }
         }
 
@@ -413,9 +431,8 @@ namespace ProjectEternity.Editors.SceneEditor
                 StoryBar.Controls[0].Dispose();
             }
 
-            ListStoryName.Clear();
             ListStoryBox.Clear();
-            StoryBar.Controls.Add(SceneWorkbenchControls.CreateBarLabel("Preview as if already given:", 0));
+            StoryBar.Controls.Add(SceneWorkbenchControls.CreateBarLabel("Preview as if:", 0));
             foreach (SceneAnswer StoryCondition in ListStoryCondition)
             {
                 CheckBox StoryBox = new CheckBox();
@@ -425,7 +442,6 @@ namespace ProjectEternity.Editors.SceneEditor
                 StoryBox.Padding = new Padding(6, 3, 0, 0);
                 StoryBox.Click += ChangeStory;
                 StoryBar.Controls.Add(StoryBox);
-                ListStoryName.Add(StoryCondition.ConditionAnswer);
                 ListStoryBox.Add(StoryBox);
             }
 
@@ -434,16 +450,16 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// The answers of other scenes whose box is checked.
+        /// The names whose box is checked: those the game is asked for, or those of the answers of other scenes.
         /// </summary>
-        public List<string> GetCheckedStoryAnswers()
+        public List<string> GetCheckedNames(bool AskedToGame)
         {
             List<string> ListCheckedName = new List<string>();
             for (int S = 0; S < ListStoryBox.Count; S++)
             {
-                if (ListStoryBox[S].Checked)
+                if (ListStoryBox[S].Checked && ListStoryCondition[S].AsksGame() == AskedToGame)
                 {
-                    ListCheckedName.Add(ListStoryName[S]);
+                    ListCheckedName.Add(ListStoryCondition[S].ConditionAnswer);
                 }
             }
 
@@ -552,7 +568,7 @@ namespace ProjectEternity.Editors.SceneEditor
                     continue;
                 }
 
-                if (EarlierAnswer.Name.Length > 0 && EarlierAnswer.Name == ShownAnswer.ConditionAnswer && ShownAnswer.ConditionScene.Length == 0)
+                if (EarlierAnswer.Name.Length > 0 && EarlierAnswer.Name == ShownAnswer.ConditionAnswer && !ShownAnswer.AsksGame() && ShownAnswer.ConditionScene.Length == 0)
                 {
                     SelectedIndex = ListConditionAnswer.Count;
                 }
@@ -561,8 +577,15 @@ namespace ProjectEternity.Editors.SceneEditor
                 ConditionAnswer.Items.Add("“" + EarlierAnswer.Text + "”, asked at frame " + ShownPath.GetAskedFrame(EarlierAnswer));
             }
 
+            ListAskedFact.Clear();
             foreach (SceneAnswer StoryCondition in ListStoryCondition)
             {
+                if (StoryCondition.AsksGame())
+                {
+                    ListAskedFact.Add(StoryCondition.ConditionAnswer);
+                    continue;
+                }
+
                 if (StoryCondition.ConditionAnswer == ShownAnswer.ConditionAnswer && ShownAnswer.ConditionScene.Length > 0)
                 {
                     SelectedIndex = ConditionAnswer.Items.Count;
@@ -574,9 +597,31 @@ namespace ProjectEternity.Editors.SceneEditor
             ConditionAnswer.Items.Add("Answer of another scene…");
             bool HasCondition = ShownAnswer.Condition != SceneAnswer.Conditions.Always;
             AnswerCondition.SelectedIndex = Convert.ToInt32(ShownAnswer.Condition);
-            ConditionAnswer.Visible = HasCondition;
+            ConditionAnswer.Visible = HasCondition && !ShownAnswer.AsksGame();
             ConditionAnswer.SelectedIndex = SelectedIndex;
+            FactCaption.Visible = ShownAnswer.AsksGame();
+            ConditionFact.Visible = ShownAnswer.AsksGame();
+            if (ShownAnswer.AsksGame())
+            {
+                ShowFact(ShownAnswer);
+            }
+
             AutomaticAnswer.Checked = ShownAnswer.Automatic;
+        }
+
+        private void ShowFact(SceneAnswer ShownAnswer)
+        {
+            // Filling the box must not count as typing.
+            TypedAnswer = null;
+            ConditionFact.Items.Clear();
+            ConditionFact.Items.AddRange(ListAskedFact.ToArray());
+            if (ConditionFact.Text != ShownAnswer.ConditionAnswer)
+            {
+                ConditionFact.Text = ShownAnswer.ConditionAnswer;
+            }
+
+            IsFactTyped = false;
+            TypedAnswer = ShownAnswer;
         }
 
         /// <summary>
@@ -920,8 +965,17 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void ChangeCondition(object sender, EventArgs e)
         {
+            bool AskedGame = SelectedAnswer.AsksGame();
             switch (AnswerCondition.SelectedIndex)
             {
+                case 3:
+                    SelectedAnswer.Condition = SceneAnswer.Conditions.GameSaysYes;
+                    break;
+
+                case 4:
+                    SelectedAnswer.Condition = SceneAnswer.Conditions.GameSaysNo;
+                    break;
+
                 case 1:
                     SelectedAnswer.Condition = SceneAnswer.Conditions.AnswerGiven;
                     break;
@@ -935,6 +989,20 @@ namespace ProjectEternity.Editors.SceneEditor
                     SelectedAnswer.ConditionAnswer = string.Empty;
                     SelectedAnswer.ConditionScene = string.Empty;
                     break;
+            }
+
+            if (SelectedAnswer.AsksGame() != AskedGame)
+            {
+                // The name of an answer means nothing to the game, nor the other way around.
+                SelectedAnswer.ConditionAnswer = string.Empty;
+                SelectedAnswer.ConditionScene = string.Empty;
+            }
+
+            if (SelectedAnswer.AsksGame())
+            {
+                SelectAgain();
+                ConditionFact.Focus();
+                return;
             }
 
             if (SelectedAnswer.Condition != SceneAnswer.Conditions.Always && SelectedAnswer.ConditionAnswer.Length == 0 && ListConditionAnswer.Count > 0)
@@ -958,7 +1026,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 AskForAnswer(ListConditionAnswer[ConditionAnswer.SelectedIndex]);
                 SelectAgain();
             }
-            else if (StoryIndex < ListStoryCondition.Count)
+            else if (StoryIndex < ListStoryCondition.Count - ListAskedFact.Count)
             {
                 AskForStoryAnswer(ListStoryCondition[StoryIndex].ConditionScene, ListStoryCondition[StoryIndex].ConditionAnswer);
             }
@@ -967,6 +1035,42 @@ namespace ProjectEternity.Editors.SceneEditor
                 StoryAnswerRequested(this, e);
                 // The list goes back to the answer asked for when no other one was picked.
                 ShowAnswer();
+            }
+        }
+
+        private void TypeFact(object sender, EventArgs e)
+        {
+            if (TypedAnswer != null)
+            {
+                TypedAnswer.ConditionAnswer = ConditionFact.Text;
+                IsFactTyped = true;
+                BoxView.PlaceBoxes();
+                AnswerTyped(this, e);
+            }
+        }
+
+        private void PickFact(object sender, EventArgs e)
+        {
+            SelectedAnswer.ConditionAnswer = Convert.ToString(ConditionFact.SelectedItem);
+            SelectAgain();
+        }
+
+        private void ConfirmFact(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                LeaveFact(sender, e);
+            }
+        }
+
+        // The path only asks the game for the new name once it is written.
+        private void LeaveFact(object sender, EventArgs e)
+        {
+            if (IsFactTyped && SelectedAnswer != null)
+            {
+                IsFactTyped = false;
+                SelectAgain();
             }
         }
 

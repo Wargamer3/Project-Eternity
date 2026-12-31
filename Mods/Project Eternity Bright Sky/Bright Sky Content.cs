@@ -13,6 +13,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     {
         public const string ModelsPath = "Content/Bright Sky/Models/";
         public const string DataPath = "Content/Bright Sky/Data/";
+
+        /// <summary>
+        /// The powers of the weapons, one skill chain file each.
+        /// </summary>
+        public const string WeaponEffectsPath = "Content/Bright Sky/Weapon Effects/";
         public const string InterfacePath = "Content/Bright Sky/Interface/";
         public const string InterfaceExtension = ".png";
         public const string ModelExtension = ".glb";

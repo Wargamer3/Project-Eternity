@@ -24,6 +24,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly float ShoreScale;
         // Whether the sea is on one side of the floor itself.
         public readonly bool HasCoast;
+        // Whether the floor is made of islands in the open sky.
+        public readonly bool HasIslands;
 
         // An island whose floor is far from the sea.
         public LandShape(float Level, float RollHeight, float BankHeight, float HillHeight, float RangeHeight, float WoodShare, float LoneTreeShare)
@@ -47,6 +49,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.SandEnd = SandEnd;
             this.ShoreScale = ShoreScale;
             this.HasCoast = HasCoast;
+        }
+
+        // Islands this high over the sea.
+        public LandShape(float Level, float RollHeight, float LoneTreeShare)
+            : this(Level, RollHeight, 0f, 0f, 0f, 0f, LoneTreeShare)
+        {
+            HasIslands = true;
         }
     }
 }

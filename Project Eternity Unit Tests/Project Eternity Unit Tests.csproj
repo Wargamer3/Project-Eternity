@@ -441,6 +441,7 @@
     <Compile Include="Life Sim Dungeon Styles.cs" />
     <Compile Include="Life Sim Dungeon Style Tests.cs" />
     <Compile Include="Life Sim Beach Tests.cs" />
+    <Compile Include="Life Sim Sky Tests.cs" />
     <Compile Include="Life Sim Patrol Tests.cs" />
     <Compile Include="Life Sim Shadow Map Tests.cs" />
     <Compile Include="Life Sim Open Land Tests.cs" />

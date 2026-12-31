@@ -19,6 +19,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         int CrossingSegment;
         internal bool Editing;
         internal bool Paved;
+        // Whether a dirt road is a cart track, with two ruts.
+        public bool Rutted;
         // The tile theme of new road pieces, and of a picked branch whose surface is replaced.
         internal VillageTheme Theme = VillageTheme.Tavern;
         // The last preset chosen in the profile cycle.
@@ -86,9 +88,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Ready = false;
         }
 
-        internal void SetSurface(bool Stone)
+        internal void SetSurface(bool Stone, bool WithRuts)
         {
             Paved = Stone;
+            Rutted = WithRuts;
             ReplaceSurface = Selection != null;
             Ready = false;
         }
@@ -99,6 +102,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ProfileIndex = (ProfileIndex + 1) % RoadProfile.ListProfiles.Count;
             RoadProfile Profile = RoadProfile.ListProfiles[ProfileIndex];
             Paved = Profile.Paved;
+            Rutted = Profile.Rutted;
             Theme = Profile.Theme;
             Curved = Profile.Curved;
             ReplaceSurface = Selection != null;
@@ -110,7 +114,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (RoadProfile Profile in RoadProfile.ListProfiles)
             {
-                if (Profile.Paved == Paved && Profile.Theme == Theme && Profile.Curved == Curved)
+                if (Profile.Paved == Paved && Profile.Rutted == Rutted && Profile.Theme == Theme && Profile.Curved == Curved)
                 {
                     return "Profile: " + Profile.Name;
                 }
@@ -141,6 +145,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Picked.ListStrips.Count > 0)
             {
                 Theme = RoadTile.ThemeOf(Picked.ListStrips[0].Tile);
+                Rutted = RoadTile.IsCartTrack(Picked.ListStrips[0].Tile);
             }
             Curved = false;
             foreach (Vector2 Position in Picked.Line)
@@ -642,13 +647,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 VillageTheme TileTheme = Theme;
                 bool Stone = Paved;
+                bool WithRuts = Rutted;
                 if (Selection != null && !ReplaceSurface)
                 {
                     BuildingItem OriginalTile = Selection.Nearest(Mid).Tile;
                     TileTheme = RoadTile.ThemeOf(OriginalTile);
                     Stone = OriginalTile.Interaction == "Paved Road";
+                    WithRuts = RoadTile.IsCartTrack(OriginalTile);
                 }
                 BuildingItem Tile = RoadTile.Create(Mid - StructureWorld.OriginOf(Chunk), B - A, Stone, TileTheme);
+                if (WithRuts && !Stone)
+                {
+                    Tile.Model = RoadTile.CartTrackModel;
+                }
+
                 Tile.Position = new Vector3(Tile.Position.X, Tile.Position.Y, Center.Z);
                 BoxVolume Road = Tile.Body;
                 Road.Position = Center;

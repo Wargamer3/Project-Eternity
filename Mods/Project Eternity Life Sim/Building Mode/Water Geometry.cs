@@ -33,6 +33,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float UnderRock;
         // Where the vertex lies along and across the river it belongs to, in units, then how much the current and the pebbles of the bed show there.
         public Vector4 Current;
+        // The place of its look in WorldWater.ListLook.
+        public float Look;
 
         public static readonly VertexDeclaration Declaration;
 
@@ -54,7 +56,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 new VertexElement(44, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 3),
                 new VertexElement(60, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 4),
                 new VertexElement(76, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 5),
-                new VertexElement(80, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 6));
+                new VertexElement(80, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 6),
+                new VertexElement(96, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 7));
         }
 
     }

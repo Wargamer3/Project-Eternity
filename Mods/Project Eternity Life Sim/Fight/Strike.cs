@@ -1458,6 +1458,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Context.ListExtraDamage.Add(FailureDamage);
                     Context.ListExtraAmount.Add(FailureDamage.Flat);
                 }
+
+                if (Roll.FailurePrecision != null && (Roll.IgnoresPrecisionDefenses || !Target.Combat.IsImmune(DamageTypeGroups.Precision)))
+                {
+                    DamagePacket FailurePrecision = Roll.FailurePrecision.CreatePacket(Roll.DamageType, DieFace);
+                    Context.ListExtraDamage.Add(FailurePrecision);
+                    Context.ListExtraAmount.Add(FailurePrecision.Flat);
+                }
             }
 
             DamagePacket AugmentedDamage = null;

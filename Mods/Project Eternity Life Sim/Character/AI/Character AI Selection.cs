@@ -172,7 +172,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        internal AIBehavior PickAICombatBehavior()
+        // GoesOn: it goes on with the decision it began in an earlier frame (ActionThought).
+        public AIBehavior PickAICombatBehavior(bool GoesOn)
         {
             List<AIBehavior> ListForbidden;
             List<AIBehavior> ListConsideredBehavior = AutonomousBehaviors(out ListForbidden);
@@ -198,8 +199,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             KeptSurroundings Surroundings = Character.Combat.CombatEncounter.Fight.AISurroundings;
-            Surroundings.StartKeeping();
+            KeptSpellCasts DecisionCasts = LifeSimCharacterParams.GlobalParams.SpellCasts.KeptCasts;
+            Surroundings.StartKeeping(GoesOn);
+            DecisionCasts.StartKeeping();
             AIDecisionTrace Decision = ScoreAIBehaviors(ListConsideredBehavior, "Combat action", ListForbidden);
+            DecisionCasts.StopKeeping();
             Surroundings.StopKeeping();
             LastAIDecision = Decision;
             return SelectBestAIBehavior(ListConsideredBehavior, Decision);

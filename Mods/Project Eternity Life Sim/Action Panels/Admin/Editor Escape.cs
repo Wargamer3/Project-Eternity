@@ -7,7 +7,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public enum Steps
         {
             CloseShortcutList, CloseHistory, ClosePickThrough, CancelFacePush, CloseRuler, StopIssueSearch, CancelPivotOrMirror, CloseInteriorCheck, CloseValidation,
-            CloseEmitter, CloseMaterial, CloseSelectionSets, CloseSceneTools, CancelPlaytest, ResetEntrance, BackToRoster, CancelWeatherEdit, CloseSeaColors, CloseGrassZones, CancelLogicEdit, CancelLotEdit,
+            CloseEmitter, CloseMaterial, CloseSelectionSets, CloseSceneTools, CancelPlaytest, ResetEntrance, BackToRoster, CancelWeatherEdit, CloseSeaColors, CloseGrassZones, CloseGrounds, CancelLogicEdit, CancelLotEdit,
             CancelSlotDrag, CancelCharacterPlacement, CancelTreeStroke, StopTyping, CancelPlacement, CancelMove, DiscardTerrainDraft, Leave
         }
 
@@ -70,7 +70,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return "close the sea colors";
 
                 case Steps.CloseGrassZones:
-                    return "close the grass zones";
+                    return "close the ground zones";
+
+                case Steps.CloseGrounds:
+                    return "close the grounds";
 
                 case Steps.CancelLogicEdit:
                     return "cancel the logic edit";

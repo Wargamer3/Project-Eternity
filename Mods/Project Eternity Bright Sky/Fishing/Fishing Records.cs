@@ -19,10 +19,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// mardan_garayan_caught.
         /// </summary>
         public int GarayanCount;
+
+        /// <summary>
+        /// The last fish caught, for the villagers' quests, which take it: its kind (FishKind.NoKind for none) and its size.
+        /// </summary>
+        public int CaughtKind;
+        public int CaughtSize;
         private int _Points;
 
         public FishingRecords()
         {
+            CaughtKind = FishKind.NoKind;
+            CaughtSize = 0;
             ListRank = new List<FishingRank>();
             GarayanCount = 0;
             _Points = 0;
@@ -47,6 +55,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void AddCatch(int Kind, int Size, int CatchPoints)
         {
+            CaughtKind = Kind;
+            CaughtSize = Size;
             Points += CatchPoints;
             if (FishKind.IsGarayan(Kind))
             {

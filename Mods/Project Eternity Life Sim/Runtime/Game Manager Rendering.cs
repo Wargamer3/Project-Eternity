@@ -61,6 +61,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 SkyDraw.Light(Clock, this, Look);
                 WindowPanes.Follow(Clock);
+                if (!UndergroundView.IsInDungeon)
+                {
+                    PassTimings.BeginPass(LifeSimPassTimings.Passes.SkyClouds);
+                    Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Horizon);
+                    SkyDraw.PrepareClouds(g.GraphicsDevice, Look);
+                    Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Horizon);
+                    PassTimings.EndPass();
+                }
             }
 
             TownMass.Prepare(this);
@@ -538,6 +546,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // The paving covers the ground of a dungeon, which would only show as bright joints between the stones.
             if (!UndergroundView.IsInDungeon)
             {
+                LandscapeView.DrawIslands(Device, View, Projection);
                 HeightDraw.DrawView(Device, LoadedGround, View, Projection, LandscapeView.HasHorizon());
             }
 

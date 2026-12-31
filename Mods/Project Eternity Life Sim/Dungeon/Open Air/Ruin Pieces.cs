@@ -8,6 +8,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         const string PlainFolder = "Content/Life Sim/Assets/Models/Dungeon Plain/";
         const string BeachFolder = "Content/Life Sim/Assets/Models/Dungeon Beach/";
+        const string SkyFolder = "Content/Life Sim/Assets/Models/Dungeon Sky/";
         // How long the walls are before they take the length of their place, and how thick.
         public const float WallMeters = 4f;
         public const float ShortWallMeters = 2f;
@@ -26,6 +27,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static readonly RuinPieces Palisade = CreatePalisade();
         // What pirates make of the planks of ships: as good as a keep.
         public static readonly RuinPieces Stockade = CreateStockade();
+        // The pale walls of a city in the sky, and what is left of its terraces.
+        public static readonly RuinPieces Cloister = CreateCloister();
+        public static readonly RuinPieces Colonnade = CreateColonnade();
 
         public readonly List<DungeonPiece> ListWall;
         public readonly List<DungeonPiece> ListShortWall;
@@ -78,6 +82,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             foreach (DungeonPiece Piece in Stockade.ListPiece)
+            {
+                Piece.Register(DicFittedModels);
+            }
+
+            foreach (DungeonPiece Piece in Cloister.ListPiece)
+            {
+                Piece.Register(DicFittedModels);
+            }
+
+            foreach (DungeonPiece Piece in Colonnade.ListPiece)
             {
                 Piece.Register(DicFittedModels);
             }
@@ -168,6 +182,53 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Gatehouse.AddBarrier(new Vector3(-GateHalfWay, GateJambHeight, GateDepth * -0.5f), new Vector3(GateHalfWay, GateHeight, GateDepth * 0.5f));
             NewStockade.ListArch.Add(Gatehouse);
             return NewStockade;
+        }
+
+        static RuinPieces CreateCloister()
+        {
+            const float StoneHeight = 6.4f;
+            const float StoneDepth = 0.6f;
+            const float PortalHalfWay = 1.02f;
+            const float PortalHeight = 4.4f;
+            RuinPieces NewCloister = new RuinPieces(SkyFolder, 2f, 2f, true);
+            NewCloister.ListWall.Add(NewCloister.AddPiece("Cloister Wall 1", WallMeters, StoneHeight, StoneDepth));
+            NewCloister.ListWall.Add(NewCloister.AddPiece("Cloister Wall 2", WallMeters, StoneHeight, StoneDepth));
+            NewCloister.ListWall.Add(NewCloister.AddPiece("Cloister Wall 3", WallMeters, StoneHeight, StoneDepth));
+            NewCloister.ListShortWall.Add(NewCloister.AddPiece("Cloister Short Wall", ShortWallMeters, StoneHeight, StoneDepth));
+            NewCloister.ListPost.Add(NewCloister.AddPiece("Cloister Post", PostMeters, StoneHeight, PostMeters));
+            DungeonPiece Portal = NewCloister.AddPiece("Cloister Arch", WallMeters, StoneHeight, StoneDepth);
+            Portal.AddBarrier(new Vector3(WallMeters * -0.5f, 0f, StoneDepth * -0.5f), new Vector3(-PortalHalfWay, StoneHeight, StoneDepth * 0.5f));
+            Portal.AddBarrier(new Vector3(PortalHalfWay, 0f, StoneDepth * -0.5f), new Vector3(WallMeters * 0.5f, StoneHeight, StoneDepth * 0.5f));
+            Portal.AddBarrier(new Vector3(-PortalHalfWay, PortalHeight, StoneDepth * -0.5f), new Vector3(PortalHalfWay, StoneHeight, StoneDepth * 0.5f));
+            NewCloister.ListArch.Add(Portal);
+            return NewCloister;
+        }
+
+        static RuinPieces CreateColonnade()
+        {
+            const float RailHeight = 1.05f;
+            const float RailDepth = 0.42f;
+            const float RemainsHeight = 6f;
+            const float JambWay = 0.95f;
+            RuinPieces NewColonnade = new RuinPieces(SkyFolder, 1f, 1f, false);
+            NewColonnade.ListWall.Add(NewColonnade.AddPiece("Colonnade Rail 1", WallMeters, RailHeight, RailDepth));
+            NewColonnade.ListWall.Add(NewColonnade.AddPiece("Colonnade Rail 2", WallMeters, RailHeight, RailDepth));
+            NewColonnade.ListWall.Add(NewColonnade.AddPiece("Colonnade Rail 3", WallMeters, RailHeight, RailDepth));
+            NewColonnade.ListWall.Add(NewColonnade.AddPiece("Colonnade Remains 1", WallMeters, RemainsHeight, WallDepth));
+            NewColonnade.ListWall.Add(NewColonnade.AddPiece("Colonnade Remains 2", WallMeters, RemainsHeight, WallDepth));
+            NewColonnade.ListShortWall.Add(NewColonnade.AddPiece("Colonnade Short Rail", ShortWallMeters, RailHeight, RailDepth));
+            NewColonnade.ListSlope.Add(NewColonnade.AddPiece("Colonnade Slope 1", WallMeters, RemainsHeight, WallDepth));
+            NewColonnade.ListSlope.Add(NewColonnade.AddPiece("Colonnade Slope 2", WallMeters, RemainsHeight, WallDepth));
+            for (int B = 1; B <= 2; B++)
+            {
+                DungeonPiece BrokenArch = NewColonnade.AddPiece("Colonnade Broken Arch " + B, WallMeters, RemainsHeight, WallDepth);
+                BrokenArch.AddBarrier(new Vector3(JambWay, 0f, WallDepth * -0.5f), new Vector3(WallMeters * 0.5f, RemainsHeight, WallDepth * 0.5f));
+                NewColonnade.ListBrokenArch.Add(BrokenArch);
+            }
+
+            NewColonnade.ListPost.Add(NewColonnade.AddPiece("Colonnade Post 1", PostMeters, 4.5f, PostMeters));
+            NewColonnade.ListPost.Add(NewColonnade.AddPiece("Colonnade Post 2", PostMeters, 3.1f, PostMeters));
+            return NewColonnade;
         }
 
         DungeonPiece AddPiece(string Name, float Width, float Height, float Length)

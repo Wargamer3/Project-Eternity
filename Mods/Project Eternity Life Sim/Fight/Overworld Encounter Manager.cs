@@ -23,6 +23,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A creature that sees a fight doesn't keep out of it with a foe this close.
         private const float ThreatMeters = 9f;
 
+        // How long a creature of a real-time fight thinks in one frame. The rest of its decision waits for the next one.
+        private const double LongestThoughtMilliseconds = 4d;
+
         // The encounters that start from now on play in real time instead of in turns.
         public bool RealTimeEncounters;
         private double WitnessRemaining;
@@ -187,7 +190,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DecidingEncounterIndex = (DecidingEncounterIndex + 1) % Math.Max(1, ListEncounter.Count);
             for (int E = 0; E < ListEncounter.Count; E++)
             {
-                if (ListEncounter[E].RealTime && E != DecidingEncounterIndex)
+                if (!ListEncounter[E].RealTime)
+                {
+                    continue;
+                }
+
+                ListEncounter[E].Action.LongestThoughtMilliseconds = LongestThoughtMilliseconds;
+                if (E != DecidingEncounterIndex)
                 {
                     ListEncounter[E].Action.SkipDecisionTurn();
                 }

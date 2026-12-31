@@ -20,6 +20,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const float GlowSize = 45f;
         public const float GlowDepthPull = 15f;
 
+        /// <summary>
+        /// The wide halo of the Light halos option, faint and well in front of the wall its fire hangs on.
+        /// </summary>
+        private const float HaloSize = 110f;
+        private const float HaloDepthPull = 30f;
+        private const float HaloBrightness = 0.22f;
+
         private const int GlowTexels = 64;
         private const int FlameBorder = 2;
 
@@ -90,7 +97,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// towards the flicker.
         /// </summary>
         public void Draw(GraphicsDevice g, BillboardSprite Billboard, Matrix View, Matrix Projection, List<DungeonFirePoint> ListFire, bool IsEveryCellDrawn,
-            Vector3 ViewCenter)
+            Vector3 ViewCenter, bool HasHalo)
         {
             if (!IsLoaded)
             {
@@ -122,6 +129,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     float PulledWidth;
                     PullTowardCamera(View, Center, GlowWidth, GlowDepthPull, out GlowCenter, out PulledWidth);
                     Billboard.Draw(g, View, Projection, GlowCenter, PulledWidth, GlowSheet, GlowSource, false);
+                    if (HasHalo)
+                    {
+                        PullTowardCamera(View, Center, HaloSize * GlowWidth / GlowSize, HaloDepthPull, out GlowCenter, out PulledWidth);
+                        Billboard.Draw(g, View, Projection, GlowCenter, PulledWidth, GlowSheet, GlowSource, false, HaloBrightness);
+                    }
                 }
             }
         }

@@ -81,6 +81,7 @@
     <Compile Include="Dark Cloud 2 Weapon Editor.cs" />
     <Compile Include="Dark Cloud 2 Weapon Editor.Designer.cs" DependentUpon="Dark Cloud 2 Weapon Editor.cs" />
     <Compile Include="Dark Cloud 2 Weapon Effect Editor.cs" />
+    <Compile Include="Weapon Power Editor.cs" />
     <Compile Include="Dark Cloud 2 Weapon Fields.cs" />
     <Compile Include="Item Editor.cs" />
     <Compile Include="Item Editor.Designer.cs" DependentUpon="Item Editor.cs" />

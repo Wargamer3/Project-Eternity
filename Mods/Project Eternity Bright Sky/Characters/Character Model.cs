@@ -830,20 +830,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// GetBBoardMatrix: the frames with a billboard code turned toward the camera, for the model posed and about to be drawn at World.
         /// </summary>
-        public void FaceCamera(Matrix World, Matrix View)
+        private void FaceCamera(Matrix World, Matrix View)
         {
             if (DicUprightByBillboard.Count == 0)
             {
                 return;
             }
 
-            foreach (int FacingNodeIndex in ListFacingNodeIndex)
-            {
-                DicNodeTurn.Remove(FacingNodeIndex);
-            }
-
-            ListFacingNodeIndex.Clear();
-            Model.SetNodeTurns(DicNodeTurn);
             Vector3 Eye = Matrix.Invert(View).Translation;
             Dictionary<int, System.Numerics.Matrix4x4> DicFacingTurn = new Dictionary<int, System.Numerics.Matrix4x4>();
             foreach (KeyValuePair<int, bool> ActiveBillboard in DicUprightByBillboard)
@@ -863,6 +856,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Model.SetNodeTurns(DicNodeTurn);
+        }
+
+        /// <summary>
+        /// Takes the turns of FaceCamera away once the model is drawn, so that they never count as turns put on the frames.
+        /// </summary>
+        private void LeaveCamera()
+        {
+            if (ListFacingNodeIndex.Count == 0)
+            {
+                return;
+            }
+
+            foreach (int FacingNodeIndex in ListFacingNodeIndex)
+            {
+                DicNodeTurn.Remove(FacingNodeIndex);
+            }
+
+            ListFacingNodeIndex.Clear();
+            if (DicNodeTurn.Count == 0)
+            {
+                Model.SetNodeTurns(null);
+            }
+            else
+            {
+                Model.SetNodeTurns(DicNodeTurn);
+            }
         }
 
         /// <summary>
@@ -1505,11 +1524,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        public void Draw(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Matrix World, float Opacity)
+        {
+            FaceCamera(World, View);
+            DrawFacing(g, gameTime, ModelEffect, View, Projection, World, Opacity);
+            LeaveCamera();
+        }
+
         /// <summary>
         /// The game subtracts some parts from the screen (aNN), which the engine cannot: the model is drawn without them, then they alone are
         /// added to the inverted screen, which is inverted back (see ScreenInversion).
         /// </summary>
-        public void Draw(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Matrix World, float Opacity)
+        private void DrawFacing(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Matrix World, float Opacity)
         {
             if (SubtractiveInversion == null)
             {

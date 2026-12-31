@@ -21,6 +21,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The space between the hit point bar of the character and the slots, in a pane too narrow to center them.
         private const int BarGap = 10;
 
+        // The button of a pad that uses each slot, with the one of the wheel held.
+        private static readonly string[] ArrayPadButtonName = new string[] { "A", "B", "X", "Y", "D-pad up", "D-pad right", "D-pad down", "D-pad left" };
         private static readonly Color Background = new Color(18, 16, 14, 215);
         private static readonly Color Edge = new Color(200, 160, 90, 255);
         private static readonly Color EmptyEdge = new Color(90, 80, 65, 160);
@@ -49,6 +51,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Vector2 NoticePlace = new Vector2(Pane.Width / 2, Top - ReleaseBarHeight - Padding * 4 - TextHelper.fntShadowFont.LineSpacing * 2);
                 TextHelper.DrawTextMiddleAligned(g, Fighter.GetNotice(), NoticePlace, Color.Orange);
             }
+        }
+
+        // The same slots for the wheel of a pad, from the top and clockwise.
+        public static List<ChoiceWheelSlice> CreateSlices(OverworldEncounter Encounter, PlayerCharacter Character, ActionShortcutBar Shortcuts)
+        {
+            ActionCooldowns Cooldowns = Encounter.Action.GetFighter(Character).Cooldowns;
+            List<ChoiceWheelSlice> ListSlice = new List<ChoiceWheelSlice>();
+            for (int S = 0; S < ActionShortcuts.SlotCount; S++)
+            {
+                if (!Shortcuts.HasCapability(S))
+                {
+                    ListSlice.Add(new ChoiceWheelSlice());
+                    continue;
+                }
+
+                CharacterCapability SlotCapability = Shortcuts.GetCapability(S);
+                string CapabilityKey = ActionShortcuts.GetKey(SlotCapability);
+                float WaitShare = 0f;
+                if (!Cooldowns.IsReady(CapabilityKey))
+                {
+                    WaitShare = Convert.ToSingle(Cooldowns.GetRemainingShare(CapabilityKey));
+                }
+
+                ListSlice.Add(new ChoiceWheelSlice(SlotCapability.Name, ArrayPadButtonName[S], 0, Shortcuts.IsUsable(S), WaitShare));
+            }
+
+            return ListSlice;
         }
 
         private static void DrawSlot(CustomSpriteBatch g, ActionFighter Fighter, ActionShortcutBar Shortcuts, int Slot, Rectangle Bounds)

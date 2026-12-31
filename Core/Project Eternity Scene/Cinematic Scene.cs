@@ -213,6 +213,7 @@ namespace ProjectEternity.Core.Scene
             ListSceneEvent.AddRange(GetKeySettings());
             ListSceneEvent.AddRange(GetClipTimings());
             ListSceneEvent.AddRange(GetFaceLooks());
+            ListSceneEvent.AddRange(GetColorGradeTables());
             AddPageEvents(ListSceneEvent);
             AddDialogueAnswers(ListSceneEvent);
             ListSceneEvent.AddRange(ListButtonPrompt);
@@ -595,6 +596,41 @@ namespace ProjectEternity.Core.Scene
             }
 
             return ListFaceLook;
+        }
+
+        /// <summary>
+        /// What a file stores beside the color cues that have a color table.
+        /// </summary>
+        public List<SceneColorGradeTable> GetColorGradeTables()
+        {
+            List<SceneColorGradeTable> ListTable = new List<SceneColorGradeTable>();
+            Dictionary<int, int> DicGradeCountByFrame = new Dictionary<int, int>();
+            foreach (SceneColorGrade ColorCue in ListColorGrade)
+            {
+                int GradeIndex;
+                DicGradeCountByFrame.TryGetValue(ColorCue.Frame, out GradeIndex);
+                DicGradeCountByFrame[ColorCue.Frame] = GradeIndex + 1;
+                if (ColorCue.TablePath.Length > 0)
+                {
+                    ListTable.Add(new SceneColorGradeTable(ColorCue.Frame, GradeIndex, ColorCue.TablePath, ColorCue.TableStrength));
+                }
+            }
+
+            return ListTable;
+        }
+
+        public SceneColorGrade GetColorGradeOnFrame(int Frame, int GradeIndex)
+        {
+            List<SceneColorGrade> ListFrameGrade = new List<SceneColorGrade>();
+            foreach (SceneColorGrade ColorCue in ListColorGrade)
+            {
+                if (ColorCue.Frame == Frame)
+                {
+                    ListFrameGrade.Add(ColorCue);
+                }
+            }
+
+            return ListFrameGrade[GradeIndex];
         }
 
         public SceneFace GetFaceOnFrame(int Frame, int FaceIndex)
@@ -3618,11 +3654,11 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// The answers that can be given after those given so far and those remembered from the scenes played before:
+        /// The answers that can be given after those given so far, those remembered from the scenes played before, and what the game says:
         /// those the player chooses from, or the only one the scene takes by itself.
         /// With none, the scene goes on as if the dialogue asked nothing.
         /// </summary>
-        public List<SceneAnswer> GetOfferedAnswers(List<SceneGivenAnswer> ListGivenAnswer, List<string> ListRememberedAnswer)
+        public List<SceneAnswer> GetOfferedAnswers(List<SceneGivenAnswer> ListGivenAnswer, SceneStory Story)
         {
             List<SceneAnswer> ListOfferedAnswer = new List<SceneAnswer>();
             if (!AsksChoice())
@@ -3632,7 +3668,7 @@ namespace ProjectEternity.Core.Scene
 
             foreach (SceneAnswer DialogueAnswer in ListAnswer)
             {
-                if (!DialogueAnswer.IsOffered(ListGivenAnswer, ListRememberedAnswer))
+                if (!DialogueAnswer.IsOffered(ListGivenAnswer, Story))
                 {
                     continue;
                 }
@@ -3648,6 +3684,35 @@ namespace ProjectEternity.Core.Scene
             }
 
             return ListOfferedAnswer;
+        }
+
+        /// <summary>
+        /// Whether the dialogue only decides what comes next: it says nothing, and the scene takes each of its answers by itself. The player never sees it.
+        /// </summary>
+        public bool OnlyDecides()
+        {
+            if (!AsksChoice())
+            {
+                return false;
+            }
+
+            foreach (SceneAnswer DialogueAnswer in ListAnswer)
+            {
+                if (!DialogueAnswer.Automatic)
+                {
+                    return false;
+                }
+            }
+
+            foreach (SceneDialoguePage DialoguePage in ListPage)
+            {
+                if (DialoguePage.Text.Length > 0 || DialoguePage.VoicePath.Length > 0 || DialoguePage.HasMotion())
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>

@@ -95,12 +95,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly bool RunsOn;
         private int Waypoint;
         internal int WaypointIndex => Waypoint;
+        // The last point of the way that was set down on the floor of an open floor of a dungeon, and how high the land lies there.
+        private int LandWaypoint;
+        private float TargetLandHeight;
 
         public GroundController(PlayerCharacter Owner, PathSegment Segment, bool StopsAtEnd, bool RunsOn)
             : base(Owner, Segment)
         {
             this.StopsAtEnd = StopsAtEnd;
             this.RunsOn = RunsOn;
+            LandWaypoint = -1;
         }
 
         public static bool IsAtGroundDestination(Vector3 CharacterPosition, Vector3 Destination, float HorizontalReach)
@@ -140,7 +144,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
-                InitialRise = Offset.Z;
+                InitialRise = GetRiseOverLand(Target);
             }
             float PathDistance = (float)Math.Sqrt(FlatDistance * FlatDistance + InitialRise * InitialRise);
             float FlatShare;
@@ -183,7 +187,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
-                Rise = Target.Z - Owner.Position.Z;
+                Rise = GetRiseOverLand(Target);
             }
             float MaxRise = Owner.Movement.BaseMoveSpeed * Strength * RiseShare * MovementMultiplier * (float)DeltaTime;
             if (Math.Abs(Rise) > MaxRise)
@@ -198,6 +202,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             SkipReachedPoints();
             return Waypoint >= Segment.Polyline.Count;
+        }
+
+        // How much higher over the land the target is than the walker, who goes up and down with the land by itself.
+        private float GetRiseOverLand(Vector3 Target)
+        {
+            if (Owner.Movement.Swimming.Active)
+            {
+                return Target.Z - Owner.Position.Z;
+            }
+
+            return Target.Z - TargetLandHeight - Owner.Position.Z + WorldStream.DungeonPlaces.GetLandHeight(Owner.SharedMapContex.CurrentMapInfo, Owner.Position);
+        }
+
+        // The navigation surface lies a little higher or lower than what it was made from: over rolling land, the point the walk goes to is set down on the floor that is there, or on the
+        // land.
+        private void SetDownWaypoint()
+        {
+            LandWaypoint = Waypoint;
+            TargetLandHeight = 0f;
+            MapInfo Here = Owner.SharedMapContex.CurrentMapInfo;
+            if (Here == null || Here.Landscape == null || Segment.Kind == Traversal.Swim)
+            {
+                return;
+            }
+
+            Vector3 Target = Segment.Polyline[Waypoint];
+            TargetLandHeight = WorldStream.DungeonPlaces.GetLandHeight(Here, Target);
+            Vector3 PointAbove = ChunkOrigin.ModelWorld(Target, ChunkOrigin.Shift(Here)) + Vector3.Up * NavMeshLimits.CrawlHeight;
+            ChunkSurfaceHit Floor;
+            if (ChunkSolidQuery.TryRay(ChunkCross.ChunksNear(Here, Target, NavMeshLimits.AgentRadius), new Ray(PointAbove, Vector3.Down), NavMeshLimits.CrawlHeight * 2f, int.MaxValue, out Floor))
+            {
+                Target.Z = Math.Max(TargetLandHeight, Floor.WorldPosition.Y);
+            }
+            else if (Math.Abs(Target.Z - TargetLandHeight) < NavMeshLimits.CrawlHeight)
+            {
+                Target.Z = TargetLandHeight;
+            }
+
+            Segment.Polyline[Waypoint] = Target;
         }
 
         // The fastest the body can go now, to slow down in time for each turn still ahead and to stop on the last point. FlatDistance is what is left to the current waypoint.
@@ -245,8 +288,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void SkipReachedPoints()
         {
+            bool PhysicsDriven = Owner.Movement.BodyPhysics != null && Owner.Movement.BodyPhysics.Drives(Owner);
             while (Waypoint < Segment.Polyline.Count)
             {
+                if (LandWaypoint != Waypoint && !PhysicsDriven)
+                {
+                    SetDownWaypoint();
+                }
+
                 Vector3 Offset = Segment.Polyline[Waypoint] - Owner.Position;
                 float Flat = new Vector3(Offset.X, Offset.Y, 0f).Length();
                 float Reach;
@@ -259,7 +308,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Reach = NavMeshLimits.AgentRadius;
                 }
                 // Allow one rasterized height cell plus the physical support contact margin.
-                if (Owner.Movement.BodyPhysics != null && Owner.Movement.BodyPhysics.Drives(Owner))
+                if (PhysicsDriven)
                 {
                     // A physics-driven walker can step onto a low solid between navigation waypoints.
                     // Require the expected height again at the destination before starting an interaction.

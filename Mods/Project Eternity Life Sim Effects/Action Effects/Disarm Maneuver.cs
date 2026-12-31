@@ -82,7 +82,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DisarmedHolder.AddDegree(Odds.GetNaturals(StrikeDegree.Success));
             DisarmedHolder.AddWalkBack();
             DisarmedHolder.AddDegree(Odds.GetNaturals(StrikeDegree.CriticalSuccess));
-            return Math.Max(0, DisarmedHolder.GetWorth() - ManeuverWeakeningAI.GetAICriticalFailureCost(Fight, Character, Holder, Odds, "Off-Guard"));
+            int Weakening = DisarmedHolder.GetWorth() - ManeuverWeakeningAI.GetAICriticalFailureCost(Fight, Character, Holder, Odds, "Off-Guard");
+            return Math.Max(0, Weakening + Character.Combat.GetAICheckWorth(RollNames.Disarm, Odds));
         }
 
         public override void Apply(OverworldEncounter Encounter, PlayerCharacter Character, EncounterWeaponTarget Selection)

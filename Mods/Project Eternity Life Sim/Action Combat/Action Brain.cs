@@ -26,6 +26,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const double NoticeSpanSeconds = .35d;
         // The fight changes while it carries out what it decided: it decides again after this long.
         private const double LongestOrderSeconds = 2d;
+        // It starts thinking again when something kept it from it for this long.
+        private const double LongestThoughtGap = .4d;
         // How long it keeps its guard up.
         private const double ShortestGuardSeconds = .9d;
         private const double GuardSpanSeconds = .9d;
@@ -65,6 +67,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly ActionFighter Fighter;
         private readonly PlayerCharacter Combatant;
         private readonly ActionStand Stand;
+        public readonly ActionThought Thought;
+        private double SecondsSinceThought;
         private double PauseRemaining;
         private double CircleRemaining;
         // Which way it goes around its foe, 1 or -1.
@@ -108,6 +112,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Stand = new ActionStand(Encounter, Combatant, CircleSide);
+            Thought = new ActionThought();
             // They don't all strike at the same time.
             PauseRemaining = Rank % 4 * .35d;
         }
@@ -145,6 +150,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             KeepsGuard = false;
             IsPlaying = false;
             WaitsForDecision = false;
+            Thought.IsUnfinished = false;
             HasStruck = false;
             IsSteppingBack = false;
             PauseRemaining = IdleSeconds;
@@ -238,6 +244,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PauseRemaining -= Seconds;
             CircleRemaining -= Seconds;
             OrderRemaining -= Seconds;
+            SecondsSinceThought += Seconds;
             if (Fighter.Stage == ActionFighter.Stages.Perform)
             {
                 PlaySeconds += Seconds;
@@ -276,15 +283,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            WaitsForDecision = IsDecisionDue();
+            WaitsForDecision = Thought.IsUnfinished || IsDecisionDue();
             if (!WaitsForDecision)
             {
                 CarryOut();
             }
-            else if (Encounter.Action.TakeDecisionTurn())
+            else if (Encounter.Action.TakeDecisionTurn(Combatant))
             {
-                WaitsForDecision = false;
                 Decide(gameTime);
+                WaitsForDecision = Thought.IsUnfinished;
+                Encounter.Action.KeepDecisionTurn(Combatant, Thought.IsUnfinished);
             }
         }
 
@@ -333,8 +341,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        private void Think()
+        {
+            if (Thought.IsUnfinished && SecondsSinceThought < LongestThoughtGap)
+            {
+                Thought.GoOn(Encounter.Action.LongestThoughtMilliseconds);
+            }
+            else
+            {
+                Thought.Start(Encounter.Action.LongestThoughtMilliseconds);
+            }
+
+            SecondsSinceThought = 0d;
+        }
+
         private void Decide(GameTime gameTime)
         {
+            Think();
+            BodyOrders UnfinishedOrder = BodyOrder;
+            bool HadStruck = HasStruck;
+            bool WasSteppingBack = IsSteppingBack;
             BodyOrder = BodyOrders.None;
             HasStruck = false;
             IsSteppingBack = false;
@@ -345,6 +371,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             bool HasPlan = Encounter.DecideInAction(Combatant, gameTime);
+            if (Thought.IsUnfinished)
+            {
+                BodyOrder = UnfinishedOrder;
+                HasStruck = HadStruck;
+                IsSteppingBack = WasSteppingBack;
+                return;
+            }
+
             if (BodyOrder != BodyOrders.None)
             {
                 CarryOut();

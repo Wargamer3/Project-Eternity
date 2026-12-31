@@ -55,6 +55,12 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         // Frames where the lamps start to fade in another way, each followed by how fast they do.
         private readonly float[] ArrayLampFade;
         private readonly float[] ArrayLampShadow;
+        // Frames where the shadows start to be seen until another distance from the camera, each followed by this distance.
+        private readonly float[] ArrayShadowReach;
+        // The light that was measured in its parts, the one to choose first before the others. Empty for a place without it.
+        private readonly StageMeasuredLight[] ArrayMeasuredLight;
+        // Frames where the scene changes how strong that light is, each followed by its new strength.
+        private readonly float[] ArrayMeasuredChange;
         // What the focus cues of the scene stand for in the game: the distance, the depth that stays sharp and the blur of the cue, then the distance of the focus, what
         // stays sharp before and after it, over how far the blur grows before and after, and the most it reaches before and after.
         public readonly float[] ArrayFocusCue;
@@ -85,7 +91,10 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             ArrayFogChange = ReadNumbers(Values, "FogChanges");
             ArrayLampFade = ReadNumbers(Values, "LampFades");
             ArrayLampShadow = ReadNumbers(Values, "LampShadows");
+            ArrayShadowReach = ReadNumbers(Values, "ShadowReaches");
             ArrayFocusCue = ReadNumbers(Values, "FocusCues");
+            ArrayMeasuredChange = ReadNumbers(Values, "MeasuredLightChanges");
+            ArrayMeasuredLight = ReadMeasuredLights(ModelFile.DefaultScene.Extras["MeasuredLights"]);
             if (Values != null && Values["FogCurve"] != null)
             {
                 FogCurve = ReadSetting(Values["FogCurve"]);
@@ -172,6 +181,23 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             return new Vector4(ArrayValue[0], ArrayValue[1], ArrayValue[2], ArrayValue[3]);
         }
 
+        private static StageMeasuredLight[] ReadMeasuredLights(JsonNode Grids)
+        {
+            if (Grids == null)
+            {
+                return new StageMeasuredLight[0];
+            }
+
+            JsonArray ListGrid = Grids.AsArray();
+            StageMeasuredLight[] ArrayLight = new StageMeasuredLight[ListGrid.Count];
+            for (int G = 0; G < ArrayLight.Length; G++)
+            {
+                ArrayLight[G] = new StageMeasuredLight(ListGrid[G]);
+            }
+
+            return ArrayLight;
+        }
+
         // Empty when the place doesn't have them.
         public static float[] ReadNumbers(JsonNode Values, string Name)
         {
@@ -215,6 +241,31 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public bool HasLampShadow(int Frame)
         {
             return ReadChange(ArrayLampShadow, Frame, 0) > 0;
+        }
+
+        /// <summary>
+        /// How far from the camera the shadows are seen, 0 when the scene doesn't say it.
+        /// </summary>
+        public float GetShadowReach(int Frame)
+        {
+            return ReadChange(ArrayShadowReach, Frame, 0);
+        }
+
+        /// <summary>
+        /// Reads the light that was measured where a character stands. False when nothing was measured there.
+        /// </summary>
+        public bool ReadMeasuredLight(Vector3 Position, int Frame, Vector4[] ArrayLight)
+        {
+            foreach (StageMeasuredLight MeasuredLight in ArrayMeasuredLight)
+            {
+                if (MeasuredLight.Holds(Position))
+                {
+                    MeasuredLight.Read(Position, ReadChange(ArrayMeasuredChange, Frame, 1), ArrayLight);
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

@@ -34,6 +34,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The land around an open floor. Null for one closed by rock.
         public readonly OpenLandscape Landscape;
         readonly DungeonFloorLayout Layout;
+        // Null where nobody can fall.
+        readonly SkyFall Fall;
         // How high each of the open gates that are on their way up goes.
         readonly Dictionary<FurnitureItem, float> DicOpenHeightByGate;
         // OpenLock changes it.
@@ -58,6 +60,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Route = new DungeonRoute(Layout.Plan, Layout.Furnishing);
             Sight = new DungeonSight(Layout.Plan);
             Size = new Vector2(Floor.Width, Floor.Height) * DungeonKit.CellSize;
+            if (Landscape != null && Landscape.Sky != null)
+            {
+                Fall = new SkyFall(Landscape.Sky, Origin);
+                new BridgeLayout(Landscape.Sky, Floor).AddTo(Layout.ListRoom);
+            }
+        }
+
+        // The travelers and the creatures of the floor who fall off it.
+        public void CatchFallen(NavMapGameManager Manager, List<PlayerCharacter> ListTraveler)
+        {
+            if (Fall != null)
+            {
+                List<PlayerCharacter> ListBody = new List<PlayerCharacter>(ListTraveler);
+                ListBody.AddRange(Dwellers.GetBodies());
+                Fall.Update(Manager, ListBody);
+            }
         }
 
         // Whether the point stands in the dungeon, or in the dark or on the land around it.

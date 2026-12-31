@@ -29,6 +29,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal double UrgencyCooldown;
         double DungeonHygieneCost;
         internal const double PerceptionIntervalSeconds = 0.25;
+        // How many looks around someone takes between two looks at those who are far.
+        private const int FarLookInterval = 4;
+        // So that those who came into the world together don't all look far at the same time.
+        private static int NextFarLookPhase;
         double PerceptionCooldown;
         MapInfo LastPerceivedArea;
         internal Dictionary<string, List<AIBehavior>> DicBehaviorsByGoal;
@@ -48,6 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public double TruceRemaining;
         public bool CopyLinksFromWorld;
         public float PerceptionRadius;
+        private int LooksUntilFar;
         public bool TurnBased;
         public int ActionPointsRemaining;
         public const double IdleRetrySeconds = 60;
@@ -100,6 +105,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListGrantedAutonomousBehaviors = new List<AIBehavior>();
             Belief = new CharacterBelief();
             PerceptionRadius = 64;
+            LooksUntilFar = NextFarLookPhase % FarLookInterval;
+            NextFarLookPhase++;
         }
 
         // How far past the threshold a need is, for the behaviors that answer it.
@@ -498,7 +505,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Belief.Perceive(Here, Character.Position, PerceptionRadius, Character);
+            Belief.Perceive(Here, Character.Position, PerceptionRadius, Character, LooksUntilFar == 0);
+            LooksUntilFar = (LooksUntilFar + FarLookInterval - 1) % FarLookInterval;
             LastPerceivedArea = Here;
             PerceptionCooldown = PerceptionIntervalSeconds;
             if (AIControlled)

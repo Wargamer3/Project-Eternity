@@ -24,7 +24,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Combatant.Movement.StepBody(Direction * SpeedUnits * Convert.ToSingle(Seconds));
+            Combatant.Movement.StepOverLand(Direction * SpeedUnits * Convert.ToSingle(Seconds));
         }
 
         // The body a player moves reaches the speed its legs ask for as fast as a fighter does.

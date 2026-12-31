@@ -49,6 +49,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly Dictionary<Keys, int> DicHeldFrames;
         private ControllerHelper ButtonReader;
 
+        /// <summary>
+        /// The cross's up (-1) or down (1) held this frame, 0 for neither, and whether it was already before.
+        /// </summary>
+        private int CrossStep;
+        private bool IsCrossNew;
+
         public PlayerPad(bool HasKeyboard, PadKeys ButtonKeys)
         {
             this.HasKeyboard = HasKeyboard;
@@ -60,6 +66,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListHeldKey = new List<Keys>();
             DicHeldFrames = new Dictionary<Keys, int>();
             ButtonReader = null;
+            CrossStep = 0;
+            IsCrossNew = false;
         }
 
         public void SetController(PlayerIndex NewController)
@@ -84,6 +92,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Update()
         {
+            UpdateCross();
             ListHeldKey.Clear();
             if (HasController)
             {
@@ -113,6 +122,72 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     DicHeldFrames[ListHeldKey[K]] = GetHeldFrames(ListHeldKey[K]) + 1;
                 }
             }
+        }
+
+        /// <summary>
+        /// The cross alone, which the keys mix with the stick.
+        /// </summary>
+        private void UpdateCross()
+        {
+            int NewStep = 0;
+            if (HasController)
+            {
+                NewStep = GetCrossStep(Controller);
+            }
+            else if (IsFirstStickRead)
+            {
+                NewStep = GetCrossStep(PlayerIndex.One);
+            }
+
+            IsCrossNew = NewStep != CrossStep;
+            CrossStep = NewStep;
+        }
+
+        private static int GetCrossStep(PlayerIndex ReadPad)
+        {
+            GamePadDPad Cross = GamePad.GetState(ReadPad).DPad;
+            if (Cross.Up == ButtonState.Pressed)
+            {
+                return -1;
+            }
+
+            if (Cross.Down == ButtonState.Pressed)
+            {
+                return 1;
+            }
+
+            return 0;
+        }
+
+        public bool IsCrossHeld
+        {
+            get
+            {
+                return CrossStep != 0;
+            }
+        }
+
+        /// <summary>
+        /// Up (-1) or down (1) pressed this frame on the cross, or Page Up and Page Down on the keyboard, whose arrows walk; 0 for none.
+        /// </summary>
+        public int GetElementStep()
+        {
+            if (IsCrossNew && CrossStep != 0)
+            {
+                return CrossStep;
+            }
+
+            if (HasKeyboard && KeyboardHelper.KeyPressed(Keys.PageUp))
+            {
+                return -1;
+            }
+
+            if (HasKeyboard && KeyboardHelper.KeyPressed(Keys.PageDown))
+            {
+                return 1;
+            }
+
+            return 0;
         }
 
         private int GetHeldFrames(Keys Key)

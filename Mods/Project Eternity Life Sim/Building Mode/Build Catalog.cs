@@ -234,7 +234,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DungeonItem("Fortress Arms", "Dungeon Fortress/Fortress Arms", 300, "Shields, swords and spears on two rails.", 2.4f, 0.3f, 2.121f, PlaceRule.Wall),
                 DungeonItem("Camp Tent", "Dungeon Plain/Camp Tent", 220, "A tent of thick canvas, open in front.", 3.395f, 4.352f, 2.599f, PlaceRule.Floor),
                 DungeonItem("Camp Pavilion", "Dungeon Plain/Camp Pavilion", 260, "A round roof of canvas on eight poles.", 3.863f, 3.504f, 3.245f, PlaceRule.Floor),
-                DungeonItem("Camp Canopy", "Dungeon Plain/Camp Canopy", 120, "A sheet of canvas tied to two poles.", 3.917f, 3.568f, 2.696f, PlaceRule.Floor),
+                DungeonItem("Camp Canopy", "Dungeon Plain/Camp Canopy", 120, "A sheet of canvas tied to four poles.", 3.987f, 3.568f, 2.766f, PlaceRule.Floor),
                 DungeonItem("Camp Barricade", "Dungeon Plain/Camp Barricade", 60, "Sharpened stakes on a log.", 2.562f, 1.527f, 1.55f, PlaceRule.Floor),
                 DungeonItem("Camp Arms", "Dungeon Plain/Camp Arms", 180, "Spears on a wooden rack.", 1.897f, 1.215f, 1.904f, PlaceRule.Floor),
                 DungeonItem("Camp Crates", "Dungeon Plain/Camp Crates", 90, "Wooden chests, one of them open.", 2.205f, 1.396f, 1.62f, PlaceRule.Floor),
@@ -269,6 +269,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DungeonItem("Shore Flotsam", "Dungeon Beach/Shore Flotsam", 20, "What was left of a deck, with a barrel and a crate.", 2.953f, 2.203f, 0.33f, PlaceRule.Floor),
                 DungeonItem("Shore Rocks", "Dungeon Beach/Shore Rocks", 20, "Rocks the waves break on.", 3.306f, 2.902f, 1.68f, PlaceRule.Floor),
                 DungeonItem("Shore Boulders", "Dungeon Beach/Shore Boulders", 20, "Boulders worn smooth by the sea.", 1.879f, 1.676f, 0.84f, PlaceRule.Floor),
+                DungeonItem("Sky Column", "Dungeon Sky/Sky Column", 260, "A column of pale stone that still stands.", 1.58f, 1.501f, 6.0f, PlaceRule.Floor),
+                DungeonItem("Sky Broken Column", "Dungeon Sky/Sky Broken Column", 120, "A column of pale stone without its top.", 1.378f, 1.378f, 4.41f, PlaceRule.Floor),
+                DungeonItem("Sky Fallen Column", "Dungeon Sky/Sky Fallen Column", 90, "A column of pale stone on the ground, beside its foot.", 5.622f, 1.604f, 1.45f, PlaceRule.Floor),
+                DungeonItem("Sky Rubble", "Dungeon Sky/Sky Rubble", 20, "What fell from a wall of pale stone.", 2.451f, 1.331f, 0.82f, PlaceRule.Floor),
+                DungeonItem("Sky Rail", "Dungeon Sky/Sky Rail", 140, "A balustrade, for the edge of a terrace.", 4.0f, 0.409f, 1.02f, PlaceRule.Floor),
+                DungeonItem("Sky Broken Rail", "Dungeon Sky/Sky Broken Rail", 70, "A balustrade that lost some of its posts.", 4.0f, 0.408f, 1.02f, PlaceRule.Floor),
+                DungeonItem("Sky Messenger", "Dungeon Sky/Sky Messenger", 460, "A statue of a messenger of the sky, on its steps.", 1.9f, 1.9f, 3.59f, PlaceRule.Floor),
+                DungeonItem("Sky Hero", "Dungeon Sky/Sky Hero", 460, "A statue of a hero who points far away, on its steps.", 1.9f, 1.9f, 3.59f, PlaceRule.Floor),
+                DungeonItem("Sky Urn", "Dungeon Sky/Sky Urn", 180, "An urn on the foot of a column.", 0.979f, 0.978f, 1.52f, PlaceRule.Floor),
+                DungeonItem("Sky Bell", "Dungeon Sky/Sky Bell", 900, "A bell under a vault of pale stone.", 4.489f, 4.489f, 5.72f, PlaceRule.Floor),
+                DungeonItem("Sky Shrine", "Dungeon Sky/Sky Shrine", 900, "A guardian under a vault of pale stone.", 4.489f, 4.489f, 5.72f, PlaceRule.Floor),
+                DungeonItem("Harpy Nest", "Dungeon Sky/Harpy Nest", 80, "Branches woven by claws, and three eggs.", 3.847f, 3.805f, 1.26f, PlaceRule.Floor),
+                DungeonItem("Drake Nest", "Dungeon Sky/Drake Nest", 160, "Whole branches woven into a nest, and one egg.", 4.267f, 4.081f, 1.41f, PlaceRule.Floor),
+                DungeonItem("Rope Bridge Span A", "Dungeon Sky/Rope Bridge Span A", 60, "Planks between four ropes, to hang after another span.", 2.98f, 1.5f, 1.06f, PlaceRule.Floor),
+                DungeonItem("Rope Bridge Span B", "Dungeon Sky/Rope Bridge Span B", 60, "Planks between four ropes, to hang after another span.", 2.98f, 1.5f, 1.06f, PlaceRule.Floor),
+                DungeonItem("Rope Bridge Posts", "Dungeon Sky/Rope Bridge Posts", 80, "Two posts that hold the ropes of a bridge.", 3.56f, 1.7f, 1.5f, PlaceRule.Floor),
                 Item(CatalogPage.Miscellaneous, "Tent", 120, "A camp bed. Sleep here and the rest still counts.", 4, 0, 0, 0, 0, new Vector3(0.45f, 0.42f, 0.28f)),
                 Item(CatalogPage.Hobby, "Garden Plot", 60, "A patch of soil for herbs and vegetables.", 0, 2, 0, 0, 1, new Vector3(0.35f, 0.45f, 0.22f)),
                 Item(CatalogPage.Hobby, "Fishing Spot", 80, "A place to sit and fish.", 0, 2, 1, 0, 0, new Vector3(0.3f, 0.45f, 0.62f)),
@@ -929,6 +945,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SetPendingCollisionModels.Add(Find("Pirate Lean-To").Model);
             SetPendingCollisionModels.Add(Find("Pirate Awning").Model);
             SetPendingCollisionModels.Add(Find("Pirate Tower").Model);
+            SetPendingCollisionModels.Add(Find("Rope Bridge Span A").Model);
+            SetPendingCollisionModels.Add(Find("Rope Bridge Span B").Model);
+            SetPendingCollisionModels.Add(Find("Rope Bridge Posts").Model);
+            SetPendingCollisionModels.Add(Find("Camp Canopy").Model);
+            SetPendingCollisionModels.Add(Find("Camp Pavilion").Model);
+            SetPendingCollisionModels.Add(Find("Sky Bell").Model);
+            SetPendingCollisionModels.Add(Find("Sky Shrine").Model);
             Find("Shore Shells").Kind = BoxKind.Passable;
 
             DicCounterEndJoinSide = new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
@@ -1270,6 +1293,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Fortress Shelves", "Fortress Arms", "Fortress Flag", "Fortress Brazier");
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Camp Tent", "Camp Pavilion", "Camp Canopy", "Camp Barricade", "Camp Arms", "Camp Crates", "Camp Torch", "Camp Banner", "Camp Standard", "Camp Dummy");
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Camp Palisade", "Camp Gateway", "Ruin Rubble", "Ruin Great Rubble", "Ruin Column", "Ruin Fallen Column", "Ruin Column Stub", "Ruin Statue");
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Sky Column", "Sky Broken Column", "Sky Fallen Column", "Sky Rubble", "Sky Rail", "Sky Broken Rail", "Sky Messenger", "Sky Hero", "Sky Urn");
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Sky Bell", "Sky Shrine", "Harpy Nest", "Drake Nest");
             Tag("Lighting/Wall, Sets/Dungeon", "Cavern Teal Crystals", "Cavern Violet Crystals", "Temple Fire Bowl", "Fortress Torch");
             Tag("Outdoor/Camp and dungeon, Sets/Modern", "Tent");
             Tag("Outdoor/Ground, Sets/Medieval Tavern", "Tavern Stone Path", "Tavern Ground Debris 1", "Tavern Ground Debris 2", "Tavern Ground Debris 3", "Tavern Ground Debris 4");

@@ -5,8 +5,6 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public enum WaterLook { Tropical, Northern, Cave, Clear, Stream }
-
     // The presets the sea colors start from in the Environment tab.
     public enum SeaLooks { Northern, Tropical }
 
@@ -21,52 +19,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float Specular;
         // How much of the water is the thin layers of a clear stream, from 0 to 1.
         public float StreamShare;
-
-        public static WaterLookStyle Of(WaterLook Look)
-        {
-            WaterLookStyle Style = new WaterLookStyle();
-            Style.Shallow.W = 1f;
-            Style.Deep.W = 1f;
-            if (Look == WaterLook.Northern)
-            {
-                Style.Shallow = new Vector4(0.62f, 0.74f, 0.82f, 1f);
-                Style.Deep = new Vector4(0.02f, 0.08f, 0.22f, 1f);
-                Style.Specular = 0.7f;
-                return Style;
-            }
-
-            if (Look == WaterLook.Cave)
-            {
-                Style.Shallow = new Vector4(0.05f, 0.08f, 0.06f, 1f);
-                Style.Deep = new Vector4(0.01f, 0.02f, 0.02f, 1f);
-                Style.Specular = 0.15f;
-                return Style;
-            }
-
-            if (Look == WaterLook.Clear)
-            {
-                Style.Shallow = new Vector4(0.45f, 0.82f, 0.88f, 1f);
-                Style.Deep = new Vector4(0.03f, 0.3f, 0.4f, 1f);
-                Style.Strengths = new Vector4(0.6f, 0.2f, 0.55f, 0f);
-                Style.Specular = 0.8f;
-                return Style;
-            }
-
-            if (Look == WaterLook.Stream)
-            {
-                Style.Shallow = new Vector4(0.36f, 0.55f, 0.45f, 1f);
-                Style.Deep = new Vector4(0.17f, 0.33f, 0.29f, 1f);
-                Style.Strengths = new Vector4(0f, 0.06f, 0.05f, 0f);
-                Style.Specular = 0.85f;
-                Style.StreamShare = 1f;
-                return Style;
-            }
-
-            Style.Shallow = new Vector4(0.18f, 0.72f, 0.48f, 1f);
-            Style.Deep = new Vector4(0.02f, 0.35f, 0.38f, 1f);
-            Style.Specular = 0.85f;
-            return Style;
-        }
 
         public static WaterLookStyle Average(WaterLookStyle A, WaterLookStyle B, int Count, int Next)
         {
@@ -85,7 +37,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class WaterVolume
     {
         public WaterKind Kind;
-        public WaterLook Look;
+        // The place of its look in the list of the world: WorldWater.ListLook.
+        public int Look;
         internal RiverCourse Course;
         public Vector3 Start;
         public Vector3 End;
@@ -271,6 +224,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             LakeCells = Cells;
             LakeLookup = null;
+        }
+
+        // How far a place is from the edge of the water, under 0 inside it. Rough for a lake kept as cells.
+        public float GetDistanceToEdge(float X, float Y)
+        {
+            if (Course != null || Kind == WaterKind.River)
+            {
+                return DistanceToCourse(X, Y) - Width * 0.5f;
+            }
+
+            return Vector2.Distance(new Vector2(X, Y), new Vector2(Start.X, Start.Y)) - Radius;
         }
 
         public float DistanceToCourse(float X, float Y)

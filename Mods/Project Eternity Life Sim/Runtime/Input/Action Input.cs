@@ -24,15 +24,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int Shortcut;
         public bool OpensShortcuts;
         public bool TakesStairs;
+        // The wheel of the shortcuts.
+        public readonly WheelInput Wheel;
 
         public ActionInput()
         {
             Shortcut = NoShortcut;
+            Wheel = new WheelInput();
         }
 
         public bool UsesShortcut()
         {
             return Shortcut != NoShortcut;
+        }
+
+        public void ForgetShortcut()
+        {
+            Shortcut = NoShortcut;
         }
     }
 }

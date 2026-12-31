@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -19,6 +20,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static int HorizonTriangles;
         static float HorizonHalf;
         static bool Failed;
+        // Ocean.fx has room for this many regions with a sea of their own.
+        public const int MostSeaRegions = 8;
+        // Half the size of a region that covers the whole world.
+        const float WorldReach = 1e8f;
+        static readonly Vector4[] ArrayRegionOutline = new Vector4[MostSeaRegions];
+        static readonly Vector4[] ArrayRegionEdge = new Vector4[MostSeaRegions];
+        static readonly Vector4[] ArrayRegionShallow = new Vector4[MostSeaRegions];
+        static readonly Vector4[] ArrayRegionMiddle = new Vector4[MostSeaRegions];
+        static readonly Vector4[] ArrayRegionDeep = new Vector4[MostSeaRegions];
+
         // The world's sea colors, which the Environment tab's sea panel edits.
         static void BindColors(SeaColors Sea)
         {
@@ -26,6 +37,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["SeaMiddle"].SetValue(Sea.Middle);
             Effect.Parameters["SeaDeep"].SetValue(Sea.Deep);
             Effect.Parameters["SeaClarity"].SetValue(Sea.Clarity);
+            BindRegions(WorldStream.Slot.Meadows.ListZone);
+        }
+
+        // The regions of the world with a sea of their own.
+        static void BindRegions(List<MeadowZone> ListZone)
+        {
+            int RegionCount = 0;
+            Vector2 Anchor = new Vector2(Convert.ToSingle(WorldAnchor.X), Convert.ToSingle(WorldAnchor.Z));
+            for (int Z = 0; Z < ListZone.Count && RegionCount < MostSeaRegions; Z++)
+            {
+                MeadowZone SeaZone = ListZone[Z];
+                if (SeaZone.Sea == null)
+                {
+                    continue;
+                }
+
+                Vector2 Middle = Vector2.Zero;
+                Vector2 HalfSize = new Vector2(WorldReach);
+                Vector2 Low;
+                Vector2 High;
+                if (SeaZone.GetBounds(out Low, out High))
+                {
+                    Middle = (Low + High) * 0.5f - Anchor;
+                    HalfSize = (High - Low) * 0.5f;
+                }
+
+                float Round = 0f;
+                if (SeaZone.Shape.ZoneShapeType == ZoneShape.ZoneShapeTypes.Oval)
+                {
+                    Round = 1f;
+                }
+
+                ArrayRegionOutline[RegionCount] = new Vector4(Middle, HalfSize.X, HalfSize.Y);
+                ArrayRegionEdge[RegionCount] = new Vector4(SeaZone.EdgeWidth, Round, 0f, 0f);
+                ArrayRegionShallow[RegionCount] = new Vector4(SeaZone.Sea.Shallow, SeaZone.Sea.Clarity);
+                ArrayRegionMiddle[RegionCount] = new Vector4(SeaZone.Sea.Middle, 0f);
+                ArrayRegionDeep[RegionCount] = new Vector4(SeaZone.Sea.Deep, 0f);
+                RegionCount++;
+            }
+
+            Effect.Parameters["SeaRegionCount"].SetValue(RegionCount);
+            if (RegionCount > 0)
+            {
+                Effect.Parameters["SeaRegionOutline"].SetValue(ArrayRegionOutline);
+                Effect.Parameters["SeaRegionEdge"].SetValue(ArrayRegionEdge);
+                Effect.Parameters["SeaRegionShallow"].SetValue(ArrayRegionShallow);
+                Effect.Parameters["SeaRegionMiddle"].SetValue(ArrayRegionMiddle);
+                Effect.Parameters["SeaRegionDeep"].SetValue(ArrayRegionDeep);
+            }
         }
 
         public static bool Covers(float TerrainHeight)

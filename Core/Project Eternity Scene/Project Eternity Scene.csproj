@@ -27,6 +27,11 @@
   <ItemGroup>
     <Compile Include="Scene Dissolve.cs" />
     <Compile Include="Scene Event.cs" />
+    <Compile Include="Cinematic Facts.cs" />
+    <Compile Include="Scene Listed Facts.cs" />
+    <Compile Include="Scene Story.cs" />
+    <Compile Include="Scene Color Grade Table.cs" />
+    <Compile Include="Scene Color Table.cs" />
     <Compile Include="Scene Layer.cs" />
     <Compile Include="Scene Answer Timing.cs" />
     <Compile Include="Scene Prompt Input.cs" />

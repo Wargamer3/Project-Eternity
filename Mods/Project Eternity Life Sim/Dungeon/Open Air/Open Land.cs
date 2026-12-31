@@ -6,7 +6,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // The ground of a dungeon floor under the open sky, and of the land around it: an island. It rolls gently where people walk, and is level and beaten bare where they stay. Banks too
     // steep to climb close it, and past them hills and mountains go on until the sea, which may come to one side of the floor itself. Points are in the floor's units.
-    public sealed class OpenLand
+    public sealed class OpenLand : FloorLand
     {
         const float Meter = PracticeMath.UnitsPerMeter;
         // Where the banks begin and where they reach their height, past the ground people walk on.
@@ -98,18 +98,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // How far past the ground people walk on the point lies, in meters.
-        public float GetEdge(float X, float Y)
+        public override float GetEdge(float X, float Y)
         {
             return Edges.Get(X, Y);
         }
 
         // How far from the edge of the water a point is, in meters: under 0 in the sea. Only for a land with a coast.
-        public float GetInland(float X, float Y)
+        public override float GetInland(float X, float Y)
         {
             return Coast.GetInland(X, Y);
         }
 
-        public float GetHeight(float X, float Y)
+        public override float GetHeight(float X, float Y)
         {
             Vector2 Place = new Vector2(X, Y) / Meter + Drift;
             float Edge = GetBankEdge(X, Y, Place);
@@ -141,7 +141,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Grass, bare earth, rock and snow, for a point this high on a slope this steep.
-        public Vector4 GetPaint(float X, float Y, float Height, float Slope)
+        public override Vector4 GetPaint(float X, float Y, float Height, float Slope)
         {
             Vector2 Place = new Vector2(X, Y) / Meter + Drift;
             float Snow = Fade(Height / Meter + GetWave(Place, 26f) * 7f, SnowStart, SnowEnd) * (1f - Fade(Slope, 0.9f, 1.5f));
@@ -160,7 +160,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // From 0 where only grass grows to 1 for bare earth: here and there on the hills, and where people walk or stay.
-        public float GetBareShare(float X, float Y)
+        public override float GetBareShare(float X, float Y)
         {
             Vector2 Place = new Vector2(X, Y) / Meter + Drift;
             float Bare = Fade(GetWave(Place, 29f) * 0.7f + GetWave(Place, 8f) * 0.3f, 0.42f, 0.8f) * 0.7f;
@@ -187,6 +187,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return 1f - Fade(OverSea, Shape.SandStart, Shape.SandEnd);
+        }
+
+        // There is ground everywhere.
+        public override HeightField.Covers GetCover(float X, float Y, float Side)
+        {
+            return HeightField.Covers.Soil;
         }
 
         // How much of the rock of the banks stands there: all of it but for a coast, where the sea ends it.

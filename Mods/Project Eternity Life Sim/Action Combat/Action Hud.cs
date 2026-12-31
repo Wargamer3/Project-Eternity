@@ -65,7 +65,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DrawLock(g, Camera, LockedTarget, Encounter.Fight.IsFlanked(LockedTarget, Character));
             }
 
-            TextHelper.DrawText(g, "WASD move | Left click / LB attack | Hold right click / LT guard | Space / B dodge | Tab / R3 lock a foe | Shift sprint | 1-8 shortcuts | K choose them | P orders", new Vector2(40, 48), Color.LightGray);
+            TextHelper.DrawText(g, "WASD move | Left click / LB attack | Hold right click / LT guard | Space / B dodge | Tab / R3 lock a foe | Shift sprint | 1-8 / hold RB shortcuts | K / Back choose them | P orders", new Vector2(40, 48), Color.LightGray);
         }
 
         // Who just came into the fight and from which side, and the creature that runs to fetch others, for the player to stop it.

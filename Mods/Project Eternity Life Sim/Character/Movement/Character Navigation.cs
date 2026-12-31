@@ -99,27 +99,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 List<NavOffMeshLink> ListLinks = new List<NavOffMeshLink>();
                 List<NavTriangle> ListSurfaces = new List<NavTriangle>();
                 GatherLocalChanges(ListCuts, ListLinks);
-                CutOutOtherCombatants(Chunk, ListCuts, Crossing);
                 CutOutSpellBarriers(Chunk, ListCuts, Crossing);
                 AddLaidSpellBarriers(Chunk, ListCuts, ListSurfaces);
-                int OpenCutCount = ListCuts.Count;
-                CutOutBarringZones(Chunk, ListCuts);
-                ListSegments = FindLocalPath(Chunk, Goal, Style, PreferLinks, ListCuts, ListLinks, ListSurfaces);
-                if (ListSegments.Count == 0)
+                List<PlayerCharacter> ListOtherCombatant = GetOtherCombatants(Crossing);
+                bool HasRoom = false;
+                if (Character.Combat.CombatEncounter != null && Character.Combat.CombatEncounter.RealTime && PathWorld.HasLand(Chunk))
                 {
-                    ListSegments = FindDungeonPath(Chunk, Goal, Style, PreferLinks, ListCuts, ListLinks, ListSurfaces);
+                    ListSegments = FindPathAroundZones(Chunk, Goal, Style, PreferLinks, ListCuts, ListLinks, ListSurfaces);
+                    HasRoom = StepAside(Chunk, ListSegments, ListOtherCombatant);
                 }
 
-                if (ListSegments.Count == 0 && ListCuts.Count > OpenCutCount)
+                if (!HasRoom)
                 {
-                    // No way around the zones, as to a creature that stands in one: the path goes as far as their edge, where its budget ends it (StrideBudget).
-                    ListCuts.RemoveRange(OpenCutCount, ListCuts.Count - OpenCutCount);
-                    ListSegments = FindLocalPath(Chunk, Goal, Style, PreferLinks, ListCuts, ListLinks, ListSurfaces);
+                    CutOut(Chunk, ListOtherCombatant, ListCuts);
+                    ListSegments = FindPathAroundZones(Chunk, Goal, Style, PreferLinks, ListCuts, ListLinks, ListSurfaces);
                 }
             }
 
             GroundGait.Apply(ListSegments, Running, Character.Movement.Body);
             return new FollowPath(Character, ListSegments);
+        }
+
+        // Around the zones that keep the character out too. Without a way around them, as to a creature that stands in one, the path goes as far as their edge, where its budget ends it
+        // (StrideBudget).
+        private List<PathSegment> FindPathAroundZones(MapInfo Chunk, Vector3 Goal, RouteStyle Style, bool PreferLinks, List<NavCut> ListOpenCut, List<NavOffMeshLink> ListLinks,
+            List<NavTriangle> ListSurfaces)
+        {
+            List<NavCut> ListCuts = new List<NavCut>(ListOpenCut);
+            CutOutBarringZones(Chunk, ListCuts);
+            List<PathSegment> ListSegments = FindLocalPath(Chunk, Goal, Style, PreferLinks, ListCuts, ListLinks, ListSurfaces);
+            if (ListSegments.Count == 0)
+            {
+                ListSegments = FindDungeonPath(Chunk, Goal, Style, PreferLinks, ListCuts, ListLinks, ListSurfaces);
+            }
+
+            if (ListSegments.Count == 0 && ListCuts.Count > ListOpenCut.Count)
+            {
+                ListSegments = FindLocalPath(Chunk, Goal, Style, PreferLinks, ListOpenCut, ListLinks, ListSurfaces);
+            }
+
+            return ListSegments;
         }
 
         private List<PathSegment> FindLocalPath(MapInfo Chunk, Vector3 Goal, RouteStyle Style, bool PreferLinks, List<NavCut> ListCuts, List<NavOffMeshLink> ListLinks, List<NavTriangle> ListSurfaces)
@@ -318,12 +337,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // In an encounter the other standing combatants hold their spaces, so a path goes around them instead of through them, whichever chunk they stand in.
         // One the move can pass through leaves the way open.
-        void CutOutOtherCombatants(MapInfo Chunk, List<NavCut> ListCuts, SpaceCrossing Crossing)
+        List<PlayerCharacter> GetOtherCombatants(SpaceCrossing Crossing)
         {
+            List<PlayerCharacter> ListOtherCombatant = new List<PlayerCharacter>();
             OverworldEncounter Encounter = Character.Combat.CombatEncounter;
             if (Encounter == null)
             {
-                return;
+                return ListOtherCombatant;
             }
 
             foreach (PlayerCharacter OtherCombatant in Encounter.Fight.Bodies)
@@ -333,6 +353,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
+                ListOtherCombatant.Add(OtherCombatant);
+            }
+
+            return ListOtherCombatant;
+        }
+
+        // False when there is no room next to one of them.
+        bool StepAside(MapInfo Chunk, List<PathSegment> ListSegments, List<PlayerCharacter> ListOtherCombatant)
+        {
+            foreach (PlayerCharacter OtherCombatant in ListOtherCombatant)
+            {
+                if (!BodyDetour.StepAside(Chunk, ListSegments, Character, OtherCombatant))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        static void CutOut(MapInfo Chunk, List<PlayerCharacter> ListOtherCombatant, List<NavCut> ListCuts)
+        {
+            foreach (PlayerCharacter OtherCombatant in ListOtherCombatant)
+            {
                 NavCut Cut = new NavCut();
                 Cut.Center = CombatFrame.PositionIn(OtherCombatant, Chunk);
                 Cut.Radius = NavCut.DefaultRadius;

@@ -412,7 +412,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DrawLead(CameraNumber);
             DrawDance(CameraNumber, Ambient);
             Stage.ApplyFog(null, 0f);
-            Stage.FireEffect.Draw(Stage.Device, Stage.Billboard, Stage.View, Stage.Projection, Config.ListFire, true, Vector3.Zero);
+            Stage.FireEffect.Draw(Stage.Device, Stage.Billboard, Stage.View, Stage.Projection, Config.ListFire, true, Vector3.Zero, false);
             Stage.PrepareDevice();
             Stage.ApplyFog(Config, Config.FogFar);
             DrawCloud(CameraNumber);

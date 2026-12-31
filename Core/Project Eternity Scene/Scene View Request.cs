@@ -30,6 +30,8 @@ namespace ProjectEternity.Core.Scene
         public Orders Order;
         // The names of the answers the player is supposed to have given in other scenes.
         public readonly List<string> ListStoryAnswer;
+        // What the game is supposed to say yes to.
+        public readonly List<string> ListTrueFact;
         // The answers the scene is shown through and the one the workbench has open, counted among all those of the scene; -1 for none.
         private readonly List<int> ListShownAnswerIndex;
         private int OpenAnswerIndex;
@@ -52,6 +54,7 @@ namespace ProjectEternity.Core.Scene
             ListSceneTimeline = Scene.GetAllTimelines();
             Order = Orders.Show;
             ListStoryAnswer = new List<string>();
+            ListTrueFact = new List<string>();
             ListShownAnswerIndex = new List<int>();
             OpenAnswerIndex = -1;
             DialogueIndex = -1;
@@ -67,12 +70,8 @@ namespace ProjectEternity.Core.Scene
             ListScenePrompt = new List<SceneButtonPrompt>();
             ListSceneTimeline = new List<CinematicScene>();
             Order = Enum.GetValues<Orders>()[BR.ReadByte()];
-            ListStoryAnswer = new List<string>();
-            int StoryAnswerCount = BR.ReadInt32();
-            for (int S = 0; S < StoryAnswerCount; S++)
-            {
-                ListStoryAnswer.Add(BR.ReadString());
-            }
+            ListStoryAnswer = ReadNames(BR);
+            ListTrueFact = ReadNames(BR);
 
             ListShownAnswerIndex = new List<int>();
             int ShownAnswerCount = BR.ReadInt32();
@@ -103,11 +102,8 @@ namespace ProjectEternity.Core.Scene
             BW.Write(ArraySceneByte.Length);
             BW.Write(ArraySceneByte);
             BW.Write(Convert.ToByte(Order));
-            BW.Write(ListStoryAnswer.Count);
-            foreach (string StoryAnswer in ListStoryAnswer)
-            {
-                BW.Write(StoryAnswer);
-            }
+            WriteNames(BW, ListStoryAnswer);
+            WriteNames(BW, ListTrueFact);
 
             BW.Write(ListShownAnswerIndex.Count);
             foreach (int ShownAnswerIndex in ListShownAnswerIndex)
@@ -131,6 +127,27 @@ namespace ProjectEternity.Core.Scene
 
             BW.Flush();
             return RequestStream.ToArray();
+        }
+
+        private static List<string> ReadNames(BinaryReader BR)
+        {
+            List<string> ListName = new List<string>();
+            int NameCount = BR.ReadInt32();
+            for (int N = 0; N < NameCount; N++)
+            {
+                ListName.Add(BR.ReadString());
+            }
+
+            return ListName;
+        }
+
+        private static void WriteNames(BinaryWriter BW, List<string> ListName)
+        {
+            BW.Write(ListName.Count);
+            foreach (string Name in ListName)
+            {
+                BW.Write(Name);
+            }
         }
 
         public static Vector3 ReadVector(BinaryReader BR)

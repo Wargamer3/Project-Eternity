@@ -12,11 +12,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         static readonly HashSet<string> Missing;
         const string TextureRoot = "Life Sim/Assets/Textures";
-        static byte[][] Heights;
-        static float[] Means;
-        static int Width, Height;
-        static bool Tried;
-        public const float TileSize = 26f;
+        private static GroundPicture[] ArrayReliefPicture;
+        private static Vector2[] ArrayReliefRepeat;
 
         static TerrainMaterials()
         {
@@ -92,18 +89,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ShoreScale;
         }
 
-        // One unmixed albedo per terrain material, in the color atlas's order: the atlas mip where each material is a single texel.
+        // The color of each ground of the open world as a whole, by its place in WorldGrounds.Roles.
         public static void ReadMaterialColors(GraphicsDevice Device, Color[] ArrayMaterials)
         {
-            Texture2D Atlas = LifeSimRenderResources.Get(Device).GetSurfaceTexture("Prepared/Color", new Color(120, 110, 80));
-            int MaterialMip = Math.Max(0, Atlas.LevelCount - 3);
-            if (Atlas.Format == SurfaceFormat.Color && (Atlas.Width >> MaterialMip) == 4 && (Atlas.Height >> MaterialMip) == 2)
+            GroundPictures Pictures = LifeSimRenderResources.Get(Device).Grounds;
+            List<GroundMaterial> ListRole = GroundPictures.GetGrounds().ListRole;
+            for (int M = 0; M < ArrayMaterials.Length; M++)
             {
-                Atlas.GetData(MaterialMip, null, ArrayMaterials, 0, ArrayMaterials.Length);
-            }
-            else
-            {
-                Array.Fill(ArrayMaterials, new Color(120, 110, 80));
+                ArrayMaterials[M] = new Color(Pictures.GetAverageColor(ListRole[M]));
             }
         }
 
@@ -158,82 +151,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Ground += ArrayMaterials[4].ToVector3() * Soil.Z + ArrayMaterials[5].ToVector3() * Soil.W + ArrayMaterials[7].ToVector3() * Blend.W;
             return new Color(Ground);
         }
+        // Takes the pictures the relief of the ground near the eye follows, and how far each goes, by their place in WorldGrounds.Roles.
+        public static void HoldRelief(GroundPicture[] ArrayPicture, Vector2[] ArrayRepeat)
+        {
+            ArrayReliefRepeat = ArrayRepeat;
+            ArrayReliefPicture = ArrayPicture;
+        }
+
         public static float Relief(Vector2 World, HeightVertex Vertex, float Scale)
         {
-            EnsureHeights();
-            if (Heights == null)
-            {
-                return 0;
-            }
-        
             Vector4 Soil = SoilMix(Vertex.Position.Y, Vertex.Normal.Y, Vertex.Wet, Scale);
             float Meadow = Soil.X * MeadowWeight(Vertex.Position.Y, Vertex.Normal.Y, Scale);
-            float Value = Sample(0, World) * (Vertex.Blend.X + Vertex.Blend.Y * Meadow) + Sample(2, World) * Vertex.Blend.Z;
-            Value += Vertex.Blend.Y * (Sample(1, World) * (Soil.X - Meadow) + Sample(3, World) * Soil.Y + Sample(4, World) * Soil.Z + Sample(5, World) * Soil.W);
+            float Value = GetRelief(WorldGrounds.Roles.Grass, World) * (Vertex.Blend.X + Vertex.Blend.Y * Meadow) + GetRelief(WorldGrounds.Roles.MountainShapes, World) * Vertex.Blend.Z;
+            float SoilRelief = GetRelief(WorldGrounds.Roles.Earth, World) * (Soil.X - Meadow) + GetRelief(WorldGrounds.Roles.Sand, World) * Soil.Y;
+            SoilRelief += GetRelief(WorldGrounds.Roles.BeachSand, World) * Soil.Z + GetRelief(WorldGrounds.Roles.DampSand, World) * Soil.W;
+            Value += Vertex.Blend.Y * SoilRelief;
             return MathHelper.Clamp(Value * 2, -1, 1);
         }
-        static float Sample(int Material, Vector2 World)
+
+        private static float GetRelief(WorldGrounds.Roles Role, Vector2 World)
         {
-            float U = World.X / TileSize, V = World.Y / TileSize;
-            float X = (U - (float)Math.Floor(U)) * Width - 0.5f;
-            float Y = (V - (float)Math.Floor(V)) * Height - 0.5f;
-            int IX = (int)Math.Floor(X), IY = (int)Math.Floor(Y);
-            int X0 = (IX % Width + Width) % Width, Y0 = (IY % Height + Height) % Height;
-            int X1 = (X0 + 1) % Width, Y1 = (Y0 + 1) % Height;
-            byte[] ArrayData = Heights[Material];
-            return MathHelper.Lerp(MathHelper.Lerp(ArrayData[Y0 * Width + X0], ArrayData[Y0 * Width + X1], X - IX), MathHelper.Lerp(ArrayData[Y1 * Width + X0], ArrayData[Y1 * Width + X1], X - IX),
-                Y - IY) / 255f - Means[Material];
-        }
-        static void EnsureHeights()
-        {
-            if (Tried)
-            {
-                return;
-            }
-        
-            Tried = true;
-            string PathName = TexturePath(Path.Combine("Prepared", "Heights.bin"));
-            try
-            {
-                using BinaryReader BR = new BinaryReader(File.OpenRead(PathName));
-                if (new string (BR.ReadChars(4)) != "LSH1")
-                {
-                    throw new InvalidDataException("Height map header");
-                }
-        
-                Width = BR.ReadInt32();
-                Height = BR.ReadInt32();
-                int Count = BR.ReadInt32();
-                if (Width < 2 || Width > 1024 || Height < 2 || Height > 1024 || Count != 6)
-                {
-                    throw new InvalidDataException("Height map dimensions");
-                }
-        
-                byte[][] ArrayMaps = new byte[Count][];
-                Means = new float[Count];
-                for (int I = 0; I < Count; I++)
-                {
-                    ArrayMaps[I] = BR.ReadBytes(Width * Height);
-                    if (ArrayMaps[I].Length != Width * Height)
-                    {
-                        throw new EndOfStreamException();
-                    }
-        
-                    double Sum = 0;
-                    foreach (byte Value in ArrayMaps[I])
-                    {
-                        Sum += Value;
-                    }
-        
-                    Means[I] = (float)(Sum / (Width * Height * 255d));
-                }
-        
-                Heights = ArrayMaps;
-            }
-            catch (Exception Error)
-            {
-                ReportMissing(PathName, Error.Message);
-            }
+            return ArrayReliefPicture[(int)Role].GetRelief(World / ArrayReliefRepeat[(int)Role]);
         }
     }
 }

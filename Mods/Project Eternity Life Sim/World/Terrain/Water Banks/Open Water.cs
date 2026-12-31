@@ -11,10 +11,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const float LookStep = 0.5f;
 
         // Place is where the new water is set and Reach how far it goes from there, 0 for a single point of a river. Returns whether there is one.
-        internal static bool Find(WorldSlot Slot, Vector2 Place, float Reach, out float Level, out WaterLook Look)
+        internal static bool Find(WorldSlot Slot, Vector2 Place, float Reach, out float Level, out int Look)
         {
             Level = 0f;
-            Look = WaterLook.Tropical;
+            Look = WorldWater.Tropical;
             float Nearest = float.MaxValue;
             for (int CellZ = GetCell(Place.Y - Reach, Slot); CellZ <= GetCell(Place.Y + Reach, Slot); CellZ++)
             {

@@ -101,6 +101,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool IsAimed = !CastableSpell.HasArea(SpellCastContext.Area);
             int SpellUserDamage = WeakenedCreatureAI.GetAITurnDamage(SpellUser);
             int Weakening = 0;
+            int CheckWorth = 0;
             foreach (PlayerCharacter ReachedCreature in ListReachedCreature)
             {
                 if (ReachedCreature.CurrentHP <= 0 || SpellToCast.IsIgnoredBy(ReachedCreature, SpellCastContext))
@@ -117,6 +118,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (Fight.Relations.IsHostile(SpellUser, ReachedCreature))
                 {
                     Weakening += CreatureWeakening;
+                    CheckWorth = Math.Max(CheckWorth, GetAICheckWorth(SpellUser, SpellCastContext.Outcome.UserCheck, ReachedCreature));
                 }
                 else
                 {
@@ -124,7 +126,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            return Weakening;
+            return Weakening + CheckWorth;
+        }
+
+        // What the result of the check of the user against the creature is worth to it besides what the action does. Nothing without a check.
+        private static int GetAICheckWorth(PlayerCharacter SpellUser, SpellUserCheck UserCheck, PlayerCharacter Creature)
+        {
+            if (UserCheck == null)
+            {
+                return 0;
+            }
+
+            return SpellUser.Combat.GetAICheckWorth(UserCheck.ActionName, UserCheck.GetAIDegreeOdds(Creature));
         }
 
         private static int GetAICreatureWeakening(Skirmish Fight, CastableSpell SpellToCast, LifeSimSpellCastContext SpellCastContext, PlayerCharacter Creature,

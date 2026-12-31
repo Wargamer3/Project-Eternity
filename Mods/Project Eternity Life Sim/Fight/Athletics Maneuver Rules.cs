@@ -163,12 +163,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Penalty = PracticeMath.MapPenalty(Previous);
             if (ManeuverWeapon == null || ManeuverWeapon.ListTraits == null)
             {
-                return Penalty;
+                return LowerAttackPenalty(Character, ManeuverWeapon, Penalty);
             }
 
             StrikeRoll Roll = new StrikeRoll { Who = Character, Weapon = ManeuverWeapon, DamageType = ManeuverWeapon.DamageType, StrikesAlreadyMade = Previous, UntypedPenalty = Penalty };
             LifeSimCombatOperations.RunTraits(ManeuverWeapon.ListTraits, Roll);
-            return Roll.UntypedPenalty;
+            return LowerAttackPenalty(Character, ManeuverWeapon, Roll.UntypedPenalty);
+        }
+
+        // The feats of the character can lower the penalty of its maneuvers.
+        private static int LowerAttackPenalty(PlayerCharacter Character, Weapon ManeuverWeapon, int Penalty)
+        {
+            int LoweredPenalty = Penalty;
+            foreach (ManeuverAttackPenalty OwnPenalty in Character.Combat.ListManeuverAttackPenalty)
+            {
+                LoweredPenalty = OwnPenalty.Lower(LoweredPenalty, Character.Combat.ManeuverAttackCount, ManeuverWeapon);
+            }
+
+            return LoweredPenalty;
         }
 
         // True when the AI has the creature use a hand: a character, or a creature that wields a weapon it holds. One that only fights with its body, as a wolf, may have none.

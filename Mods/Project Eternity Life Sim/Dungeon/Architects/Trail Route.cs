@@ -122,7 +122,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         bool IsFree(Point Cell)
         {
             bool IsInFloor = Cell.X >= EdgeCells && Cell.Y >= EdgeCells && Cell.X < Floor.Width - EdgeCells && Cell.Y < Floor.Height - EdgeCells;
-            return IsInFloor && !Floor.SetKeptCell.Contains(Floor.At(Cell.X, Cell.Y)) && Floor.At(Cell.X, Cell.Y).Role != DungeonRole.Sea;
+            return IsInFloor && !Floor.SetKeptCell.Contains(Floor.At(Cell.X, Cell.Y)) && !Floor.At(Cell.X, Cell.Y).IsGap();
         }
 
         int GetIndex(Point Cell)

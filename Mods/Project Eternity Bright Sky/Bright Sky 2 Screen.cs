@@ -16562,7 +16562,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
 
                 ActiveMonster.Model.SetColor(ActiveMonster.ModelColor);
-                ActiveMonster.Model.FaceCamera(MonsterWorld, Camera.View);
                 ActiveMonster.Model.SetMaterialTextures(GetMovingPictures(ActiveMonster.Model, ActiveMonster.Definition.ModelPath, ActiveMonster));
                 ActiveMonster.Model.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, MonsterWorld, ActiveMonster.DrawAlpha);
                 if (SwordTrailMesh != null)
@@ -16601,7 +16600,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 ActiveEffect.Model.SetColor(ActiveEffect.ModelColor);
                 float EffectAlpha = ActiveEffect.DrawAlpha * MathHelper.Clamp(ActiveEffect.ModelColorAlpha / CharacterModel.FullIntensity, 0f, 1f);
-                ActiveEffect.Model.FaceCamera(EffectWorld, View);
                 ActiveEffect.Model.SetHiddenNodes(ActiveEffect.ListHiddenNode);
                 ActiveEffect.Model.Draw(GraphicsDevice, LastGameTime, ModelEffect, View, Projection, EffectWorld, EffectAlpha);
             }

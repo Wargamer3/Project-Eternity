@@ -303,10 +303,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// A character holding their default weapon (broken or not) is always given stamina. The weapon kinds leave a default weapon as it is
         /// (WeaponDataChangeByRGate), which only the stamina rule above lets through.
         /// </summary>
-        public static DungeonTrapCircle.TrapCircleKinds Run(DungeonTrapCircle Circle, DungeonPlayer Player, bool IsHoldingDefaultWeapon,
+        public static DungeonTrapCircle.TrapCircleKinds Run(DungeonTrapCircle.TrapCircleKinds Kind, DungeonPlayer Player, bool IsHoldingDefaultWeapon,
             List<DungeonMonster> ListMonster, Random EffectRandom)
         {
-            DungeonTrapCircle.TrapCircleKinds Kind = Circle.Kind;
             if (IsHoldingDefaultWeapon)
             {
                 Kind = DungeonTrapCircle.TrapCircleKinds.Stamina;

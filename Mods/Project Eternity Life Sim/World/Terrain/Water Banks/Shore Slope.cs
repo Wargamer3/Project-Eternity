@@ -102,7 +102,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector2 Bed = Place - Outward * Spacing * SlopeReach;
             Vector2 Land = Place + Outward * Spacing * SlopeReach;
             float LandHeight = Ground.GetHeight(Land.X, Land.Y);
-            Slope = Math.Clamp((LandHeight - Ground.GetHeight(Bed.X, Bed.Y)) / (Spacing * SlopeReach * 2f), GentlestSlope, SteepestSlope);
+            float AcrossSlope = (LandHeight - Ground.GetHeight(Bed.X, Bed.Y)) / (Spacing * SlopeReach * 2f);
+            float LandSlope = (LandHeight - Edge.GetLevel(Column)) / (Spacing * SlopeReach);
+            // A deep bed beside a gentle bank would raise the bank. The bed takes the slope of the bank instead.
+            Slope = Math.Clamp(Math.Min(AcrossSlope, LandSlope), GentlestSlope, SteepestSlope);
             Steep = 0f;
             bool IsNarrow = Edge.WaterWidth < Spacing * SlopeReach * 2f;
             bool IsCliff = LandHeight - Edge.GetLevel(Column) > Spacing * CliffHeight || Ground.GetRock(Land.X, Land.Y) > RockPaint;
